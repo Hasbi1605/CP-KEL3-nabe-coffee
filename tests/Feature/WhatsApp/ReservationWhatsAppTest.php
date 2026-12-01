@@ -10,10 +10,12 @@ use App\Models\NotificationLog;
 use App\Models\Reservation;
 use App\Models\User;
 use App\Services\WhatsApp\FakeWhatsAppGateway;
+use App\Services\WhatsApp\HttpWhatsAppGateway;
 use App\Services\WhatsApp\ReservationMessageTemplates;
 use App\Services\WhatsApp\WhatsAppGateway;
 use App\Services\WhatsApp\WhatsAppNotificationService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
 
 class ReservationWhatsAppTest extends TestCase
@@ -305,5 +307,65 @@ class ReservationWhatsAppTest extends TestCase
         $this->assertStringContainsString('4 orang', $message);
         $this->assertStringContainsString('15 menit', $message);
         $this->assertStringContainsString($reservation->reservation_date->translatedFormat('d F Y'), $message);
+    }
+
+    /** Gateway HTTP memakai gateway sungguhan (Http::fake), bukan palsu. */
+    private function useHttpGateway(): void
+    {
+        config([
+            'services.whatsapp.enabled' => true,
+            'services.whatsapp.fake' => false,
+            'services.whatsapp.secret' => 'dummy-test-secret',
+            'services.whatsapp.gateway_url' => 'http://127.0.0.1:3001',
+        ]);
+        $this->app->instance(WhatsAppGateway::class, new HttpWhatsAppGateway);
+    }
+
+    public function test_http_gateway_mengirim_header_secret(): void
+    {
+        $this->useHttpGateway();
+
+        Http::fake([
+            'http://127.0.0.1:3001/send' => Http::response(['ok' => true, 'messageId' => 'msg-9'], 200),
+        ]);
+
+        $reservation = Reservation::factory()->forStatus(ReservationStatus::Confirmed)->create([
+            'customer_phone' => '081234567890',
+        ]);
+
+        $log = app(WhatsAppNotificationService::class)->sendEticket($reservation);
+
+        $this->assertSame(NotificationStatus::Sent, $log->status);
+        Http::assertSent(fn ($request) => $request->header('X-WhatsApp-Secret') === ['dummy-test-secret']
+            && $request->url() === 'http://127.0.0.1:3001/send');
+    }
+
+    public function test_gateway_menolak_401_etiket_gagal_dan_fallback_tercatat(): void
+    {
+        $this->useHttpGateway();
+
+        Http::fake([
+            'http://127.0.0.1:3001/send' => Http::response(['ok' => false, 'error' => 'unauthorized'], 401),
+        ]);
+
+        $reservation = Reservation::factory()->forStatus(ReservationStatus::Confirmed)->create([
+            'customer_phone' => '081234567890',
+        ]);
+
+        $service = app(WhatsAppNotificationService::class);
+
+        // Percobaan 1–2: masih antre; percobaan 3: gagal final + fallback.
+        $service->sendEticket($reservation);
+        $log = $service->sendEticket($reservation);
+        $this->assertSame(NotificationStatus::Queued, $log->status);
+        $this->assertSame(2, $log->attempts);
+
+        $log = $service->sendEticket($reservation);
+        $this->assertSame(NotificationStatus::Failed, $log->status);
+        $this->assertSame(3, $log->attempts);
+        $this->assertStringContainsString('unauthorized', $log->last_error ?? '');
+        $this->assertStringStartsWith('https://wa.me/6281234567890', $log->fallback_url ?? '');
+
+        Http::assertSentCount(3);
     }
 }

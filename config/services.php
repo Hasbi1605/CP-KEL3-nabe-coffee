@@ -54,6 +54,7 @@ return [
     'whatsapp' => [
         'enabled' => env('WHATSAPP_ENABLED', false),
         'gateway_url' => env('WHATSAPP_GATEWAY_URL', 'http://127.0.0.1:3001'),
+        'secret' => env('WHATSAPP_GATEWAY_SECRET'),
         'timeout' => env('WHATSAPP_TIMEOUT', 5),
         'fake' => env('WHATSAPP_FAKE_GATEWAY', false),
     ],

@@ -11,9 +11,18 @@ class HttpWhatsAppGateway implements WhatsAppGateway
     {
         $url = rtrim((string) config('services.whatsapp.gateway_url'), '/').'/send';
 
+        $http = Http::timeout((int) config('services.whatsapp.timeout', 5));
+
+        // Shared secret untuk POST /send (lihat docs/whatsapp-baileys.md).
+        // Service menolak tanpa secret (503) atau dengan secret salah
+        // (401); penolakan itu mengalir ke jalur retry + fallback wa.me
+        // seperti kegagalan gateway lainnya.
+        if (($secret = (string) config('services.whatsapp.secret', '')) !== '') {
+            $http = $http->withHeader('X-WhatsApp-Secret', $secret);
+        }
+
         try {
-            $response = Http::timeout((int) config('services.whatsapp.timeout', 5))
-                ->post($url, ['to' => $to, 'message' => $message]);
+            $response = $http->post($url, ['to' => $to, 'message' => $message]);
         } catch (ConnectionException $e) {
             throw new WhatsAppGatewayException(
                 'Gateway WhatsApp tidak dapat dihubungi: '.$e->getMessage(), 0, $e

@@ -6,7 +6,11 @@ const { createApp } = require('../server');
  * Test HTTP service Baileys TANPA nomor asli dan TANPA koneksi Baileys:
  * gateway null = service nonaktif; gateway palsu = perilaku kirim.
  * Tidak ada pesan yang benar-benar dikirim ke WhatsApp di sini.
+ * POST /send dilindungi shared secret (header X-WhatsApp-Secret):
+ * secret dummy 'test-secret-dummy' dipakai di semua test di bawah.
  */
+
+const SECRET = 'test-secret-dummy';
 
 function listen(app) {
     return new Promise((resolve) => {
@@ -16,6 +20,23 @@ function listen(app) {
 
 function baseUrl(server) {
     return `http://127.0.0.1:${server.address().port}`;
+}
+
+/**
+ * @param {string|null} secret Nilai header; null = tanpa header.
+ */
+function postSend(server, body, secret = SECRET) {
+    const headers = { 'content-type': 'application/json' };
+
+    if (secret !== null) {
+        headers['x-whatsapp-secret'] = secret;
+    }
+
+    return fetch(`${baseUrl(server)}/send`, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify(body),
+    });
 }
 
 test('health melaporkan nonaktif bila gateway null', async () => {
@@ -34,16 +55,83 @@ test('health melaporkan nonaktif bila gateway null', async () => {
     }
 });
 
-test('send menolak body yang tidak valid', async () => {
+test('health tetap 200 tanpa secret', async () => {
     const server = await listen(createApp(null));
 
     try {
+        const response = await fetch(`${baseUrl(server)}/health`);
+
+        assert.strictEqual(response.status, 200);
+        assert.strictEqual((await response.json()).ok, true);
+    } finally {
+        server.close();
+    }
+});
+
+test('send menolak bila secret service tidak dikonfigurasi', async () => {
+    const sent = [];
+    const fakeGateway = {
+        isConnected: () => true,
+        getPhone: () => null,
+        send: async (to, message) => {
+            sent.push({ to, message });
+
+            return 'msg-1';
+        },
+    };
+
+    // Tanpa options.secret: fail-closed, /send menolak semua permintaan.
+    const server = await listen(createApp(fakeGateway));
+
+    try {
+        const response = await postSend(server, { to: '6281234567890', message: 'halo' });
+
+        assert.strictEqual(response.status, 503);
+        assert.strictEqual((await response.json()).error, 'secret_not_configured');
+        assert.deepStrictEqual(sent, []);
+    } finally {
+        server.close();
+    }
+});
+
+test('send menolak secret yang hilang atau salah', async () => {
+    const sent = [];
+    const fakeGateway = {
+        isConnected: () => true,
+        getPhone: () => null,
+        send: async (to, message) => {
+            sent.push({ to, message });
+
+            return 'msg-1';
+        },
+    };
+
+    const server = await listen(createApp(fakeGateway, { secret: SECRET }));
+
+    try {
+        for (const secret of [null, 'secret-salah']) {
+            const response = await postSend(
+                server,
+                { to: '6281234567890', message: 'halo' },
+                secret,
+            );
+
+            assert.strictEqual(response.status, 401);
+            assert.strictEqual((await response.json()).error, 'unauthorized');
+        }
+
+        assert.deepStrictEqual(sent, []);
+    } finally {
+        server.close();
+    }
+});
+
+test('send menolak body yang tidak valid', async () => {
+    const server = await listen(createApp(null, { secret: SECRET }));
+
+    try {
         for (const body of [{}, { to: 'abc', message: 'halo' }, { to: '6281234567890' }]) {
-            const response = await fetch(`${baseUrl(server)}/send`, {
-                method: 'POST',
-                headers: { 'content-type': 'application/json' },
-                body: JSON.stringify(body),
-            });
+            const response = await postSend(server, body);
 
             assert.strictEqual(response.status, 400);
             assert.strictEqual((await response.json()).error, 'invalid_request');
@@ -54,14 +142,10 @@ test('send menolak body yang tidak valid', async () => {
 });
 
 test('send mengembalikan 503 bila gateway tidak terhubung', async () => {
-    const server = await listen(createApp(null));
+    const server = await listen(createApp(null, { secret: SECRET }));
 
     try {
-        const response = await fetch(`${baseUrl(server)}/send`, {
-            method: 'POST',
-            headers: { 'content-type': 'application/json' },
-            body: JSON.stringify({ to: '6281234567890', message: 'halo' }),
-        });
+        const response = await postSend(server, { to: '6281234567890', message: 'halo' });
 
         assert.strictEqual(response.status, 503);
         assert.strictEqual((await response.json()).error, 'gateway_not_connected');
@@ -82,7 +166,7 @@ test('send berhasil lewat gateway palsu dan status melaporkan nomor', async () =
         },
     };
 
-    const server = await listen(createApp(fakeGateway));
+    const server = await listen(createApp(fakeGateway, { secret: SECRET }));
 
     try {
         const status = await (await fetch(`${baseUrl(server)}/status`)).json();
@@ -90,11 +174,7 @@ test('send berhasil lewat gateway palsu dan status melaporkan nomor', async () =
         assert.strictEqual(status.connected, true);
         assert.strictEqual(status.phone, '6281200000000@s.whatsapp.net');
 
-        const response = await fetch(`${baseUrl(server)}/send`, {
-            method: 'POST',
-            headers: { 'content-type': 'application/json' },
-            body: JSON.stringify({ to: '6281234567890', message: 'halo' }),
-        });
+        const response = await postSend(server, { to: '6281234567890', message: 'halo' });
         const body = await response.json();
 
         assert.strictEqual(response.status, 200);
@@ -115,14 +195,10 @@ test('send mengembalikan 502 bila gateway melempar error', async () => {
         },
     };
 
-    const server = await listen(createApp(failingGateway));
+    const server = await listen(createApp(failingGateway, { secret: SECRET }));
 
     try {
-        const response = await fetch(`${baseUrl(server)}/send`, {
-            method: 'POST',
-            headers: { 'content-type': 'application/json' },
-            body: JSON.stringify({ to: '6281234567890', message: 'halo' }),
-        });
+        const response = await postSend(server, { to: '6281234567890', message: 'halo' });
 
         assert.strictEqual(response.status, 502);
         assert.strictEqual((await response.json()).error, 'boom');

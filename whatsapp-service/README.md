@@ -12,20 +12,30 @@ Dokumentasi lengkap (pairing QR, session, logout/recovery, fallback
 ```bash
 cd whatsapp-service
 npm install
-BAILEYS_ENABLED=true PORT=3001 node server.js
-# atau: npm start (dengan BAILEYS_ENABLED=true di environment)
+WHATSAPP_SECRET="<secret-yang-sama-dengan-WHATSAPP_GATEWAY_SECRET>" \
+  BAILEYS_ENABLED=true PORT=3001 node server.js
+# atau: npm start (dengan BAILEYS_ENABLED=true dan WHATSAPP_SECRET di environment)
 ```
 
 Tanpa `BAILEYS_ENABLED=true`, service berjalan dalam mode nonaktif:
 endpoint `/health` menjawab `connected: false` dan `/send` menjawab
 `503 gateway_not_connected`. Mode ini dipakai untuk pengembangan dan test.
 
+Service hanya mendengarkan `127.0.0.1` secara default (env
+`WHATSAPP_HOST`) dan `POST /send` wajib membawa header
+`X-WhatsApp-Secret` yang sama dengan `WHATSAPP_SECRET` service
+(fail-closed: tanpa secret, `/send` menolak semua permintaan dengan
+`503 secret_not_configured`). Jangan mengekspos port service langsung
+ke internet. Detail lengkap: [docs/whatsapp-baileys.md](../docs/whatsapp-baileys.md).
+
 ## Endpoint
 
 - `GET /health` — `{ ok, enabled, connected }`
 - `GET /status` — `{ ok, enabled, connected, phone }`
-- `POST /send` — body JSON `{ "to": "62812...", "message": "..." }`,
-  berhasil: `{ ok: true, messageId }`; gagal: `{ ok: false, error }`.
+- `POST /send` — body JSON `{ "to": "62812...", "message": "..." }`
+  + header `X-WhatsApp-Secret`, berhasil: `{ ok: true, messageId }`;
+  gagal: `{ ok: false, error }` (401 secret salah, 503 secret belum
+  dikonfigurasi / tidak terhubung).
 
 ## Session
 

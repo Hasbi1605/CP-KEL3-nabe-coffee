@@ -36,12 +36,39 @@ terpisah — bukan WhatsApp Business API resmi dan bukan gateway berbayar.
 ```bash
 cd whatsapp-service
 npm install
-BAILEYS_ENABLED=true PORT=3001 node server.js
+WHATSAPP_SECRET="<secret-yang-sama-dengan-WHATSAPP_GATEWAY_SECRET>" \
+  BAILEYS_ENABLED=true PORT=3001 node server.js
 ```
 
 Tanpa `BAILEYS_ENABLED=true`, service berjalan dalam mode nonaktif
 (`GET /health` menjawab `connected: false`, `POST /send` menjawab `503`).
 Mode ini dipakai untuk pengembangan dan test.
+
+## Autentikasi endpoint
+
+`POST /send` dilindungi **shared secret** (defense in depth bersama
+binding loopback di bawah):
+
+- Buat secret acak: `openssl rand -hex 32`.
+- Isi nilai yang **sama** di dua tempat: `WHATSAPP_GATEWAY_SECRET` di
+  `.env` Laravel, dan `WHATSAPP_SECRET` di environment service Node.
+  Jangan pernah commit nilai aslinya.
+- Laravel mengirim secret itu sebagai header `X-WhatsApp-Secret` di
+  setiap panggilan ke `/send` (`HttpWhatsAppGateway`).
+- Fail-closed: bila service dijalankan tanpa `WHATSAPP_SECRET`,
+  `/send` menolak **semua** permintaan dengan `503 secret_not_configured`.
+  Bila secret ada tapi header hilang/salah, jawabannya `401 unauthorized`.
+- `GET /health` tetap tanpa autentikasi (hanya status, tidak ada data
+  sensitif).
+
+## Binding loopback
+
+Service secara default hanya mendengarkan `127.0.0.1` (env
+`WHATSAPP_HOST`, default `127.0.0.1`) — hanya bisa dijangkau dari mesin
+yang sama dengan Laravel. **Jangan mengekspos port Baileys langsung ke
+internet.** Ubah `WHATSAPP_HOST` ke `0.0.0.0` hanya bila service
+benar-benar berada di jaringan internal, dan autentikasi secret harus
+tetap aktif.
 
 Variabel environment Laravel (lihat `.env.example`):
 
@@ -49,6 +76,8 @@ Variabel environment Laravel (lihat `.env.example`):
 |---|---|---|
 | `WHATSAPP_ENABLED` | `false` | `true` untuk mengaktifkan pengiriman |
 | `WHATSAPP_GATEWAY_URL` | `http://127.0.0.1:3001` | Alamat service Baileys |
+| `WHATSAPP_GATEWAY_SECRET` | _(kosong)_ | Secret bersama untuk `POST /send` (header `X-WhatsApp-Secret`); isi nilai yang sama sebagai `WHATSAPP_SECRET` di service Node |
+| `WHATSAPP_GATEWAY_HOST` | `127.0.0.1` | Host bind service Node (default loopback) |
 | `WHATSAPP_TIMEOUT` | `5` | Timeout HTTP ke gateway (detik) |
 | `WHATSAPP_FAKE_GATEWAY` | `false` | `true` memakai gateway palsu (dev/demo, tidak mengirim) |
 
@@ -110,9 +139,11 @@ memakai nomor pribadi anggota tim di kode, test, maupun dokumentasi.
 
 - `GET /health` → `{ ok, enabled, connected }`
 - `GET /status` → `{ ok, enabled, connected, phone }`
-- `POST /send` dengan body `{ "to": "62812...", "message": "..." }` →
-  berhasil `{ ok: true, messageId }`, gagal `{ ok: false, error }`
-  (400 permintaan tidak valid, 502 gateway error, 503 tidak terhubung).
+- `POST /send` dengan body `{ "to": "62812...", "message": "..." }` dan
+  header `X-WhatsApp-Secret` → berhasil `{ ok: true, messageId }`,
+  gagal `{ ok: false, error }` (400 permintaan tidak valid,
+  401 secret hilang/salah, 502 gateway error, 503 tidak terhubung atau
+  secret belum dikonfigurasi di service).
 
 ## Test
 
