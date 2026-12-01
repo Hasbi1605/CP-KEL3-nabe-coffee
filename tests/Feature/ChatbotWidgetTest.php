@@ -6,11 +6,20 @@ use App\Models\Branch;
 use App\Models\Menu;
 use App\Models\Promotion;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Route;
 use Tests\TestCase;
 
 class ChatbotWidgetTest extends TestCase
 {
     use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        config(['services.ai.url' => null]);
+    }
 
     public function test_public_pages_render_chatbot_widget_with_branches_from_database(): void
     {
@@ -197,5 +206,95 @@ class ChatbotWidgetTest extends TestCase
             ->assertStatus(200)
             ->assertJsonPath('intent', 'fallback')
             ->assertJsonPath('source', 'fallback');
+    }
+
+    public function test_chatbot_integrates_with_fastapi_infer_contract_and_falls_back_when_unavailable(): void
+    {
+        $demangan = Branch::factory()->create(['name' => 'Nabe Coffee Demangan']);
+        Menu::factory()->create([
+            'branch_id' => $demangan->id,
+            'name' => 'Americano Demangan',
+            'category' => 'coffee',
+            'price' => 20000,
+            'is_best_seller' => true,
+            'is_available' => true,
+        ]);
+
+        config(['services.ai.url' => 'http://127.0.0.1:5000']);
+
+        Http::fake([
+            'http://127.0.0.1:5000/infer' => Http::sequence()
+                ->push([
+                    'intent' => 'rekomendasi_menu',
+                    'confidence' => 0.87,
+                    'is_fallback' => false,
+                    'entities' => [
+                        'cabang' => 'demangan',
+                        'tanggal' => null,
+                        'jam' => null,
+                        'jumlah_orang' => null,
+                    ],
+                ], 200)
+                ->push([
+                    'intent' => 'fallback',
+                    'confidence' => 0.14,
+                    'is_fallback' => true,
+                    'entities' => [
+                        'cabang' => null,
+                        'tanggal' => null,
+                        'jam' => null,
+                        'jumlah_orang' => null,
+                    ],
+                ], 200)
+                ->push([], 500),
+        ]);
+
+        $this->postJson('/chatbot/message', [
+            'message' => 'Boleh minta saran kopi enak di Demangan?',
+        ])
+            ->assertStatus(200)
+            ->assertJsonPath('intent', 'rekomendasi_menu')
+            ->assertJsonPath('source', 'ai_service')
+            ->assertJsonPath('ai_ready', true)
+            ->assertJsonPath('items.0.title', 'Americano Demangan');
+
+        Http::assertSent(fn ($request) => $request->url() === 'http://127.0.0.1:5000/infer'
+            && $request['text'] === 'Boleh minta saran kopi enak di Demangan?'
+        );
+
+        $this->postJson('/chatbot/message', [
+            'message' => 'Kalimat yang tidak dipahami AI',
+        ])
+            ->assertStatus(200)
+            ->assertJsonPath('intent', 'fallback')
+            ->assertJsonPath('source', 'ai_service')
+            ->assertJsonPath('ai_ready', true);
+
+        $this->postJson('/chatbot/message', [
+            'message' => 'Rekomendasi menu dong',
+            'branch_id' => $demangan->id,
+        ])
+            ->assertStatus(200)
+            ->assertJsonPath('intent', 'rekomendasi_menu')
+            ->assertJsonPath('source', 'laravel_fallback')
+            ->assertJsonPath('ai_ready', false)
+            ->assertJsonPath('items.0.title', 'Americano Demangan');
+    }
+
+    public function test_chatbot_links_to_singular_reservation_routes_when_registered(): void
+    {
+        Route::get('/reservasi', fn () => 'ok')->name('reservation.create');
+        Route::get('/status', fn () => 'ok')->name('reservation.status');
+        app('router')->getRoutes()->refreshNameLookups();
+
+        $this->postJson('/chatbot/message', ['message' => 'Cara reservasi'])
+            ->assertStatus(200)
+            ->assertJsonPath('intent', 'reservasi_baru')
+            ->assertJsonPath('actions.0.url', route('reservation.create'));
+
+        $this->postJson('/chatbot/message', ['message' => 'Cek status'])
+            ->assertStatus(200)
+            ->assertJsonPath('intent', 'cek_reservasi')
+            ->assertJsonPath('actions.0.url', route('reservation.status'));
     }
 }

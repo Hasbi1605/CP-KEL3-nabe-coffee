@@ -7,14 +7,28 @@ use App\Models\Branch;
 use App\Models\Menu;
 use App\Models\Promotion;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Str;
 
 class ChatbotReplyService
 {
+    private const KNOWN_INTENTS = [
+        'rekomendasi_menu',
+        'tanya_promo',
+        'reservasi_baru',
+        'cek_reservasi',
+        'ubah_reservasi',
+        'batal_reservasi',
+        'tanya_jam',
+        'tanya_lokasi',
+        'tanya_menu',
+        'fallback',
+    ];
+
     /**
-     * Susun jawaban terstruktur berbahasa Indonesia dari data database Laravel.
-     * Titik integrasi NLP FastAPI (tugas 6.1) dapat disambungkan lewat resolveIntent().
+     * Susun jawaban terstruktur berbahasa Indonesia dari service NLP FastAPI (6.1)
+     * dan data langsung Nabe Coffee di database Laravel.
      *
      * @return array{
      *     intent: string,
@@ -28,24 +42,92 @@ class ChatbotReplyService
      */
     public function reply(string $message, ?int $branchId = null): array
     {
-        $branch = $branchId !== null ? Branch::query()->find($branchId) : null;
-        $intent = $this->resolveIntent($message);
+        $selectedBranch = $branchId !== null ? Branch::query()->find($branchId) : null;
+        $resolution = $this->resolveIntent($message);
+
+        $intent = $resolution['intent'];
+        $entities = $resolution['entities'];
+        $aiReady = $resolution['ai_ready'];
+        $source = $resolution['source'];
+        $branch = $selectedBranch ?? $this->resolveBranchFromEntities($entities);
 
         return match ($intent) {
-            'rekomendasi_menu' => $this->menuRecommendations($branch),
-            'tanya_promo' => $this->activePromotions($branch),
-            'tanya_jam', 'tanya_lokasi' => $this->branchLocationsAndHours($branch),
-            'tanya_menu' => $this->menuCatalogOverview($branch),
-            'reservasi_baru' => $this->reservationGuide($branch),
-            'cek_reservasi', 'ubah_reservasi', 'batal_reservasi' => $this->reservationStatusGuide(),
-            default => $this->politeFallback(),
+            'rekomendasi_menu' => $this->menuRecommendations($branch, $aiReady, $source),
+            'tanya_promo' => $this->activePromotions($branch, $aiReady, $source),
+            'tanya_jam', 'tanya_lokasi' => $this->branchLocationsAndHours($branch, $aiReady, $source),
+            'tanya_menu' => $this->menuCatalogOverview($branch, $aiReady, $source),
+            'reservasi_baru' => $this->reservationGuide($branch, $entities, $aiReady, $source),
+            'cek_reservasi', 'ubah_reservasi', 'batal_reservasi' => $this->reservationStatusGuide($aiReady, $source),
+            default => $this->politeFallback($aiReady, $source),
         };
     }
 
     /**
-     * Pencocokan intent sementara di sisi Laravel untuk alur UI sebelum model NLP (6.1) terhubung.
+     * Panggil endpoint POST /infer dari service NLP FastAPI (tugas 6.1) bila tersedia.
+     * Jika tidak dikonfigurasi, timeout, atau gagal, fallback ke pencocokan kata kunci Laravel.
+     *
+     * @return array{intent: string, entities: array<string, mixed>, ai_ready: bool, source: string}
      */
-    private function resolveIntent(string $message): string
+    private function resolveIntent(string $message): array
+    {
+        $baseUrl = trim((string) config('services.ai.url', ''));
+
+        if ($baseUrl !== '') {
+            $connectTimeout = max(0.5, (float) config('services.ai.connect_timeout', 2.0));
+            $timeout = max($connectTimeout, (float) config('services.ai.timeout', 4.0));
+
+            try {
+                $response = Http::connectTimeout($connectTimeout)
+                    ->timeout($timeout)
+                    ->acceptJson()
+                    ->post(rtrim($baseUrl, '/').'/infer', [
+                        'text' => $message,
+                    ]);
+
+                if ($response->successful()) {
+                    $payload = $response->json();
+
+                    if (is_array($payload)) {
+                        $rawIntent = $payload['intent'] ?? null;
+                        $isFallback = (bool) ($payload['is_fallback'] ?? false);
+                        $entities = is_array($payload['entities'] ?? null) ? $payload['entities'] : [];
+
+                        if ($isFallback || ! is_string($rawIntent) || ! in_array($rawIntent, self::KNOWN_INTENTS, true)) {
+                            return [
+                                'intent' => 'fallback',
+                                'entities' => $entities,
+                                'ai_ready' => true,
+                                'source' => 'ai_service',
+                            ];
+                        }
+
+                        return [
+                            'intent' => $rawIntent,
+                            'entities' => $entities,
+                            'ai_ready' => true,
+                            'source' => 'ai_service',
+                        ];
+                    }
+                }
+            } catch (\Throwable) {
+                // Service AI tidak terjangkau / timeout: lanjut ke fallback kata kunci Laravel.
+            }
+        }
+
+        $fallbackIntent = $this->detectFallbackIntent($message);
+
+        return [
+            'intent' => $fallbackIntent,
+            'entities' => [],
+            'ai_ready' => false,
+            'source' => $fallbackIntent === 'fallback' ? 'fallback' : 'laravel_fallback',
+        ];
+    }
+
+    /**
+     * Pencocokan kata kunci di sisi Laravel saat service NLP 6.1 tidak tersedia (PRD §10 D7).
+     */
+    private function detectFallbackIntent(string $message): string
     {
         $query = Str::lower(trim($message));
 
@@ -62,9 +144,26 @@ class ChatbotReplyService
     }
 
     /**
+     * Cocokkan entity `cabang` dari kontrak 6.1 (mis. kusumanegara, demangan, soragan, batikan).
+     *
+     * @param  array<string, mixed>  $entities
+     */
+    private function resolveBranchFromEntities(array $entities): ?Branch
+    {
+        $branchEntity = $entities['cabang'] ?? null;
+        if (! is_string($branchEntity) || trim($branchEntity) === '') {
+            return null;
+        }
+
+        return Branch::query()
+            ->whereRaw('LOWER(name) like ?', ['%'.Str::lower(trim($branchEntity)).'%'])
+            ->first();
+    }
+
+    /**
      * Maksimal 3 menu terbaik dari data best-seller & promo aktif (cold-start PRD §6).
      */
-    private function menuRecommendations(?Branch $branch): array
+    private function menuRecommendations(?Branch $branch, bool $aiReady, string $source): array
     {
         $promotionBranchIds = Promotion::query()
             ->activeNow()
@@ -89,8 +188,8 @@ class ChatbotReplyService
         if ($menus->isEmpty()) {
             return [
                 'intent' => 'rekomendasi_menu',
-                'source' => 'laravel_data',
-                'ai_ready' => false,
+                'source' => $source,
+                'ai_ready' => $aiReady,
                 'reply' => "Belum ada menu yang tersedia di database saat ini untuk {$branchLabel}.",
                 'items' => [],
                 'actions' => [
@@ -122,8 +221,8 @@ class ChatbotReplyService
 
         return [
             'intent' => 'rekomendasi_menu',
-            'source' => 'laravel_data',
-            'ai_ready' => false,
+            'source' => $source,
+            'ai_ready' => $aiReady,
             'reply' => "Berikut 3 pilihan menu terbaik untuk {$branchLabel}:",
             'items' => $items,
             'actions' => [
@@ -133,7 +232,7 @@ class ChatbotReplyService
         ];
     }
 
-    private function activePromotions(?Branch $branch): array
+    private function activePromotions(?Branch $branch, bool $aiReady, string $source): array
     {
         $promotions = Promotion::query()
             ->activeNow()
@@ -148,8 +247,8 @@ class ChatbotReplyService
 
             return [
                 'intent' => 'tanya_promo',
-                'source' => 'laravel_data',
-                'ai_ready' => false,
+                'source' => $source,
+                'ai_ready' => $aiReady,
                 'reply' => "Belum ada promo yang aktif saat ini{$branchScope}. Pantau bagian promo di beranda atau Instagram @nabecoffee.id untuk info terbaru.",
                 'items' => [],
                 'actions' => [
@@ -176,8 +275,8 @@ class ChatbotReplyService
 
         return [
             'intent' => 'tanya_promo',
-            'source' => 'laravel_data',
-            'ai_ready' => false,
+            'source' => $source,
+            'ai_ready' => $aiReady,
             'reply' => 'Promo Nabe Coffee yang sedang aktif saat ini:',
             'items' => $items,
             'actions' => [
@@ -187,7 +286,7 @@ class ChatbotReplyService
         ];
     }
 
-    private function branchLocationsAndHours(?Branch $branch): array
+    private function branchLocationsAndHours(?Branch $branch, bool $aiReady, string $source): array
     {
         /** @var Collection<int, Branch> $branches */
         $branches = $branch !== null
@@ -197,8 +296,8 @@ class ChatbotReplyService
         if ($branches->isEmpty()) {
             return [
                 'intent' => 'tanya_lokasi',
-                'source' => 'laravel_data',
-                'ai_ready' => false,
+                'source' => $source,
+                'ai_ready' => $aiReady,
                 'reply' => 'Data cabang belum tersedia di sistem saat ini.',
                 'items' => [],
                 'actions' => [
@@ -226,8 +325,8 @@ class ChatbotReplyService
 
         return [
             'intent' => 'tanya_lokasi',
-            'source' => 'laravel_data',
-            'ai_ready' => false,
+            'source' => $source,
+            'ai_ready' => $aiReady,
             'reply' => $reply,
             'items' => $items,
             'actions' => [
@@ -237,7 +336,7 @@ class ChatbotReplyService
         ];
     }
 
-    private function menuCatalogOverview(?Branch $branch): array
+    private function menuCatalogOverview(?Branch $branch, bool $aiReady, string $source): array
     {
         $query = Menu::query()
             ->where('is_available', true)
@@ -249,8 +348,8 @@ class ChatbotReplyService
         if ($count === 0) {
             return [
                 'intent' => 'tanya_menu',
-                'source' => 'laravel_data',
-                'ai_ready' => false,
+                'source' => $source,
+                'ai_ready' => $aiReady,
                 'reply' => 'Belum ada data menu yang tersedia di katalog saat ini.',
                 'items' => [],
                 'actions' => [
@@ -270,8 +369,8 @@ class ChatbotReplyService
 
         return [
             'intent' => 'tanya_menu',
-            'source' => 'laravel_data',
-            'ai_ready' => false,
+            'source' => $source,
+            'ai_ready' => $aiReady,
             'reply' => "Tersedia {$count} menu aktif{$branchText} ({$categories}). Kamu bisa memfilter kategori, rentang harga, dan memilih cabang di halaman katalog.",
             'items' => [],
             'actions' => [
@@ -281,46 +380,65 @@ class ChatbotReplyService
         ];
     }
 
-    private function reservationGuide(?Branch $branch): array
+    /**
+     * @param  array<string, mixed>  $entities
+     */
+    private function reservationGuide(?Branch $branch, array $entities, bool $aiReady, string $source): array
     {
-        $branchHint = $branch !== null ? " untuk {$branch->name}" : '';
-        $hasBookingRoute = Route::has('reservations.create');
+        $details = [];
+        if ($branch !== null) {
+            $details[] = $branch->name;
+        }
+        if (is_string($entities['tanggal'] ?? null) && $entities['tanggal'] !== '') {
+            $details[] = 'tanggal '.$entities['tanggal'];
+        }
+        if (is_string($entities['jam'] ?? null) && $entities['jam'] !== '') {
+            $details[] = 'pukul '.$entities['jam'];
+        }
+        if (is_int($entities['jumlah_orang'] ?? null) && $entities['jumlah_orang'] > 0) {
+            $details[] = $entities['jumlah_orang'].' orang';
+        }
 
-        $reply = "Untuk melakukan reservasi{$branchHint}, kamu akan memilih cabang, tanggal & jam, mengecek sisa kuota slot, mengisi jumlah tamu & kebutuhan fasilitas, lalu memilih Pre-Order atau Order di Outlet.";
+        $detailSuffix = $details !== [] ? ' ('.implode(', ', $details).')' : '';
+        $hasBookingRoute = Route::has('reservation.create');
+
+        $reply = "Untuk melakukan reservasi{$detailSuffix}, kamu akan memilih cabang, tanggal & jam, mengecek sisa kuota slot, mengisi jumlah tamu & kebutuhan fasilitas, lalu memilih Pre-Order atau Order di Outlet.";
 
         if (! $hasBookingRoute) {
-            $reply .= ' Form reservasi online sedang disiapkan di modul berikutnya; sementara ini silakan cek info cabang di bagian Outlet atau hubungi @nabecoffee.id.';
+            $reply .= ' Form reservasi online sedang dalam proses penggabungan; sementara ini silakan cek info cabang di bagian Outlet atau hubungi @nabecoffee.id.';
         }
 
         return [
             'intent' => 'reservasi_baru',
-            'source' => 'laravel_data',
-            'ai_ready' => false,
+            'source' => $source,
+            'ai_ready' => $aiReady,
             'reply' => $reply,
             'items' => [],
             'actions' => [
                 [
                     'label' => $hasBookingRoute ? 'Mulai Reservasi' : 'Lihat Lokasi Cabang',
-                    'url' => $hasBookingRoute ? route('reservations.create') : url('/#outlet'),
+                    'url' => $hasBookingRoute
+                        ? route('reservation.create', array_filter(['branch_id' => $branch?->id]))
+                        : url('/#outlet'),
                 ],
             ],
             'empty' => false,
         ];
     }
 
-    private function reservationStatusGuide(): array
+    private function reservationStatusGuide(bool $aiReady, string $source): array
     {
-        $hasStatusRoute = Route::has('reservations.status');
+        $hasStatusRoute = Route::has('reservation.status');
 
         if ($hasStatusRoute) {
             return [
                 'intent' => 'cek_reservasi',
-                'source' => 'laravel_data',
-                'ai_ready' => false,
+                'source' => $source,
+                'ai_ready' => $aiReady,
                 'reply' => 'Kamu dapat mengecek, mengubah jadwal, atau membatalkan reservasi menggunakan kode tiket dan nomor HP melalui halaman Cek Status Reservasi.',
                 'items' => [],
                 'actions' => [
-                    ['label' => 'Buka Cek Status Reservasi', 'url' => route('reservations.status')],
+                    ['label' => 'Buka Cek Status Reservasi', 'url' => route('reservation.status')],
                 ],
                 'empty' => false,
             ];
@@ -328,8 +446,8 @@ class ChatbotReplyService
 
         return [
             'intent' => 'cek_reservasi',
-            'source' => 'laravel_data',
-            'ai_ready' => false,
+            'source' => $source,
+            'ai_ready' => $aiReady,
             'reply' => 'Layanan cek, ubah, atau batal reservasi mandiri belum aktif di website saat ini. Untuk bantuan jadwal atau konfirmasi, silakan hubungi kanal resmi @nabecoffee.id.',
             'items' => [],
             'actions' => [
@@ -339,13 +457,17 @@ class ChatbotReplyService
         ];
     }
 
-    private function politeFallback(): array
+    private function politeFallback(bool $aiReady, string $source): array
     {
+        $reply = ! $aiReady && trim((string) config('services.ai.url', '')) !== ''
+            ? 'Layanan asisten AI sedang tidak tersedia saat ini. Untuk sementara, silakan tanyakan tentang rekomendasi menu, promo aktif, jam & lokasi cabang, atau panduan reservasi.'
+            : 'Maaf, aku belum menangkap maksud pertanyaanmu. Coba tanyakan tentang rekomendasi menu, promo aktif, jam operasional & lokasi cabang, atau panduan reservasi.';
+
         return [
             'intent' => 'fallback',
-            'source' => 'fallback',
-            'ai_ready' => false,
-            'reply' => 'Maaf, aku belum memahami pertanyaan itu (integrasi penuh asisten NLP akan segera tersedia). Sementara ini, coba tanyakan tentang rekomendasi menu, promo aktif, jam & lokasi cabang, atau panduan reservasi.',
+            'source' => $source,
+            'ai_ready' => $aiReady,
+            'reply' => $reply,
             'items' => [],
             'actions' => [
                 ['label' => 'Lihat Katalog Menu', 'url' => route('menu.index')],
