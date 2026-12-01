@@ -33,6 +33,7 @@ Di akhir setiap sprint, PM memindahkan isi `[Unreleased]` ke versi baru dengan t
 - CRUD cabang, menu, dan kuota mewajibkan verifikasi 2FA setelah sinkronisasi hasil merge #21 (1.5, #23)
 
 ### Added
+- WhatsApp (Baileys) e-tiket + pengingat H-1: service Node.js Baileys terpisah (`whatsapp-service/`, endpoint /health, /status, /send), Job e-tiket setelah reservasi confirmed, command + jadwal harian pengingat H-1, pencatatan ke `notification_logs` dengan retry dan fallback wa.me, beserta fondasi minimal notification_logs karena 7.1 belum masuk main (7.3, #39)
 - Kelola status reservasi oleh admin cabang (web): daftar harian dengan filter tanggal/cabang, aksi Accept/Reject/Reschedule/Check-in sesuai UC-11, isolasi per cabang via Policy, penanda rombongan besar dan kuota penuh per slot via `QuotaService`, di atas fondasi 4.1 (`customers`, `reservations.customer_id`/`capacity_slot_id`/`reservation_code`) — disinkronkan dini ke branch #46 sebelum merge (5.3, #32)
 - Service Python FastAPI untuk NLP chatbot (9 intent UC-5 dan 4 entity dasar) dengan TF-IDF + Logistic Regression, dataset sintetis bahasa Indonesia, tes `pytest`, dan dokumentasi kontrak API di `ai/README.md` (6.1)
 - UI widget chatbot publik ("Hai, Nabe di sini!"), endpoint Laravel `/chatbot/message` terhubung ke service NLP `POST /infer` (`PYTHON_AI_SERVICE_URL`) dengan fallback data Laravel (6.2, #42)

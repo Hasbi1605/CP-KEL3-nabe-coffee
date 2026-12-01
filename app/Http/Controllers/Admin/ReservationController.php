@@ -6,6 +6,7 @@ use App\Enums\ReservationStatus;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\ReservationRescheduleRequest;
 use App\Http\Requests\Admin\ReservationStatusRequest;
+use App\Jobs\SendReservationEticket;
 use App\Models\Branch;
 use App\Models\CapacitySlot;
 use App\Models\Reservation;
@@ -16,6 +17,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\View\View;
+use Throwable;
 
 class ReservationController extends Controller
 {
@@ -75,6 +77,15 @@ class ReservationController extends Controller
         Gate::authorize('update', $reservation);
 
         $reservation->update(['status' => ReservationStatus::Confirmed]);
+
+        // E-tiket dikirim lewat job (tugas 7.3) setelah status tersimpan.
+        // Kegagalan pengiriman tidak boleh membatalkan konfirmasi:
+        // job mencatat kegagalan + fallback wa.me di notification_logs.
+        try {
+            SendReservationEticket::dispatch($reservation->id);
+        } catch (Throwable $e) {
+            report($e);
+        }
 
         return redirect()->back()->with('success', 'Reservasi berhasil dikonfirmasi.');
     }
