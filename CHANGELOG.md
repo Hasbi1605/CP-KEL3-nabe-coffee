@@ -54,6 +54,7 @@ Di akhir setiap sprint, PM memindahkan isi `[Unreleased]` ke versi baru dengan t
 - Prototipe desain (React, acuan saja) di `docs/prototype/`, logo resmi Nabe di `docs/brand/` dan `public/images/brand/`
 - Layout admin (sidebar, topbar, menu per role), komponen Blade `stat-card`, dan halaman dashboard admin dengan data dummy (2.1, #20)
 - Logika cek kuota reservasi: tabel `customers` + `reservations`, enum `ReservationStatus`, `QuotaService` (sisa kuota = kuota admin − booked pending/confirmed − estimasi walk-in, tidak negatif), kode reservasi unik, penanda rombongan ≥10 tamu (4.1, #46)
+- Sistem alternatif saat kuota penuh: 3 pilihan terurut dari sisa kuota nyata per slot (jam terdekat di cabang yang sama, cabang lain pada jam yang sama, lalu jam tersepi), tanpa menawarkan slot yang tidak mencukupi dan dengan pesan jelas bila tidak ada alternatif (4.3)
 
 ### Changed
 - Warna `primary` diganti ke `#006d8b` mengikuti warna logo resmi Nabe
