@@ -7,12 +7,13 @@ use App\Models\Reservation;
 class ReservationMessageTemplates
 {
     /**
-     * Kode reservasi untuk pelanggan, diformat dari id
-     * (mis. reservasi id 123 menjadi NABE-000123).
+     * Kode reservasi untuk pelanggan: diambil dari kolom
+     * reservation_code (format NABE-YYYYMMDD-XXXX, dibuat 4.1),
+     * bukan dibuat dari id.
      */
     public static function code(Reservation $reservation): string
     {
-        return 'NABE-'.str_pad((string) $reservation->id, 6, '0', STR_PAD_LEFT);
+        return $reservation->reservation_code;
     }
 
     /**
@@ -20,14 +21,14 @@ class ReservationMessageTemplates
      */
     public static function eticket(Reservation $reservation): string
     {
-        $reservation->loadMissing('branch');
+        $reservation->loadMissing(['branch', 'customer', 'capacitySlot']);
 
         $lines = [
-            'Halo '.$reservation->customer_name.', reservasi Anda di '.$reservation->branch->name.' sudah dikonfirmasi.',
+            'Halo '.$reservation->customer->name.', reservasi Anda di '.$reservation->branch->name.' sudah dikonfirmasi.',
             '',
             'Kode reservasi: '.self::code($reservation),
             'Tanggal: '.$reservation->reservation_date->translatedFormat('d F Y'),
-            'Jam: '.substr($reservation->reservation_time, 0, 5),
+            'Jam: '.substr($reservation->capacitySlot->start_time, 0, 5),
             'Jumlah tamu: '.$reservation->guest_count.' orang',
             '',
             'Mohon datang 15 menit lebih awal. Bila ada perubahan, hubungi admin cabang '.$reservation->branch->name.'.',
@@ -43,14 +44,14 @@ class ReservationMessageTemplates
      */
     public static function reminder(Reservation $reservation): string
     {
-        $reservation->loadMissing('branch');
+        $reservation->loadMissing(['branch', 'customer', 'capacitySlot']);
 
         $lines = [
-            'Halo '.$reservation->customer_name.', pengingat reservasi Anda di '.$reservation->branch->name.' BESOK.',
+            'Halo '.$reservation->customer->name.', pengingat reservasi Anda di '.$reservation->branch->name.' BESOK.',
             '',
             'Kode reservasi: '.self::code($reservation),
             'Tanggal: '.$reservation->reservation_date->translatedFormat('d F Y'),
-            'Jam: '.substr($reservation->reservation_time, 0, 5),
+            'Jam: '.substr($reservation->capacitySlot->start_time, 0, 5),
             'Jumlah tamu: '.$reservation->guest_count.' orang',
             '',
             'Mohon konfirmasi kehadiran dengan membalas pesan ini. Bila ada perubahan, hubungi admin cabang '.$reservation->branch->name.'.',

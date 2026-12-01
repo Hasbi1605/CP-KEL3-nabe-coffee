@@ -5,6 +5,7 @@ namespace App\Console\Commands;
 use App\Enums\NotificationStatus;
 use App\Enums\ReservationStatus;
 use App\Jobs\SendReservationReminder;
+use App\Models\CapacitySlot;
 use App\Models\Reservation;
 use App\Services\WhatsApp\WhatsAppNotificationService;
 use Illuminate\Console\Command;
@@ -36,7 +37,9 @@ class SendH1Reminders extends Command
                     ->where('status', NotificationStatus::Sent);
             })
             ->orderByDesc('guest_count')
-            ->orderBy('reservation_time')
+            // Jam reservasi berasal dari slot kuotanya (4.1), bukan kolom
+            // di tabel reservations.
+            ->orderBy(CapacitySlot::query()->select('start_time')->whereColumn('id', 'reservations.capacity_slot_id'))
             ->get();
 
         foreach ($reservations as $reservation) {

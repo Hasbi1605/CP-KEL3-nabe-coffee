@@ -64,7 +64,7 @@ class WhatsAppNotificationService
         $log = $existing ?? NotificationLog::create([
             'reservation_id' => $reservation->id,
             'kind' => $kind,
-            'recipient' => WaMeLink::normalizePhone($reservation->customer_phone),
+            'recipient' => WaMeLink::normalizePhone($reservation->customer->phone),
             'channel' => 'whatsapp',
             'status' => NotificationStatus::Queued,
             'message' => $message,
@@ -128,7 +128,7 @@ class WhatsAppNotificationService
             $log = NotificationLog::create([
                 'reservation_id' => $reservation->id,
                 'kind' => $kind,
-                'recipient' => WaMeLink::normalizePhone($reservation->customer_phone),
+                'recipient' => WaMeLink::normalizePhone($reservation->customer->phone),
                 'channel' => 'whatsapp',
                 'status' => NotificationStatus::Queued,
                 'message' => $message,
@@ -175,7 +175,7 @@ class WhatsAppNotificationService
             'status' => NotificationStatus::Failed,
             'attempts' => max($log->attempts, 1),
             'last_error' => $error,
-            'fallback_url' => WaMeLink::url($reservation->customer_phone, $message),
+            'fallback_url' => WaMeLink::url($reservation->customer->phone, $message),
         ]);
 
         return $log->refresh();
