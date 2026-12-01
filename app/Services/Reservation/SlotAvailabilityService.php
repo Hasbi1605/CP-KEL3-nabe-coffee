@@ -3,11 +3,16 @@
 namespace App\Services\Reservation;
 
 use App\Models\CapacitySlot;
+use App\Services\QuotaService;
 use App\Services\Reservation\Contracts\SlotAvailabilityServiceInterface;
 use Illuminate\Support\Facades\Schema;
 
 class SlotAvailabilityService implements SlotAvailabilityServiceInterface
 {
+    public function __construct(
+        private readonly QuotaService $quotaService,
+    ) {}
+
     public function getSlotsForDate(int $branchId, string $date, int $guests = 1): array
     {
         $guests = max(1, $guests);
@@ -29,7 +34,11 @@ class SlotAvailabilityService implements SlotAvailabilityServiceInterface
         return $slots->map(function (CapacitySlot $slot) use ($guests): array {
             $maxQuota = max(0, (int) $slot->max_quota);
             $walkIn = max(0, (int) $slot->estimated_walk_in);
-            $remaining = max(0, $maxQuota - $walkIn);
+            $bookedGuests = $this->quotaService->bookedGuests($slot);
+
+            // PRD BR-2: sisa = kuota admin - tamu terbooked (pending + confirmed) - estimasi walk-in.
+            $remaining = max(0, $maxQuota - $bookedGuests - $walkIn);
+
             $time = $this->normalizeTime((string) $slot->start_time);
 
             return [
