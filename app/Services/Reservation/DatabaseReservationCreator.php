@@ -37,12 +37,7 @@ class DatabaseReservationCreator implements ReservationCreatorInterface
             ]);
         }
 
-        $remaining = max(
-            0,
-            (int) $slot->max_quota
-                - $this->quotaService->bookedGuests($slot)
-                - max(0, (int) $slot->estimated_walk_in)
-        );
+                $remaining = (int) $this->quotaService->checkAvailability($slot)['remaining_quota'];
 
         if ($remaining < (int) $data['guests']) {
             throw ValidationException::withMessages([
@@ -64,7 +59,7 @@ class DatabaseReservationCreator implements ReservationCreatorInterface
             'capacity_slot_id' => $slot->id,
             'reservation_date' => $data['reservation_date'],
             'guest_count' => (int) $data['guests'],
-            'status' => ReservationStatus::PENDING,
+            'status' => ReservationStatus::Pending,
         ]);
 
         $ticket = [
