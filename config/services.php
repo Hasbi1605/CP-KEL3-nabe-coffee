@@ -41,4 +41,21 @@ return [
         'timeout' => (float) env('PYTHON_AI_TIMEOUT', 4.0),
     ],
 
+    /*
+    |----------------------------------------------------------------------
+    | Gateway WhatsApp (Baileys, tugas 7.3)
+    |----------------------------------------------------------------------
+    |
+    | 'enabled' false berarti tidak ada pesan yang dikirim; pengiriman
+    | dicatat sebagai gagal beserta tautan wa.me sebagai fallback.
+    | Service Node.js Baileys berjalan terpisah, lihat docs/whatsapp-baileys.md.
+    |
+    */
+    'whatsapp' => [
+        'enabled' => env('WHATSAPP_ENABLED', false),
+        'gateway_url' => env('WHATSAPP_GATEWAY_URL', 'http://127.0.0.1:3001'),
+        'timeout' => env('WHATSAPP_TIMEOUT', 5),
+        'fake' => env('WHATSAPP_FAKE_GATEWAY', false),
+    ],
+
 ];
