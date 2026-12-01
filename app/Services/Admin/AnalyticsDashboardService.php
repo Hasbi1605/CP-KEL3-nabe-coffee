@@ -40,7 +40,7 @@ class AnalyticsDashboardService
      *     summary: array{daily: int, weekly: int, monthly: int, high_risk: int, total_guests_today: int},
      *     trend: array{days: int, total: int, max_count: int, points: list<array{date: string, label: string, count: int, height_pct: int}>},
      *     heatmap: array{date: string, has_data: bool, slots: list<string>, rows: list<array{branch: Branch, cells: array<string, ?array{occupancy_pct: int, level: string, label: string, badge_variant: string, cell_class: string, booked_guests: int, estimated_walk_in: int, max_quota: int, remaining_quota: int, drilldown_url: string}>}>},
-     *     menuForecast: array{branch_name: ?string, method: string, source: string, cold_start: bool, horizon_days: int, items: list<array{rank: int, name: string, category: string, forecast_next_period: float, suggested_stock: int, is_best_seller: bool}>},
+     *     menuForecast: array{branch_name: ?string, method: string, source: string, cold_start: bool, horizon_days: int, items: list<array{rank: int, name: string, category: string, forecast_next_period: ?float, suggested_stock: ?int, is_best_seller: bool}>},
      *     noShow: array{available: bool, items: list<array{id: int, reservation_code: string, customer_name: string, customer_phone: string, branch_name: string, reservation_date: string, slot_time: string, guest_count: int, score: float, score_pct: int, risk_label: string, status_label: string, show_url: string}>},
      *     branchSummaries: list<array{branch: Branch, daily: int, weekly: int, monthly: int, guests_today: int}>
      * }
@@ -262,7 +262,7 @@ class AnalyticsDashboardService
 
     /**
      * @param  Collection<int, Branch>  $branches
-     * @return array{branch_name: ?string, method: string, source: string, cold_start: bool, horizon_days: int, items: list<array{rank: int, name: string, category: string, forecast_next_period: float, suggested_stock: int, is_best_seller: bool}>}
+     * @return array{branch_name: ?string, method: string, source: string, cold_start: bool, horizon_days: int, items: list<array{rank: int, name: string, category: string, forecast_next_period: ?float, suggested_stock: ?int, is_best_seller: bool}>}
      */
     private function buildMenuForecast(Collection $branches, ?Branch $selectedBranch, int $periodDays): array
     {
@@ -311,8 +311,8 @@ class AnalyticsDashboardService
                 'rank' => (int) $entry['rank'],
                 'name' => $menu->name,
                 'category' => Menu::CATEGORY_LABELS[$menu->category] ?? $menu->category,
-                'forecast_next_period' => (float) ($entry['forecast_next_period'] ?? 0),
-                'suggested_stock' => (int) ($entry['suggested_stock'] ?? 0),
+                'forecast_next_period' => isset($entry['forecast_next_period']) ? (float) $entry['forecast_next_period'] : null,
+                'suggested_stock' => isset($entry['suggested_stock']) ? (int) $entry['suggested_stock'] : null,
                 'is_best_seller' => (bool) ($entry['is_best_seller'] ?? false),
             ];
         }

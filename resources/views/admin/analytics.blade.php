@@ -188,8 +188,17 @@
                                     </div>
                                 </div>
                                 <div class="shrink-0 text-right">
-                                    <p class="text-xs font-bold text-primary-dark">Stok {{ $item['suggested_stock'] }}</p>
-                                    <p class="text-[11px] text-muted">Est. {{ number_format($item['forecast_next_period'], 1) }} porsi</p>
+                                    @if ($item['suggested_stock'] !== null)
+                                        <p class="text-xs font-bold text-primary-dark">Stok {{ $item['suggested_stock'] }}</p>
+                                    @else
+                                        <p class="text-xs font-bold text-muted">—</p>
+                                    @endif
+
+                                    @if ($item['forecast_next_period'] !== null)
+                                        <p class="text-[11px] text-muted">Est. {{ number_format($item['forecast_next_period'], 1) }} porsi</p>
+                                    @else
+                                        <p class="text-[11px] text-muted">Belum tersedia</p>
+                                    @endif
                                 </div>
                             </li>
                         @endforeach

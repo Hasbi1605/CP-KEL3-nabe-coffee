@@ -134,7 +134,11 @@ class AnalyticsDashboardTest extends TestCase
             ->assertSee('Sepi')
             ->assertSee('90%')
             ->assertSee('Ramai')
-            ->assertSee('Top 5 Menu');
+            ->assertSee('Top 5 Menu')
+            ->assertSee('Terlaris')
+            ->assertSee('Belum tersedia')
+            ->assertDontSee('Stok 0')
+            ->assertDontSee('Est. 0.0 porsi');
     }
 
     public function test_owner_dapat_memfilter_per_cabang_dan_rentang_30_hari(): void
@@ -246,6 +250,48 @@ class AnalyticsDashboardTest extends TestCase
             ->assertSee('82%')
             ->assertSee('Tinggi')
             ->assertSee(route('admin.reservations.show', $reservation));
+    }
+
+    public function test_proyeksi_menu_ai_menampilkan_angka_saran_stok_bila_tersedia(): void
+    {
+        $this->actingAsVerifiedOwner();
+        config(['services.ai.url' => 'http://127.0.0.1:5000']);
+
+        $branch = Branch::factory()->create(['name' => 'Nabe Coffee Kusumanegara']);
+        $menu = Menu::factory()->create([
+            'branch_id' => $branch->id,
+            'name' => 'Kopi Susu Nabe',
+            'is_available' => true,
+            'is_best_seller' => true,
+        ]);
+
+        Http::fake([
+            'http://127.0.0.1:5000/forecast' => Http::response([
+                'branch_id' => $branch->id,
+                'cold_start' => false,
+                'method' => 'moving_average_ets',
+                'horizon_days' => 7,
+                'ranking' => [
+                    [
+                        'rank' => 1,
+                        'menu_id' => $menu->id,
+                        'score' => 0.94,
+                        'forecast_next_period' => 15.5,
+                        'is_best_seller' => true,
+                        'label' => 'Terlaris',
+                        'suggested_stock' => 18,
+                    ],
+                ],
+            ], 200),
+            'http://127.0.0.1:5000/no-show-score' => Http::response([], 500),
+        ]);
+
+        $this->get(route('admin.analytics', ['branch_id' => $branch->id]))
+            ->assertOk()
+            ->assertSee('Kopi Susu Nabe')
+            ->assertSee('Stok 18')
+            ->assertSee('Est. 15.5 porsi')
+            ->assertSee('AI Forecast');
     }
 
     public function test_filter_tidak_valid_ditolak_validasi(): void
