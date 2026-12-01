@@ -1,0 +1,183 @@
+<?php
+
+namespace App\Services\Reservation;
+
+use App\Enums\ReservationStatus;
+use App\Models\CapacitySlot;
+use App\Models\Reservation;
+use App\Services\QuotaService;
+use App\Services\SlotAlternativeService;
+use App\Services\WhatsApp\WaMeLink;
+use Carbon\Carbon;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Str;
+
+class ReservationStatusService
+{
+    public function __construct(
+        private readonly QuotaService $quotaService,
+        private readonly SlotAlternativeService $alternativeService,
+    ) {}
+
+    /**
+     * Cari reservasi hanya jika kode reservasi dan nomor WhatsApp pelanggan cocok.
+     * Mengembalikan null apabila salah satu tidak cocok agar data pelanggan lain terlindungi.
+     */
+    public function findVerified(string $reservationCode, string $phone): ?Reservation
+    {
+        $normalizedCode = Str::upper(trim($reservationCode));
+        $normalizedPhone = WaMeLink::normalizePhone($phone);
+
+        if ($normalizedCode === '' || $normalizedPhone === '') {
+            return null;
+        }
+
+        $reservation = Reservation::query()
+            ->with(['customer', 'branch', 'capacitySlot'])
+            ->whereRaw('UPPER(reservation_code) = ?', [$normalizedCode])
+            ->first();
+
+        if ($reservation === null || $reservation->customer === null) {
+            return null;
+        }
+
+        $customerPhone = WaMeLink::normalizePhone((string) $reservation->customer->phone);
+
+        if ($customerPhone === '' || $customerPhone !== $normalizedPhone) {
+            return null;
+        }
+
+        return $reservation;
+    }
+
+    public function findVerifiedFromSession(mixed $reservationId, mixed $reservationCode): ?Reservation
+    {
+        if (! is_int($reservationId) || ! is_string($reservationCode) || $reservationCode === '') {
+            return null;
+        }
+
+        return Reservation::query()
+            ->with(['customer', 'branch', 'capacitySlot'])
+            ->where('id', $reservationId)
+            ->where('reservation_code', $reservationCode)
+            ->first();
+    }
+
+    /**
+     * Daftar slot kuota mendatang di cabang reservasi beserta sisa kuotanya (4.1)
+     * untuk ditampilkan di form ubah jadwal.
+     *
+     * @return Collection<int, array{id: int, label: string, remaining_quota: int, enough: bool, is_current: bool}>
+     */
+    public function upcomingBranchSlots(Reservation $reservation): Collection
+    {
+        return CapacitySlot::query()
+            ->where('branch_id', $reservation->branch_id)
+            ->whereDate('date', '>=', today()->format('Y-m-d'))
+            ->orderBy('date')
+            ->orderBy('start_time')
+            ->limit(20)
+            ->get()
+            ->map(function (CapacitySlot $slot) use ($reservation): array {
+                $availability = $this->quotaService->checkAvailability($slot);
+                $isCurrent = $slot->id === $reservation->capacity_slot_id;
+                $remaining = (int) $availability['remaining_quota'];
+                $dateLabel = Carbon::parse($slot->date)->translatedFormat('d M Y');
+                $timeRange = substr((string) $slot->start_time, 0, 5).'–'.substr((string) $slot->end_time, 0, 5);
+                $suffix = $isCurrent ? 'slot saat ini' : 'sisa '.$remaining.' tamu';
+
+                return [
+                    'id' => $slot->id,
+                    'label' => "{$dateLabel} · {$timeRange} WIB ({$suffix})",
+                    'remaining_quota' => $remaining,
+                    'enough' => $isCurrent || $remaining >= $reservation->guest_count,
+                    'is_current' => $isCurrent,
+                ];
+            })
+            ->values();
+    }
+
+    /**
+     * Coba pindahkan jadwal ke slot target setelah memeriksa sisa kuota (4.1).
+     * Bila kuota penuh, kembalikan pesan penolakan + daftar alternatif dari 4.3.
+     *
+     * @return array{ok: bool, message: string, alternatives: list<array<string, mixed>>}
+     */
+    public function reschedule(Reservation $reservation, CapacitySlot $targetSlot): array
+    {
+        if ($targetSlot->id === $reservation->capacity_slot_id) {
+            return [
+                'ok' => false,
+                'message' => 'Pilih tanggal atau jam yang berbeda dari jadwal reservasi saat ini.',
+                'alternatives' => [],
+            ];
+        }
+
+        $availability = $this->quotaService->checkAvailability($targetSlot);
+
+        if (! $availability['is_available'] || $availability['remaining_quota'] < $reservation->guest_count) {
+            $fallback = $this->alternativeService->alternativesForFullSlot($targetSlot, $reservation->guest_count);
+
+            return [
+                'ok' => false,
+                'message' => $fallback['message'] ?? 'Kuota pada slot tersebut tidak mencukupi untuk '.$reservation->guest_count.' tamu. Berikut alternatif slot yang tersedia:',
+                'alternatives' => $fallback['alternatives'],
+            ];
+        }
+
+        $reservation->update([
+            'reservation_date' => Carbon::parse($targetSlot->date)->format('Y-m-d'),
+            'capacity_slot_id' => $targetSlot->id,
+            'status' => ReservationStatus::Rescheduled,
+        ]);
+
+        return [
+            'ok' => true,
+            'message' => 'Jadwal reservasi berhasil diperbarui. Admin cabang akan mengonfirmasi jadwal baru Anda.',
+            'alternatives' => [],
+        ];
+    }
+
+    public function cancel(Reservation $reservation): bool
+    {
+        if (! $reservation->status->canTransitionTo(ReservationStatus::Canceled)) {
+            return false;
+        }
+
+        $reservation->update(['status' => ReservationStatus::Canceled]);
+
+        return true;
+    }
+
+    public function adminWhatsappUrl(Reservation $reservation): ?string
+    {
+        $whatsapp = $reservation->branch?->admin_whatsapp;
+
+        if (! is_string($whatsapp) || trim($whatsapp) === '') {
+            return null;
+        }
+
+        $message = 'Halo admin '.$reservation->branch->name.', saya ingin menanyakan reservasi dengan kode '.$reservation->reservation_code.'.';
+        $url = WaMeLink::url($whatsapp, $message);
+
+        return $url !== '' ? $url : null;
+    }
+
+    /**
+     * Status pembayaran dari tugas 5.2 (jika model/relasi sudah tersedia),
+     * atau keterangan standar PRD D1/D2 sebelum 5.2 digabungkan.
+     */
+    public function paymentSummary(Reservation $reservation): string
+    {
+        if (method_exists($reservation, 'payment') && $reservation->payment !== null) {
+            $status = $reservation->payment->status ?? null;
+            $label = is_object($status) && method_exists($status, 'label')
+                ? $status->label()
+                : (string) $status;
+
+            return $label !== '' ? $label : 'Menunggu konfirmasi admin';
+        }
+
+        return 'DP / pelunasan diselesaikan via WhatsApp admin cabang';
+    }
+}
