@@ -59,4 +59,26 @@ return [
         'fake' => env('WHATSAPP_FAKE_GATEWAY', false),
     ],
 
+    /*
+    |----------------------------------------------------------------------
+    | Bot Dispatcher Internal (Telegram & Email per cabang, tugas 7.1)
+    |----------------------------------------------------------------------
+    |
+    | Notifikasi internal dikirim hanya ke grup Telegram dan email PIC
+    | cabang terkait. Token bot dan chat ID tidak boleh di-hardcode.
+    |
+    */
+    'telegram' => [
+        'enabled' => env('TELEGRAM_ENABLED', false),
+        'bot_token' => env('TELEGRAM_BOT_TOKEN'),
+        'api_url' => env('TELEGRAM_API_URL', 'https://api.telegram.org'),
+        'timeout' => (int) env('TELEGRAM_TIMEOUT', 5),
+        'branch_chat_ids' => array_filter([
+            1 => env('TELEGRAM_BRANCH_1_CHAT_ID'),
+            2 => env('TELEGRAM_BRANCH_2_CHAT_ID'),
+            3 => env('TELEGRAM_BRANCH_3_CHAT_ID'),
+            4 => env('TELEGRAM_BRANCH_4_CHAT_ID'),
+        ], fn (?string $value): bool => $value !== null && trim($value) !== ''),
+    ],
+
 ];
