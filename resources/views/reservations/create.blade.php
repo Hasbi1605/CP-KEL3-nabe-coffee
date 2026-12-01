@@ -462,7 +462,14 @@
                                         <strong class="block text-[13px] text-ink">Pilih Menu Cabang (<span id="preorder-branch-label">{{ $selectedBranch?->name ?? 'Cabang terpilih' }}</span>)</strong>
                                         <small class="block text-[12px] text-muted">Menampilkan menu yang tersedia pada cabang tujuan reservasimu.</small>
                                     </div>
-                                    <a href="{{ route('menu.index', ['branch_id' => $selectedBranchId]) }}" target="_blank" rel="noopener noreferrer" class="text-[12px] font-bold text-primary hover:underline">
+                                    <a
+                                        id="preorder-catalog-link"
+                                        data-base-url="{{ route('menu.index') }}"
+                                        href="{{ route('menu.index', ['branch_id' => $selectedBranchId]) }}"
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        class="text-[12px] font-bold text-primary hover:underline"
+                                    >
                                         Lihat Katalog Lengkap &nearr;
                                     </a>
                                 </div>

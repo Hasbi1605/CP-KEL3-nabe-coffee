@@ -41,6 +41,7 @@ document.addEventListener('DOMContentLoaded', function () {
     const summaryPreorderTotal = document.getElementById('summary-preorder-total');
     const preorderCatalogPanel = document.getElementById('preorder-catalog-panel');
     const preorderBranchLabel = document.getElementById('preorder-branch-label');
+    const preorderCatalogLink = document.getElementById('preorder-catalog-link');
     const preorderMenuList = document.getElementById('preorder-menu-list');
     const preorderEmptyMessage = document.getElementById('preorder-empty-message');
     const preorderItemCount = document.getElementById('preorder-item-count');
@@ -118,6 +119,10 @@ document.addEventListener('DOMContentLoaded', function () {
         const nextBranchId = String(branchId || '');
         if (preorderBranchLabel && branchName) {
             preorderBranchLabel.textContent = branchName;
+        }
+        if (preorderCatalogLink) {
+            const baseUrl = preorderCatalogLink.getAttribute('data-base-url') || '/menu';
+            preorderCatalogLink.href = nextBranchId ? baseUrl + '?branch_id=' + encodeURIComponent(nextBranchId) : baseUrl;
         }
 
         if (nextBranchId === currentPreorderBranchId) {

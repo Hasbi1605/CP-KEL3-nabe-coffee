@@ -165,6 +165,8 @@ class ReservationPreorderTest extends TestCase
         $ticketPage->assertSee('Total Pre-Order');
         $ticketPage->assertSee('Rp153.000');
         $ticketPage->assertSee('Hubungi Admin via WhatsApp');
+        $ticketPage->assertSee('https://wa.me/6281234567890?text=', false);
+        $ticketPage->assertSee(rawurlencode('Total pre-order: Rp153.000'), false);
     }
 
     public function test_store_rejects_menu_from_different_branch(): void
