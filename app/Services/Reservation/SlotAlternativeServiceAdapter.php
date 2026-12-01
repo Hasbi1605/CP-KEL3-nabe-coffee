@@ -3,16 +3,13 @@
 namespace App\Services\Reservation;
 
 use App\Models\CapacitySlot;
-use App\Services\QuotaService;
 use App\Services\Reservation\Contracts\SlotAlternativeServiceInterface;
 use App\Services\SlotAlternativeService;
-use Carbon\Carbon;
 
 class SlotAlternativeServiceAdapter implements SlotAlternativeServiceInterface
 {
     public function __construct(
         private readonly SlotAlternativeService $alternativeService,
-        private readonly QuotaService $quotaService,
     ) {}
 
     /**
@@ -28,73 +25,24 @@ class SlotAlternativeServiceAdapter implements SlotAlternativeServiceInterface
             ->where('start_time', $this->normalizeStartTime($startTime))
             ->first();
 
-        $candidates = $selectedSlot !== null
-            ? $this->alternativeService->getAlternativesForSlot($selectedSlot, $guests)
-            : $this->alternativeService->getAlternatives($branchId, $date, $guests);
-
-        $result = [];
-
-        foreach ($candidates as $slot) {
-            if ($this->remainingFor($slot) < $guests) {
-                continue;
-            }
-
-            $result[] = $this->toAlternativeArray($slot, 'Jam lain di cabang yang sama');
-
-            if (count($result) >= 3) {
-                return $result;
-            }
+        if ($selectedSlot === null) {
+            return [];
         }
 
-        foreach ($this->alternativeService->getAlternativeDays($branchId, $date, $guests, 3) as $day) {
-            foreach ($day['slots'] as $slotData) {
-                $slot = CapacitySlot::query()->find($slotData['id']);
+        $result = $this->alternativeService->alternativesForFullSlot($selectedSlot, $guests);
 
-                if ($slot === null || $this->remainingFor($slot) < $guests) {
-                    continue;
-                }
-
-                $result[] = $this->toAlternativeArray($slot, 'Hari lain di cabang yang sama');
-                break;
-            }
-
-            if (count($result) >= 3) {
-                break;
-            }
-        }
-
-        return $result;
-    }
-
-    private function remainingFor(CapacitySlot $slot): int
-    {
-        // Konsisten dengan SlotAvailabilityService (PRD BR-2):
-        // sisa = kuota admin - tamu terbooked (pending + confirmed) - estimasi walk-in.
-        return max(
-            0,
-            (int) $slot->max_quota
-                - $this->quotaService->bookedGuests($slot)
-                - max(0, (int) $slot->estimated_walk_in)
-        );
-    }
-
-    /**
-     * @return array<string, mixed>
-     */
-    private function toAlternativeArray(CapacitySlot $slot, string $title): array
-    {
-        $time = substr((string) $slot->start_time, 0, 5);
-        $endTime = substr((string) $slot->end_time, 0, 5);
-
-        return [
-            'title' => $title,
-            'branch_id' => (int) $slot->branch_id,
-            'branch_name' => $slot->branch?->name ?? 'Nabe Coffee',
-            'date' => Carbon::parse($slot->date)->toDateString(),
-            'time' => $time,
-            'label' => str_replace(':', '.', $time).' - '.str_replace(':', '.', $endTime),
-            'remaining' => $this->remainingFor($slot),
-        ];
+        return collect($result['alternatives'])
+            ->map(fn (array $alternative): array => [
+                'title' => $alternative['title'],
+                'branch_id' => (int) $alternative['branch_id'],
+                'branch_name' => $alternative['branch_name'],
+                'date' => $alternative['date'],
+                'time' => $alternative['start_time'],
+                'label' => str_replace(':', '.', $alternative['start_time']).' - '.str_replace(':', '.', $alternative['end_time']),
+                'remaining' => (int) $alternative['remaining_quota'],
+            ])
+            ->values()
+            ->all();
     }
 
     private function normalizeStartTime(string $time): string
