@@ -35,6 +35,25 @@
         $selectedFacilities = old('facilities', []);
         $selectedPayment = old('payment_scheme', 'dp');
         $selectedBranch = $branches->firstWhere('id', $selectedBranchId);
+        $selectedBranchMenus = $selectedBranchId ? ($menusByBranch[$selectedBranchId] ?? []) : [];
+        $oldPreorderItems = collect(old('preorder_items', []))
+            ->mapWithKeys(function ($qty, $menuId) {
+                if (is_array($qty)) {
+                    $id = (int) ($qty['menu_id'] ?? 0);
+                    $amount = max(0, (int) ($qty['quantity'] ?? 0));
+
+                    return $id > 0 ? [$id => $amount] : [];
+                }
+
+                return [(int) $menuId => max(0, (int) $qty)];
+            })
+            ->all();
+        $initialPreorderTotal = collect($selectedBranchMenus)->sum(function (array $menu) use ($oldPreorderItems): int {
+            return ((int) $menu['price']) * ((int) ($oldPreorderItems[$menu['id']] ?? 0));
+        });
+        $initialPreorderCount = collect($selectedBranchMenus)->sum(function (array $menu) use ($oldPreorderItems): int {
+            return (int) ($oldPreorderItems[$menu['id']] ?? 0);
+        });
     @endphp
 
     <section class="max-w-[1600px] mx-auto px-[22px] py-[40px] sm:px-[7.1%] sm:py-[60px]">
@@ -153,6 +172,38 @@
                             </div>
                         </dl>
 
+                        @if (! empty($ticket['preorder_items']))
+                            <div id="ticket-preorder-summary" class="rounded-[5px] border border-line bg-white p-5 space-y-3">
+                                <div class="flex items-center justify-between gap-2 border-b border-line pb-2.5">
+                                    <h4 class="text-[12px] font-bold uppercase tracking-wider text-ink">Ringkasan Pre-Order Menu</h4>
+                                    <span class="text-[12px] font-semibold text-muted">{{ $ticket['preorder_item_count'] ?? 0 }} item</span>
+                                </div>
+
+                                <ul class="divide-y divide-line text-[13px]">
+                                    @foreach ($ticket['preorder_items'] as $preorderItem)
+                                        <li class="py-2.5 flex items-center justify-between gap-4">
+                                            <div>
+                                                <strong class="block text-ink">{{ $preorderItem['name'] }}</strong>
+                                                <small class="text-[12px] text-muted">
+                                                    {{ $preorderItem['quantity'] }} &times; Rp{{ number_format($preorderItem['unit_price'], 0, ',', '.') }}
+                                                </small>
+                                            </div>
+                                            <strong class="text-ink shrink-0">Rp{{ number_format($preorderItem['subtotal'], 0, ',', '.') }}</strong>
+                                        </li>
+                                    @endforeach
+                                </ul>
+
+                                <div class="flex items-center justify-between border-t border-line pt-3 text-[14px]">
+                                    <span class="font-bold text-ink">Total Pre-Order</span>
+                                    <strong class="text-primary text-[16px]">Rp{{ number_format($ticket['preorder_total'] ?? 0, 0, ',', '.') }}</strong>
+                                </div>
+                            </div>
+                        @elseif (($ticket['preorder_pathway'] ?? 'outlet') === 'preorder')
+                            <p class="rounded-[5px] border border-line bg-soft/60 p-3.5 text-[13px] text-muted">
+                                Jalur Pre-Order dipilih tanpa item menu (Total Pre-Order: Rp0).
+                            </p>
+                        @endif
+
                         @if ($ticket['is_large_group'])
                             <p class="rounded-[5px] border border-line bg-soft p-3.5 text-[13px] text-ink">
                                 Rombongan besar (&ge; 10 orang) ditandai prioritas tinggi agar tim cabang menyiapkan tempat &amp; fasilitas khusus.
@@ -170,7 +221,14 @@
                                         } elseif (! str_starts_with($cleanWa, '62')) {
                                             $cleanWa = '62'.$cleanWa;
                                         }
-                                        $waText = rawurlencode("Halo admin {$ticket['branch_name']}, saya ingin konfirmasi reservasi kode {$ticket['code']} atas nama {$ticket['customer_name']}.");
+                                        $preorderSummaryText = '';
+                                        if (! empty($ticket['preorder_items'])) {
+                                            $itemsText = collect($ticket['preorder_items'])
+                                                ->map(fn (array $item): string => "{$item['name']} x{$item['quantity']} (Rp".number_format($item['subtotal'], 0, ',', '.').')')
+                                                ->join(', ');
+                                            $preorderSummaryText = " Pre-order: {$itemsText}. Total pre-order: Rp".number_format($ticket['preorder_total'] ?? 0, 0, ',', '.').'.';
+                                        }
+                                        $waText = rawurlencode("Halo admin {$ticket['branch_name']}, saya ingin konfirmasi reservasi kode {$ticket['code']} atas nama {$ticket['customer_name']}.{$preorderSummaryText}");
                                         $waUrl = "https://wa.me/{$cleanWa}?text={$waText}";
                                     }
                                 }
@@ -398,14 +456,115 @@
                                 </label>
                             </div>
 
-                            <div id="preorder-placeholder" class="rounded-[5px] border border-line bg-soft/60 p-4 text-[13px] text-ink {{ $selectedPathway === 'preorder' ? '' : 'hidden' }}">
-                                <strong class="block text-primary mb-1">Slot Katalog Pre-Order Menu (Modul 5.1)</strong>
-                                <p class="text-muted text-[12px] leading-relaxed">
-                                    Pilihan pre-order tercatat pada tiket reservasimu. Daftar menu &amp; keranjang pre-order akan terhubung langsung pada modul Pre-Order (5.1).
+                            <div id="preorder-catalog-panel" class="space-y-4 {{ $selectedPathway === 'preorder' ? '' : 'hidden' }}">
+                                <div class="flex flex-wrap items-center justify-between gap-2">
+                                    <div>
+                                        <strong class="block text-[13px] text-ink">Pilih Menu Cabang (<span id="preorder-branch-label">{{ $selectedBranch?->name ?? 'Cabang terpilih' }}</span>)</strong>
+                                        <small class="block text-[12px] text-muted">Menampilkan menu yang tersedia pada cabang tujuan reservasimu.</small>
+                                    </div>
+                                    <a
+                                        id="preorder-catalog-link"
+                                        data-base-url="{{ route('menu.index') }}"
+                                        href="{{ route('menu.index', ['branch_id' => $selectedBranchId]) }}"
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        class="text-[12px] font-bold text-primary hover:underline"
+                                    >
+                                        Lihat Katalog Lengkap &nearr;
+                                    </a>
+                                </div>
+
+                                <div id="preorder-menu-list" class="space-y-3">
+                                    @foreach ($selectedBranchMenus as $menu)
+                                        @php
+                                            $qty = (int) ($oldPreorderItems[$menu['id']] ?? 0);
+                                            $itemSubtotal = ((int) $menu['price']) * $qty;
+                                        @endphp
+                                        <div
+                                            data-preorder-item-row="{{ $menu['id'] }}"
+                                            data-menu-price="{{ $menu['price'] }}"
+                                            data-menu-name="{{ $menu['name'] }}"
+                                            class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-[5px] border border-line bg-white p-3.5"
+                                        >
+                                            <div class="flex items-center gap-3 min-w-0">
+                                                <img
+                                                    src="{{ asset($menu['image']) }}"
+                                                    alt="{{ $menu['name'] }}"
+                                                    class="w-14 h-14 rounded-[5px] object-cover bg-soft shrink-0"
+                                                />
+                                                <div class="min-w-0">
+                                                    <div class="flex flex-wrap items-center gap-1.5">
+                                                        <span class="text-[10px] font-bold uppercase tracking-wider text-primary">{{ $menu['category'] }}</span>
+                                                        @if ($menu['best_seller'])
+                                                            <span class="rounded-[4px] bg-gold px-2 py-0.5 text-[10px] font-bold text-gold-ink">Terlaris</span>
+                                                        @endif
+                                                        @if ($menu['promo'])
+                                                            <span class="rounded-[4px] bg-blush px-2 py-0.5 text-[10px] font-bold text-blush-ink">Promo</span>
+                                                        @endif
+                                                    </div>
+                                                    <strong class="block text-[14px] text-ink truncate">{{ $menu['name'] }}</strong>
+                                                    <small class="block text-[12px] text-muted">
+                                                        Rp{{ number_format($menu['price'], 0, ',', '.') }}
+                                                    </small>
+                                                </div>
+                                            </div>
+
+                                            <div class="flex items-center justify-between sm:justify-end gap-3 shrink-0">
+                                                <span data-item-subtotal class="text-[12px] font-semibold text-ink {{ $qty > 0 ? '' : 'hidden' }}">
+                                                    Rp{{ number_format($itemSubtotal, 0, ',', '.') }}
+                                                </span>
+
+                                                <div class="flex items-center gap-2 border border-line rounded-[5px] bg-cream px-2 py-1">
+                                                    <button
+                                                        type="button"
+                                                        data-qty-minus="{{ $menu['id'] }}"
+                                                        aria-label="Kurangi {{ $menu['name'] }}"
+                                                        class="w-7 h-7 rounded-[4px] bg-white border border-line text-ink font-bold hover:bg-soft cursor-pointer"
+                                                    >
+                                                        &minus;
+                                                    </button>
+                                                    <input
+                                                        type="hidden"
+                                                        name="preorder_items[{{ $menu['id'] }}]"
+                                                        value="{{ $qty }}"
+                                                        data-qty-input="{{ $menu['id'] }}"
+                                                    />
+                                                    <b data-qty-display="{{ $menu['id'] }}" class="min-w-[20px] text-center text-[13px] font-bold text-ink">{{ $qty }}</b>
+                                                    <button
+                                                        type="button"
+                                                        data-qty-plus="{{ $menu['id'] }}"
+                                                        aria-label="Tambah {{ $menu['name'] }}"
+                                                        class="w-7 h-7 rounded-[4px] bg-white border border-line text-ink font-bold hover:bg-soft cursor-pointer"
+                                                    >
+                                                        +
+                                                    </button>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    @endforeach
+                                </div>
+
+                                <p id="preorder-empty-message" class="rounded-[5px] border border-line bg-soft p-4 text-[13px] text-muted {{ empty($selectedBranchMenus) ? '' : 'hidden' }}">
+                                    Belum ada menu tersedia untuk pre-order di cabang ini.
                                 </p>
+
+                                <div id="preorder-subtotal-bar" class="flex items-center justify-between gap-4 rounded-[5px] border border-line bg-soft/80 px-4 py-3 text-[13px]">
+                                    <span class="text-ink">
+                                        Total dipilih: <strong id="preorder-item-count">{{ $initialPreorderCount }} item</strong>
+                                    </span>
+                                    <span class="text-ink">
+                                        Total pre-order: <strong id="preorder-total-display" class="text-primary">Rp{{ number_format($initialPreorderTotal, 0, ',', '.') }}</strong>
+                                    </span>
+                                </div>
                             </div>
 
                             @error('preorder_pathway')
+                                <p class="text-red text-[12px] font-medium" role="alert">{{ $message }}</p>
+                            @enderror
+                            @error('preorder_items')
+                                <p class="text-red text-[12px] font-medium" role="alert">{{ $message }}</p>
+                            @enderror
+                            @error('preorder_items.*')
                                 <p class="text-red text-[12px] font-medium" role="alert">{{ $message }}</p>
                             @enderror
                         </div>
@@ -526,25 +685,27 @@
                             </button>
 
                             <div class="flex items-center gap-3 ml-auto">
-                                <x-button
-                                    type="button"
-                                    variant="primary"
-                                    id="btn-step-next"
-                                    class="{{ $initialStep === 5 ? 'hidden' : '' }}"
-                                >
-                                    <span id="btn-step-next-label">{{ $initialStep === 3 ? 'Lanjut / lewati' : 'Lanjut' }}</span>
-                                    <span>&rarr;</span>
-                                </x-button>
+                                <div id="btn-step-next-wrap" class="{{ $initialStep === 5 ? 'hidden' : '' }}">
+                                    <x-button
+                                        type="button"
+                                        variant="primary"
+                                        id="btn-step-next"
+                                    >
+                                        <span id="btn-step-next-label">{{ $initialStep === 3 ? 'Lanjut / lewati' : 'Lanjut' }}</span>
+                                        <span>&rarr;</span>
+                                    </x-button>
+                                </div>
 
-                                <x-button
-                                    type="submit"
-                                    variant="primary"
-                                    id="btn-submit-reservation"
-                                    class="{{ $initialStep === 5 ? '' : 'hidden' }}"
-                                >
-                                    <span>Konfirmasi Reservasi</span>
-                                    <span>&rarr;</span>
-                                </x-button>
+                                <div id="btn-submit-reservation-wrap" class="{{ $initialStep === 5 ? '' : 'hidden' }}">
+                                    <x-button
+                                        type="submit"
+                                        variant="primary"
+                                        id="btn-submit-reservation"
+                                    >
+                                        <span>Konfirmasi Reservasi</span>
+                                        <span>&rarr;</span>
+                                    </x-button>
+                                </div>
                             </div>
                         </div>
                     </form>
@@ -582,6 +743,23 @@
                             {{ $ticket['preorder_pathway_label'] ?? ($selectedPathway === 'preorder' ? 'Pre-Order Menu (5.1)' : 'Order Langsung di Outlet') }}
                         </strong>
                     </p>
+                    <div
+                        id="summary-preorder-box"
+                        class="rounded-[5px] border border-line bg-soft/50 p-3 space-y-1.5 text-[12px] {{ ($ticket ? ! empty($ticket['preorder_items']) : ($selectedPathway === 'preorder' && $initialPreorderCount > 0)) ? '' : 'hidden' }}"
+                    >
+                        <div class="flex items-center justify-between gap-2">
+                            <span class="text-muted">Item pre-order</span>
+                            <strong id="summary-preorder-count" class="text-ink">
+                                {{ $ticket ? ($ticket['preorder_item_count'] ?? 0) : $initialPreorderCount }} item
+                            </strong>
+                        </div>
+                        <div class="flex items-center justify-between gap-2">
+                            <span class="text-muted">Total pre-order</span>
+                            <strong id="summary-preorder-total" class="text-primary">
+                                Rp{{ number_format($ticket ? ($ticket['preorder_total'] ?? 0) : $initialPreorderTotal, 0, ',', '.') }}
+                            </strong>
+                        </div>
+                    </div>
                 </div>
 
                 <hr class="border-line">
@@ -605,6 +783,9 @@
             'initialStep' => $initialStep,
             'slotsEndpoint' => route('reservation.slots'),
             'stepHeadings' => $stepHeadings,
+            'menusByBranch' => $menusByBranch,
+            'initialBranchId' => $selectedBranchId,
+            'initialPreorderItems' => $oldPreorderItems,
         ])
     @endif
 @endsection

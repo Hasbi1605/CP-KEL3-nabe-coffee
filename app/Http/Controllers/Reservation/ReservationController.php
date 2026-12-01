@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Reservation;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Reservation\StoreReservationRequest;
 use App\Models\Branch;
+use App\Services\Menu\MenuCatalogService;
 use App\Services\Reservation\Contracts\ReservationCreatorInterface;
 use App\Services\Reservation\Contracts\SlotAlternativeServiceInterface;
 use App\Services\Reservation\Contracts\SlotAvailabilityServiceInterface;
@@ -19,6 +20,7 @@ class ReservationController extends Controller
         private SlotAvailabilityServiceInterface $slotAvailability,
         private SlotAlternativeServiceInterface $slotAlternatives,
         private ReservationCreatorInterface $reservationCreator,
+        private MenuCatalogService $menuCatalog,
     ) {}
 
     public function create(Request $request): View
@@ -63,9 +65,16 @@ class ReservationController extends Controller
             'admin_whatsapp' => $branch->admin_whatsapp,
         ])->values()->all();
 
+        $menusByBranch = $this->menuCatalog
+            ->catalog()
+            ->groupBy('branch_id')
+            ->map(fn ($items) => $items->values()->all())
+            ->all();
+
         return view('reservations.create', [
             'branches' => $branches,
             'branchPayload' => $branchPayload,
+            'menusByBranch' => $menusByBranch,
             'selectedBranchId' => $selectedBranchId,
             'initialDate' => $initialDate,
             'initialGuests' => $initialGuests,
@@ -141,7 +150,7 @@ class ReservationController extends Controller
             if ($errors->hasAny(['reservation_date', 'reservation_time', 'guests'])) {
                 return 2;
             }
-            if ($errors->hasAny(['preorder_pathway'])) {
+            if ($errors->hasAny(['preorder_pathway', 'preorder_items', 'preorder_items.*'])) {
                 return 3;
             }
             if ($errors->hasAny(['event_purpose', 'facilities', 'facilities.*', 'notes'])) {
