@@ -1,0 +1,194 @@
+<?php
+
+namespace App\Http\Controllers\Admin;
+
+use App\Enums\ReservationStatus;
+use App\Http\Controllers\Controller;
+use App\Http\Requests\Admin\ReservationRescheduleRequest;
+use App\Http\Requests\Admin\ReservationStatusRequest;
+use App\Models\Branch;
+use App\Models\CapacitySlot;
+use App\Models\Reservation;
+use App\Models\User;
+use App\Services\QuotaService;
+use DateTimeImmutable;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Gate;
+use Illuminate\View\View;
+
+class ReservationController extends Controller
+{
+    public function index(Request $request): View
+    {
+        Gate::authorize('viewAny', Reservation::class);
+
+        $user = $request->user();
+        $date = $this->parseDate($request->query('date'));
+
+        // Admin Cabang selalu ter-scope ke cabangnya; Owner boleh
+        // memfilter per cabang atau melihat semua cabang.
+        $branchId = $user->isOwner()
+            ? $this->parseBranchFilter($request->query('branch_id'))
+            : $user->branch_id;
+
+        $reservations = Reservation::query()
+            ->with(['branch', 'customer', 'capacitySlot'])
+            ->whereDate('reservation_date', $date)
+            ->when($branchId !== null, fn ($query) => $query->where('reservations.branch_id', $branchId))
+            ->leftJoin('capacity_slots', 'reservations.capacity_slot_id', '=', 'capacity_slots.id')
+            ->orderBy('capacity_slots.start_time')
+            ->orderBy('reservations.id')
+            ->select('reservations.*')
+            ->paginate(15)
+            ->withQueryString();
+
+        $branches = $user->isOwner()
+            ? Branch::query()->orderBy('name')->get()
+            : collect();
+
+        return view('admin.reservations.index', array_merge(
+            $this->layoutData($user),
+            compact('reservations', 'branches', 'date', 'branchId'),
+            ['quotaFullSlots' => $this->quotaFullSlots($date, $branchId)]
+        ));
+    }
+
+    public function show(Reservation $reservation): View
+    {
+        Gate::authorize('view', $reservation);
+
+        $reservation->load(['branch', 'customer', 'capacitySlot']);
+        $user = request()->user();
+
+        return view('admin.reservations.show', array_merge(
+            $this->layoutData($user),
+            [
+                'reservation' => $reservation,
+                'quotaFull' => $this->slotIsFull($reservation->capacitySlot),
+            ]
+        ));
+    }
+
+    public function accept(ReservationStatusRequest $request, Reservation $reservation): RedirectResponse
+    {
+        Gate::authorize('update', $reservation);
+
+        $reservation->update(['status' => ReservationStatus::Confirmed]);
+
+        return redirect()->back()->with('success', 'Reservasi berhasil dikonfirmasi.');
+    }
+
+    public function reject(ReservationStatusRequest $request, Reservation $reservation): RedirectResponse
+    {
+        Gate::authorize('update', $reservation);
+
+        $reservation->update(['status' => ReservationStatus::Canceled]);
+
+        return redirect()->back()->with('success', 'Reservasi berhasil dibatalkan.');
+    }
+
+    public function reschedule(ReservationRescheduleRequest $request, Reservation $reservation): RedirectResponse
+    {
+        Gate::authorize('update', $reservation);
+
+        // Pindah ke slot kuota yang dipilih (sudah divalidasi ada di
+        // Form Request): tanggal reservasi mengikuti tanggal slot.
+        $slot = $request->targetSlot();
+
+        $reservation->update([
+            'reservation_date' => $request->validated('reservation_date'),
+            'capacity_slot_id' => $slot->id,
+            'status' => ReservationStatus::Rescheduled,
+        ]);
+
+        return redirect()
+            ->route('admin.reservations.show', $reservation)
+            ->with('success', 'Reservasi berhasil dijadwal ulang.');
+    }
+
+    public function checkIn(ReservationStatusRequest $request, Reservation $reservation): RedirectResponse
+    {
+        Gate::authorize('update', $reservation);
+
+        $reservation->update(['status' => ReservationStatus::Completed]);
+
+        return redirect()->back()->with('success', 'Check-in reservasi berhasil dicatat.');
+    }
+
+    /**
+     * Data identitas untuk layout admin (sidebar per role).
+     *
+     * @return array{role: string, userName: string, branchName: string}
+     */
+    private function layoutData(User $user): array
+    {
+        return [
+            'role' => $user->isOwner() ? 'owner' : 'branch',
+            'userName' => $user->name,
+            'branchName' => $user->isOwner()
+                ? 'Semua cabang'
+                : ($user->branch?->name ?? '-'),
+        ];
+    }
+
+    /**
+     * Tanggal filter harus format Y-m-d yang valid; selain itu
+     * dipakai tanggal hari ini.
+     */
+    private function parseDate(mixed $input): string
+    {
+        if (is_string($input)) {
+            $parsed = DateTimeImmutable::createFromFormat('Y-m-d', $input);
+
+            if ($parsed !== false && $parsed->format('Y-m-d') === $input) {
+                return $input;
+            }
+        }
+
+        return today()->format('Y-m-d');
+    }
+
+    private function parseBranchFilter(mixed $input): ?int
+    {
+        if (is_numeric($input) && (int) $input > 0) {
+            return (int) $input;
+        }
+
+        return null;
+    }
+
+    /**
+     * Penanda kuota penuh per slot untuk satu tanggal, memakai sisa
+     * kuota per slot dari QuotaService (skema 4.1) — bukan total
+     * tanggal — supaya satu slot yang masih tersedia tidak ikut
+     * tertandai penuh.
+     *
+     * @return array<int, bool> slot_id => penuh
+     */
+    private function quotaFullSlots(string $date, ?int $branchId): array
+    {
+        $slots = CapacitySlot::query()
+            ->when($branchId !== null, fn ($query) => $query->where('branch_id', $branchId))
+            ->whereDate('date', $date)
+            ->get();
+
+        $service = new QuotaService;
+        $map = [];
+
+        foreach ($slots as $slot) {
+            $map[$slot->id] = ! $service->checkAvailability($slot)['is_available'];
+        }
+
+        return $map;
+    }
+
+    private function slotIsFull(?CapacitySlot $slot): bool
+    {
+        if ($slot === null) {
+            return false;
+        }
+
+        return ! (new QuotaService)->checkAvailability($slot)['is_available'];
+    }
+}
