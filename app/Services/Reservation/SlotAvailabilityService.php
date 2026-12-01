@@ -8,21 +8,12 @@ use Illuminate\Support\Facades\Schema;
 
 class SlotAvailabilityService implements SlotAvailabilityServiceInterface
 {
-    /**
-     * Jam standar Nabe Coffee apabila admin belum mengonfigurasi slot pada tanggal tersebut.
-     *
-     * @var array<int, string>
-     */
-    private const DEFAULT_TIMES = ['09:00', '11:00', '14:00', '16:00', '19:00', '20:00'];
-
-    private const FALLBACK_QUOTA = 20;
-
     public function getSlotsForDate(int $branchId, string $date, int $guests = 1): array
     {
         $guests = max(1, $guests);
 
         if (! Schema::hasTable('capacity_slots')) {
-            return $this->buildFallbackSlots($guests);
+            return [];
         }
 
         $slots = CapacitySlot::query()
@@ -32,7 +23,7 @@ class SlotAvailabilityService implements SlotAvailabilityServiceInterface
             ->get();
 
         if ($slots->isEmpty()) {
-            return $this->buildFallbackSlots($guests);
+            return [];
         }
 
         return $slots->map(function (CapacitySlot $slot) use ($guests): array {
@@ -71,36 +62,8 @@ class SlotAvailabilityService implements SlotAvailabilityServiceInterface
             'remaining' => 0,
             'density' => 'Penuh',
             'is_available' => false,
-            'is_configured' => true,
+            'is_configured' => $slots !== [],
         ];
-    }
-
-    /**
-     * @return array<int, array{
-     *     time: string,
-     *     label: string,
-     *     max_quota: int,
-     *     remaining: int,
-     *     density: string,
-     *     is_available: bool,
-     *     is_configured: bool
-     * }>
-     */
-    private function buildFallbackSlots(int $guests): array
-    {
-        return array_map(function (string $time) use ($guests): array {
-            $remaining = self::FALLBACK_QUOTA;
-
-            return [
-                'time' => $time,
-                'label' => str_replace(':', '.', $time),
-                'max_quota' => self::FALLBACK_QUOTA,
-                'remaining' => $remaining,
-                'density' => $this->resolveDensity(self::FALLBACK_QUOTA, $remaining),
-                'is_available' => $remaining >= $guests,
-                'is_configured' => false,
-            ];
-        }, self::DEFAULT_TIMES);
     }
 
     private function resolveDensity(int $maxQuota, int $remaining): string

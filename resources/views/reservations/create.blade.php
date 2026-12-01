@@ -30,7 +30,7 @@
             'Lainnya',
         ];
 
-        $selectedTime = old('reservation_time', $initialSlots[0]['time'] ?? '09:00');
+        $selectedTime = old('reservation_time', $initialSlots[0]['time'] ?? '');
         $selectedPathway = old('preorder_pathway', 'outlet');
         $selectedFacilities = old('facilities', []);
         $selectedPayment = old('payment_scheme', 'dp');
@@ -190,14 +190,14 @@
                                 Cek Status Reservasi <span>&nearr;</span>
                             </x-button>
 
-                            <a href="{{ route('reservation.create') }}" class="text-[12px] font-bold text-primary hover:underline ml-auto">
+                            <a href="{{ route('reservations.create') }}" class="text-[12px] font-bold text-primary hover:underline ml-auto">
                                 Buat Reservasi Baru &rarr;
                             </a>
                         </div>
                     </div>
                 @else
                     {{-- Form Multi-Step (Step 1 - 5) --}}
-                    <form id="reservation-form" method="POST" action="{{ route('reservation.store') }}" novalidate>
+                    <form id="reservation-form" method="POST" action="{{ route('reservations.store') }}" novalidate>
                         @csrf
                         <input type="hidden" name="branch_id" id="input-branch-id" value="{{ $selectedBranchId }}">
                         <input type="hidden" name="reservation_time" id="input-reservation-time" value="{{ $selectedTime }}">
@@ -305,7 +305,7 @@
                                     <span id="slots-loading-indicator" class="text-[11px] text-muted hidden">Memeriksa kuota...</span>
                                 </div>
 
-                                <div id="slot-grid" class="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                                <div id="slot-grid" class="grid grid-cols-2 sm:grid-cols-3 gap-3 {{ empty($initialSlots) ? 'hidden' : '' }}">
                                     @foreach ($initialSlots as $timeSlot)
                                         @php
                                             $isSlotSelected = $selectedTime === $timeSlot['time'];
@@ -324,6 +324,13 @@
                                         </button>
                                     @endforeach
                                 </div>
+
+                                <p
+                                    id="slots-empty-message"
+                                    class="rounded-[5px] border border-line bg-soft p-4 text-[13px] text-muted {{ empty($initialSlots) ? '' : 'hidden' }}"
+                                >
+                                    Belum ada slot tersedia untuk tanggal ini. Silakan pilih tanggal atau cabang lain.
+                                </p>
 
                                 @error('reservation_time')
                                     <p class="text-red text-[12px] font-medium mt-2" role="alert">{{ $message }}</p>
@@ -562,7 +569,7 @@
                     <p class="flex items-center justify-between gap-2">
                         <span class="text-muted">Waktu</span>
                         <strong id="summary-datetime">
-                            {{ $ticket ? ($ticket['reservation_date'].' · '.$ticket['reservation_time_label']) : ($initialDate.' · '.str_replace(':', '.', $selectedTime)) }}
+                            {{ $ticket ? ($ticket['reservation_date'].' · '.$ticket['reservation_time_label']) : ($initialDate.' · '.($selectedTime !== '' ? str_replace(':', '.', $selectedTime) : 'Pilih jam')) }}
                         </strong>
                     </p>
                     <p class="flex items-center justify-between gap-2">
@@ -596,7 +603,7 @@
     @if (! $ticket)
         @include('reservations.partials.script', [
             'initialStep' => $initialStep,
-            'slotsEndpoint' => route('reservation.slots'),
+            'slotsEndpoint' => route('reservations.slots'),
             'stepHeadings' => $stepHeadings,
         ])
     @endif

@@ -49,14 +49,14 @@
             <a href="#contact" class="text-[11px] font-bold tracking-wider uppercase text-ink hover:text-primary transition-colors">
                 Kontak
             </a>
-            <x-button variant="primary" href="{{ route('reservation.create') }}" class="text-[11px] py-3 px-5 uppercase whitespace-nowrap tracking-wider">
+            <x-button variant="primary" href="{{ route('reservations.create') }}" class="text-[11px] py-3 px-5 uppercase whitespace-nowrap tracking-wider">
                 Reservasi Sekarang <span>↗</span>
             </x-button>
         </nav>
 
         <!-- Mobile Menu Toggle Button -->
         <div class="flex items-center gap-3 lg:hidden">
-            <x-button variant="primary" href="{{ route('reservation.create') }}" class="text-[10px] py-2 px-3 uppercase tracking-wider">
+            <x-button variant="primary" href="{{ route('reservations.create') }}" class="text-[10px] py-2 px-3 uppercase tracking-wider">
                 Reservasi ↗
             </x-button>
             <button
@@ -168,7 +168,7 @@
                         <a href="{{ url('/#menu') }}" class="text-ink hover:text-primary transition-colors">Menu</a>
                     </li>
                     <li>
-                        <a href="{{ route('reservation.create') }}" class="text-ink hover:text-primary transition-colors">Reservasi Online</a>
+                        <a href="{{ route('reservations.create') }}" class="text-ink hover:text-primary transition-colors">Reservasi Online</a>
                     </li>
                     <li>
                         <a href="{{ url('/status') }}" class="text-ink hover:text-primary transition-colors">Cek Status Reservasi</a>

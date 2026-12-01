@@ -123,7 +123,7 @@ class ReservationController extends Controller
         $ticket = $this->reservationCreator->createPending($request->validated());
 
         return redirect()
-            ->route('reservation.create', ['step' => 6])
+            ->route('reservations.create', ['step' => 6])
             ->with('reservation_ticket', $ticket);
     }
 

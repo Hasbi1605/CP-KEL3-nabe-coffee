@@ -14,6 +14,7 @@ document.addEventListener('DOMContentLoaded', function () {
     const guestsDisplay = document.getElementById('guests-display');
     const largeGroupNotice = document.getElementById('large-group-notice');
     const slotGrid = document.getElementById('slot-grid');
+    const slotsEmptyMessage = document.getElementById('slots-empty-message');
     const slotsLoading = document.getElementById('slots-loading-indicator');
     const alternativesContainer = document.getElementById('slot-alternatives-container');
     const alternativesList = document.getElementById('slot-alternatives-list');
@@ -191,6 +192,18 @@ document.addEventListener('DOMContentLoaded', function () {
             .then(function (data) {
                 if (!data || !Array.isArray(data.slots)) return;
 
+                if (data.slots.length === 0) {
+                    slotGrid.innerHTML = '';
+                    slotGrid.classList.add('hidden');
+                    if (slotsEmptyMessage) slotsEmptyMessage.classList.remove('hidden');
+                    if (timeInput) timeInput.value = '';
+                    updateSummary();
+                    renderAlternatives(false, []);
+                    return;
+                }
+
+                if (slotsEmptyMessage) slotsEmptyMessage.classList.add('hidden');
+                slotGrid.classList.remove('hidden');
                 slotGrid.innerHTML = '';
                 data.slots.forEach(function (slot) {
                     const isSelected = (timeInput && timeInput.value === slot.time);
@@ -314,14 +327,21 @@ document.addEventListener('DOMContentLoaded', function () {
                 showError('Tanggal kunjungan wajib diisi.');
                 return false;
             }
+            const availableSlotsCount = slotGrid ? slotGrid.querySelectorAll('[data-slot-time]').length : 0;
+            if (availableSlotsCount === 0) {
+                showError('Belum ada slot tersedia untuk tanggal ini. Silakan pilih tanggal atau cabang lain.');
+                return false;
+            }
             if (!timeInput || !timeInput.value) {
                 showError('Silakan pilih jam kunjungan.');
                 return false;
             }
-            const selectedSlotBtn = slotGrid
-                ? slotGrid.querySelector('[data-slot-time="' + timeInput.value + '"]')
-                : null;
-            if (selectedSlotBtn && selectedSlotBtn.getAttribute('data-slot-available') === '0') {
+            const selectedSlotBtn = slotGrid.querySelector('[data-slot-time="' + timeInput.value + '"]');
+            if (!selectedSlotBtn) {
+                showError('Silakan pilih jam kunjungan yang tersedia.');
+                return false;
+            }
+            if (selectedSlotBtn.getAttribute('data-slot-available') === '0') {
                 showError('Slot jam yang dipilih sudah penuh atau sisa kuota tidak mencukupi. Silakan pilih jam atau cabang lain yang tersedia.');
                 return false;
             }
