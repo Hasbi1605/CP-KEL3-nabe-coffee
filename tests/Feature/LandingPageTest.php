@@ -20,7 +20,7 @@ class LandingPageTest extends TestCase
         $response->assertSee('with Nabe.', false);
         $response->assertSee('YOUR EVERYDAY HAPPY PLACE &middot; YOGYAKARTA', false);
         $response->assertSee('Reservasi Sekarang', false);
-        $response->assertSee(route('reservations.create'), false);
+        $response->assertSee(route('reservation.create'), false);
         $response->assertSee('hidden lg:flex flex-col items-center justify-center hero-sticker', false);
 
         // 2. Info Strip

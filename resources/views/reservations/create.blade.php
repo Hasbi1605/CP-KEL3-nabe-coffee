@@ -190,14 +190,14 @@
                                 Cek Status Reservasi <span>&nearr;</span>
                             </x-button>
 
-                            <a href="{{ route('reservations.create') }}" class="text-[12px] font-bold text-primary hover:underline ml-auto">
+                            <a href="{{ route('reservation.create') }}" class="text-[12px] font-bold text-primary hover:underline ml-auto">
                                 Buat Reservasi Baru &rarr;
                             </a>
                         </div>
                     </div>
                 @else
                     {{-- Form Multi-Step (Step 1 - 5) --}}
-                    <form id="reservation-form" method="POST" action="{{ route('reservations.store') }}" novalidate>
+                    <form id="reservation-form" method="POST" action="{{ route('reservation.store') }}" novalidate>
                         @csrf
                         <input type="hidden" name="branch_id" id="input-branch-id" value="{{ $selectedBranchId }}">
                         <input type="hidden" name="reservation_time" id="input-reservation-time" value="{{ $selectedTime }}">
@@ -603,7 +603,7 @@
     @if (! $ticket)
         @include('reservations.partials.script', [
             'initialStep' => $initialStep,
-            'slotsEndpoint' => route('reservations.slots'),
+            'slotsEndpoint' => route('reservation.slots'),
             'stepHeadings' => $stepHeadings,
         ])
     @endif

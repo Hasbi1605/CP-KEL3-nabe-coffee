@@ -329,8 +329,8 @@
                 @php
                     $branchId = is_array($item) ? ($item['id'] ?? null) : ($item->id ?? null);
                     $reservationUrl = $branchId
-                        ? route('reservations.create', ['branch' => $branchId])
-                        : route('reservations.create');
+                        ? route('reservation.create', ['branch' => $branchId])
+                        : route('reservation.create');
                 @endphp
                 <a
                     href="{{ $reservationUrl }}"
