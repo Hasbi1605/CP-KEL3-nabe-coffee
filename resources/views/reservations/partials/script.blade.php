@@ -5,7 +5,11 @@ document.addEventListener('DOMContentLoaded', function () {
 
     const slotsEndpoint = @json($slotsEndpoint);
     const stepHeadings = @json($stepHeadings);
+    const menusByBranch = @json($menusByBranch ?? []);
+    const assetBaseUrl = @json(rtrim(asset(''), '/').'/');
     let currentStep = @json($initialStep);
+    let currentPreorderBranchId = @json((string) ($initialBranchId ?? ''));
+    let preorderQuantities = @json($initialPreorderItems ?? []);
 
     const branchInput = document.getElementById('input-branch-id');
     const dateInput = document.getElementById('input-reservation-date');
@@ -32,7 +36,212 @@ document.addEventListener('DOMContentLoaded', function () {
     const summaryDatetime = document.getElementById('summary-datetime');
     const summaryGuests = document.getElementById('summary-guests');
     const summaryPathway = document.getElementById('summary-pathway');
-    const preorderPlaceholder = document.getElementById('preorder-placeholder');
+    const summaryPreorderBox = document.getElementById('summary-preorder-box');
+    const summaryPreorderCount = document.getElementById('summary-preorder-count');
+    const summaryPreorderTotal = document.getElementById('summary-preorder-total');
+    const preorderCatalogPanel = document.getElementById('preorder-catalog-panel');
+    const preorderBranchLabel = document.getElementById('preorder-branch-label');
+    const preorderMenuList = document.getElementById('preorder-menu-list');
+    const preorderEmptyMessage = document.getElementById('preorder-empty-message');
+    const preorderItemCount = document.getElementById('preorder-item-count');
+    const preorderTotalDisplay = document.getElementById('preorder-total-display');
+
+    function formatRupiah(amount) {
+        return 'Rp' + Number(amount || 0).toLocaleString('id-ID');
+    }
+
+    function currentPathway() {
+        const checked = document.querySelector('input[name="preorder_pathway"]:checked');
+        return checked ? checked.value : 'outlet';
+    }
+
+    function recalculatePreorderSummary() {
+        const branchMenus = menusByBranch[String(currentPreorderBranchId)] || [];
+        let totalCount = 0;
+        let totalAmount = 0;
+
+        branchMenus.forEach(function (menu) {
+            const qty = Math.max(0, Number(preorderQuantities[menu.id] || 0));
+            const subtotal = qty * Number(menu.price || 0);
+            totalCount += qty;
+            totalAmount += subtotal;
+
+            const row = preorderMenuList
+                ? preorderMenuList.querySelector('[data-preorder-item-row="' + menu.id + '"]')
+                : null;
+            if (row) {
+                const input = row.querySelector('[data-qty-input]');
+                const display = row.querySelector('[data-qty-display]');
+                const subEl = row.querySelector('[data-item-subtotal]');
+                if (input) input.value = String(qty);
+                if (display) display.textContent = String(qty);
+                if (subEl) {
+                    subEl.textContent = formatRupiah(subtotal);
+                    subEl.classList.toggle('hidden', qty <= 0);
+                }
+            }
+        });
+
+        if (preorderItemCount) preorderItemCount.textContent = totalCount + ' item';
+        if (preorderTotalDisplay) preorderTotalDisplay.textContent = formatRupiah(totalAmount);
+
+        const isPreorder = currentPathway() === 'preorder';
+        if (summaryPreorderBox) {
+            summaryPreorderBox.classList.toggle('hidden', !isPreorder || totalCount <= 0);
+        }
+        if (summaryPreorderCount) summaryPreorderCount.textContent = totalCount + ' item';
+        if (summaryPreorderTotal) summaryPreorderTotal.textContent = formatRupiah(totalAmount);
+    }
+
+    function bindPreorderRowButtons() {
+        if (!preorderMenuList) return;
+        preorderMenuList.querySelectorAll('[data-qty-minus]').forEach(function (btn) {
+            btn.addEventListener('click', function () {
+                const menuId = btn.getAttribute('data-qty-minus');
+                const current = Math.max(0, Number(preorderQuantities[menuId] || 0));
+                preorderQuantities[menuId] = Math.max(0, current - 1);
+                recalculatePreorderSummary();
+            });
+        });
+
+        preorderMenuList.querySelectorAll('[data-qty-plus]').forEach(function (btn) {
+            btn.addEventListener('click', function () {
+                const menuId = btn.getAttribute('data-qty-plus');
+                const current = Math.max(0, Number(preorderQuantities[menuId] || 0));
+                preorderQuantities[menuId] = Math.min(100, current + 1);
+                recalculatePreorderSummary();
+            });
+        });
+    }
+
+    function renderPreorderCatalog(branchId, branchName) {
+        const nextBranchId = String(branchId || '');
+        if (preorderBranchLabel && branchName) {
+            preorderBranchLabel.textContent = branchName;
+        }
+
+        if (nextBranchId === currentPreorderBranchId) {
+            recalculatePreorderSummary();
+            return;
+        }
+
+        currentPreorderBranchId = nextBranchId;
+        preorderQuantities = {};
+
+        if (!preorderMenuList) return;
+        const menus = menusByBranch[nextBranchId] || [];
+        preorderMenuList.innerHTML = '';
+
+        if (preorderEmptyMessage) {
+            preorderEmptyMessage.classList.toggle('hidden', menus.length > 0);
+        }
+
+        menus.forEach(function (menu) {
+            const row = document.createElement('div');
+            row.setAttribute('data-preorder-item-row', String(menu.id));
+            row.setAttribute('data-menu-price', String(menu.price));
+            row.setAttribute('data-menu-name', String(menu.name));
+            row.className = 'flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-[5px] border border-line bg-white p-3.5';
+
+            const left = document.createElement('div');
+            left.className = 'flex items-center gap-3 min-w-0';
+
+            const img = document.createElement('img');
+            const imagePath = String(menu.image || 'images/menu/1461023058943-07fcbe16d735.jpg').replace(/^\/+/, '');
+            img.src = assetBaseUrl + imagePath;
+            img.alt = String(menu.name);
+            img.className = 'w-14 h-14 rounded-[5px] object-cover bg-soft shrink-0';
+
+            const meta = document.createElement('div');
+            meta.className = 'min-w-0';
+
+            const badges = document.createElement('div');
+            badges.className = 'flex flex-wrap items-center gap-1.5';
+
+            const cat = document.createElement('span');
+            cat.className = 'text-[10px] font-bold uppercase tracking-wider text-primary';
+            cat.textContent = String(menu.category || '');
+            badges.appendChild(cat);
+
+            if (menu.best_seller) {
+                const best = document.createElement('span');
+                best.className = 'rounded-[4px] bg-gold px-2 py-0.5 text-[10px] font-bold text-gold-ink';
+                best.textContent = 'Terlaris';
+                badges.appendChild(best);
+            }
+
+            if (menu.promo) {
+                const promo = document.createElement('span');
+                promo.className = 'rounded-[4px] bg-blush px-2 py-0.5 text-[10px] font-bold text-blush-ink';
+                promo.textContent = 'Promo';
+                badges.appendChild(promo);
+            }
+
+            const title = document.createElement('strong');
+            title.className = 'block text-[14px] text-ink truncate';
+            title.textContent = String(menu.name);
+
+            const price = document.createElement('small');
+            price.className = 'block text-[12px] text-muted';
+            price.textContent = formatRupiah(menu.price);
+
+            meta.appendChild(badges);
+            meta.appendChild(title);
+            meta.appendChild(price);
+            left.appendChild(img);
+            left.appendChild(meta);
+
+            const right = document.createElement('div');
+            right.className = 'flex items-center justify-between sm:justify-end gap-3 shrink-0';
+
+            const sub = document.createElement('span');
+            sub.setAttribute('data-item-subtotal', '');
+            sub.className = 'text-[12px] font-semibold text-ink hidden';
+            sub.textContent = formatRupiah(0);
+
+            const stepper = document.createElement('div');
+            stepper.className = 'flex items-center gap-2 border border-line rounded-[5px] bg-cream px-2 py-1';
+
+            const minus = document.createElement('button');
+            minus.type = 'button';
+            minus.setAttribute('data-qty-minus', String(menu.id));
+            minus.setAttribute('aria-label', 'Kurangi ' + String(menu.name));
+            minus.className = 'w-7 h-7 rounded-[4px] bg-white border border-line text-ink font-bold hover:bg-soft cursor-pointer';
+            minus.textContent = '−';
+
+            const input = document.createElement('input');
+            input.type = 'hidden';
+            input.name = 'preorder_items[' + menu.id + ']';
+            input.value = '0';
+            input.setAttribute('data-qty-input', String(menu.id));
+
+            const qtyDisplay = document.createElement('b');
+            qtyDisplay.setAttribute('data-qty-display', String(menu.id));
+            qtyDisplay.className = 'min-w-[20px] text-center text-[13px] font-bold text-ink';
+            qtyDisplay.textContent = '0';
+
+            const plus = document.createElement('button');
+            plus.type = 'button';
+            plus.setAttribute('data-qty-plus', String(menu.id));
+            plus.setAttribute('aria-label', 'Tambah ' + String(menu.name));
+            plus.className = 'w-7 h-7 rounded-[4px] bg-white border border-line text-ink font-bold hover:bg-soft cursor-pointer';
+            plus.textContent = '+';
+
+            stepper.appendChild(minus);
+            stepper.appendChild(input);
+            stepper.appendChild(qtyDisplay);
+            stepper.appendChild(plus);
+            right.appendChild(sub);
+            right.appendChild(stepper);
+
+            row.appendChild(left);
+            row.appendChild(right);
+            preorderMenuList.appendChild(row);
+        });
+
+        bindPreorderRowButtons();
+        recalculatePreorderSummary();
+    }
 
     function showError(message) {
         if (!clientError) return;
@@ -259,6 +468,7 @@ document.addEventListener('DOMContentLoaded', function () {
         const address = matchedBtn ? matchedBtn.getAttribute('data-branch-address') : null;
         if (summaryBranchName && name) summaryBranchName.textContent = name;
         if (summaryBranchAddress && address !== null) summaryBranchAddress.textContent = address;
+        renderPreorderCatalog(id, name);
     }
 
     document.querySelectorAll('[data-branch-choice]').forEach(function (btn) {
@@ -302,10 +512,11 @@ document.addEventListener('DOMContentLoaded', function () {
     document.querySelectorAll('input[name="preorder_pathway"]').forEach(function (radio) {
         radio.addEventListener('change', function () {
             const isPreorder = radio.value === 'preorder';
-            if (preorderPlaceholder) preorderPlaceholder.classList.toggle('hidden', !isPreorder);
+            if (preorderCatalogPanel) preorderCatalogPanel.classList.toggle('hidden', !isPreorder);
             if (summaryPathway) {
                 summaryPathway.textContent = isPreorder ? 'Pre-Order Menu (5.1)' : 'Order Langsung di Outlet';
             }
+            recalculatePreorderSummary();
 
             document.querySelectorAll('[data-pathway-card]').forEach(function (card) {
                 const active = card.getAttribute('data-pathway-card') === radio.value;
@@ -377,6 +588,8 @@ document.addEventListener('DOMContentLoaded', function () {
     });
 
     bindSlotButtons();
+    bindPreorderRowButtons();
+    recalculatePreorderSummary();
     updateSummary();
 });
 </script>

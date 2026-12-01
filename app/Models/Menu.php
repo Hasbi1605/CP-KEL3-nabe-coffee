@@ -36,8 +36,13 @@ class Menu extends Model
         return $this->belongsTo(Branch::class);
     }
 
+    public function reservationItems()
+    {
+        return $this->hasMany(ReservationItem::class);
+    }
+
     /**
-     * @return array{name: string, category: string, description: string, price: int, image: string, best_seller: bool, promo: bool}
+     * @return array{id: int, branch_id: int, name: string, category: string, description: string, price: int, image: string, best_seller: bool, promo: bool}
      */
     public function toCatalogArray(bool $hasActivePromotion = false): array
     {
@@ -47,6 +52,8 @@ class Menu extends Model
             : 'Menu pilihan Nabe Coffee, disiapkan segar setiap hari.';
 
         return [
+            'id' => $this->id,
+            'branch_id' => (int) $this->branch_id,
             'name' => $this->name,
             'category' => MenuCategory::from($this->category)->label(),
             'description' => $description,

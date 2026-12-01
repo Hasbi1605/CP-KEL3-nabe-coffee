@@ -3,7 +3,9 @@
 namespace App\Http\Requests\Reservation;
 
 use App\Services\Reservation\Contracts\SlotAvailabilityServiceInterface;
+use App\Services\Reservation\PreorderService;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\ValidationException;
 use Illuminate\Validation\Validator;
 
 class StoreReservationRequest extends FormRequest
@@ -24,6 +26,8 @@ class StoreReservationRequest extends FormRequest
             'reservation_time' => ['required', 'string', 'max:10'],
             'guests' => ['required', 'integer', 'min:1', 'max:200'],
             'preorder_pathway' => ['required', 'string', 'in:preorder,outlet'],
+            'preorder_items' => ['nullable', 'array'],
+            'preorder_items.*' => ['nullable'],
             'event_purpose' => ['nullable', 'string', 'max:150'],
             'facilities' => ['nullable', 'array'],
             'facilities.*' => ['string', 'in:Terminal charger,Sound,Microphone,Meeting room,Lainnya'],
@@ -88,6 +92,25 @@ class StoreReservationRequest extends FormRequest
                     'reservation_time',
                     'Slot jam yang dipilih sudah penuh atau sisa kuota tidak mencukupi untuk jumlah tamu. Silakan pilih jam atau cabang lain.'
                 );
+            }
+
+            if ($this->input('preorder_pathway') === 'preorder') {
+                $rawItems = $this->input('preorder_items', []);
+                if (! is_array($rawItems)) {
+                    $validator->errors()->add('preorder_items', 'Format item pre-order tidak valid.');
+
+                    return;
+                }
+
+                try {
+                    app(PreorderService::class)->resolveAndValidateItems($branchId, $rawItems);
+                } catch (ValidationException $exception) {
+                    foreach ($exception->errors() as $field => $messages) {
+                        foreach ($messages as $message) {
+                            $validator->errors()->add($field, $message);
+                        }
+                    }
+                }
             }
         });
     }
