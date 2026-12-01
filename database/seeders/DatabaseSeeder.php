@@ -20,6 +20,8 @@ class DatabaseSeeder extends Seeder
             MenuSeeder::class,
             CapacitySlotSeeder::class,
             PromotionSeeder::class,
+            CustomerSeeder::class,
+            ReservationSeeder::class,
         ]);
     }
 }
