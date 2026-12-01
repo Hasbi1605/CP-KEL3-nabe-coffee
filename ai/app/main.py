@@ -2,9 +2,24 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 
+from app.forecasting import (
+    HistoryPoint,
+    MenuInput,
+    forecast_branch,
+)
 from app.nlp.classifier import IntentClassifier
 from app.nlp.entities import extract_entities
-from app.schemas import EntitiesSchema, HealthResponse, InferRequest, InferResponse
+from app.no_show import NoShowFeatures, TrainingRow, score_no_show
+from app.schemas import (
+    EntitiesSchema,
+    ForecastRequest,
+    ForecastResponse,
+    HealthResponse,
+    InferRequest,
+    InferResponse,
+    NoShowScoreRequest,
+    NoShowScoreResponse,
+)
 
 classifier = IntentClassifier()
 
@@ -18,8 +33,8 @@ async def lifespan(_: FastAPI):
 
 app = FastAPI(
     title="Nabe Coffee AI Service",
-    description="Service NLP chatbot (intent classification & entity extraction) untuk Nabe Coffee.",
-    version="0.1.0",
+    description="Service AI Nabe Coffee: NLP chatbot (6.1), forecasting menu & skor no-show (6.3).",
+    version="0.2.0",
     lifespan=lifespan,
 )
 
@@ -51,4 +66,82 @@ def infer(payload: InferRequest) -> InferResponse:
             jam=entities.jam,
             jumlah_orang=entities.jumlah_orang,
         ),
+    )
+
+
+@app.post("/forecast", response_model=ForecastResponse, tags=["Forecasting"])
+def forecast(payload: ForecastRequest) -> ForecastResponse:
+    """Ranking menu terbaik per cabang (tugas 6.3, PRD §6).
+
+    Moving average + exponential smoothing dari histori harian yang dikirim
+    Laravel. Tanpa histori yang cukup, ranking memakai label Terlaris input
+    admin (cold start) dan tidak pernah error pada data kosong.
+    """
+    ranking, cold_start = forecast_branch(
+        menus=[MenuInput(menu_id=m.menu_id, is_best_seller=m.is_best_seller) for m in payload.menus],
+        history=[
+            HistoryPoint(menu_id=h.menu_id, date=h.date, quantity=h.quantity)
+            for h in payload.history
+        ],
+        horizon_days=payload.horizon_days,
+    )
+
+    return ForecastResponse(
+        branch_id=payload.branch_id,
+        cold_start=cold_start,
+        method="moving_average+exponential_smoothing",
+        horizon_days=payload.horizon_days,
+        ranking=[
+            {
+                "rank": item.rank,
+                "menu_id": item.menu_id,
+                "score": item.score,
+                "forecast_next_period": item.forecast_next_period,
+                "is_best_seller": item.is_best_seller,
+                "label": item.label,
+                "suggested_stock": item.suggested_stock,
+            }
+            for item in ranking
+        ],
+    )
+
+
+@app.post("/no-show-score", response_model=NoShowScoreResponse, tags=["No-Show"])
+def no_show_score(payload: NoShowScoreRequest) -> NoShowScoreResponse:
+    """Skor risiko no-show 0-1 + label risiko (tugas 6.3, PRD §6).
+
+    Logistic Regression bila baris latih yang dikirim mencukupi (≥ 30 baris,
+    ≥ 5 tiap kelas); bila tidak, skor prior heuristic. Fitur sepenuhnya
+    anonim — tanpa nama, telepon, atau email pelanggan.
+    """
+    features = NoShowFeatures(
+        guest_count=payload.features.guest_count,
+        is_large_group=payload.features.is_large_group,
+        lead_days=payload.features.lead_days,
+        hour=payload.features.hour,
+        customer_completed_count=payload.features.customer_completed_count,
+        customer_canceled_count=payload.features.customer_canceled_count,
+        has_down_payment=payload.features.has_down_payment,
+    )
+    training = [
+        TrainingRow(
+            guest_count=row.guest_count,
+            is_large_group=row.is_large_group,
+            lead_days=row.lead_days,
+            hour=row.hour,
+            customer_completed_count=row.customer_completed_count,
+            customer_canceled_count=row.customer_canceled_count,
+            has_down_payment=row.has_down_payment,
+            label=row.label,
+        )
+        for row in payload.training
+    ]
+
+    result = score_no_show(features, training)
+
+    return NoShowScoreResponse(
+        score=result.score,
+        risk_label=result.risk_label,
+        model=result.model,
+        trained_rows=result.trained_rows,
     )
