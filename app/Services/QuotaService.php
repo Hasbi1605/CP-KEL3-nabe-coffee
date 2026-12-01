@@ -45,11 +45,16 @@ class QuotaService
     /**
      * Cari slot berdasarkan cabang + tanggal + jam, lalu cek kuotanya.
      * Dipakai 4.2 (form reservasi) sebelum menyimpan reservasi baru.
+     *
+     * whereDate dipakai (bukan where) karena kolom `date` dikirim model
+     * sebagai datetime (`2026-12-02 00:00:00`) pada SQLite — perbandingan
+     * string eksak terhadap '2026-12-02' akan gagal dan slot yang ada
+     * dianggap tidak ditemukan. Diperbaiki saat integrasi 7.4.
      */
     public function checkBySlot(int $branchId, string $date, string $startTime): ?array
     {
         $slot = CapacitySlot::where('branch_id', $branchId)
-            ->where('date', $date)
+            ->whereDate('date', $date)
             ->where('start_time', $startTime)
             ->first();
 
