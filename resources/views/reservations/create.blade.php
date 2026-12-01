@@ -685,25 +685,27 @@
                             </button>
 
                             <div class="flex items-center gap-3 ml-auto">
-                                <x-button
-                                    type="button"
-                                    variant="primary"
-                                    id="btn-step-next"
-                                    class="{{ $initialStep === 5 ? 'hidden' : '' }}"
-                                >
-                                    <span id="btn-step-next-label">{{ $initialStep === 3 ? 'Lanjut / lewati' : 'Lanjut' }}</span>
-                                    <span>&rarr;</span>
-                                </x-button>
+                                <div id="btn-step-next-wrap" class="{{ $initialStep === 5 ? 'hidden' : '' }}">
+                                    <x-button
+                                        type="button"
+                                        variant="primary"
+                                        id="btn-step-next"
+                                    >
+                                        <span id="btn-step-next-label">{{ $initialStep === 3 ? 'Lanjut / lewati' : 'Lanjut' }}</span>
+                                        <span>&rarr;</span>
+                                    </x-button>
+                                </div>
 
-                                <x-button
-                                    type="submit"
-                                    variant="primary"
-                                    id="btn-submit-reservation"
-                                    class="{{ $initialStep === 5 ? '' : 'hidden' }}"
-                                >
-                                    <span>Konfirmasi Reservasi</span>
-                                    <span>&rarr;</span>
-                                </x-button>
+                                <div id="btn-submit-reservation-wrap" class="{{ $initialStep === 5 ? '' : 'hidden' }}">
+                                    <x-button
+                                        type="submit"
+                                        variant="primary"
+                                        id="btn-submit-reservation"
+                                    >
+                                        <span>Konfirmasi Reservasi</span>
+                                        <span>&rarr;</span>
+                                    </x-button>
+                                </div>
                             </div>
                         </div>
                     </form>

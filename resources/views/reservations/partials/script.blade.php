@@ -27,8 +27,9 @@ document.addEventListener('DOMContentLoaded', function () {
     const stepHeading = document.getElementById('step-heading');
     const prevBtn = document.getElementById('btn-step-prev');
     const nextBtn = document.getElementById('btn-step-next');
+    const nextBtnWrap = document.getElementById('btn-step-next-wrap');
     const nextBtnLabel = document.getElementById('btn-step-next-label');
-    const submitBtn = document.getElementById('btn-submit-reservation');
+    const submitBtnWrap = document.getElementById('btn-submit-reservation-wrap');
     const clientError = document.getElementById('client-step-error');
 
     const summaryBranchName = document.getElementById('summary-branch-name');
@@ -291,8 +292,8 @@ document.addEventListener('DOMContentLoaded', function () {
         if (stepHeading) stepHeading.textContent = stepHeadings[currentStep] || '';
 
         if (prevBtn) prevBtn.classList.toggle('invisible', currentStep <= 1);
-        if (nextBtn) nextBtn.classList.toggle('hidden', currentStep >= 5);
-        if (submitBtn) submitBtn.classList.toggle('hidden', currentStep < 5);
+        if (nextBtnWrap) nextBtnWrap.classList.toggle('hidden', currentStep >= 5);
+        if (submitBtnWrap) submitBtnWrap.classList.toggle('hidden', currentStep < 5);
         if (nextBtnLabel) nextBtnLabel.textContent = currentStep === 3 ? 'Lanjut / lewati' : 'Lanjut';
     }
 
