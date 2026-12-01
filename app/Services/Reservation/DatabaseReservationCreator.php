@@ -7,9 +7,11 @@ use App\Models\Branch;
 use App\Models\CapacitySlot;
 use App\Models\Customer;
 use App\Models\Reservation;
+use App\Notifications\BranchNotificationDispatcher;
 use App\Services\QuotaService;
 use App\Services\Reservation\Contracts\ReservationCreatorInterface;
 use Illuminate\Validation\ValidationException;
+use Throwable;
 
 class DatabaseReservationCreator implements ReservationCreatorInterface
 {
@@ -61,6 +63,16 @@ class DatabaseReservationCreator implements ReservationCreatorInterface
             'guest_count' => (int) $data['guests'],
             'status' => ReservationStatus::Pending,
         ]);
+
+        try {
+            app(BranchNotificationDispatcher::class)->dispatchNewReservation($reservation, [
+                'event_purpose' => $data['event_purpose'] ?? null,
+                'facilities' => array_values($data['facilities'] ?? []),
+                'notes' => $data['notes'] ?? null,
+            ]);
+        } catch (Throwable $e) {
+            report($e);
+        }
 
         $ticket = [
             'code' => $reservation->reservation_code,

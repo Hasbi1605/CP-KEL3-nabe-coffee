@@ -346,7 +346,10 @@ class IntegrationEndToEndTest extends TestCase
             ->post(route('admin.reservations.reject', $canceled))
             ->assertRedirect();
         $this->assertSame(ReservationStatus::Canceled, $canceled->fresh()->status);
-        $this->assertDatabaseMissing('notification_logs', ['reservation_id' => $canceled->id]);
+        $this->assertDatabaseMissing('notification_logs', [
+            'reservation_id' => $canceled->id,
+            'channel' => 'whatsapp',
+        ]);
 
         // Yang batal tidak dapat pengingat H-1.
         $this->artisan('app:send-h1-reminders')->assertSuccessful();

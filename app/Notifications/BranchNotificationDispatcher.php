@@ -1,0 +1,180 @@
+<?php
+
+namespace App\Notifications;
+
+use App\Enums\NotificationStatus;
+use App\Jobs\SendBranchEmailNotification;
+use App\Jobs\SendBranchTelegramNotification;
+use App\Models\Branch;
+use App\Models\NotificationLog;
+use App\Models\Reservation;
+use Throwable;
+
+class BranchNotificationDispatcher
+{
+    public const CHANNEL_TELEGRAM = 'telegram';
+
+    public const CHANNEL_EMAIL = 'email';
+
+    /**
+     * Dispatch notifikasi reservasi baru + event prioritas tinggi bila memenuhi syarat BR-4.
+     *
+     * @param  array<string, mixed>  $context
+     */
+    public function dispatchNewReservation(Reservation $reservation, array $context = []): void
+    {
+        $this->dispatch($reservation, ReservationNotificationKind::NEW_RESERVATION, $context);
+
+        if (ReservationPriorityDetector::isHighPriority($reservation, $context)) {
+            $this->dispatch($reservation, ReservationNotificationKind::HIGH_PRIORITY, $context);
+        }
+    }
+
+    /**
+     * Dispatch notifikasi perubahan status reservasi ke cabang terkait.
+     */
+    public function dispatchStatusChanged(Reservation $reservation, ?string $previousStatus = null): void
+    {
+        $this->dispatch($reservation, ReservationNotificationKind::STATUS_CHANGED, [
+            'previous_status' => $previousStatus,
+        ]);
+    }
+
+    /**
+     * Dispatch notifikasi pembatalan reservasi ke cabang terkait.
+     *
+     * @param  array<string, mixed>  $context
+     */
+    public function dispatchCanceled(Reservation $reservation, array $context = []): void
+    {
+        $this->dispatch($reservation, ReservationNotificationKind::CANCELED, $context);
+    }
+
+    /**
+     * Dispatch notifikasi eskalasi 15 menit (BR-9) ke cabang terkait.
+     */
+    public function dispatchEscalation(Reservation $reservation): void
+    {
+        $this->dispatch($reservation, ReservationNotificationKind::ESCALATION);
+    }
+
+    /**
+     * Routing ketat per branch_id: hanya mengirim ke grup Telegram dan email
+     * penanggung jawab cabang milik reservasi tersebut, tidak pernah broadcast.
+     *
+     * @param  array<string, mixed>  $context
+     */
+    public function dispatch(Reservation $reservation, string $kind, array $context = []): void
+    {
+        $reservation->loadMissing(['branch', 'customer', 'capacitySlot']);
+        $branch = $reservation->branch;
+
+        if ($branch === null) {
+            return;
+        }
+
+        $subject = ReservationNotificationMessage::subject($reservation, $kind);
+        $body = ReservationNotificationMessage::body($reservation, $kind, $context);
+
+        $telegramChatId = $this->resolveTelegramChatId($branch);
+        $this->dispatchForChannel(
+            $reservation,
+            $branch,
+            self::CHANNEL_TELEGRAM,
+            $telegramChatId,
+            $kind,
+            $subject,
+            $body,
+        );
+
+        $picEmail = trim((string) ($branch->pic_email ?? ''));
+        $this->dispatchForChannel(
+            $reservation,
+            $branch,
+            self::CHANNEL_EMAIL,
+            $picEmail,
+            $kind,
+            $subject,
+            $body,
+        );
+    }
+
+    private function dispatchForChannel(
+        Reservation $reservation,
+        Branch $branch,
+        string $channel,
+        string $recipient,
+        string $kind,
+        string $subject,
+        string $body,
+    ): void {
+        if ($this->shouldSkipDuplicate($reservation->id, $kind, $channel)) {
+            return;
+        }
+
+        if ($recipient === '') {
+            NotificationLog::create([
+                'reservation_id' => $reservation->id,
+                'kind' => $kind,
+                'recipient' => '',
+                'channel' => $channel,
+                'status' => NotificationStatus::Failed,
+                'attempts' => 1,
+                'last_error' => $channel === self::CHANNEL_TELEGRAM
+                    ? 'Telegram chat ID cabang belum dikonfigurasi.'
+                    : 'Email penanggung jawab cabang belum dikonfigurasi.',
+                'message' => $body,
+            ]);
+
+            return;
+        }
+
+        $log = NotificationLog::create([
+            'reservation_id' => $reservation->id,
+            'kind' => $kind,
+            'recipient' => $recipient,
+            'channel' => $channel,
+            'status' => NotificationStatus::Queued,
+            'attempts' => 0,
+            'message' => $body,
+        ]);
+
+        try {
+            if ($channel === self::CHANNEL_TELEGRAM) {
+                SendBranchTelegramNotification::dispatch($log->id, $reservation->id, $branch->id, $subject);
+
+                return;
+            }
+
+            SendBranchEmailNotification::dispatch($log->id, $reservation->id, $branch->id, $subject);
+        } catch (Throwable $e) {
+            // Kegagalan satu channel (mis. pada driver sync) tidak boleh
+            // menggagalkan pengiriman channel lain maupun proses utama reservasi.
+            report($e);
+        }
+    }
+
+    private function shouldSkipDuplicate(int $reservationId, string $kind, string $channel): bool
+    {
+        if ($kind === ReservationNotificationKind::STATUS_CHANGED) {
+            return false;
+        }
+
+        return NotificationLog::query()
+            ->where('reservation_id', $reservationId)
+            ->where('kind', $kind)
+            ->where('channel', $channel)
+            ->whereIn('status', [NotificationStatus::Sent->value, NotificationStatus::Queued->value])
+            ->exists();
+    }
+
+    private function resolveTelegramChatId(Branch $branch): string
+    {
+        $fromDb = trim((string) ($branch->telegram_chat_id ?? ''));
+        if ($fromDb !== '') {
+            return $fromDb;
+        }
+
+        return trim((string) config("services.telegram.branch_chat_ids.{$branch->id}", ''));
+    }
+}
