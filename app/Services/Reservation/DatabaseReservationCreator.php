@@ -7,9 +7,11 @@ use App\Models\Branch;
 use App\Models\CapacitySlot;
 use App\Models\Customer;
 use App\Models\Reservation;
+use App\Models\ReservationItem;
 use App\Notifications\BranchNotificationDispatcher;
 use App\Services\QuotaService;
 use App\Services\Reservation\Contracts\ReservationCreatorInterface;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use Throwable;
 
@@ -17,6 +19,7 @@ class DatabaseReservationCreator implements ReservationCreatorInterface
 {
     public function __construct(
         private readonly QuotaService $quotaService,
+        private readonly PreorderService $preorderService,
     ) {}
 
     /**
@@ -47,22 +50,42 @@ class DatabaseReservationCreator implements ReservationCreatorInterface
             ]);
         }
 
-        $customer = Customer::query()->firstOrCreate(
-            ['phone' => $data['customer_phone']],
-            [
-                'name' => $data['customer_name'],
-                'email' => $data['customer_email'],
-            ]
-        );
+        $preorder = $data['preorder_pathway'] === 'preorder'
+            ? $this->preorderService->resolveAndValidateItems((int) $data['branch_id'], (array) ($data['preorder_items'] ?? []))
+            : ['items' => [], 'total' => 0];
 
-        $reservation = Reservation::create([
-            'customer_id' => $customer->id,
-            'branch_id' => (int) $data['branch_id'],
-            'capacity_slot_id' => $slot->id,
-            'reservation_date' => $data['reservation_date'],
-            'guest_count' => (int) $data['guests'],
-            'status' => ReservationStatus::Pending,
-        ]);
+        $reservation = DB::transaction(function () use ($data, $slot, $preorder): Reservation {
+            $customer = Customer::query()->firstOrCreate(
+                ['phone' => $data['customer_phone']],
+                [
+                    'name' => $data['customer_name'],
+                    'email' => $data['customer_email'],
+                ]
+            );
+
+            $reservation = Reservation::create([
+                'customer_id' => $customer->id,
+                'branch_id' => (int) $data['branch_id'],
+                'capacity_slot_id' => $slot->id,
+                'reservation_date' => $data['reservation_date'],
+                'guest_count' => (int) $data['guests'],
+                'status' => ReservationStatus::Pending,
+            ]);
+
+            foreach ($preorder['items'] as $item) {
+                ReservationItem::create([
+                    'reservation_id' => $reservation->id,
+                    'menu_id' => $item['menu_id'],
+                    'quantity' => $item['quantity'],
+                    'unit_price' => $item['unit_price'],
+                    'subtotal' => $item['subtotal'],
+                ]);
+            }
+
+            return $reservation;
+        });
+
+        $preorderItemCount = (int) collect($preorder['items'])->sum('quantity');
 
         try {
             app(BranchNotificationDispatcher::class)->dispatchNewReservation($reservation, [
@@ -92,6 +115,9 @@ class DatabaseReservationCreator implements ReservationCreatorInterface
             'preorder_pathway_label' => $data['preorder_pathway'] === 'preorder'
                 ? 'Pre-Order Menu (5.1)'
                 : 'Order Langsung di Outlet',
+            'preorder_items' => $preorder['items'],
+            'preorder_item_count' => $preorderItemCount,
+            'preorder_total' => $preorder['total'],
             'event_purpose' => $data['event_purpose'] ?? null,
             'facilities' => array_values($data['facilities'] ?? []),
             'notes' => $data['notes'] ?? null,

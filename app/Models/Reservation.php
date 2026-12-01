@@ -68,6 +68,20 @@ class Reservation extends Model
         return $this->belongsTo(CapacitySlot::class);
     }
 
+    public function items()
+    {
+        return $this->hasMany(ReservationItem::class);
+    }
+
+    public function preorderTotal(): int
+    {
+        if ($this->relationLoaded('items')) {
+            return (int) $this->items->sum('subtotal');
+        }
+
+        return (int) $this->items()->sum('subtotal');
+    }
+
     /**
      * Riwayat pengiriman notifikasi untuk reservasi ini (e-tiket,
      * pengingat H-1). Dipakai untuk mencegah pengiriman ganda (7.3).
