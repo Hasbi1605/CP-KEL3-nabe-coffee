@@ -326,8 +326,14 @@
                 </a>
 
                 {{-- Tombol Reservasi di Cabang Ini --}}
+                @php
+                    $branchId = is_array($item) ? ($item['id'] ?? null) : ($item->id ?? null);
+                    $reservationUrl = $branchId
+                        ? route('reservation.create', ['branch' => $branchId])
+                        : route('reservation.create');
+                @endphp
                 <a
-                    href="#reservasi"
+                    href="{{ $reservationUrl }}"
                     class="inline-flex items-center justify-center gap-1.5 border border-primary text-primary hover:bg-primary hover:text-white font-bold text-[12px] py-3 px-4 rounded-[5px] transition"
                 >
                     <span>Reservasi di Cabang Ini</span>

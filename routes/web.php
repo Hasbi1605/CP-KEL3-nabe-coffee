@@ -5,13 +5,14 @@ use App\Http\Controllers\Admin\CapacitySlotController;
 use App\Http\Controllers\Admin\HomepageContentController;
 use App\Http\Controllers\Admin\MenuController;
 use App\Http\Controllers\Admin\PromotionController;
-use App\Http\Controllers\Admin\ReservationController;
+use App\Http\Controllers\Admin\ReservationController as AdminReservationController;
 use App\Http\Controllers\Auth\AuthenticatedSessionController;
 use App\Http\Controllers\Auth\TwoFactorChallengeController;
 use App\Http\Controllers\Auth\TwoFactorResetController;
 use App\Http\Controllers\Auth\TwoFactorSetupController;
 use App\Http\Controllers\Chatbot\ChatbotController;
 use App\Http\Controllers\Menu\MenuCatalogController;
+use App\Http\Controllers\Reservation\ReservationController as CustomerReservationController;
 use App\Models\Promotion;
 use App\Services\Menu\HomepageContentService;
 use Illuminate\Support\Facades\Route;
@@ -55,11 +56,11 @@ Route::middleware(['owner', 'two-factor'])->prefix('admin')->name('admin.')->gro
 // Kelola status reservasi (5.3): Owner dan Admin Cabang. Isolasi per
 // cabang ditegakkan di ReservationPolicy + scope query di controller.
 Route::middleware(['auth', 'role:owner,branch_admin', 'two-factor'])->prefix('admin')->name('admin.')->group(function (): void {
-    Route::resource('reservations', ReservationController::class)->only(['index', 'show']);
-    Route::post('reservations/{reservation}/accept', [ReservationController::class, 'accept'])->name('reservations.accept');
-    Route::post('reservations/{reservation}/reject', [ReservationController::class, 'reject'])->name('reservations.reject');
-    Route::post('reservations/{reservation}/reschedule', [ReservationController::class, 'reschedule'])->name('reservations.reschedule');
-    Route::post('reservations/{reservation}/check-in', [ReservationController::class, 'checkIn'])->name('reservations.check-in');
+    Route::resource('reservations', AdminReservationController::class)->only(['index', 'show']);
+    Route::post('reservations/{reservation}/accept', [AdminReservationController::class, 'accept'])->name('reservations.accept');
+    Route::post('reservations/{reservation}/reject', [AdminReservationController::class, 'reject'])->name('reservations.reject');
+    Route::post('reservations/{reservation}/reschedule', [AdminReservationController::class, 'reschedule'])->name('reservations.reschedule');
+    Route::post('reservations/{reservation}/check-in', [AdminReservationController::class, 'checkIn'])->name('reservations.check-in');
 });
 
 Route::get('/admin/dashboard', function () {
@@ -72,6 +73,10 @@ Route::get('/menu', [MenuCatalogController::class, 'index'])->name('menu.index')
 Route::post('/chatbot/message', [ChatbotController::class, 'message'])
     ->middleware('throttle:30,1')
     ->name('chatbot.message');
+
+Route::get('/reservasi', [CustomerReservationController::class, 'create'])->name('reservation.create');
+Route::get('/reservasi/slots', [CustomerReservationController::class, 'slots'])->name('reservation.slots');
+Route::post('/reservasi', [CustomerReservationController::class, 'store'])->name('reservation.store');
 
 Route::middleware(['auth', 'role:owner', 'two-factor'])->prefix('admin')->name('admin.')->group(function (): void {
     Route::resource('promotions', PromotionController::class);
