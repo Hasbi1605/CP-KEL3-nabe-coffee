@@ -6,6 +6,7 @@ use App\Enums\NotificationStatus;
 use App\Enums\ReservationStatus;
 use App\Jobs\SendReservationEticket;
 use App\Jobs\SendReservationReminder;
+use App\Models\Customer;
 use App\Models\NotificationLog;
 use App\Models\Reservation;
 use App\Models\User;
@@ -42,12 +43,21 @@ class ReservationWhatsAppTest extends TestCase
         return $fake;
     }
 
+    /** Buat reservasi untuk pelanggan dengan nama/telepon tertentu. */
+    private function reservationFor(string $name, string $phone, ReservationStatus $status, array $overrides = []): Reservation
+    {
+        $customer = Customer::factory()->create(['name' => $name, 'phone' => $phone]);
+
+        return Reservation::factory()->forStatus($status)->create(array_merge(
+            ['customer_id' => $customer->id],
+            $overrides,
+        ));
+    }
+
     public function test_accept_mengirim_etiket_dan_mencatat_log(): void
     {
         $fake = $this->useFakeGateway();
-        $reservation = Reservation::factory()->forStatus(ReservationStatus::Pending)->create([
-            'customer_phone' => '081234567890',
-        ]);
+        $reservation = $this->reservationFor('Tamu', '081234567890', ReservationStatus::Pending);
 
         $this->actingAs($this->owner())
             ->post(route('admin.reservations.accept', $reservation))
@@ -167,12 +177,12 @@ class ReservationWhatsAppTest extends TestCase
         Reservation::factory()->forStatus(ReservationStatus::Confirmed)->create([
             'reservation_date' => $tomorrow,
             'guest_count' => 2,
-            'customer_name' => 'Tamu Biasa',
+            'customer_id' => Customer::factory()->create(['name' => 'Tamu Biasa'])->id,
         ]);
         Reservation::factory()->forStatus(ReservationStatus::Confirmed)->create([
             'reservation_date' => $tomorrow,
             'guest_count' => 12,
-            'customer_name' => 'Tamu Rombongan',
+            'customer_id' => Customer::factory()->create(['name' => 'Tamu Rombongan'])->id,
         ]);
 
         $this->artisan('app:send-h1-reminders')->assertSuccessful();
@@ -184,9 +194,7 @@ class ReservationWhatsAppTest extends TestCase
     public function test_gateway_gagal_reservasi_tetap_confirmed_dan_fallback_tercatat(): void
     {
         $fake = $this->useFakeGateway(fail: true);
-        $reservation = Reservation::factory()->forStatus(ReservationStatus::Pending)->create([
-            'customer_phone' => '081234567890',
-        ]);
+        $reservation = $this->reservationFor('Tamu', '081234567890', ReservationStatus::Pending);
 
         // Proses utama (konfirmasi) harus tetap berhasil meski gateway mati.
         // Driver sync tidak mengulang job: kegagalan pertama langsung
@@ -215,9 +223,7 @@ class ReservationWhatsAppTest extends TestCase
     public function test_service_mencoba_tiga_kali_lalu_menyatakan_gagal(): void
     {
         $fake = $this->useFakeGateway(fail: true);
-        $reservation = Reservation::factory()->forStatus(ReservationStatus::Confirmed)->create([
-            'customer_phone' => '081234567890',
-        ]);
+        $reservation = $this->reservationFor('Tamu', '081234567890', ReservationStatus::Confirmed);
 
         $service = app(WhatsAppNotificationService::class);
 
@@ -242,9 +248,7 @@ class ReservationWhatsAppTest extends TestCase
     {
         config(['services.whatsapp.enabled' => false]);
 
-        $reservation = Reservation::factory()->forStatus(ReservationStatus::Pending)->create([
-            'customer_phone' => '081234567890',
-        ]);
+        $reservation = $this->reservationFor('Tamu', '081234567890', ReservationStatus::Pending);
 
         $this->actingAs($this->owner())
             ->post(route('admin.reservations.accept', $reservation))
@@ -266,9 +270,7 @@ class ReservationWhatsAppTest extends TestCase
     public function test_nomor_dinormalisasi_sebelum_kirim(): void
     {
         $fake = $this->useFakeGateway();
-        $reservation = Reservation::factory()->forStatus(ReservationStatus::Pending)->create([
-            'customer_phone' => '0812-3456-7890',
-        ]);
+        $reservation = $this->reservationFor('Tamu', '0812-3456-7890', ReservationStatus::Pending);
 
         $this->actingAs($this->owner())
             ->post(route('admin.reservations.accept', $reservation))
@@ -295,13 +297,15 @@ class ReservationWhatsAppTest extends TestCase
     public function test_template_etiket_berisi_kode_dan_detail(): void
     {
         $reservation = Reservation::factory()->create([
-            'customer_name' => 'Tamu Contoh',
+            'customer_id' => Customer::factory()->create(['name' => 'Tamu Contoh'])->id,
             'guest_count' => 4,
         ]);
 
         $message = ReservationMessageTemplates::eticket($reservation);
 
-        $this->assertStringContainsString('NABE-'.str_pad((string) $reservation->id, 6, '0', STR_PAD_LEFT), $message);
+        // Kode diambil dari kolom reservation_code, bukan dibuat dari id.
+        $this->assertStringContainsString($reservation->reservation_code, $message);
+        $this->assertStringNotContainsString('NABE-'.str_pad((string) $reservation->id, 6, '0', STR_PAD_LEFT), $message);
         $this->assertStringContainsString('Tamu Contoh', $message);
         $this->assertStringContainsString($reservation->branch->name, $message);
         $this->assertStringContainsString('4 orang', $message);
@@ -329,9 +333,7 @@ class ReservationWhatsAppTest extends TestCase
             'http://127.0.0.1:3001/send' => Http::response(['ok' => true, 'messageId' => 'msg-9'], 200),
         ]);
 
-        $reservation = Reservation::factory()->forStatus(ReservationStatus::Confirmed)->create([
-            'customer_phone' => '081234567890',
-        ]);
+        $reservation = $this->reservationFor('Tamu', '081234567890', ReservationStatus::Confirmed);
 
         $log = app(WhatsAppNotificationService::class)->sendEticket($reservation);
 
@@ -348,9 +350,7 @@ class ReservationWhatsAppTest extends TestCase
             'http://127.0.0.1:3001/send' => Http::response(['ok' => false, 'error' => 'unauthorized'], 401),
         ]);
 
-        $reservation = Reservation::factory()->forStatus(ReservationStatus::Confirmed)->create([
-            'customer_phone' => '081234567890',
-        ]);
+        $reservation = $this->reservationFor('Tamu', '081234567890', ReservationStatus::Confirmed);
 
         $service = app(WhatsAppNotificationService::class);
 
