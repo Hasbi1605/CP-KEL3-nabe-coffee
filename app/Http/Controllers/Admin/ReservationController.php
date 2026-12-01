@@ -11,6 +11,7 @@ use App\Models\Branch;
 use App\Models\CapacitySlot;
 use App\Models\Reservation;
 use App\Models\User;
+use App\Notifications\BranchNotificationDispatcher;
 use App\Services\QuotaService;
 use DateTimeImmutable;
 use Illuminate\Http\RedirectResponse;
@@ -76,6 +77,7 @@ class ReservationController extends Controller
     {
         Gate::authorize('update', $reservation);
 
+        $previousStatus = $reservation->status->label();
         $reservation->update(['status' => ReservationStatus::Confirmed]);
 
         // E-tiket dikirim lewat job (tugas 7.3) setelah status tersimpan.
@@ -87,6 +89,8 @@ class ReservationController extends Controller
             report($e);
         }
 
+        $this->notifyBranch($reservation, $previousStatus);
+
         return redirect()->back()->with('success', 'Reservasi berhasil dikonfirmasi.');
     }
 
@@ -94,7 +98,9 @@ class ReservationController extends Controller
     {
         Gate::authorize('update', $reservation);
 
+        $previousStatus = $reservation->status->label();
         $reservation->update(['status' => ReservationStatus::Canceled]);
+        $this->notifyBranch($reservation, $previousStatus, isCanceled: true);
 
         return redirect()->back()->with('success', 'Reservasi berhasil dibatalkan.');
     }
@@ -106,12 +112,14 @@ class ReservationController extends Controller
         // Pindah ke slot kuota yang dipilih (sudah divalidasi ada di
         // Form Request): tanggal reservasi mengikuti tanggal slot.
         $slot = $request->targetSlot();
+        $previousStatus = $reservation->status->label();
 
         $reservation->update([
             'reservation_date' => $request->validated('reservation_date'),
             'capacity_slot_id' => $slot->id,
             'status' => ReservationStatus::Rescheduled,
         ]);
+        $this->notifyBranch($reservation, $previousStatus);
 
         return redirect()
             ->route('admin.reservations.show', $reservation)
@@ -122,9 +130,28 @@ class ReservationController extends Controller
     {
         Gate::authorize('update', $reservation);
 
+        $previousStatus = $reservation->status->label();
         $reservation->update(['status' => ReservationStatus::Completed]);
+        $this->notifyBranch($reservation, $previousStatus);
 
         return redirect()->back()->with('success', 'Check-in reservasi berhasil dicatat.');
+    }
+
+    private function notifyBranch(Reservation $reservation, string $previousStatus, bool $isCanceled = false): void
+    {
+        try {
+            $dispatcher = app(BranchNotificationDispatcher::class);
+
+            if ($isCanceled) {
+                $dispatcher->dispatchCanceled($reservation, ['previous_status' => $previousStatus]);
+
+                return;
+            }
+
+            $dispatcher->dispatchStatusChanged($reservation, $previousStatus);
+        } catch (Throwable $e) {
+            report($e);
+        }
     }
 
     /**

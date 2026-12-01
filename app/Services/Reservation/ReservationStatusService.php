@@ -5,12 +5,14 @@ namespace App\Services\Reservation;
 use App\Enums\ReservationStatus;
 use App\Models\CapacitySlot;
 use App\Models\Reservation;
+use App\Notifications\BranchNotificationDispatcher;
 use App\Services\QuotaService;
 use App\Services\SlotAlternativeService;
 use App\Services\WhatsApp\WaMeLink;
 use Carbon\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
+use Throwable;
 
 class ReservationStatusService
 {
@@ -125,11 +127,19 @@ class ReservationStatusService
             ];
         }
 
+        $previousStatus = $reservation->status->label();
+
         $reservation->update([
             'reservation_date' => Carbon::parse($targetSlot->date)->format('Y-m-d'),
             'capacity_slot_id' => $targetSlot->id,
             'status' => ReservationStatus::Rescheduled,
         ]);
+
+        try {
+            app(BranchNotificationDispatcher::class)->dispatchStatusChanged($reservation, $previousStatus);
+        } catch (Throwable $e) {
+            report($e);
+        }
 
         return [
             'ok' => true,
@@ -144,7 +154,16 @@ class ReservationStatusService
             return false;
         }
 
+        $previousStatus = $reservation->status->label();
         $reservation->update(['status' => ReservationStatus::Canceled]);
+
+        try {
+            app(BranchNotificationDispatcher::class)->dispatchCanceled($reservation, [
+                'previous_status' => $previousStatus,
+            ]);
+        } catch (Throwable $e) {
+            report($e);
+        }
 
         return true;
     }
