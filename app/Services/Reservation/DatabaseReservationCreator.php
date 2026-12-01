@@ -9,6 +9,7 @@ use App\Models\Customer;
 use App\Models\Reservation;
 use App\Models\ReservationItem;
 use App\Notifications\BranchNotificationDispatcher;
+use App\Services\Payment\PaymentService;
 use App\Services\QuotaService;
 use App\Services\Reservation\Contracts\ReservationCreatorInterface;
 use Illuminate\Support\Facades\DB;
@@ -20,6 +21,7 @@ class DatabaseReservationCreator implements ReservationCreatorInterface
     public function __construct(
         private readonly QuotaService $quotaService,
         private readonly PreorderService $preorderService,
+        private readonly PaymentService $paymentService,
     ) {}
 
     /**
@@ -55,6 +57,8 @@ class DatabaseReservationCreator implements ReservationCreatorInterface
             : ['items' => [], 'total' => 0];
 
         $reservation = DB::transaction(function () use ($data, $slot, $preorder): Reservation {
+            // Reservasi, item pre-order, dan catatan status pembayaran dibuat
+            // atomik. Website hanya mencatat status; pembayaran tetap di WhatsApp.
             $customer = Customer::query()->firstOrCreate(
                 ['phone' => $data['customer_phone']],
                 [
@@ -82,10 +86,18 @@ class DatabaseReservationCreator implements ReservationCreatorInterface
                 ]);
             }
 
+            $this->paymentService->createForReservation(
+                $reservation,
+                (string) $data['payment_scheme'],
+                (int) $preorder['total'],
+            );
+
             return $reservation;
         });
 
         $preorderItemCount = (int) collect($preorder['items'])->sum('quantity');
+        $reservation->loadMissing(['branch', 'customer', 'capacitySlot', 'items.menu', 'payment']);
+        $payment = $reservation->payment;
 
         try {
             app(BranchNotificationDispatcher::class)->dispatchNewReservation($reservation, [
@@ -130,6 +142,11 @@ class DatabaseReservationCreator implements ReservationCreatorInterface
                 'full' => 'Pelunasan Penuh',
                 default => 'Bayar di Outlet',
             },
+            'payment_status' => $payment?->status->value,
+            'payment_status_label' => $payment?->status->label() ?? 'Menunggu konfirmasi',
+            'payment_total' => (int) ($payment?->total_amount ?? $preorder['total']),
+            'down_payment_amount' => $payment?->down_payment_amount !== null ? (int) $payment->down_payment_amount : null,
+            'whatsapp_url' => $this->paymentService->whatsappUrl($reservation),
             'created_at' => $reservation->created_at?->toIso8601String() ?? now()->toIso8601String(),
         ];
 
