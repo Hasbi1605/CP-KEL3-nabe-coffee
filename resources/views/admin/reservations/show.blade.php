@@ -65,6 +65,92 @@
         </dl>
     </div>
 
+    <div class="mb-4 rounded-[5px] border border-line bg-white p-5">
+        <h2 class="mb-3 text-xl font-bold">Pembayaran via WhatsApp</h2>
+        <p class="mb-4 text-[13px] leading-relaxed text-muted">
+            Website tidak memproses pembayaran atau menerima bukti transfer. Admin memverifikasi penyelesaian DP/pelunasan di WhatsApp cabang,
+            kemudian menandai hasil terakhirnya di sini. Menandai pembayaran tidak otomatis mengubah status reservasi.
+        </p>
+
+        @if ($reservation->items->isNotEmpty())
+            <div class="mb-4 overflow-x-auto">
+                <table class="w-full text-left text-sm">
+                    <thead>
+                        <tr class="border-b border-line text-[12px] uppercase tracking-wider text-muted">
+                            <th class="py-2 pr-3">Menu pre-order</th>
+                            <th class="py-2 pr-3">Jumlah</th>
+                            <th class="py-2 text-right">Subtotal</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach ($reservation->items as $item)
+                            <tr class="border-b border-line/70">
+                                <td class="py-2 pr-3">{{ $item->menu?->name ?? 'Menu' }}</td>
+                                <td class="py-2 pr-3">{{ $item->quantity }}</td>
+                                <td class="py-2 text-right">Rp{{ number_format((int) $item->subtotal, 0, ',', '.') }}</td>
+                            </tr>
+                        @endforeach
+                    </tbody>
+                </table>
+            </div>
+        @endif
+
+        <dl class="mb-4 grid gap-3 sm:grid-cols-2">
+            <div>
+                <dt class="text-[13px] font-bold text-muted">Total reservasi</dt>
+                <dd class="font-bold">Rp{{ number_format((int) ($reservation->payment?->total_amount ?? $reservation->preorderTotal()), 0, ',', '.') }}</dd>
+            </div>
+            <div>
+                <dt class="text-[13px] font-bold text-muted">Status pembayaran terakhir</dt>
+                <dd class="font-bold">{{ $reservation->payment?->status->label() ?? 'Belum ada catatan pembayaran' }}</dd>
+            </div>
+            <div>
+                <dt class="text-[13px] font-bold text-muted">Acuan DP</dt>
+                <dd>Rp{{ number_format((int) ($reservation->payment?->down_payment_amount ?? 0), 0, ',', '.') }}</dd>
+            </div>
+            <div>
+                <dt class="text-[13px] font-bold text-muted">Nominal diterima</dt>
+                <dd>{{ $reservation->payment?->paid_amount !== null ? 'Rp'.number_format((int) $reservation->payment->paid_amount, 0, ',', '.') : '—' }}</dd>
+            </div>
+            @if ($reservation->payment?->marked_at)
+                <div>
+                    <dt class="text-[13px] font-bold text-muted">Ditandai oleh</dt>
+                    <dd>{{ $reservation->payment->markedBy?->name ?? 'Admin' }} · {{ $reservation->payment->marked_at->translatedFormat('d F Y H:i') }}</dd>
+                </div>
+            @endif
+            @if ($reservation->payment?->notes)
+                <div>
+                    <dt class="text-[13px] font-bold text-muted">Catatan pembayaran</dt>
+                    <dd>{{ $reservation->payment->notes }}</dd>
+                </div>
+            @endif
+        </dl>
+
+        <form method="POST" action="{{ route('admin.reservations.payment', $reservation) }}" class="grid gap-3 border-t border-line pt-4 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
+            @csrf
+            <div>
+                <label for="payment_status" class="mb-1 block text-[13px] font-bold text-ink">Tandai status pembayaran</label>
+                <select id="payment_status" name="payment_status" class="w-full rounded-[5px] border border-line bg-white px-3 py-2 text-sm text-ink">
+                    @foreach (\App\Enums\PaymentStatus::cases() as $status)
+                        <option value="{{ $status->value }}" @selected(old('payment_status', $reservation->payment?->status->value) === $status->value)>{{ $status->label() }}</option>
+                    @endforeach
+                </select>
+                @error('payment_status')<p class="mt-1 text-[13px] text-red">{{ $message }}</p>@enderror
+            </div>
+            <div>
+                <label for="paid_amount" class="mb-1 block text-[13px] font-bold text-ink">Nominal diterima (Rp)</label>
+                <input id="paid_amount" type="number" name="paid_amount" value="{{ old('paid_amount', $reservation->payment?->paid_amount) }}" min="0" class="w-full rounded-[5px] border border-line bg-white px-3 py-2 text-sm text-ink">
+                @error('paid_amount')<p class="mt-1 text-[13px] text-red">{{ $message }}</p>@enderror
+            </div>
+            <button type="submit" class="rounded-[5px] bg-primary px-4 py-2 text-[13px] font-bold text-white hover:brightness-95">Simpan Penandaan</button>
+            <div class="sm:col-span-3">
+                <label for="payment_notes" class="mb-1 block text-[13px] font-bold text-ink">Catatan verifikasi WhatsApp</label>
+                <textarea id="payment_notes" name="payment_notes" rows="2" maxlength="1000" class="w-full rounded-[5px] border border-line bg-white px-3 py-2 text-sm text-ink" placeholder="Contoh: bukti transfer diterima di WhatsApp cabang">{{ old('payment_notes', $reservation->payment?->notes) }}</textarea>
+                @error('payment_notes')<p class="mt-1 text-[13px] text-red">{{ $message }}</p>@enderror
+            </div>
+        </form>
+    </div>
+
     <div class="rounded-[5px] border border-line bg-white p-5">
         <h2 class="mb-3 text-xl font-bold">Kelola status</h2>
 

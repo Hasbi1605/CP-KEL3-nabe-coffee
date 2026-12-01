@@ -167,7 +167,10 @@
                                 <dt class="text-[11px] font-bold uppercase tracking-wider text-muted mb-1">Skema Pembayaran</dt>
                                 <dd class="text-ink">
                                     {{ $ticket['payment_scheme_label'] }} &middot;
-                                    <span class="text-muted">Penyelesaian DP/pelunasan dikoordinasikan melalui WhatsApp admin cabang.</span>
+                                    <span class="text-muted">Status: {{ $ticket['payment_status_label'] ?? 'Menunggu konfirmasi' }}. Penyelesaian DP/pelunasan dan bukti transfer dikoordinasikan melalui WhatsApp admin cabang; website tidak memproses pembayaran.</span>
+                                    @if (($ticket['down_payment_amount'] ?? 0) > 0)
+                                        <span class="block text-muted">Acuan DP: Rp{{ number_format((int) $ticket['down_payment_amount'], 0, ',', '.') }}</span>
+                                    @endif
                                 </dd>
                             </div>
                         </dl>
@@ -211,28 +214,7 @@
                         @endif
 
                         <div class="flex flex-wrap items-center gap-3 pt-2">
-                            @php
-                                $waUrl = null;
-                                if (! empty($ticket['branch_whatsapp'])) {
-                                    $cleanWa = preg_replace('/[^0-9]/', '', (string) $ticket['branch_whatsapp']);
-                                    if ($cleanWa !== '') {
-                                        if (str_starts_with($cleanWa, '0')) {
-                                            $cleanWa = '62'.substr($cleanWa, 1);
-                                        } elseif (! str_starts_with($cleanWa, '62')) {
-                                            $cleanWa = '62'.$cleanWa;
-                                        }
-                                        $preorderSummaryText = '';
-                                        if (! empty($ticket['preorder_items'])) {
-                                            $itemsText = collect($ticket['preorder_items'])
-                                                ->map(fn (array $item): string => "{$item['name']} x{$item['quantity']} (Rp".number_format($item['subtotal'], 0, ',', '.').')')
-                                                ->join(', ');
-                                            $preorderSummaryText = " Pre-order: {$itemsText}. Total pre-order: Rp".number_format($ticket['preorder_total'] ?? 0, 0, ',', '.').'.';
-                                        }
-                                        $waText = rawurlencode("Halo admin {$ticket['branch_name']}, saya ingin konfirmasi reservasi kode {$ticket['code']} atas nama {$ticket['customer_name']}.{$preorderSummaryText}");
-                                        $waUrl = "https://wa.me/{$cleanWa}?text={$waText}";
-                                    }
-                                }
-                            @endphp
+                            @php $waUrl = $ticket['whatsapp_url'] ?? null; @endphp
 
                             @if ($waUrl)
                                 <x-button variant="primary" href="{{ $waUrl }}" target="_blank" rel="noopener noreferrer">

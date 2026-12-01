@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Enums\ReservationStatus;
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Admin\PaymentMarkRequest;
 use App\Http\Requests\Admin\ReservationRescheduleRequest;
 use App\Http\Requests\Admin\ReservationStatusRequest;
 use App\Jobs\SendReservationEticket;
@@ -12,6 +13,7 @@ use App\Models\CapacitySlot;
 use App\Models\Reservation;
 use App\Models\User;
 use App\Notifications\BranchNotificationDispatcher;
+use App\Services\Payment\PaymentService;
 use App\Services\QuotaService;
 use DateTimeImmutable;
 use Illuminate\Http\RedirectResponse;
@@ -61,7 +63,7 @@ class ReservationController extends Controller
     {
         Gate::authorize('view', $reservation);
 
-        $reservation->load(['branch', 'customer', 'capacitySlot']);
+        $reservation->load(['branch', 'customer', 'capacitySlot', 'items.menu', 'payment.markedBy']);
         $user = request()->user();
 
         return view('admin.reservations.show', array_merge(
@@ -71,6 +73,23 @@ class ReservationController extends Controller
                 'quotaFull' => $this->slotIsFull($reservation->capacitySlot),
             ]
         ));
+    }
+
+    public function markPayment(PaymentMarkRequest $request, Reservation $reservation, PaymentService $payments): RedirectResponse
+    {
+        Gate::authorize('update', $reservation);
+
+        $payments->mark(
+            $reservation,
+            $request->user(),
+            $request->targetStatus(),
+            $request->validated('paid_amount') !== null ? (int) $request->validated('paid_amount') : null,
+            $request->validated('payment_notes'),
+        );
+
+        return redirect()
+            ->route('admin.reservations.show', $reservation)
+            ->with('success', 'Status pembayaran berhasil ditandai: '.$request->targetStatus()->label().'.');
     }
 
     public function accept(ReservationStatusRequest $request, Reservation $reservation): RedirectResponse

@@ -183,20 +183,28 @@ class ReservationStatusService
     }
 
     /**
-     * Status pembayaran dari tugas 5.2 (jika model/relasi sudah tersedia),
-     * atau keterangan standar PRD D1/D2 sebelum 5.2 digabungkan.
+     * Ringkasan status pembayaran manual admin. Website hanya menampilkan
+     * catatan ini; penyelesaian dan bukti tetap berlangsung di WhatsApp.
      */
     public function paymentSummary(Reservation $reservation): string
     {
-        if (method_exists($reservation, 'payment') && $reservation->payment !== null) {
-            $status = $reservation->payment->status ?? null;
-            $label = is_object($status) && method_exists($status, 'label')
-                ? $status->label()
-                : (string) $status;
+        $reservation->loadMissing('payment');
+        $payment = $reservation->payment;
 
-            return $label !== '' ? $label : 'Menunggu konfirmasi admin';
+        if ($payment === null) {
+            return 'Belum ada catatan pembayaran; selesaikan melalui WhatsApp admin cabang.';
         }
 
-        return 'DP / pelunasan diselesaikan via WhatsApp admin cabang';
+        $summary = $payment->status->label().' · Total Rp'.number_format((int) $payment->total_amount, 0, ',', '.');
+
+        if ((int) ($payment->down_payment_amount ?? 0) > 0) {
+            $summary .= ' · Acuan DP Rp'.number_format((int) $payment->down_payment_amount, 0, ',', '.');
+        }
+
+        if ($payment->paid_amount !== null) {
+            $summary .= ' · Diterima Rp'.number_format((int) $payment->paid_amount, 0, ',', '.');
+        }
+
+        return $summary;
     }
 }

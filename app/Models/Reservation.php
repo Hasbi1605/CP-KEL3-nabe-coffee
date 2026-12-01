@@ -73,6 +73,16 @@ class Reservation extends Model
         return $this->hasMany(ReservationItem::class);
     }
 
+    public function payment()
+    {
+        return $this->hasOne(Payment::class);
+    }
+
+    public function paymentStatusLabel(): string
+    {
+        return $this->payment?->status->label() ?? 'Menunggu konfirmasi admin';
+    }
+
     public function preorderTotal(): int
     {
         if ($this->relationLoaded('items')) {

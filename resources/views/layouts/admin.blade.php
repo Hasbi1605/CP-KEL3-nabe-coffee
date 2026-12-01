@@ -40,6 +40,7 @@
         ['label' => 'Reservasi', 'icon' => 'reservasi', 'route' => 'admin.reservations.index'],
         ['label' => 'CMS', 'icon' => 'cms', 'route' => 'admin.promotions.index'],
         ['label' => 'Analitik', 'icon' => 'analitik', 'route' => 'admin.analytics'],
+        ['label' => 'Pembayaran', 'icon' => 'pembayaran', 'route' => 'admin.payment-settings.edit'],
     ];
     $menuBranch = [
         ['label' => 'Dashboard', 'icon' => 'dashboard', 'route' => 'admin.dashboard'],
@@ -49,7 +50,6 @@
     $menuSoon = [
         ['label' => 'Pelanggan', 'icon' => 'pelanggan'],
         ['label' => 'Notifikasi', 'icon' => 'notifikasi'],
-        ['label' => 'Pembayaran', 'icon' => 'pembayaran'],
     ];
     $menuItems = $role === 'owner' ? $menuOwner : $menuBranch;
 @endphp

@@ -5,6 +5,7 @@ use App\Http\Controllers\Admin\BranchController;
 use App\Http\Controllers\Admin\CapacitySlotController;
 use App\Http\Controllers\Admin\HomepageContentController;
 use App\Http\Controllers\Admin\MenuController;
+use App\Http\Controllers\Admin\PaymentSettingsController;
 use App\Http\Controllers\Admin\PromotionController;
 use App\Http\Controllers\Admin\ReservationController as AdminReservationController;
 use App\Http\Controllers\Auth\AuthenticatedSessionController;
@@ -63,6 +64,7 @@ Route::middleware(['auth', 'role:owner,branch_admin', 'two-factor'])->prefix('ad
     Route::post('reservations/{reservation}/reject', [AdminReservationController::class, 'reject'])->name('reservations.reject');
     Route::post('reservations/{reservation}/reschedule', [AdminReservationController::class, 'reschedule'])->name('reservations.reschedule');
     Route::post('reservations/{reservation}/check-in', [AdminReservationController::class, 'checkIn'])->name('reservations.check-in');
+    Route::post('reservations/{reservation}/payment', [AdminReservationController::class, 'markPayment'])->name('reservations.payment');
 });
 
 Route::get('/admin/dashboard', function () {
@@ -94,6 +96,8 @@ Route::post('/reservasi', [CustomerReservationController::class, 'store'])->name
 
 Route::middleware(['auth', 'role:owner', 'two-factor'])->prefix('admin')->name('admin.')->group(function (): void {
     Route::get('analytics', [AnalyticsController::class, 'index'])->name('analytics');
+    Route::get('payment-settings', [PaymentSettingsController::class, 'edit'])->name('payment-settings.edit');
+    Route::put('payment-settings', [PaymentSettingsController::class, 'update'])->name('payment-settings.update');
     Route::resource('promotions', PromotionController::class);
     Route::get('homepage-content', [HomepageContentController::class, 'edit'])->name('homepage-content.edit');
     Route::put('homepage-content', [HomepageContentController::class, 'update'])->name('homepage-content.update');
