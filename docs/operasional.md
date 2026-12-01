@@ -1,0 +1,196 @@
+# Panduan Operasional Nabe Coffee
+
+Panduan ini dipakai pengembang/operator untuk menjalankan seluruh sistem
+secara lokal dan menyiapkan deployment EC2. Nilai rahasia selalu berada
+di file `.env` server atau environment process manager; jangan pernah
+menulis token/password asli ke repository.
+
+## 1. Arsitektur proses
+
+| Proses | Teknologi | Port default | Wajib |
+|---|---|---:|---|
+| Website + API internal | Laravel 12, Blade, Vite | 8000 lokal | Ya |
+| Database | MySQL | 3306 | Ya |
+| Service AI | FastAPI + Uvicorn 1 worker | 5000 | Untuk AI penuh; Laravel punya fallback |
+| Gateway WhatsApp | Node.js + Baileys | 3001 loopback | Untuk e-tiket otomatis; fallback `wa.me` tersedia |
+| Queue | Laravel queue worker | - | Ya untuk notifikasi/e-tiket |
+| Scheduler | Laravel scheduler tiap menit | - | Ya untuk H-1 dan eskalasi |
+
+## 2. Setup lokal lengkap
+
+Prasyarat: PHP 8.2+, Composer, Node.js 20+, MySQL 8/MariaDB 10.6+,
+Python 3.11+, dan Git.
+
+```bash
+git clone https://github.com/Hasbi1605/CP-KEL3-nabe-coffee.git
+cd CP-KEL3-nabe-coffee
+cp .env.example .env
+```
+
+Buat database `nabe_coffee_db`, sesuaikan `DB_USERNAME` dan
+`DB_PASSWORD`, lalu:
+
+```bash
+composer setup
+php artisan migrate:fresh --seed # hanya lokal/pengembangan
+```
+
+Seeder membuat akun pengembangan Owner/Admin Cabang. Password contoh
+pada seeder hanya untuk lokal dan wajib diganti pada deployment.
+
+Jalankan Laravel, queue, log, dan Vite:
+
+```bash
+composer dev
+```
+
+Buka `http://localhost:8000`. Untuk scheduler lokal, jalankan terminal
+kedua:
+
+```bash
+php artisan schedule:work
+```
+
+## 3. Service AI FastAPI
+
+```bash
+cd ai
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+uvicorn app.main:app --host 127.0.0.1 --port 5000 --workers 1
+```
+
+Pastikan `.env` Laravel berisi:
+
+```env
+PYTHON_AI_SERVICE_URL=http://127.0.0.1:5000
+PYTHON_AI_CONNECT_TIMEOUT=2.0
+PYTHON_AI_TIMEOUT=4.0
+```
+
+Endpoint: `GET /health`, `POST /infer`, `POST /forecast`, dan
+`POST /no-show-score`. Bila service mati, website tetap berjalan dengan
+fallback Laravel/cold start. Test:
+
+```bash
+cd ai
+pytest -q
+```
+
+## 4. WhatsApp Baileys
+
+Laravel tidak mengirim WhatsApp langsung; ia memanggil gateway Node.
+
+```bash
+cd whatsapp-service
+npm ci
+WHATSAPP_SECRET="<samakan-dengan-WHATSAPP_GATEWAY_SECRET>" \
+BAILEYS_ENABLED=true \
+WHATSAPP_HOST=127.0.0.1 \
+PORT=3001 \
+npm start
+```
+
+Pairing pertama menampilkan QR di terminal. Session tersimpan di
+`whatsapp-service/auth_info/` dan sudah diabaikan Git. Jangan salin
+folder session ke repo, issue, chat publik, atau storage bersama.
+
+Konfigurasi Laravel:
+
+```env
+WHATSAPP_ENABLED=true
+WHATSAPP_GATEWAY_URL=http://127.0.0.1:3001
+WHATSAPP_GATEWAY_SECRET=<secret-yang-sama>
+WHATSAPP_GATEWAY_HOST=127.0.0.1
+WHATSAPP_TIMEOUT=5
+WHATSAPP_FAKE_GATEWAY=false
+```
+
+Bila gateway logout/gagal, status reservasi tetap tersimpan, kegagalan
+tercatat di `notification_logs`, dan fallback manual `wa.me` tersedia.
+Detail pairing/recovery ada di `docs/whatsapp-baileys.md`.
+
+## 5. Telegram, email, queue, dan scheduler
+
+Data cabang pada database adalah sumber utama:
+
+- `admin_whatsapp`: nomor admin cabang untuk tautan pelanggan;
+- `telegram_chat_id`: grup/chat Admin Cabang;
+- `pic_email`: email penanggung jawab cabang.
+
+Environment server:
+
+```env
+TELEGRAM_ENABLED=true
+TELEGRAM_BOT_TOKEN=<token-dari-botfather>
+TELEGRAM_WEBHOOK_SECRET=<secret-acak>
+TELEGRAM_API_URL=https://api.telegram.org
+TELEGRAM_TIMEOUT=5
+MAIL_MAILER=smtp
+MAIL_HOST=<host-smtp>
+MAIL_PORT=587
+MAIL_USERNAME=<username>
+MAIL_PASSWORD=<password>
+MAIL_FROM_ADDRESS=<alamat-pengirim>
+```
+
+Chat environment `TELEGRAM_BRANCH_1_CHAT_ID` sampai cabang 4 hanya
+fallback bila kolom database belum diisi. Daftarkan webhook sesuai
+`docs/telegram-bot.md`, lalu pastikan queue dan scheduler hidup:
+
+```bash
+php artisan queue:work --tries=3
+php artisan schedule:work # lokal; produksi gunakan cron schedule:run tiap menit
+```
+
+Jadwal penting:
+
+- `app:send-h1-reminders` setiap 07:00.
+- `app:escalate-unconfirmed-reservations` setiap menit untuk prioritas
+  tinggi yang belum dikonfirmasi setelah 15 menit.
+
+## 6. Data dan konfigurasi bisnis
+
+- Nomor WhatsApp cabang masih kosong pada seeder. Untuk demo internal,
+  gunakan hanya nomor dummy yang disepakati. Ganti dengan nomor resmi
+  melalui data/admin sebelum UAT eksternal; jangan commit nomor pribadi.
+- Owner mengatur acuan DP pada `/admin/payment-settings`. Website tidak
+  memproses pembayaran, tidak memakai gateway, dan tidak menerima bukti.
+- Owner/Admin Cabang wajib mengaktifkan Google Authenticator. Owner dapat
+  me-reset 2FA Admin Cabang sesuai prosedur aplikasi.
+
+## 7. Verifikasi sebelum rilis
+
+```bash
+./vendor/bin/pint --test
+php artisan test
+npm run build
+cd ai && pytest -q
+cd ../whatsapp-service && npm test && npm audit --omit=dev
+php artisan migrate --force
+php artisan route:list
+php artisan schedule:list
+```
+
+Periksa juga:
+
+- `notification_logs` mencatat event sukses/gagal tanpa token/secret.
+- `storage/`, `.env`, folder `auth_info/`, dump database, dan file data
+  pelanggan asli tidak masuk Git.
+- `/up`, `/`, `/menu`, `/reservasi`, `/status`, dan `/login` menjawab.
+- FastAPI `/health` menjawab bila AI diaktifkan.
+
+## 8. Catatan deployment EC2 Free Tier
+
+Target PRD adalah Ubuntu EC2 1 GiB. Gunakan satu worker Uvicorn, build
+aset di mesin pengembangan/CI bila memori build sempit, dan jalankan
+Laravel, queue, scheduler, FastAPI, serta Baileys di bawah supervisor
+(systemd/pm2) dengan restart policy. Simpan `.env` hanya di server,
+batasi gateway Baileys pada loopback, gunakan HTTPS untuk webhook
+Telegram, dan pantau RAM/log. Backup database dan konfigurasi dilakukan
+di luar repository.
+
+Panduan ini menyiapkan deployment, tetapi tidak mengklaim server
+produksi sudah dipasang. Status UAT dan pemeriksaan manual ada di
+`docs/uat-akhir.md`.
