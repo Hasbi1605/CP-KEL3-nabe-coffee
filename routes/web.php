@@ -16,8 +16,10 @@ use App\Http\Controllers\Chatbot\ChatbotController;
 use App\Http\Controllers\Menu\MenuCatalogController;
 use App\Http\Controllers\Reservation\ReservationController as CustomerReservationController;
 use App\Http\Controllers\Reservation\ReservationStatusController;
+use App\Http\Controllers\Telegram\TelegramWebhookController;
 use App\Models\Promotion;
 use App\Services\Menu\HomepageContentService;
+use Illuminate\Foundation\Http\Middleware\ValidateCsrfToken;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', function (HomepageContentService $content) {
@@ -86,6 +88,9 @@ Route::post('/status/batalkan', [ReservationStatusController::class, 'cancel'])
     ->name('reservation.status.cancel');
 Route::post('/status/reset', [ReservationStatusController::class, 'reset'])
     ->name('reservation.status.reset');
+Route::post('/telegram/webhook', TelegramWebhookController::class)
+    ->withoutMiddleware([ValidateCsrfToken::class])
+    ->name('telegram.webhook');
 Route::post('/chatbot/message', [ChatbotController::class, 'message'])
     ->middleware('throttle:30,1')
     ->name('chatbot.message');
