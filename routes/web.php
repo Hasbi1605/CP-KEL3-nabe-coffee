@@ -13,6 +13,7 @@ use App\Http\Controllers\Auth\TwoFactorSetupController;
 use App\Http\Controllers\Chatbot\ChatbotController;
 use App\Http\Controllers\Menu\MenuCatalogController;
 use App\Http\Controllers\Reservation\ReservationController as CustomerReservationController;
+use App\Http\Controllers\Reservation\ReservationStatusController;
 use App\Models\Promotion;
 use App\Services\Menu\HomepageContentService;
 use Illuminate\Support\Facades\Route;
@@ -70,6 +71,18 @@ Route::get('/admin/dashboard', function () {
 })->middleware(['auth', 'two-factor'])->name('admin.dashboard');
 
 Route::get('/menu', [MenuCatalogController::class, 'index'])->name('menu.index');
+Route::get('/status', [ReservationStatusController::class, 'index'])->name('reservation.status');
+Route::post('/status/cek', [ReservationStatusController::class, 'lookup'])
+    ->middleware('throttle:20,1')
+    ->name('reservation.status.lookup');
+Route::post('/status/ubah-jadwal', [ReservationStatusController::class, 'reschedule'])
+    ->middleware('throttle:20,1')
+    ->name('reservation.status.reschedule');
+Route::post('/status/batalkan', [ReservationStatusController::class, 'cancel'])
+    ->middleware('throttle:20,1')
+    ->name('reservation.status.cancel');
+Route::post('/status/reset', [ReservationStatusController::class, 'reset'])
+    ->name('reservation.status.reset');
 Route::post('/chatbot/message', [ChatbotController::class, 'message'])
     ->middleware('throttle:30,1')
     ->name('chatbot.message');
