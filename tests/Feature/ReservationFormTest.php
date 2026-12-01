@@ -235,7 +235,7 @@ class ReservationFormTest extends TestCase
         ]);
     }
 
-    public function test_store_creates_pending_session_ticket_and_renders_step_six(): void
+    public function test_store_creates_pending_reservation_and_renders_step_six(): void
     {
         [$first] = $this->createSampleBranches();
         $date = now()->addDay()->toDateString();
@@ -269,7 +269,7 @@ class ReservationFormTest extends TestCase
 
         $ticket = session('reservation_ticket');
         $this->assertSame('pending', $ticket['status']);
-        $this->assertStringStartsWith('NB-', $ticket['code']);
+        $this->assertStringStartsWith('NABE-', $ticket['code']);
 
         $ticketPage = $this->get(route('reservation.create', ['step' => 6]));
         $ticketPage->assertOk();
