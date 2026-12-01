@@ -9,14 +9,24 @@ use Carbon\Carbon;
 class QuotaService
 {
     /**
+     * Jumlah tamu yang sudah ter-book pada satu slot (status pending + confirmed).
+     * Dipakai service reservasi pelanggan (4.2) untuk menghitung sisa kuota
+     * tanpa mengulang query yang sama.
+     */
+    public function bookedGuests(CapacitySlot $slot): int
+    {
+        return (int) Reservation::where('capacity_slot_id', $slot->id)
+            ->whereIn('status', ['pending', 'confirmed'])
+            ->sum('guest_count');
+    }
+
+    /**
      * Cek ketersediaan satu slot: cabang + tanggal + jam.
      * Kembalikan: sisa kuota, status tersedia/penuh, estimasi kepadatan.
      */
     public function checkAvailability(CapacitySlot $slot): array
     {
-        $bookedGuests = Reservation::where('capacity_slot_id', $slot->id)
-            ->whereIn('status', ['pending', 'confirmed'])
-            ->sum('guest_count');
+        $bookedGuests = $this->bookedGuests($slot);
 
         $remaining = $slot->max_quota - $bookedGuests - $slot->estimated_walk_in;
 

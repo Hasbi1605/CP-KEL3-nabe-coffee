@@ -67,7 +67,7 @@ class ReservationRevisionTest extends TestCase
             'branch_id' => $branch->id,
             'capacity_slot_id' => $slot->id,
             'guest_count' => 12,
-            'status' => ReservationStatus::PENDING->value,
+            'status' => ReservationStatus::Pending->value,
             'is_large_group' => true,
         ]);
 
@@ -93,9 +93,9 @@ class ReservationRevisionTest extends TestCase
             'estimated_walk_in' => 4,
         ]);
 
-        $this->book($slot, 6, ReservationStatus::PENDING);
-        $this->book($slot, 4, ReservationStatus::CONFIRMED);
-        $this->book($slot, 5, ReservationStatus::CANCELLED);
+        $this->book($slot, 6, ReservationStatus::Pending);
+        $this->book($slot, 4, ReservationStatus::Confirmed);
+        $this->book($slot, 5, ReservationStatus::Canceled);
 
         $response = $this->getJson(route('reservation.slots', [
             'branch_id' => $branch->id,
