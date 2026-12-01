@@ -37,12 +37,13 @@
         ['label' => 'Cabang', 'icon' => 'cabang', 'route' => 'admin.branches.index'],
         ['label' => 'Menu', 'icon' => 'menu', 'route' => 'admin.menus.index'],
         ['label' => 'Kuota', 'icon' => 'kuota', 'route' => 'admin.capacity-slots.index'],
+        ['label' => 'Reservasi', 'icon' => 'reservasi', 'route' => 'admin.reservations.index'],
         ['label' => 'CMS', 'icon' => 'cms', 'route' => 'admin.promotions.index'],
         ['label' => 'Analitik', 'icon' => 'analitik', 'route' => 'admin.analytics'],
     ];
     $menuBranch = [
         ['label' => 'Dashboard', 'icon' => 'dashboard', 'route' => 'admin.dashboard'],
-        ['label' => 'Reservasi Hari Ini', 'icon' => 'reservasi', 'route' => 'admin.reservations.today'],
+        ['label' => 'Reservasi Hari Ini', 'icon' => 'reservasi', 'route' => 'admin.reservations.index'],
     ];
     // Belum ada tugasnya: tampil tapi nonaktif
     $menuSoon = [

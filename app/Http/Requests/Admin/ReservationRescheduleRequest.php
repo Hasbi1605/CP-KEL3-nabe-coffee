@@ -1,0 +1,125 @@
+<?php
+
+namespace App\Http\Requests\Admin;
+
+use App\Enums\ReservationStatus;
+use App\Models\CapacitySlot;
+use App\Models\Reservation;
+use Illuminate\Contracts\Validation\ValidationRule;
+use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Validator;
+
+class ReservationRescheduleRequest extends FormRequest
+{
+    /**
+     * Otorisasi per reservasi dicek di controller lewat Policy,
+     * karena route ini dipakai Owner dan Admin Cabang.
+     */
+    public function authorize(): bool
+    {
+        return true;
+    }
+
+    /**
+     * Format tanggal dan jam divalidasi dulu di rules(), sebelum
+     * withValidator memeriksa transisi status dan keberadaan slot —
+     * supaya nilai yang salah format menghasilkan error validasi,
+     * bukan HTTP 500.
+     *
+     * @return array<string, ValidationRule|array<mixed>|string>
+     */
+    public function rules(): array
+    {
+        return [
+            'reservation_date' => ['required', 'date', 'after_or_equal:today'],
+            'reservation_time' => ['required', 'date_format:H:i'],
+        ];
+    }
+
+    public function withValidator(Validator $validator): void
+    {
+        $validator->after(function (Validator $validator): void {
+            $reservation = $this->route('reservation');
+
+            if (! $reservation instanceof Reservation) {
+                return;
+            }
+
+            if (! $reservation->status->canTransitionTo(ReservationStatus::Rescheduled)) {
+                $validator->errors()->add(
+                    'status',
+                    'Status reservasi tidak dapat diubah dari '.$reservation->status->label().' ke Dijadwal Ulang.'
+                );
+            }
+
+            // Jadwal ulang memindahkan reservasi ke slot kuota yang
+            // nyata di cabang itu (skema 4.1): tanggal reservasi
+            // mengikuti tanggal slot, jadi slot-nya harus ada dulu.
+            if ($this->targetSlot() === null) {
+                $validator->errors()->add(
+                    'reservation_time',
+                    'Tidak ada kuota untuk tanggal dan jam tersebut di cabang ini.'
+                );
+            }
+        });
+    }
+
+    /**
+     * Slot kuota tujuan (cabang reservasi + tanggal + jam baru).
+     * Null bila tidak ada slot yang cocok.
+     */
+    public function targetSlot(): ?CapacitySlot
+    {
+        $reservation = $this->route('reservation');
+
+        if (! $reservation instanceof Reservation) {
+            return null;
+        }
+
+        $date = $this->input('reservation_date');
+        $time = $this->input('reservation_time');
+
+        if (! is_string($date) || ! is_string($time)) {
+            return null;
+        }
+
+        $parsedDate = \DateTimeImmutable::createFromFormat('Y-m-d', $date);
+        $parsedTime = \DateTimeImmutable::createFromFormat('H:i', $time);
+
+        if ($parsedDate === false || $parsedDate->format('Y-m-d') !== $date
+            || $parsedTime === false || $parsedTime->format('H:i') !== $time) {
+            return null;
+        }
+
+        return CapacitySlot::query()
+            ->where('branch_id', $reservation->branch_id)
+            ->whereDate('date', $date)
+            ->where('start_time', $time.':00')
+            ->first();
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public function messages(): array
+    {
+        return [
+            'reservation_date.required' => 'Tanggal baru wajib diisi.',
+            'reservation_date.date' => 'Tanggal baru harus berupa tanggal yang valid.',
+            'reservation_date.after_or_equal' => 'Tanggal baru tidak boleh tanggal yang sudah lewat.',
+            'reservation_time.required' => 'Jam baru wajib diisi.',
+            'reservation_time.date_format' => 'Jam baru harus dalam format jam:menit, contoh 09:00.',
+        ];
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public function attributes(): array
+    {
+        return [
+            'reservation_date' => 'tanggal baru',
+            'reservation_time' => 'jam baru',
+        ];
+    }
+}

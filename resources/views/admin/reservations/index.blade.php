@@ -1,0 +1,96 @@
+@extends('layouts.admin')
+
+@section('title', 'Daftar Reservasi')
+@section('page_title', 'Daftar Reservasi')
+
+@section('content')
+    <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
+        <h1 class="text-2xl font-bold">Reservasi {{ \Carbon\Carbon::parse($date)->translatedFormat('d F Y') }}</h1>
+    </div>
+
+    <form method="GET" action="{{ route('admin.reservations.index') }}" class="mb-4 flex flex-wrap items-end gap-3 rounded-[5px] border border-line bg-white p-4">
+        <div>
+            <label for="date" class="mb-1 block text-[13px] font-bold text-ink">Tanggal</label>
+            <input type="date" id="date" name="date" value="{{ $date }}" class="rounded-[5px] border border-line bg-white px-3 py-2 text-sm text-ink">
+        </div>
+        @if ($role === 'owner')
+            <div>
+                <label for="branch_id" class="mb-1 block text-[13px] font-bold text-ink">Cabang</label>
+                <select id="branch_id" name="branch_id" class="rounded-[5px] border border-line bg-white px-3 py-2 text-sm text-ink">
+                    <option value="">Semua cabang</option>
+                    @foreach ($branches as $branch)
+                        <option value="{{ $branch->id }}" @selected($branchId === $branch->id)>{{ $branch->name }}</option>
+                    @endforeach
+                </select>
+            </div>
+        @endif
+        <button type="submit" class="rounded-[5px] bg-primary px-4 py-2 text-[13px] font-bold text-white hover:brightness-95">Tampilkan</button>
+    </form>
+
+    @if ($reservations->isEmpty())
+        <p>Belum ada reservasi pada tanggal ini.</p>
+    @else
+        <div class="overflow-x-auto">
+        <table class="w-full rounded border bg-white">
+            <thead>
+                <tr class="border-b text-left">
+                    <th class="px-4 py-2">Kode</th>
+                    <th class="px-4 py-2">Pelanggan</th>
+                    <th class="px-4 py-2">Cabang</th>
+                    <th class="px-4 py-2">Jam</th>
+                    <th class="px-4 py-2">Tamu</th>
+                    <th class="px-4 py-2">Status</th>
+                    <th class="px-4 py-2">Aksi</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach ($reservations as $reservation)
+                    <tr class="border-b">
+                        <td class="px-4 py-2 text-[13px]">{{ $reservation->reservation_code }}</td>
+                        <td class="px-4 py-2">
+                            <span class="font-bold">{{ $reservation->customer->name }}</span><br>
+                            <span class="text-[13px] text-muted">{{ $reservation->customer->phone }}</span>
+                        </td>
+                        <td class="px-4 py-2">
+                            {{ $reservation->branch->name }}
+                            @if ($quotaFullSlots[$reservation->capacity_slot_id] ?? false)
+                                <br><x-badge variant="gagal">Kuota penuh</x-badge>
+                            @endif
+                        </td>
+                        <td class="px-4 py-2">{{ $reservation->capacitySlot ? substr($reservation->capacitySlot->start_time, 0, 5) : '-' }}</td>
+                        <td class="px-4 py-2">
+                            {{ $reservation->guest_count }} orang
+                            @if ($reservation->is_large_group)
+                                <br><x-badge variant="primary">Prioritas tinggi</x-badge>
+                            @endif
+                        </td>
+                        <td class="px-4 py-2"><x-badge :variant="$reservation->status->value">{{ $reservation->status->label() }}</x-badge></td>
+                        <td class="px-4 py-2">
+                            <a href="{{ route('admin.reservations.show', $reservation) }}" class="underline">Lihat</a>
+                            @if ($reservation->status->canTransitionTo(\App\Enums\ReservationStatus::Confirmed))
+                                <form method="POST" action="{{ route('admin.reservations.accept', $reservation) }}" class="inline" onsubmit="return confirm('Konfirmasi reservasi ini?')">
+                                    @csrf
+                                    <button type="submit" class="ml-2 underline">Terima</button>
+                                </form>
+                            @endif
+                            @if ($reservation->status->canTransitionTo(\App\Enums\ReservationStatus::Canceled))
+                                <form method="POST" action="{{ route('admin.reservations.reject', $reservation) }}" class="inline" onsubmit="return confirm('Batalkan reservasi ini?')">
+                                    @csrf
+                                    <button type="submit" class="ml-2 underline">Tolak</button>
+                                </form>
+                            @endif
+                            @if ($reservation->status->canTransitionTo(\App\Enums\ReservationStatus::Completed))
+                                <form method="POST" action="{{ route('admin.reservations.check-in', $reservation) }}" class="inline" onsubmit="return confirm('Tandai reservasi ini sudah check-in?')">
+                                    @csrf
+                                    <button type="submit" class="ml-2 underline">Check-in</button>
+                                </form>
+                            @endif
+                        </td>
+                    </tr>
+                @endforeach
+            </tbody>
+        </table>
+        </div>
+        <div class="mt-4">{{ $reservations->links() }}</div>
+    @endif
+@endsection

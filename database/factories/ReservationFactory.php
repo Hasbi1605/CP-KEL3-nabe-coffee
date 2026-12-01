@@ -2,6 +2,7 @@
 
 namespace Database\Factories;
 
+use App\Enums\ReservationStatus;
 use App\Models\Branch;
 use App\Models\CapacitySlot;
 use App\Models\Customer;
@@ -31,5 +32,17 @@ class ReservationFactory extends Factory
             'reservation_date' => fake()->dateTimeBetween('+1 day', '+7 days')->format('Y-m-d'),
             'notes' => null,
         ];
+    }
+
+    public function largeGroup(): static
+    {
+        return $this->state(fn (array $attributes) => [
+            'guest_count' => fake()->numberBetween(10, 20),
+        ]);
+    }
+
+    public function forStatus(ReservationStatus $status): static
+    {
+        return $this->state(fn (array $attributes) => ['status' => $status]);
     }
 }

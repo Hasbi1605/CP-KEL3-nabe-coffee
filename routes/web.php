@@ -5,6 +5,7 @@ use App\Http\Controllers\Admin\CapacitySlotController;
 use App\Http\Controllers\Admin\HomepageContentController;
 use App\Http\Controllers\Admin\MenuController;
 use App\Http\Controllers\Admin\PromotionController;
+use App\Http\Controllers\Admin\ReservationController;
 use App\Http\Controllers\Auth\AuthenticatedSessionController;
 use App\Http\Controllers\Auth\TwoFactorChallengeController;
 use App\Http\Controllers\Auth\TwoFactorResetController;
@@ -48,6 +49,16 @@ Route::middleware(['owner', 'two-factor'])->prefix('admin')->name('admin.')->gro
     // agar implicit model binding Laravel berjalan.
     Route::resource('capacity-slots', CapacitySlotController::class)
         ->parameters(['capacity-slots' => 'slot']);
+});
+
+// Kelola status reservasi (5.3): Owner dan Admin Cabang. Isolasi per
+// cabang ditegakkan di ReservationPolicy + scope query di controller.
+Route::middleware(['auth', 'role:owner,branch_admin', 'two-factor'])->prefix('admin')->name('admin.')->group(function (): void {
+    Route::resource('reservations', ReservationController::class)->only(['index', 'show']);
+    Route::post('reservations/{reservation}/accept', [ReservationController::class, 'accept'])->name('reservations.accept');
+    Route::post('reservations/{reservation}/reject', [ReservationController::class, 'reject'])->name('reservations.reject');
+    Route::post('reservations/{reservation}/reschedule', [ReservationController::class, 'reschedule'])->name('reservations.reschedule');
+    Route::post('reservations/{reservation}/check-in', [ReservationController::class, 'checkIn'])->name('reservations.check-in');
 });
 
 Route::get('/admin/dashboard', function () {

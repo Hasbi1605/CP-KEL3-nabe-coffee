@@ -67,4 +67,13 @@ class Reservation extends Model
     {
         return $this->belongsTo(CapacitySlot::class);
     }
+
+    /**
+     * Riwayat pengiriman notifikasi untuk reservasi ini (e-tiket,
+     * pengingat H-1). Dipakai untuk mencegah pengiriman ganda (7.3).
+     */
+    public function notificationLogs()
+    {
+        return $this->hasMany(NotificationLog::class);
+    }
 }
