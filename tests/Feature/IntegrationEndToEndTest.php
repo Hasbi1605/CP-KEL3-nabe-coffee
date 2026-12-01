@@ -436,10 +436,11 @@ class IntegrationEndToEndTest extends TestCase
         $this->assertSame('tanya_promo', $promoReply['intent']);
         $this->assertTrue($promoReply['empty']);
 
-        // Cek status reservasi: route 4.4 belum ada → jawaban ramah, bukan error.
+        // Cek status reservasi: route 4.4 sudah aktif di halaman status pelanggan.
         $statusReply = $service->reply('cek status reservasi saya');
         $this->assertSame('cek_reservasi', $statusReply['intent']);
-        $this->assertStringContainsString('belum aktif', $statusReply['reply']);
+        $this->assertStringNotContainsString('belum aktif', $statusReply['reply']);
+        $this->assertStringContainsString('Cek Status', $statusReply['reply']);
 
         $this->assertNull((new QuotaService)->checkBySlot(999, Carbon::tomorrow()->format('Y-m-d'), '09:00:00'));
 
