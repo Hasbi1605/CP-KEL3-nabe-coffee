@@ -1,0 +1,458 @@
+<?php
+
+namespace App\Services\Admin;
+
+use App\Enums\ReservationStatus;
+use App\Models\Branch;
+use App\Models\CapacitySlot;
+use App\Models\Menu;
+use App\Models\Reservation;
+use App\Services\Ai\MenuForecastService;
+use App\Services\Ai\NoShowScoreService;
+use App\Services\QuotaService;
+use Carbon\Carbon;
+use Carbon\CarbonPeriod;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
+
+/**
+ * Menyiapkan data dashboard analitik owner: ringkasan statistik, tren
+ * reservasi, heatmap jam sibuk (QuotaService), ranking menu (6.3), dan
+ * daftar risiko no-show (6.3). Semua query agregasi berada di service ini.
+ */
+class AnalyticsDashboardService
+{
+    private const NO_SHOW_SCAN_LIMIT = 15;
+
+    private const HIGH_RISK_DISPLAY_LIMIT = 8;
+
+    public function __construct(
+        private readonly QuotaService $quotaService,
+        private readonly MenuForecastService $menuForecastService,
+        private readonly NoShowScoreService $noShowScoreService,
+    ) {}
+
+    /**
+     * @return array{
+     *     branches: Collection<int, Branch>,
+     *     selectedBranch: ?Branch,
+     *     summary: array{daily: int, weekly: int, monthly: int, high_risk: int, total_guests_today: int},
+     *     trend: array{days: int, total: int, max_count: int, points: list<array{date: string, label: string, count: int, height_pct: int}>},
+     *     heatmap: array{date: string, has_data: bool, slots: list<string>, rows: list<array{branch: Branch, cells: array<string, ?array{occupancy_pct: int, level: string, label: string, badge_variant: string, cell_class: string, booked_guests: int, estimated_walk_in: int, max_quota: int, remaining_quota: int, drilldown_url: string}>}>},
+     *     menuForecast: array{branch_name: ?string, method: string, source: string, cold_start: bool, horizon_days: int, items: list<array{rank: int, name: string, category: string, forecast_next_period: ?float, suggested_stock: ?int, is_best_seller: bool}>},
+     *     noShow: array{available: bool, items: list<array{id: int, reservation_code: string, customer_name: string, customer_phone: string, branch_name: string, reservation_date: string, slot_time: string, guest_count: int, score: float, score_pct: int, risk_label: string, status_label: string, show_url: string}>},
+     *     branchSummaries: list<array{branch: Branch, daily: int, weekly: int, monthly: int, guests_today: int}>
+     * }
+     */
+    public function build(?int $branchId, int $periodDays, string $heatmapDate): array
+    {
+        $branches = Branch::query()->orderBy('name')->get();
+        $selectedBranch = $branchId !== null ? $branches->firstWhere('id', $branchId) : null;
+
+        $today = today();
+        $weekStart = $today->copy()->startOfWeek();
+        $weekEnd = $today->copy()->endOfWeek();
+        $monthStart = $today->copy()->startOfMonth();
+        $monthEnd = $today->copy()->endOfMonth();
+
+        $daily = $this->activeReservationsQuery($branchId)
+            ->whereDate('reservation_date', $today)
+            ->count();
+
+        $weekly = $this->activeReservationsQuery($branchId)
+            ->whereBetween('reservation_date', [$weekStart->toDateString(), $weekEnd->toDateString()])
+            ->count();
+
+        $monthly = $this->activeReservationsQuery($branchId)
+            ->whereBetween('reservation_date', [$monthStart->toDateString(), $monthEnd->toDateString()])
+            ->count();
+
+        $guestsToday = (int) $this->activeReservationsQuery($branchId)
+            ->whereDate('reservation_date', $today)
+            ->sum('guest_count');
+
+        $noShow = $this->buildNoShowRisks($branchId);
+
+        return [
+            'branches' => $branches,
+            'selectedBranch' => $selectedBranch,
+            'summary' => [
+                'daily' => $daily,
+                'weekly' => $weekly,
+                'monthly' => $monthly,
+                'high_risk' => count($noShow['items']),
+                'total_guests_today' => $guestsToday,
+            ],
+            'trend' => $this->buildTrend($branchId, $periodDays, $today),
+            'heatmap' => $this->buildHeatmap($branches, $selectedBranch, $branchId, $heatmapDate),
+            'menuForecast' => $this->buildMenuForecast($branches, $selectedBranch, $periodDays),
+            'noShow' => $noShow,
+            'branchSummaries' => $this->buildBranchSummaries(
+                $selectedBranch !== null ? collect([$selectedBranch]) : $branches,
+                $today,
+                $weekStart,
+                $weekEnd,
+                $monthStart,
+                $monthEnd,
+            ),
+        ];
+    }
+
+    /**
+     * @return Builder<Reservation>
+     */
+    private function activeReservationsQuery(?int $branchId): Builder
+    {
+        return Reservation::query()
+            ->where('status', '!=', ReservationStatus::Canceled->value)
+            ->when($branchId !== null, fn (Builder $query) => $query->where('branch_id', $branchId));
+    }
+
+    /**
+     * @return array{days: int, total: int, max_count: int, points: list<array{date: string, label: string, count: int, height_pct: int}>}
+     */
+    private function buildTrend(?int $branchId, int $periodDays, Carbon $today): array
+    {
+        $start = $today->copy()->subDays($periodDays - 1);
+
+        $rows = $this->activeReservationsQuery($branchId)
+            ->whereBetween('reservation_date', [$start->toDateString(), $today->toDateString()])
+            ->select(DB::raw('DATE(reservation_date) as day'), DB::raw('COUNT(*) as total'))
+            ->groupBy('day')
+            ->pluck('total', 'day');
+
+        $points = [];
+        $maxCount = 0;
+        $total = 0;
+
+        foreach (CarbonPeriod::create($start, $today) as $date) {
+            $key = $date->format('Y-m-d');
+            $count = (int) ($rows[$key] ?? 0);
+            $maxCount = max($maxCount, $count);
+            $total += $count;
+
+            $points[] = [
+                'date' => $key,
+                'label' => $periodDays === 7 ? $date->translatedFormat('D d') : $date->format('d/m'),
+                'count' => $count,
+                'height_pct' => 0,
+            ];
+        }
+
+        if ($maxCount > 0) {
+            foreach ($points as $index => $point) {
+                $points[$index]['height_pct'] = $point['count'] > 0
+                    ? max(10, (int) round(($point['count'] / $maxCount) * 100))
+                    : 4;
+            }
+        }
+
+        return [
+            'days' => $periodDays,
+            'total' => $total,
+            'max_count' => $maxCount,
+            'points' => $points,
+        ];
+    }
+
+    /**
+     * @param  Collection<int, Branch>  $branches
+     * @return array{date: string, has_data: bool, slots: list<string>, rows: list<array{branch: Branch, cells: array<string, ?array{occupancy_pct: int, level: string, label: string, badge_variant: string, cell_class: string, booked_guests: int, estimated_walk_in: int, max_quota: int, remaining_quota: int, drilldown_url: string}>}>}
+     */
+    private function buildHeatmap(Collection $branches, ?Branch $selectedBranch, ?int $branchId, string $heatmapDate): array
+    {
+        $slots = CapacitySlot::query()
+            ->whereDate('date', $heatmapDate)
+            ->when($branchId !== null, fn (Builder $query) => $query->where('branch_id', $branchId))
+            ->orderBy('start_time')
+            ->get();
+
+        $slotLabels = $slots
+            ->map(fn (CapacitySlot $slot) => substr((string) $slot->start_time, 0, 5))
+            ->unique()
+            ->values()
+            ->all();
+
+        $slotsByBranch = $slots->groupBy('branch_id');
+        $targetBranches = $selectedBranch !== null ? collect([$selectedBranch]) : $branches;
+
+        $rows = [];
+
+        foreach ($targetBranches as $branch) {
+            $branchSlots = ($slotsByBranch->get($branch->id) ?? collect())
+                ->keyBy(fn (CapacitySlot $slot) => substr((string) $slot->start_time, 0, 5));
+
+            $cells = [];
+
+            foreach ($slotLabels as $timeLabel) {
+                $slot = $branchSlots->get($timeLabel);
+
+                if ($slot === null) {
+                    $cells[$timeLabel] = null;
+
+                    continue;
+                }
+
+                $availability = $this->quotaService->checkAvailability($slot);
+                $occupancyPct = min(100, max(0, (int) round(((float) $availability['density']) * 100)));
+                $classification = $this->classifyOccupancy($occupancyPct);
+
+                $cells[$timeLabel] = [
+                    'occupancy_pct' => $occupancyPct,
+                    'level' => $classification['level'],
+                    'label' => $classification['label'],
+                    'badge_variant' => $classification['badge_variant'],
+                    'cell_class' => $classification['cell_class'],
+                    'booked_guests' => (int) $availability['booked_guests'],
+                    'estimated_walk_in' => (int) $availability['estimated_walk_in'],
+                    'max_quota' => (int) $availability['max_quota'],
+                    'remaining_quota' => (int) $availability['remaining_quota'],
+                    'drilldown_url' => route('admin.reservations.index', [
+                        'date' => $heatmapDate,
+                        'branch_id' => $branch->id,
+                    ]),
+                ];
+            }
+
+            $rows[] = [
+                'branch' => $branch,
+                'cells' => $cells,
+            ];
+        }
+
+        return [
+            'date' => $heatmapDate,
+            'has_data' => count($slotLabels) > 0 && count($rows) > 0,
+            'slots' => $slotLabels,
+            'rows' => $rows,
+        ];
+    }
+
+    /**
+     * @return array{level: string, label: string, badge_variant: string, cell_class: string}
+     */
+    private function classifyOccupancy(int $occupancyPct): array
+    {
+        if ($occupancyPct >= 85) {
+            return [
+                'level' => 'high',
+                'label' => 'Ramai',
+                'badge_variant' => 'blush',
+                'cell_class' => 'bg-blush text-blush-ink border-red/20',
+            ];
+        }
+
+        if ($occupancyPct >= 50) {
+            return [
+                'level' => 'medium',
+                'label' => 'Sedang',
+                'badge_variant' => 'gold',
+                'cell_class' => 'bg-gold text-gold-ink border-gold-ink/20',
+            ];
+        }
+
+        return [
+            'level' => 'low',
+            'label' => 'Sepi',
+            'badge_variant' => 'sage',
+            'cell_class' => 'bg-sage text-sage-ink border-sage-ink/20',
+        ];
+    }
+
+    /**
+     * @param  Collection<int, Branch>  $branches
+     * @return array{branch_name: ?string, method: string, source: string, cold_start: bool, horizon_days: int, items: list<array{rank: int, name: string, category: string, forecast_next_period: ?float, suggested_stock: ?int, is_best_seller: bool}>}
+     */
+    private function buildMenuForecast(Collection $branches, ?Branch $selectedBranch, int $periodDays): array
+    {
+        $targetBranch = $selectedBranch;
+
+        if ($targetBranch === null) {
+            $branchWithMenuId = Menu::query()
+                ->where('is_available', true)
+                ->orderBy('branch_id')
+                ->value('branch_id');
+
+            $targetBranch = ($branchWithMenuId !== null ? $branches->firstWhere('id', $branchWithMenuId) : null)
+                ?? $branches->first();
+        }
+
+        if ($targetBranch === null) {
+            return [
+                'branch_name' => null,
+                'method' => 'admin_best_seller',
+                'source' => 'laravel_fallback',
+                'cold_start' => true,
+                'horizon_days' => $periodDays,
+                'items' => [],
+            ];
+        }
+
+        $horizonDays = $periodDays === 30 ? 30 : 7;
+        $forecast = $this->menuForecastService->rankingForBranch($targetBranch, $horizonDays);
+        $topRanking = array_slice($forecast['ranking'] ?? [], 0, 5);
+
+        $menuIds = array_column($topRanking, 'menu_id');
+        $menus = $menuIds !== []
+            ? Menu::query()->whereIn('id', $menuIds)->get()->keyBy('id')
+            : collect();
+
+        $items = [];
+
+        foreach ($topRanking as $entry) {
+            $menu = $menus->get($entry['menu_id']);
+
+            if ($menu === null) {
+                continue;
+            }
+
+            $items[] = [
+                'rank' => (int) $entry['rank'],
+                'name' => $menu->name,
+                'category' => Menu::CATEGORY_LABELS[$menu->category] ?? $menu->category,
+                'forecast_next_period' => isset($entry['forecast_next_period']) ? (float) $entry['forecast_next_period'] : null,
+                'suggested_stock' => isset($entry['suggested_stock']) ? (int) $entry['suggested_stock'] : null,
+                'is_best_seller' => (bool) ($entry['is_best_seller'] ?? false),
+            ];
+        }
+
+        return [
+            'branch_name' => $targetBranch->name,
+            'method' => (string) ($forecast['method'] ?? 'admin_best_seller'),
+            'source' => (string) ($forecast['source'] ?? 'laravel_fallback'),
+            'cold_start' => (bool) ($forecast['cold_start'] ?? true),
+            'horizon_days' => $horizonDays,
+            'items' => $items,
+        ];
+    }
+
+    /**
+     * @return array{available: bool, items: list<array{id: int, reservation_code: string, customer_name: string, customer_phone: string, branch_name: string, reservation_date: string, slot_time: string, guest_count: int, score: float, score_pct: int, risk_label: string, status_label: string, show_url: string}>}
+     */
+    private function buildNoShowRisks(?int $branchId): array
+    {
+        $candidates = Reservation::query()
+            ->with(['customer', 'branch', 'capacitySlot'])
+            ->whereIn('status', [
+                ReservationStatus::Pending->value,
+                ReservationStatus::Confirmed->value,
+                ReservationStatus::Rescheduled->value,
+            ])
+            ->whereDate('reservation_date', '>=', today()->toDateString())
+            ->when($branchId !== null, fn (Builder $query) => $query->where('branch_id', $branchId))
+            ->orderBy('reservation_date')
+            ->orderBy('id')
+            ->limit(self::NO_SHOW_SCAN_LIMIT)
+            ->get();
+
+        if ($candidates->isEmpty()) {
+            return ['available' => true, 'items' => []];
+        }
+
+        $items = [];
+        $available = true;
+
+        foreach ($candidates as $index => $reservation) {
+            $result = $this->noShowScoreService->scoreForReservation($reservation);
+
+            // Bila panggilan pertama ke FastAPI mengembalikan null (service mati/timeout),
+            // hentikan pemanggilan berulang agar halaman tetap responsif.
+            if ($result === null) {
+                if ($index === 0) {
+                    $available = false;
+                }
+                break;
+            }
+
+            $riskLabel = strtolower((string) ($result['risk_label'] ?? 'rendah'));
+            $score = (float) ($result['score'] ?? 0.0);
+
+            if ($riskLabel !== 'tinggi' && $score < 0.65) {
+                continue;
+            }
+
+            $items[] = [
+                'id' => $reservation->id,
+                'reservation_code' => $reservation->reservation_code,
+                'customer_name' => $reservation->customer?->name ?? '-',
+                'customer_phone' => $reservation->customer?->phone ?? '-',
+                'branch_name' => $reservation->branch?->name ?? '-',
+                'reservation_date' => $reservation->reservation_date->translatedFormat('d M Y'),
+                'slot_time' => $reservation->capacitySlot
+                    ? substr((string) $reservation->capacitySlot->start_time, 0, 5)
+                    : '-',
+                'guest_count' => (int) $reservation->guest_count,
+                'score' => $score,
+                'score_pct' => (int) round($score * 100),
+                'risk_label' => ucfirst($riskLabel),
+                'status_label' => $reservation->status->label(),
+                'show_url' => route('admin.reservations.show', $reservation),
+            ];
+        }
+
+        usort($items, static fn (array $a, array $b) => $b['score'] <=> $a['score']);
+
+        return [
+            'available' => $available,
+            'items' => array_slice($items, 0, self::HIGH_RISK_DISPLAY_LIMIT),
+        ];
+    }
+
+    /**
+     * @param  Collection<int, Branch>  $branches
+     * @return list<array{branch: Branch, daily: int, weekly: int, monthly: int, guests_today: int}>
+     */
+    private function buildBranchSummaries(
+        Collection $branches,
+        Carbon $today,
+        Carbon $weekStart,
+        Carbon $weekEnd,
+        Carbon $monthStart,
+        Carbon $monthEnd,
+    ): array {
+        if ($branches->isEmpty()) {
+            return [];
+        }
+
+        $branchIds = $branches->pluck('id')->all();
+
+        $dailyCounts = $this->activeReservationsQuery(null)
+            ->whereIn('branch_id', $branchIds)
+            ->whereDate('reservation_date', $today)
+            ->select('branch_id', DB::raw('COUNT(*) as total'), DB::raw('COALESCE(SUM(guest_count), 0) as guests'))
+            ->groupBy('branch_id')
+            ->get()
+            ->keyBy('branch_id');
+
+        $weeklyCounts = $this->activeReservationsQuery(null)
+            ->whereIn('branch_id', $branchIds)
+            ->whereBetween('reservation_date', [$weekStart->toDateString(), $weekEnd->toDateString()])
+            ->select('branch_id', DB::raw('COUNT(*) as total'))
+            ->groupBy('branch_id')
+            ->pluck('total', 'branch_id');
+
+        $monthlyCounts = $this->activeReservationsQuery(null)
+            ->whereIn('branch_id', $branchIds)
+            ->whereBetween('reservation_date', [$monthStart->toDateString(), $monthEnd->toDateString()])
+            ->select('branch_id', DB::raw('COUNT(*) as total'))
+            ->groupBy('branch_id')
+            ->pluck('total', 'branch_id');
+
+        $summaries = [];
+
+        foreach ($branches as $branch) {
+            $todayRow = $dailyCounts->get($branch->id);
+
+            $summaries[] = [
+                'branch' => $branch,
+                'daily' => (int) ($todayRow?->total ?? 0),
+                'weekly' => (int) ($weeklyCounts[$branch->id] ?? 0),
+                'monthly' => (int) ($monthlyCounts[$branch->id] ?? 0),
+                'guests_today' => (int) ($todayRow?->guests ?? 0),
+            ];
+        }
+
+        return $summaries;
+    }
+}

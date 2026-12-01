@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Admin\AnalyticsController;
 use App\Http\Controllers\Admin\BranchController;
 use App\Http\Controllers\Admin\CapacitySlotController;
 use App\Http\Controllers\Admin\HomepageContentController;
@@ -92,6 +93,7 @@ Route::get('/reservasi/slots', [CustomerReservationController::class, 'slots'])-
 Route::post('/reservasi', [CustomerReservationController::class, 'store'])->name('reservation.store');
 
 Route::middleware(['auth', 'role:owner', 'two-factor'])->prefix('admin')->name('admin.')->group(function (): void {
+    Route::get('analytics', [AnalyticsController::class, 'index'])->name('analytics');
     Route::resource('promotions', PromotionController::class);
     Route::get('homepage-content', [HomepageContentController::class, 'edit'])->name('homepage-content.edit');
     Route::put('homepage-content', [HomepageContentController::class, 'update'])->name('homepage-content.update');
