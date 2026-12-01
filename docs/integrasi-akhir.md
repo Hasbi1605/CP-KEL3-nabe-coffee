@@ -1,104 +1,110 @@
 # Integrasi Akhir Seluruh Modul (7.4)
 
-Dokumen ini mencatat cakupan integrasi yang sudah diverifikasi pada PR 7.4,
-modul yang masih menunggu, seam antar modul, dan fallback yang dijamin.
+Dokumen ini adalah catatan putaran final integrasi setelah seluruh modul
+Sprint 4–7 tersedia di `main`: form reservasi, status pelanggan, pre-order,
+pembayaran manual WhatsApp, status admin, chatbot/FastAPI, forecasting dan
+no-show, dashboard analitik, dispatcher Telegram/email, perintah bot,
+gateway WhatsApp Baileys, pengingat H-1, dan check-in.
 
-> **Status:** integrasi **sebagian** — hanya untuk modul yang sudah merge ke
-> `main` saat PR ini dibuat. Alur ujung-ke-ujung penuh baru bisa diuji setelah
-> modul pending di bawah mendarat. Jangan membaca dokumen ini sebagai klaim
-> bahwa seluruh alur PRD sudah terintegrasi.
+> **Status:** integrasi final. Klaim pada dokumen ini hanya untuk perilaku
+> yang dibuktikan oleh test otomatis yang tercantum di bawah. Pemeriksaan
+> manual/UAT pengguna dicatat terpisah pada tugas 7.5 dan tidak digantikan
+> oleh test otomatis.
 
-## 1. Modul yang sudah terintegrasi (teruji)
+## 1. Alur final yang dibuktikan
 
-| Modul | PR | Yang diuji pada level integrasi |
-|---|---|---|
-| Katalog menu + CMS promosi (3.3/3.4) | #15, #19 | Halaman `/menu` menampilkan menu dari database yang sama dengan yang dibaca chatbot; menu non-aktif hilang dari keduanya |
-| Cek kuota (4.1) | #46 | `QuotaService::checkBySlot` dipakai sebagai seam sebelum reservasi dibuat; sisa kuota per slot (bukan total tanggal) |
-| Alternatif saat kuota penuh (4.3) | #48 | Slot penuh → 3 alternatif terurut dari sisa kuota nyata; tanpa alternatif → pesan jelas, bukan error |
-| Status reservasi admin (5.3) | #44 | Alur pending → rescheduled → confirmed → completed lewat controller + Policy; kode reservasi tidak berubah saat reschedule |
-| Chatbot NLP (6.1) + widget (6.2) | #43, #42 | `POST /chatbot/message` memakai `POST /infer` FastAPI bila tersedia; rekomendasi menu dan promo dibaca dari `Menu`/`Promotion` yang sama dengan website |
-| WhatsApp Baileys (7.3) | #45 | E-tiket hanya setelah confirmed; H-1 hanya untuk confirmed besok, rombongan besar didahulukan, tidak ada pengiriman ganda; kegagalan gateway tidak membatalkan perubahan status |
+Test utama: `test_alur_final_form_reservasi_preorder_dp_admin_bot_dan_dashboard_lolos`
+pada `tests/Feature/IntegrationEndToEndTest.php`.
 
-Tes integrasi: `tests/Feature/IntegrationEndToEndTest.php` (11 tes).
-Tes ini sengaja **tidak menduplikasi** tes per modul — yang ditegaskan di sini
-adalah sambungan antar modul, bukan perilaku tiap modul (itu sudah ditutup
-oleh tes modulnya masing-masing).
+1. Pelanggan mengirim form publik `/reservasi` dengan cabang, slot, jumlah
+   tamu, pre-order, dan skema DP.
+2. Reservasi `pending`, item `reservation_items`, dan catatan `payments`
+   tersimpan konsisten. Total dihitung backend (2 × Rp50.000 = Rp100.000)
+   dan acuan DP mengikuti konfigurasi Owner (30% = Rp30.000).
+3. Dispatcher 7.1 mencatat event reservasi baru ke Telegram cabang terkait.
+4. Tiket pelanggan memuat tautan `wa.me` ke nomor cabang dan total/DP yang
+   sama. Mengklik tautan tidak mengubah status reservasi.
+5. Halaman status pelanggan menemukan reservasi hanya dengan kode dan nomor
+   telepon yang cocok, lalu menampilkan status pembayaran terakhir.
+6. Admin menandai DP diterima. Penandaan tercatat beserta admin/waktu dan
+   tidak mengubah status reservasi.
+7. Bot Telegram cabang yang sama mengonfirmasi reservasi. Konfirmasi memicu
+   e-tiket WhatsApp dan notifikasi perubahan status internal.
+8. Dashboard Owner membaca reservasi, heatmap, dan menu dari data final yang
+   sama, bukan data tiruan terpisah.
+9. Command H-1 mengirim pengingat tepat sekali walaupun dijalankan dua kali.
+10. Admin melakukan check-in sehingga reservasi selesai.
+11. Grup Telegram cabang lain tidak dapat membatalkan reservasi tersebut;
+    status final tidak berubah.
 
-## 2. Modul yang masih pending (belum teruji)
+## 2. Cakupan modul
 
-| Modul | Status saat PR 7.4 | Dampak pada integrasi |
-|---|---|---|
-| Form reservasi multi-cabang (4.2) | PR #47 masih terbuka | Reservasi pada tes dibuat lewat factory/model; seam-nya adalah `QuotaService::checkBySlot` + simpan reservasi pada slot tersedia. Alur form pelanggan akan tercakup saat 4.2 mendarat |
-| UI status reservasi pelanggan (4.4) | Belum ada PR | Route `reservation.status` belum ada; chatbot `cek_reservasi` menjawab ramah ("layanan belum aktif") dan tidak error |
-| Pre-order menu (5.1) | Belum ada PR | Tidak ada `reservation_items`; alur tidak mencakup pemesanan menu |
-| DP/pembayaran manual (5.2) | Belum ada PR | Tidak ada `payments`; tidak ada data DP pada fitur mana pun |
-| Forecasting + skor no-show (6.3) | PR #49 masih terbuka | Chatbot belum memakai ranking forecasting; pengingat H-1 masih memakai proksi rombongan besar (BR-4), bukan skor 6.3 |
-| Dashboard analitik + heatmap (6.4) | Belum ada PR | Tidak ada pembacaan ranking/heatmap/risiko dari dashboard |
-| Dispatcher Telegram/email (7.1) | Belum ada PR | Tidak ada notifikasi Telegram/email; `TELEGRAM_BOT_TOKEN` di `.env.example` masih placeholder |
-| Perintah bot `/hariini` dsb. (7.2) | Belum ada PR | Tidak ada perintah bot yang terintegrasi |
+| Area | Integrasi final |
+|---|---|
+| Company profile, katalog, CMS | Website dan chatbot membaca menu/promo aktif yang sama dari database. |
+| Kuota dan alternatif | Sisa kuota memakai booked `pending + confirmed` dikurangi estimasi walk-in; slot penuh menawarkan alternatif nyata atau pesan yang jelas. |
+| Reservasi pelanggan | Form database 4.2, halaman status 4.4, reschedule berbasis kuota, dan pembatalan mengikuti state machine. |
+| Pre-order | Item hanya dari menu tersedia pada cabang yang sama; harga/subtotal/total dihitung server dan disimpan transaksional. |
+| Pembayaran | Website tidak memproses pembayaran dan tidak menyimpan bukti. Catatan status manual dibuat bersama reservasi; penyelesaian dan bukti berlangsung di WhatsApp. |
+| Admin cabang/Owner | Policy membatasi Admin Cabang pada cabangnya; Owner dapat melihat pusat dan mengatur acuan DP. |
+| Chatbot dan AI | FastAPI dipakai saat tersedia; fallback Laravel menjaga endpoint tetap menjawab. Ranking/no-show dikonsumsi dashboard tanpa menduplikasi algoritma 6.3. |
+| Dashboard | Statistik, tren, heatmap `QuotaService`, Top 5, dan risiko no-show membaca data final. |
+| Telegram/email | Dispatcher hanya ke PIC/grup cabang terkait, dicatat di `notification_logs`, dengan retry queue. |
+| Perintah bot | `/hariini`, `/konfirmasi`, dan `/batal` dibatasi chat cabang; perintah tidak dikenal dan percobaan lintas cabang ditolak aman. |
+| WhatsApp | E-tiket hanya setelah `confirmed`; H-1 hanya untuk reservasi confirmed besok dan idempoten; kegagalan gateway tidak membatalkan status. |
 
-## 3. Seam antar modul (kontrak yang dipakai)
+## 3. Fallback yang diverifikasi
 
-- **Katalog ↔ chatbot:** keduanya membaca `menus` (hanya `is_available = true`)
-  dan `promotions` (`activeNow()` + `forBranch()`). Label `Terlaris` berasal
-  dari `is_best_seller`; label `Promo` dari promo aktif global/per cabang.
-  Perubahan data di satu sisi langsung terlihat di sisi lain (diuji).
-- **Kuota ↔ reservasi:** `QuotaService::checkBySlot(cabang, tanggal, jam)`
-  mengembalikan `is_available` + `remaining_quota`; `checkAvailability`
-  menghitung `max_quota − booked(pending + confirmed) − estimated_walk_in`,
-  dipotong 0. Perhatian: `checkBySlot` memakai `whereDate` (bukan `where`)
-  karena kolom `date` tersimpan sebagai datetime pada SQLite — lihat §5.
-- **Reservasi ↔ WhatsApp:** controller status (5.3) memanggil job e-tiket
-  **setelah** status tersimpan; job hanya berjalan bila status masih
-  `confirmed`. Command `app:send-h1-reminders` (jadwal harian 07:00)
-  hanya menargetkan `confirmed` untuk besok yang belum pernah terkirim.
-  Idempotensi dijamin `notification_logs` (satu baris per reservasi+jenis).
-- **Chatbot ↔ service AI:** `ChatbotReplyService` memanggil
-  `POST {PYTHON_AI_SERVICE_URL}/infer`. Bila URL kosong, timeout, atau
-  service mengembalikan `is_fallback`, dipakai pencocokan kata kunci Laravel
-  (`source: laravel_fallback`, `ai_ready: false`).
+| Kegagalan | Perilaku |
+|---|---|
+| FastAPI mati atau timeout | Chatbot memakai fallback Laravel dan endpoint tetap menjawab. |
+| FastAPI mengembalikan fallback | Intent menjadi fallback tanpa error; `ai_ready` tetap menandakan service hidup. |
+| Gateway Baileys gagal/logout | Perubahan status tetap tersimpan; log gagal dan fallback `wa.me` tercatat. |
+| Telegram/email gagal | Kegagalan tercatat dan queue melakukan retry; channel/proses lain tidak digagalkan. |
+| Nomor WhatsApp cabang kosong | Tiket tidak mengarang nomor; UI menyatakan kontak belum dikonfigurasi. |
+| Slot penuh | Alternatif nyata ditawarkan; bila tidak ada, pesan jelas ditampilkan. |
+| Data kosong | Katalog, chatbot, kuota, dashboard, H-1, dan eskalasi tetap aman tanpa error. |
+| Perintah bot lintas cabang/chat asing | Tidak ada data yang dibaca/ditulis dan reservasi tidak berubah. |
+| Transisi status tidak valid | State machine menolak dan tidak mengirim notifikasi event yang salah. |
 
-## 4. Fallback yang diverifikasi
+## 4. Konfigurasi yang wajib tersedia
 
-| Kegagalan | Perilaku yang dijamin | Tes |
-|---|---|---|
-| Service FastAPI mati/tidak terjangkau | Chatbot tetap menjawab dari data Laravel; endpoint `/chatbot/message` tetap 200 | `test_chatbot_tetap_menjawab_saat_service_ai_mati` |
-| Service AI mengembalikan `is_fallback` | Intent menjadi `fallback`, `ai_ready: true` (service hidup tapi tidak yakin) | `test_chatbot_memakai_fallback_bila_service_ai_mengembalikan_fallback` |
-| Gateway Baileys gagal / tidak aktif | Perubahan status tetap berhasil; log dicatat `failed` + `fallback_url` wa.me berisi kode reservasi | `test_gateway_gagal_status_tetap_berubah_dan_fallback_tercatat` |
-| Slot penuh | Alternatif terurut dari sisa kuota nyata; bila tidak ada, pesan jelas | `test_slot_penuh_memberi_alternatif_dan_tidak_error`, `test_slot_penuh_tanpa_alternatif_mengembalikan_pesan` |
-| Data kosong | Katalog 200 kosong; chatbot `empty: true`; `checkBySlot` null; H-1 menjadwalkan 0 reservasi | `test_data_kosong_tidak_error` |
-| Aksi status tidak valid | State machine menolak (error validasi `status`); tidak ada notifikasi yang terkirim | `test_whatsapp_hanya_pada_event_yang_benar` |
+Gunakan `.env.example` sebagai daftar nama variabel. Jangan commit nilai
+asli token, secret, password, session Baileys, atau data pelanggan.
 
-## 5. Bug integrasi yang ditemukan dan diperbaiki
+- Laravel/MySQL, queue, scheduler, mail.
+- `PYTHON_AI_SERVICE_URL` dan timeout AI.
+- `WHATSAPP_ENABLED`, URL/secret/host gateway Baileys, dan timeout.
+- `TELEGRAM_ENABLED`, token bot, secret webhook, timeout, dan chat cabang.
+- `branches.admin_whatsapp`, `branches.telegram_chat_id`, dan
+  `branches.pic_email` diisi melalui data cabang. Nomor dummy hanya untuk
+  pengembangan dan harus diganti sebelum UAT eksternal/demo.
 
-**`QuotaService::checkBySlot` mengembalikan `null` untuk slot yang ada (7.4).**
-Penyebab: `CapacitySlot` memakai cast `date`, sehingga nilai tersimpan
-sebagai datetime (`2026-12-02 00:00:00`) pada SQLite; `where('date', '2026-12-02')`
-gagal karena perbandingan string eksak. Satu-satunya pemakaian `where('date', …)`
-di `app/` — semua tempat lain sudah memakai `whereDate`. Perbaikan: ganti ke
-`whereDate('date', $date)` (berlaku untuk SQLite maupun MySQL). Tanpa perbaikan
-ini, form reservasi (4.2, PR #47) yang memakai seam tersebut akan selalu
-menganggap slot tidak ditemukan saat pengujian memakai SQLite. Diregresi oleh
-`test_alur_utama_katalog_sampai_checkin_lolos` dan
-`test_data_kosong_tidak_error`.
+## 5. Bug integrasi yang telah ditutup
 
-Tidak ada bug fitur besar lain yang ditemukan. Tidak ada issue bug terpisah
-yang dibuat pada PR ini.
+1. `QuotaService::checkBySlot` dahulu mengembalikan `null` pada SQLite
+   karena membandingkan kolom tanggal sebagai string; kini memakai
+   `whereDate` untuk SQLite/MySQL.
+2. Adapter form reservasi kini memakai service alternatif final 4.3 dan
+   `QuotaService` yang sama dengan dashboard/status.
+3. Pada cold start forecasting, dashboard tidak lagi menampilkan nol palsu
+   untuk stok/estimasi; nilai tidak tersedia ditampilkan sebagai belum
+   tersedia.
+4. Test integrasi lama telah diperbarui ketika halaman status 4.4 aktif:
+   chatbot sekarang menautkan “Cek Status”, bukan menyatakan belum aktif.
+5. Selama putaran final, query daftar bot `/hariini` diperbaiki agar kolom
+   join tidak ambigu; pembuatan catatan pembayaran juga dibuat atomik
+   bersama reservasi dan itemnya.
 
-## 6. Konfigurasi `.env.example` (7.4)
+Tidak ada test yang dinonaktifkan untuk mencapai hasil ini.
 
-Yang ditambahkan pada PR ini (tanpa nilai rahasia):
+## 6. Pemeriksaan putaran final
 
-- `PYTHON_AI_CONNECT_TIMEOUT=2.0` dan `PYTHON_AI_TIMEOUT=4.0` — sebelumnya
-  dibaca `config/services.php` tetapi tidak terdokumentasi di `.env.example`.
+Hasil eksekusi dicatat pada deskripsi PR 7.4 final:
 
-Yang sudah ada dan tidak diubah: `PYTHON_AI_SERVICE_URL`,
-`WHATSAPP_ENABLED`, `WHATSAPP_GATEWAY_URL`, `WHATSAPP_GATEWAY_SECRET`,
-`WHATSAPP_GATEWAY_HOST`, `WHATSAPP_TIMEOUT`, `WHATSAPP_FAKE_GATEWAY`,
-`TELEGRAM_BOT_TOKEN` (placeholder, 7.1 belum masuk).
-
-## 7. Pemeriksaan yang dijalankan
-
-Hasil lengkap dicatat di deskripsi PR: `./vendor/bin/pint --test`,
-`php artisan test`, `npm run build`, `pytest ai/tests`, dan
-`npm test` di `whatsapp-service/`.
+- `./vendor/bin/pint --test`
+- `php artisan test`
+- `npm run build`
+- `pytest -q ai/tests` dalam virtual environment Python
+- `npm --prefix whatsapp-service ci`, `npm --prefix whatsapp-service test`
+- `npm --prefix whatsapp-service audit --omit=dev`

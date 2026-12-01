@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Enums\NotificationStatus;
+use App\Enums\PaymentStatus;
 use App\Enums\ReservationStatus;
 use App\Models\Branch;
 use App\Models\CapacitySlot;
@@ -14,8 +15,10 @@ use App\Models\Reservation;
 use App\Models\User;
 use App\Services\Chatbot\ChatbotReplyService;
 use App\Services\Menu\MenuCatalogService;
+use App\Services\Payment\PaymentSettingsService;
 use App\Services\QuotaService;
 use App\Services\SlotAlternativeService;
+use App\Services\Telegram\TelegramBotCommandHandler;
 use App\Services\WhatsApp\FakeWhatsAppGateway;
 use App\Services\WhatsApp\WhatsAppGateway;
 use Carbon\Carbon;
@@ -24,19 +27,16 @@ use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
 
 /**
- * Integrasi akhir seluruh modul (7.4) — HANYA untuk slice yang sudah
- * merge ke main: katalog (3.3/3.4), kuota (4.1), alternatif (4.3),
- * status admin (5.3), chatbot (6.1/6.2), WhatsApp (7.3).
+ * Integrasi akhir seluruh modul (7.4) — alur ujung-ke-ujung final
+ * setelah seluruh modul merge: katalog, kuota, alternatif, form
+ * reservasi, pre-order, pembayaran manual WhatsApp, status pelanggan
+ * dan admin, chatbot/AI, dashboard analitik, Telegram/email, perintah
+ * bot, WhatsApp Baileys, pengingat H-1, dan check-in.
  *
- * Yang BELUM teruji di sini karena modulnya belum merge (dicatat di PR):
- * form reservasi pelanggan (4.2), UI status pelanggan (4.4),
- * pre-order (5.1), DP/pembayaran (5.2), dashboard analitik (6.4),
- * forecasting (6.3, PR #49 masih terbuka), dispatcher Telegram/email
- * (7.1) dan perintah bot (7.2).
- *
- * Karena form reservasi (4.2) belum ada, reservasi pada tes ini dibuat
- * lewat factory/model — seam yang nantinya dipakai form 4.2 (cek kuota
- * via QuotaService lalu simpan reservasi pada slot yang tersedia).
+ * Test lama pada file ini tetap dipertahankan sebagai regresi; method
+ * test_alur_final_* di bagian bawah membuktikan sambungan antar modul
+ * yang baru tersedia pada integrasi final, bukan menduplikasi test
+ * perilaku masing-masing modul.
  */
 class IntegrationEndToEndTest extends TestCase
 {
@@ -423,6 +423,138 @@ class IntegrationEndToEndTest extends TestCase
         // Rombongan besar (BR-4) dikirim lebih dulu.
         $this->assertSame('6281111111111', $fake->sent[0]['to']);
         $this->assertSame('6282222222222', $fake->sent[1]['to']);
+    }
+
+    public function test_alur_final_form_reservasi_preorder_dp_admin_bot_dan_dashboard_lolos(): void
+    {
+        $fake = $this->useFakeGateway();
+        config([
+            'services.telegram.enabled' => true,
+            'services.telegram.bot_token' => 'test-bot-token',
+            'services.telegram.api_url' => 'https://api.telegram.org',
+            'services.ai.url' => '',
+        ]);
+        Http::fake([
+            'https://api.telegram.org/*' => Http::response(['ok' => true, 'result' => ['message_id' => 77]], 200),
+        ]);
+        app(PaymentSettingsService::class)->update([
+            'dp_required' => true,
+            'dp_type' => 'percent',
+            'dp_percent' => 30,
+            'dp_fixed_amount' => 50000,
+        ]);
+
+        $tomorrow = Carbon::tomorrow()->format('Y-m-d');
+        $branch = Branch::factory()->create([
+            'name' => 'Nabe Coffee Final',
+            'admin_whatsapp' => '081234567890',
+            'telegram_chat_id' => '-100777',
+            'pic_email' => 'final@nabe.test',
+        ]);
+        $slot = $this->makeSlot($branch, $tomorrow, '09:00:00', '12:00:00', 20, 0);
+        $menu = Menu::factory()->create([
+            'branch_id' => $branch->id,
+            'name' => 'Menu Final Integrasi',
+            'price' => 50000,
+            'is_available' => true,
+            'is_best_seller' => true,
+        ]);
+
+        // Form publik 4.2 + pre-order 5.1 + payment record 5.2 dalam satu submit.
+        $this->post(route('reservation.store'), [
+            'branch_id' => $branch->id,
+            'reservation_date' => $tomorrow,
+            'reservation_time' => '09:00',
+            'guests' => 4,
+            'preorder_pathway' => 'preorder',
+            'preorder_items' => [$menu->id => 2],
+            'customer_name' => 'Pelanggan Final',
+            'customer_phone' => '081298765432',
+            'customer_email' => 'final@example.com',
+            'payment_scheme' => 'dp',
+        ])->assertRedirect(route('reservation.create', ['step' => 6]));
+
+        $reservation = Reservation::query()->with(['items', 'payment'])->firstOrFail();
+        $this->assertSame(ReservationStatus::Pending, $reservation->status);
+        $this->assertCount(1, $reservation->items);
+        $this->assertSame(100000, $reservation->preorderTotal());
+        $this->assertSame(PaymentStatus::AwaitingConfirmation, $reservation->payment->status);
+        $this->assertSame(30000, (int) $reservation->payment->down_payment_amount);
+        $this->assertDatabaseHas('notification_logs', [
+            'reservation_id' => $reservation->id,
+            'kind' => 'new_reservation',
+            'channel' => 'telegram',
+            'recipient' => '-100777',
+            'status' => NotificationStatus::Sent->value,
+        ]);
+
+        // Tiket pelanggan memuat URL wa.me cabang dan total yang sama.
+        $ticket = session('reservation_ticket');
+        $this->assertSame(100000, $ticket['preorder_total']);
+        $this->assertSame(30000, $ticket['down_payment_amount']);
+        $this->assertStringStartsWith('https://wa.me/6281234567890?text=', (string) $ticket['whatsapp_url']);
+
+        // Status pelanggan menemukan reservasi hanya dengan kode + nomor yang cocok.
+        $this->post(route('reservation.status.lookup'), [
+            'reservation_code' => $reservation->reservation_code,
+            'phone' => '081298765432',
+        ])->assertRedirect(route('reservation.status'));
+        $this->get(route('reservation.status'))
+            ->assertOk()
+            ->assertSee($reservation->reservation_code)
+            ->assertSee('Menunggu konfirmasi');
+
+        // Admin menandai DP tanpa mengubah status reservasi.
+        $owner = $this->owner();
+        $this->actingAs($owner)
+            ->post(route('admin.reservations.payment', $reservation), [
+                'payment_status' => PaymentStatus::DownPaymentReceived->value,
+                'payment_notes' => 'Bukti diterima di WhatsApp.',
+            ])
+            ->assertRedirect(route('admin.reservations.show', $reservation));
+        $this->assertSame(ReservationStatus::Pending, $reservation->refresh()->status);
+        $this->assertSame(30000, (int) $reservation->payment->refresh()->paid_amount);
+
+        // Perintah bot cabang mengonfirmasi reservasi yang sama dan memicu e-tiket.
+        $botResult = app(TelegramBotCommandHandler::class)
+            ->handle('-100777', '/konfirmasi '.$reservation->reservation_code);
+        $this->assertStringContainsString('berhasil dikonfirmasi', (string) $botResult['reply']);
+        $this->assertSame(ReservationStatus::Confirmed, $reservation->refresh()->status);
+        $this->assertCount(1, $fake->sent);
+        $this->assertDatabaseHas('notification_logs', [
+            'reservation_id' => $reservation->id,
+            'kind' => 'status_changed',
+            'channel' => 'telegram',
+            'recipient' => '-100777',
+        ]);
+
+        // Dashboard owner membaca reservasi/heatmap/menu final dari data yang sama.
+        $this->actingAs($owner)
+            ->get(route('admin.analytics', ['branch_id' => $branch->id, 'date' => $tomorrow]))
+            ->assertOk()
+            ->assertSee('Menu Final Integrasi')
+            ->assertSee($branch->name);
+
+        // H-1 sekali saja, lalu check-in menutup alur.
+        $this->artisan('app:send-h1-reminders')->assertSuccessful();
+        $this->artisan('app:send-h1-reminders')->assertSuccessful();
+        $this->assertSame(1, NotificationLog::query()
+            ->where('reservation_id', $reservation->id)
+            ->where('kind', 'reminder')
+            ->where('status', NotificationStatus::Sent)
+            ->count());
+
+        $this->actingAs($owner)
+            ->post(route('admin.reservations.check-in', $reservation))
+            ->assertRedirect();
+        $this->assertSame(ReservationStatus::Completed, $reservation->refresh()->status);
+
+        // Perintah lintas cabang setelah alur selesai tidak dapat membatalkan data final.
+        $otherBranch = Branch::factory()->create(['telegram_chat_id' => '-100888', 'pic_email' => null]);
+        $cross = app(TelegramBotCommandHandler::class)
+            ->handle('-100888', '/batal '.$reservation->reservation_code);
+        $this->assertStringContainsString('tidak ditemukan untuk cabang ini', (string) $cross['reply']);
+        $this->assertSame(ReservationStatus::Completed, $reservation->refresh()->status);
     }
 
     public function test_data_kosong_tidak_error(): void
