@@ -14,19 +14,23 @@ Capstone Project Kelompok 3, Program Studi Sistem Informasi, Fakultas Teknologi 
 - Company profile: landing page, galeri, visi-misi, info 4 cabang + Google Maps
 - Katalog menu dengan kategori, filter harga, label *Terlaris*, dan penanda promo
 - Reservasi multi-cabang dengan cek sisa kuota real-time dan 3 alternatif otomatis saat penuh
-- Pre-order menu dengan pembayaran lunas / DP, atau order langsung di outlet
+- Pre-order menu dengan DP/pelunasan yang diselesaikan melalui WhatsApp admin (website tidak memproses pembayaran), atau order langsung di outlet
+- Cek status reservasi, ubah jadwal, dan pembatalan dengan kode reservasi + nomor WhatsApp
 - Chatbot 24/7 untuk rekomendasi menu, promo, jam, lokasi, dan status reservasi
 
 **Sisi manajemen (admin panel)**
 - Login Owner dan Admin Cabang, dengan data terisolasi per cabang
 - Data master cabang, menu, dan kuota, serta CMS konten dan promosi
-- Kelola status reservasi (Confirmed, Canceled, Rescheduled, Completed)
+- Kelola status reservasi (Confirmed, Canceled, Rescheduled, Completed) dan penandaan pembayaran manual dari verifikasi WhatsApp
+- Konfigurasi acuan DP Owner (wajib/opsional, persen/nominal) tanpa payment gateway
 - Dashboard analitik, heatmap jam sibuk, ranking menu, dan daftar risiko no-show
-- Notifikasi ke grup Telegram dan email per cabang, dengan perintah bot `/hariini`, `/konfirmasi`, `/batal`
+- Notifikasi ke grup Telegram dan email per cabang, dengan perintah bot `/hariini`, `/konfirmasi <kode reservasi>`, `/batal <kode reservasi>`
 
 ## Stack
 
-Laravel 12 (PHP 8.2+) · MySQL · Blade + Tailwind CSS 4 + Vite · Python (modul AI) · Telegram Bot API
+Laravel 12 (PHP 8.2+) · MySQL · Blade + Tailwind CSS 4 + Vite · FastAPI Python · Node.js Baileys · Telegram Bot API
+
+Panduan menjalankan semua service, queue/scheduler, Telegram, email, dan deployment: [docs/operasional.md](docs/operasional.md). Catatan integrasi final: [docs/integrasi-akhir.md](docs/integrasi-akhir.md). Status UAT dan batasan rilis: [docs/uat-akhir.md](docs/uat-akhir.md).
 
 ## Menjalankan secara lokal
 
@@ -66,6 +70,11 @@ cd nabe-coffee
 | `php artisan test` | Menjalankan semua tes |
 | `./vendor/bin/pint` | Merapikan format kode PHP |
 | `php artisan migrate:fresh --seed` | Reset database dan isi data contoh |
+| `php artisan schedule:work` | Menjalankan scheduler lokal (H-1 dan eskalasi Telegram) |
+| `cd ai && pytest -q` | Menjalankan tes service FastAPI |
+| `cd whatsapp-service && npm test` | Menjalankan tes gateway Baileys |
+
+Untuk menjalankan FastAPI, Baileys, webhook Telegram, email, queue produksi, dan scheduler secara bersamaan, ikuti [docs/operasional.md](docs/operasional.md). `composer dev` tidak menggantikan pendaftaran webhook atau pairing Baileys.
 
 ## Struktur folder penting
 
