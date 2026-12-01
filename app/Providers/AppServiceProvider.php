@@ -2,6 +2,12 @@
 
 namespace App\Providers;
 
+use App\Services\Reservation\Contracts\ReservationCreatorInterface;
+use App\Services\Reservation\Contracts\SlotAlternativeServiceInterface;
+use App\Services\Reservation\Contracts\SlotAvailabilityServiceInterface;
+use App\Services\Reservation\DatabaseReservationCreator;
+use App\Services\Reservation\SlotAlternativeServiceAdapter;
+use App\Services\Reservation\SlotAvailabilityService;
 use App\Services\WhatsApp\FakeWhatsAppGateway;
 use App\Services\WhatsApp\HttpWhatsAppGateway;
 use App\Services\WhatsApp\WhatsAppGateway;
@@ -14,6 +20,10 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
+        $this->app->bind(SlotAvailabilityServiceInterface::class, SlotAvailabilityService::class);
+        $this->app->bind(SlotAlternativeServiceInterface::class, SlotAlternativeServiceAdapter::class);
+        $this->app->bind(ReservationCreatorInterface::class, DatabaseReservationCreator::class);
+
         // Gateway WhatsApp: HTTP ke service Baileys, atau gateway palsu
         // bila WHATSAPP_FAKE_GATEWAY=true (pengembangan lokal / demo).
         // Test memakai FakeWhatsAppGateway lewat app->instance().

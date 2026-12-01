@@ -40,7 +40,7 @@
 
                 <!-- Hero Actions -->
                 <div class="flex flex-wrap items-center gap-4">
-                    <x-button variant="lime" href="#outlet" class="text-[13px] py-4 px-8 uppercase tracking-wider">
+                    <x-button variant="lime" href="{{ route('reservation.create') }}" class="text-[13px] py-4 px-8 uppercase tracking-wider">
                         Reservasi Sekarang <span>↗</span>
                     </x-button>
                     <x-button variant="glass" href="#about" class="text-[13px] py-4 px-8 uppercase tracking-wider">

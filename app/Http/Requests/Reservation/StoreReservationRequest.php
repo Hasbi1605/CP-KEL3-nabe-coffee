@@ -1,0 +1,94 @@
+<?php
+
+namespace App\Http\Requests\Reservation;
+
+use App\Services\Reservation\Contracts\SlotAvailabilityServiceInterface;
+use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Validator;
+
+class StoreReservationRequest extends FormRequest
+{
+    public function authorize(): bool
+    {
+        return true;
+    }
+
+    /**
+     * @return array<string, array<int, string>|string>
+     */
+    public function rules(): array
+    {
+        return [
+            'branch_id' => ['required', 'integer', 'exists:branches,id'],
+            'reservation_date' => ['required', 'date', 'after_or_equal:today'],
+            'reservation_time' => ['required', 'string', 'max:10'],
+            'guests' => ['required', 'integer', 'min:1', 'max:200'],
+            'preorder_pathway' => ['required', 'string', 'in:preorder,outlet'],
+            'event_purpose' => ['nullable', 'string', 'max:150'],
+            'facilities' => ['nullable', 'array'],
+            'facilities.*' => ['string', 'in:Terminal charger,Sound,Microphone,Meeting room,Lainnya'],
+            'notes' => ['nullable', 'string', 'max:1000'],
+            'customer_name' => ['required', 'string', 'max:120'],
+            'customer_phone' => ['required', 'string', 'regex:/^(\+62|62|0)8[0-9]{7,13}$/'],
+            'customer_email' => ['required', 'email', 'max:150'],
+            'payment_scheme' => ['required', 'string', 'in:dp,full,outlet'],
+        ];
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public function messages(): array
+    {
+        return [
+            'branch_id.required' => 'Silakan pilih cabang tujuan terlebih dahulu.',
+            'branch_id.exists' => 'Cabang yang dipilih tidak tersedia.',
+            'reservation_date.required' => 'Tanggal kunjungan wajib diisi.',
+            'reservation_date.date' => 'Format tanggal kunjungan tidak valid.',
+            'reservation_date.after_or_equal' => 'Tanggal kunjungan tidak boleh sebelum hari ini.',
+            'reservation_time.required' => 'Silakan pilih jam kunjungan.',
+            'guests.required' => 'Jumlah tamu wajib diisi.',
+            'guests.integer' => 'Jumlah tamu harus berupa angka.',
+            'guests.min' => 'Jumlah tamu minimal 1 orang.',
+            'guests.max' => 'Untuk rombongan lebih dari 200 orang, silakan hubungi admin cabang.',
+            'preorder_pathway.required' => 'Silakan pilih opsi pre-order menu atau pesan di outlet.',
+            'preorder_pathway.in' => 'Pilihan pre-order tidak valid.',
+            'event_purpose.max' => 'Acara / tujuan kunjungan maksimal 150 karakter.',
+            'facilities.*.in' => 'Pilihan fasilitas tidak valid.',
+            'notes.max' => 'Catatan khusus maksimal 1000 karakter.',
+            'customer_name.required' => 'Nama lengkap wajib diisi.',
+            'customer_name.max' => 'Nama lengkap maksimal 120 karakter.',
+            'customer_phone.required' => 'Nomor WhatsApp wajib diisi.',
+            'customer_phone.regex' => 'Nomor WhatsApp harus diawali 08, 628, atau +628 dan berisi angka yang valid.',
+            'customer_email.required' => 'Alamat email wajib diisi.',
+            'customer_email.email' => 'Format alamat email tidak valid.',
+            'customer_email.max' => 'Alamat email maksimal 150 karakter.',
+            'payment_scheme.required' => 'Silakan pilih skema pembayaran.',
+            'payment_scheme.in' => 'Skema pembayaran yang dipilih tidak valid.',
+        ];
+    }
+
+    public function withValidator(Validator $validator): void
+    {
+        $validator->after(function (Validator $validator): void {
+            if ($validator->errors()->isNotEmpty()) {
+                return;
+            }
+
+            $branchId = (int) $this->input('branch_id');
+            $date = (string) $this->input('reservation_date');
+            $time = (string) $this->input('reservation_time');
+            $guests = (int) $this->input('guests');
+
+            $availability = app(SlotAvailabilityServiceInterface::class)
+                ->checkSlotAvailability($branchId, $date, $time, $guests);
+
+            if (! $availability['is_available']) {
+                $validator->errors()->add(
+                    'reservation_time',
+                    'Slot jam yang dipilih sudah penuh atau sisa kuota tidak mencukupi untuk jumlah tamu. Silakan pilih jam atau cabang lain.'
+                );
+            }
+        });
+    }
+}
