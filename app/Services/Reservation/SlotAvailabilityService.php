@@ -33,8 +33,8 @@ class SlotAvailabilityService implements SlotAvailabilityServiceInterface
 
         return $slots->map(function (CapacitySlot $slot) use ($guests): array {
             $maxQuota = max(0, (int) $slot->max_quota);
-            $walkIn = max(0, (int) $slot->estimated_walk_in);
-                        // Delegasi ke QuotaService 4.1 (PRD BR-2): sisa = kuota admin
+
+            // Delegasi ke QuotaService 4.1 (PRD BR-2): sisa = kuota admin
             // - tamu terbooked (pending + confirmed) - estimasi walk-in.
             $remaining = (int) $this->quotaService->checkAvailability($slot)['remaining_quota'];
 

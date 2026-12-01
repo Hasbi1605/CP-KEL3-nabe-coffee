@@ -37,7 +37,7 @@ class DatabaseReservationCreator implements ReservationCreatorInterface
             ]);
         }
 
-                $remaining = (int) $this->quotaService->checkAvailability($slot)['remaining_quota'];
+        $remaining = (int) $this->quotaService->checkAvailability($slot)['remaining_quota'];
 
         if ($remaining < (int) $data['guests']) {
             throw ValidationException::withMessages([
