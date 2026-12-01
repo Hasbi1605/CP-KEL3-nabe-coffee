@@ -28,3 +28,7 @@ CLAUDE.md
 CLAUDE.local.md
 GEMINI.md
 .cursorrules
+
+# Session/credential WhatsApp Baileys (tugas 7.3) — jangan pernah ter-commit
+/whatsapp-service/auth_info/
+/whatsapp-service/node_modules/
