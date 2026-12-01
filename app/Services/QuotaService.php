@@ -1,0 +1,58 @@
+<?php
+
+namespace App\Services;
+
+use App\Models\CapacitySlot;
+use App\Models\Reservation;
+use Carbon\Carbon;
+
+class QuotaService
+{
+    /**
+     * Cek ketersediaan satu slot: cabang + tanggal + jam.
+     * Kembalikan: sisa kuota, status tersedia/penuh, estimasi kepadatan.
+     */
+    public function checkAvailability(CapacitySlot $slot): array
+    {
+        $bookedGuests = Reservation::where('capacity_slot_id', $slot->id)
+            ->whereIn('status', ['pending', 'confirmed'])
+            ->sum('guest_count');
+
+        $remaining = $slot->max_quota - $bookedGuests - $slot->estimated_walk_in;
+
+        // Sisa kuota tidak boleh negatif
+        $remaining = max(0, $remaining);
+
+        $used = $slot->max_quota - $remaining;
+
+        return [
+            'slot_id' => $slot->id,
+            'branch_id' => $slot->branch_id,
+            'date' => Carbon::parse($slot->date)->format('Y-m-d'),
+            'start_time' => $slot->start_time,
+            'end_time' => $slot->end_time,
+            'max_quota' => $slot->max_quota,
+            'booked_guests' => $bookedGuests,
+            'estimated_walk_in' => $slot->estimated_walk_in,
+            'remaining_quota' => $remaining,
+            'is_available' => $remaining > 0,
+            'density' => $slot->max_quota > 0
+                ? round($used / $slot->max_quota, 2)
+                : 0, // 0.00–1.00, estimasi kepadatan slot
+        ];
+    }
+
+    /**
+     * Cari slot berdasarkan cabang + tanggal + jam, lalu cek kuotanya.
+     * Dipakai 4.2 (form reservasi) sebelum menyimpan reservasi baru.
+     */
+    public function checkBySlot(int $branchId, string $date, string $startTime): ?array
+    {
+        $slot = CapacitySlot::where('branch_id', $branchId)
+            ->where('date', $date)
+            ->where('start_time', $startTime)
+            ->first();
+
+        return $slot ? $this->checkAvailability($slot) : null;
+    }
+}

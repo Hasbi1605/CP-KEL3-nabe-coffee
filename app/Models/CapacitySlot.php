@@ -22,4 +22,9 @@ class CapacitySlot extends Model
     {
         return $this->belongsTo(Branch::class);
     }
+
+    public function reservations()
+    {
+        return $this->hasMany(Reservation::class);
+    }
 }
