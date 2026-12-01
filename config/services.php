@@ -71,6 +71,7 @@ return [
     'telegram' => [
         'enabled' => env('TELEGRAM_ENABLED', false),
         'bot_token' => env('TELEGRAM_BOT_TOKEN'),
+        'webhook_secret' => env('TELEGRAM_WEBHOOK_SECRET'),
         'api_url' => env('TELEGRAM_API_URL', 'https://api.telegram.org'),
         'timeout' => (int) env('TELEGRAM_TIMEOUT', 5),
         'branch_chat_ids' => array_filter([
