@@ -58,7 +58,7 @@
     <section class="mt-6 rounded-[5px] border border-line bg-white">
         <div class="flex items-center justify-between gap-3 border-b border-line px-[22px] py-4">
             <h3 class="text-xl font-bold leading-tight text-ink">Ringkasan cabang</h3>
-            <span class="eyebrow text-muted">{{ $role === 'owner' ? 'Tampilan owner' : 'Cabang kamu' }}</span>
+            <span class="eyebrow text-muted">{{ $role === 'owner' ? 'Tampilan owner' : 'Cabang Anda' }}</span>
         </div>
         <div class="overflow-x-auto" tabindex="0" aria-label="Tabel ringkasan cabang, dapat digeser ke samping">
             <table class="w-full text-left text-sm">

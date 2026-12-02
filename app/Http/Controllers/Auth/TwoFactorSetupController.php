@@ -22,7 +22,7 @@ class TwoFactorSetupController extends Controller
 
         if ($this->twoFactor->hasConfirmedTwoFactor($user)) {
             return redirect()->intended(AuthenticatedSessionController::redirectPathFor($user))
-                ->with('status', '2FA lu sudah aktif.');
+                ->with('status', '2FA Anda sudah aktif.');
         }
 
         $pending = $request->session()->get('two_factor.pending');
@@ -51,12 +51,12 @@ class TwoFactorSetupController extends Controller
 
         if (! is_array($pending) || empty($pending['secret'])) {
             return redirect()->route('two-factor.setup')
-                ->with('error', 'Sesi aktivasi 2FA sudah habis. Coba lagi ya.');
+                ->with('error', 'Sesi aktivasi 2FA telah berakhir. Silakan coba lagi.');
         }
 
         if (! $this->twoFactor->verifyTotp($pending['secret'], (string) $request->input('code'))) {
             throw ValidationException::withMessages([
-                'code' => 'Kode konfirmasi salah. Pastikan waktu di perangkat lu akurat.',
+                'code' => 'Kode konfirmasi salah. Pastikan waktu di perangkat Anda akurat.',
             ]);
         }
 
@@ -70,6 +70,6 @@ class TwoFactorSetupController extends Controller
         $request->session()->put('two_factor.passed', true);
 
         return redirect()->intended(AuthenticatedSessionController::redirectPathFor($user))
-            ->with('status', '2FA berhasil diaktifkan. Simpan kode cadangan lu di tempat aman.');
+            ->with('status', '2FA berhasil diaktifkan. Simpan kode cadangan Anda di tempat yang aman.');
     }
 }

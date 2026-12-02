@@ -20,6 +20,6 @@ class TwoFactorResetController extends Controller
 
         $this->twoFactor->resetForUser($user);
 
-        return back()->with('status', "2FA untuk {$user->email} sudah direset. User itu wajib aktivasi ulang pas login berikutnya.");
+        return back()->with('status', "2FA untuk {$user->email} telah direset. Pengguna wajib mengaktifkan ulang 2FA pada login berikutnya.");
     }
 }

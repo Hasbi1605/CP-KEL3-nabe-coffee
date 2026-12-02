@@ -69,7 +69,7 @@ class TwoFactorTest extends TestCase
         $code = $this->twoFactor->getCurrentTotp($pending['secret']);
 
         $this->post('/two-factor-setup', ['code' => $code])
-            ->assertRedirect(route('home'))
+            ->assertRedirect(route('admin.dashboard'))
             ->assertSessionHas('status');
 
         $user->refresh();
@@ -105,7 +105,7 @@ class TwoFactorTest extends TestCase
             ->assertSessionHasErrors(['code' => 'Kode autentikasi salah.']);
 
         $this->post('/two-factor-challenge', ['code' => $code])
-            ->assertRedirect(route('home'));
+            ->assertRedirect(route('admin.dashboard'));
 
         $this->assertTrue(session('two_factor.passed'));
     }
@@ -117,7 +117,7 @@ class TwoFactorTest extends TestCase
 
         $this->actingAs($user)->post('/two-factor-challenge', [
             'recovery_code' => $recoveryCode,
-        ])->assertRedirect(route('home'));
+        ])->assertRedirect(route('admin.dashboard'));
 
         $user->refresh();
         $this->assertCount(7, $user->two_factor_recovery_codes);
@@ -220,7 +220,10 @@ class TwoFactorTest extends TestCase
             'branch_id' => Branch::factory(),
         ]);
         $this->actingAs($admin)->withSession(['two_factor.passed' => true])
-            ->get(route('admin.dashboard', ['role' => 'branch']))->assertOk();
+            ->get(route('admin.dashboard'))
+            ->assertOk()
+            ->assertSee('Admin')
+            ->assertDontSee('Analitik');
     }
 
     public function test_master_data_requires_two_factor_before_reads_and_writes(): void

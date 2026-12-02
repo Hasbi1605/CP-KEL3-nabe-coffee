@@ -42,7 +42,7 @@
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="4" class="px-4 py-8 text-center text-muted">Belum ada promo. Tambah promo pertama lu.</td>
+                            <td colspan="4" class="px-4 py-8 text-center text-muted">Belum ada promo. Silakan tambahkan promo pertama.</td>
                         </tr>
                     @endforelse
                 </tbody>
