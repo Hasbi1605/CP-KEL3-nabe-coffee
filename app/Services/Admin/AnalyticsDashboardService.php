@@ -60,13 +60,9 @@ class AnalyticsDashboardService
             ->whereDate('reservation_date', $today)
             ->count();
 
-        $weekly = $this->activeReservationsQuery($branchId)
-            ->whereBetween('reservation_date', [$weekStart->toDateString(), $weekEnd->toDateString()])
-            ->count();
+        $weekly = $this->activeReservationsBetween($branchId, $weekStart, $weekEnd)->count();
 
-        $monthly = $this->activeReservationsQuery($branchId)
-            ->whereBetween('reservation_date', [$monthStart->toDateString(), $monthEnd->toDateString()])
-            ->count();
+        $monthly = $this->activeReservationsBetween($branchId, $monthStart, $monthEnd)->count();
 
         $guestsToday = (int) $this->activeReservationsQuery($branchId)
             ->whereDate('reservation_date', $today)
@@ -100,6 +96,115 @@ class AnalyticsDashboardService
     }
 
     /**
+     * Ringkasan operasional untuk halaman `/admin/dashboard` dengan definisi
+     * status aktif, pending, risiko no-show, dan rentang tanggal yang selaras
+     * dengan halaman Analitik.
+     *
+     * @return array{
+     *     stats: list<array{label: string, value: int|string, detail: string}>,
+     *     branchRows: list<array{name: string, today: int, week: int, month: int}>,
+     *     hasReservations: bool
+     * }
+     */
+    public function buildOperationalOverview(?int $branchId, bool $scopeToSingleBranch = false): array
+    {
+        if ($scopeToSingleBranch && $branchId === null) {
+            return [
+                'stats' => $this->formatOperationalStats(0, 0, 0, 0, ['available' => true, 'items' => []]),
+                'branchRows' => [],
+                'hasReservations' => false,
+            ];
+        }
+
+        $branches = Branch::query()
+            ->when($branchId !== null, fn (Builder $query) => $query->where('id', $branchId))
+            ->orderBy('name')
+            ->get();
+
+        $today = today();
+        $sevenDaysStart = $today->copy()->subDays(6);
+        $thirtyDaysStart = $today->copy()->subDays(29);
+
+        $daily = $this->activeReservationsQuery($branchId)
+            ->whereDate('reservation_date', $today)
+            ->count();
+
+        $guestsToday = (int) $this->activeReservationsQuery($branchId)
+            ->whereDate('reservation_date', $today)
+            ->sum('guest_count');
+
+        $pending = Reservation::query()
+            ->where('status', ReservationStatus::Pending->value)
+            ->when($branchId !== null, fn (Builder $query) => $query->where('branch_id', $branchId))
+            ->count();
+
+        $lastSevenDays = $this->activeReservationsBetween($branchId, $sevenDaysStart, $today)->count();
+
+        $noShow = $this->buildNoShowRisks($branchId);
+
+        $branchSummaries = $this->buildBranchSummaries(
+            $branches,
+            $today,
+            $sevenDaysStart,
+            $today,
+            $thirtyDaysStart,
+            $today,
+        );
+
+        $branchRows = array_map(static fn (array $row): array => [
+            'name' => $row['branch']->name,
+            'today' => $row['daily'],
+            'week' => $row['weekly'],
+            'month' => $row['monthly'],
+        ], $branchSummaries);
+
+        $hasReservations = Reservation::query()
+            ->when($branchId !== null, fn (Builder $query) => $query->where('branch_id', $branchId))
+            ->exists();
+
+        return [
+            'stats' => $this->formatOperationalStats($daily, $guestsToday, $pending, $lastSevenDays, $noShow),
+            'branchRows' => $branchRows,
+            'hasReservations' => $hasReservations,
+        ];
+    }
+
+    /**
+     * @param  array{available: bool, items: list<array<string, mixed>>}  $noShow
+     * @return list<array{label: string, value: int|string, detail: string}>
+     */
+    private function formatOperationalStats(
+        int $daily,
+        int $guestsToday,
+        int $pending,
+        int $lastSevenDays,
+        array $noShow,
+    ): array {
+        return [
+            [
+                'label' => 'Reservasi hari ini',
+                'value' => $daily,
+                'detail' => $guestsToday > 0 ? "{$guestsToday} tamu terjadwal hari ini" : 'Kunjungan terjadwal',
+            ],
+            [
+                'label' => 'Pending',
+                'value' => $pending,
+                'detail' => 'Menunggu konfirmasi',
+            ],
+            [
+                'label' => '7 hari terakhir',
+                'value' => $lastSevenDays,
+                'detail' => 'Berdasarkan tanggal kunjungan',
+            ],
+            [
+                'label' => 'Risiko no-show tinggi',
+                'value' => $noShow['available'] ? count($noShow['items']) : '—',
+                'detail' => $noShow['available'] ? 'Perlu konfirmasi H-1' : 'Layanan skor AI belum aktif',
+            ],
+        ];
+    }
+
+    /**
      * @return Builder<Reservation>
      */
     private function activeReservationsQuery(?int $branchId): Builder
@@ -110,14 +215,23 @@ class AnalyticsDashboardService
     }
 
     /**
+     * @return Builder<Reservation>
+     */
+    private function activeReservationsBetween(?int $branchId, Carbon $start, Carbon $end): Builder
+    {
+        return $this->activeReservationsQuery($branchId)
+            ->whereDate('reservation_date', '>=', $start->toDateString())
+            ->whereDate('reservation_date', '<=', $end->toDateString());
+    }
+
+    /**
      * @return array{days: int, total: int, max_count: int, points: list<array{date: string, label: string, count: int, height_pct: int}>}
      */
     private function buildTrend(?int $branchId, int $periodDays, Carbon $today): array
     {
         $start = $today->copy()->subDays($periodDays - 1);
 
-        $rows = $this->activeReservationsQuery($branchId)
-            ->whereBetween('reservation_date', [$start->toDateString(), $today->toDateString()])
+        $rows = $this->activeReservationsBetween($branchId, $start, $today)
             ->select(DB::raw('DATE(reservation_date) as day'), DB::raw('COUNT(*) as total'))
             ->groupBy('day')
             ->pluck('total', 'day');
@@ -425,16 +539,14 @@ class AnalyticsDashboardService
             ->get()
             ->keyBy('branch_id');
 
-        $weeklyCounts = $this->activeReservationsQuery(null)
+        $weeklyCounts = $this->activeReservationsBetween(null, $weekStart, $weekEnd)
             ->whereIn('branch_id', $branchIds)
-            ->whereBetween('reservation_date', [$weekStart->toDateString(), $weekEnd->toDateString()])
             ->select('branch_id', DB::raw('COUNT(*) as total'))
             ->groupBy('branch_id')
             ->pluck('total', 'branch_id');
 
-        $monthlyCounts = $this->activeReservationsQuery(null)
+        $monthlyCounts = $this->activeReservationsBetween(null, $monthStart, $monthEnd)
             ->whereIn('branch_id', $branchIds)
-            ->whereBetween('reservation_date', [$monthStart->toDateString(), $monthEnd->toDateString()])
             ->select('branch_id', DB::raw('COUNT(*) as total'))
             ->groupBy('branch_id')
             ->pluck('total', 'branch_id');

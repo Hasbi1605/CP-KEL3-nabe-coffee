@@ -5,32 +5,9 @@
 
 @php
     $role = $role ?? 'owner';
-
-    // DATA DUMMY. Ganti dengan data asli saat model reservasi sudah ada.
-    $stats = $role === 'owner'
-        ? [
-            ['label' => 'Reservasi hari ini', 'value' => 42, 'detail' => 'Kunjungan terjadwal'],
-            ['label' => 'Pending', 'value' => 9, 'detail' => 'Menunggu konfirmasi'],
-            ['label' => '7 hari terakhir', 'value' => 268, 'detail' => 'Berdasarkan tanggal kunjungan'],
-            ['label' => 'Risiko no-show tinggi', 'value' => 6, 'detail' => 'Perlu konfirmasi H-1'],
-        ]
-        : [
-            ['label' => 'Reservasi hari ini', 'value' => 11, 'detail' => 'Kunjungan terjadwal'],
-            ['label' => 'Pending', 'value' => 3, 'detail' => 'Menunggu konfirmasi'],
-            ['label' => '7 hari terakhir', 'value' => 67, 'detail' => 'Berdasarkan tanggal kunjungan'],
-            ['label' => 'Risiko no-show tinggi', 'value' => 2, 'detail' => 'Perlu konfirmasi H-1'],
-        ];
-
-    // Nama cabang sesuai PRD §3. Ganti dengan data dari tabel branches nanti.
-    $branchRows = [
-        ['name' => 'Nabe Coffee Kusumanegara', 'today' => 11, 'week' => 67, 'month' => 281],
-        ['name' => 'Nabe Coffee Demangan', 'today' => 9, 'week' => 58, 'month' => 240],
-        ['name' => 'Nabe Coffee Soragan', 'today' => 12, 'week' => 74, 'month' => 305],
-        ['name' => 'Nabe Coffee Batikan', 'today' => 10, 'week' => 69, 'month' => 262],
-    ];
-    if ($role !== 'owner') {
-        $branchRows = array_slice($branchRows, 0, 1);
-    }
+    $stats = $stats ?? [];
+    $branchRows = $branchRows ?? [];
+    $hasReservations = $hasReservations ?? false;
 @endphp
 
 @section('content')
@@ -45,10 +22,6 @@
         <span class="text-[13px] text-muted">{{ now()->translatedFormat('j F Y') }}</span>
     </div>
 
-    <p class="mb-4 rounded-[5px] bg-sky px-4 py-2.5 text-[13px] text-primary-dark">
-        Data di halaman ini masih contoh (dummy) dan belum terhubung ke database.
-    </p>
-
     <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         @foreach ($stats as $stat)
             <x-stat-card :label="$stat['label']" :value="$stat['value']" :detail="$stat['detail']" />
@@ -60,6 +33,11 @@
             <h3 class="text-xl font-bold leading-tight text-ink">Ringkasan cabang</h3>
             <span class="eyebrow text-muted">{{ $role === 'owner' ? 'Tampilan owner' : 'Cabang Anda' }}</span>
         </div>
+        @if (! empty($branchRows) && ! $hasReservations)
+            <p class="border-b border-line bg-cream px-[22px] py-3 text-[13px] text-muted">
+                Belum ada data reservasi pada database untuk ditampilkan.
+            </p>
+        @endif
         <div class="overflow-x-auto" tabindex="0" aria-label="Tabel ringkasan cabang, dapat digeser ke samping">
             <table class="w-full text-left text-sm">
                 <thead>

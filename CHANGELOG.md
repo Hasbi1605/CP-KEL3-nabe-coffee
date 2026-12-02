@@ -33,6 +33,9 @@ Di akhir setiap sprint, PM memindahkan isi `[Unreleased]` ke versi baru dengan t
 - CRUD cabang, menu, dan kuota mewajibkan verifikasi 2FA setelah sinkronisasi hasil merge #21 (1.5, #23)
 - Penghapusan parent yang masih memiliki data turunan ditolak dari server: cabang (menu, slot kuota, reservasi, promo, akun pengguna), menu yang dipakai item reservasi, dan slot kuota yang memiliki reservasi, dengan pesan yang menyebut jumlah dan jenis data turunan; foreign key cascade dipertahankan (59, #61)
 
+### Fixed
+- Dashboard utama `/admin/dashboard` kini menampilkan statistik operasional dan ringkasan cabang dari database asli (`branches` dan `reservations`) melalui `DashboardController` dan `AnalyticsDashboardService::buildOperationalOverview()`, menghapus data dummy serta banner contoh, menyelaraskan definisi status aktif/pending dan rentang tanggal dengan halaman Analitik, serta menjaga isolasi cabang untuk Admin Cabang (66)
+
 ### Added
 - Dokumen `docs/revisi-pak-albert-asn-5.md` untuk pelaporan ASN 5: perubahan tombol Keluar di sidebar admin, larangan menghapus parent yang masih memiliki data turunan, serta penegasan bahwa Sistem Alternatif Saat Kuota Penuh sudah diimplementasikan, lengkap dengan screenshot hasil perbaikan.
 - Tombol **Keluar** (form `POST /logout` dengan `@csrf`) di footer sidebar layout admin untuk Owner dan Admin Cabang, serta pembaruan pesan flash setelah logout menjadi `"Anda telah berhasil keluar. Sampai jumpa kembali."` (60)

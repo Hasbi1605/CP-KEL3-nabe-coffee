@@ -3,6 +3,7 @@
 use App\Http\Controllers\Admin\AnalyticsController;
 use App\Http\Controllers\Admin\BranchController;
 use App\Http\Controllers\Admin\CapacitySlotController;
+use App\Http\Controllers\Admin\DashboardController;
 use App\Http\Controllers\Admin\HomepageContentController;
 use App\Http\Controllers\Admin\MenuController;
 use App\Http\Controllers\Admin\PaymentSettingsController;
@@ -73,23 +74,9 @@ Route::middleware(['auth', 'role:owner,branch_admin', 'two-factor'])->prefix('ad
     Route::post('reservations/{reservation}/payment', [AdminReservationController::class, 'markPayment'])->name('reservations.payment');
 });
 
-Route::get('/admin/dashboard', function () {
-    $user = request()->user();
-
-    // Mode dashboard mengikuti akun yang benar-benar login, bukan query
-    // string, agar Admin Cabang tidak melihat menu pusat milik Owner.
-    $role = $user?->isBranchAdmin() ? 'branch' : 'owner';
-
-    return view('admin.dashboard', array_merge(
-        [
-            'role' => $role,
-            'userName' => $user?->name,
-            'branchName' => $user?->isOwner()
-                ? 'Semua cabang'
-                : ($user?->branch?->name ?? 'Cabang belum terhubung'),
-        ],
-    ));
-})->middleware(['auth', 'two-factor'])->name('admin.dashboard');
+Route::get('/admin/dashboard', [DashboardController::class, 'index'])
+    ->middleware(['auth', 'role:owner,branch_admin', 'two-factor'])
+    ->name('admin.dashboard');
 
 Route::get('/menu', [MenuCatalogController::class, 'index'])->name('menu.index');
 Route::get('/status', [ReservationStatusController::class, 'index'])->name('reservation.status');
