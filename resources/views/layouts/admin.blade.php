@@ -28,6 +28,7 @@
         'pelanggan' => '<path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>',
         'notifikasi' => '<path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/>',
         'pembayaran' => '<rect x="1" y="4" width="22" height="16" rx="2" ry="2"/><line x1="1" y1="10" x2="23" y2="10"/>',
+        'logout' => '<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/>',
     ];
 
     // Menu sidebar. 'route' = nama route. Kalau route belum dibuat oleh tugas
@@ -119,7 +120,15 @@
         </nav>
 
         <div class="border-t border-line p-4">
-            <a href="{{ url('/') }}" class="text-sm font-bold text-primary hover:underline">Lihat website</a>
+            <a href="{{ url('/') }}" class="block text-sm font-bold text-primary hover:underline">Lihat website</a>
+            <form method="POST" action="{{ route('logout') }}" class="mt-3">
+                @csrf
+                <button type="submit"
+                        class="flex w-full items-center gap-3 rounded-[5px] border border-line bg-cream px-3 py-2 text-sm font-bold text-blush-ink transition-colors hover:border-red/40 hover:bg-blush">
+                    <svg class="h-[18px] w-[18px] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{!! $icons['logout'] !!}</svg>
+                    Keluar
+                </button>
+            </form>
         </div>
     </aside>
 

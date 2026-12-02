@@ -86,7 +86,7 @@ class AuthenticatedSessionController extends Controller
         $request->session()->regenerateToken();
 
         return redirect()->route('login')
-            ->with('status', 'Lu sudah keluar. Sampai jumpa lagi.');
+            ->with('status', 'Anda telah berhasil keluar. Sampai jumpa kembali.');
     }
 
     private function throttleKey(Request $request): string

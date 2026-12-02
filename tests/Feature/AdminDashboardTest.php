@@ -75,4 +75,54 @@ class AdminDashboardTest extends TestCase
             ->assertSee('id="sidebar-close"', false)
             ->assertSee('inert', false);
     }
+
+    public function test_dashboard_owner_menampilkan_tombol_logout_di_sidebar(): void
+    {
+        $this->get('/admin/dashboard')
+            ->assertOk()
+            ->assertSee('action="'.route('logout').'"', false)
+            ->assertSee('method="POST"', false)
+            ->assertSee('name="_token"', false)
+            ->assertSee('Keluar');
+    }
+
+    public function test_dashboard_admin_cabang_menampilkan_tombol_logout_di_sidebar(): void
+    {
+        $branchAdmin = User::factory()->branchAdmin()->create([
+            'two_factor_secret' => 'JBSWY3DPEHPK3PXP',
+            'two_factor_confirmed_at' => now(),
+        ]);
+
+        $this->actingAs($branchAdmin)
+            ->withSession(['two_factor.passed' => true])
+            ->get('/admin/dashboard?role=branch')
+            ->assertOk()
+            ->assertSee('action="'.route('logout').'"', false)
+            ->assertSee('method="POST"', false)
+            ->assertSee('name="_token"', false)
+            ->assertSee('Keluar');
+    }
+
+    public function test_admin_dapat_logout_dari_dashboard_dan_kembali_ke_login(): void
+    {
+        $this->get('/admin/dashboard')->assertOk();
+
+        $this->post(route('logout'))
+            ->assertRedirect(route('login'))
+            ->assertSessionHas('status', 'Anda telah berhasil keluar. Sampai jumpa kembali.')
+            ->assertSessionMissing('two_factor.passed');
+
+        $this->assertGuest();
+    }
+
+    public function test_setelah_logout_membuka_dashboard_diarahkan_ke_login(): void
+    {
+        $this->post(route('logout'))
+            ->assertRedirect(route('login'));
+
+        $this->assertGuest();
+
+        $this->get('/admin/dashboard')
+            ->assertRedirect(route('login'));
+    }
 }
