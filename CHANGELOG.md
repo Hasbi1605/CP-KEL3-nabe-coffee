@@ -31,6 +31,7 @@ Di akhir setiap sprint, PM memindahkan isi `[Unreleased]` ke versi baru dengan t
 - Reset 2FA wajib lolos verifikasi Owner dan hanya untuk Admin Cabang; konsumsi kode cadangan memakai transaksi dan row lock agar tidak dapat dipakai ulang oleh request stale (1.5, #23)
 - Sinkronisasi login dan 2FA dengan main; dashboard admin wajib login dan lolos verifikasi dua langkah (1.5, #23)
 - CRUD cabang, menu, dan kuota mewajibkan verifikasi 2FA setelah sinkronisasi hasil merge #21 (1.5, #23)
+- Penghapusan parent yang masih memiliki data turunan ditolak dari server: cabang (menu, slot kuota, reservasi, promo, akun pengguna), menu yang dipakai item reservasi, dan slot kuota yang memiliki reservasi, dengan pesan yang menyebut jumlah dan jenis data turunan; foreign key cascade dipertahankan (59, #61)
 
 ### Added
 - UAT akhir dan dokumentasi operasional: `docs/uat-akhir.md` mencatat hasil test otomatis, pemeriksaan HTTP manual lokal (termasuk kegagalan lingkungan MySQL lokal dan pengulangan bersih SQLite), skenario per peran, daftar wajib sebelum UAT eksternal, serta keterbatasan Baileys/cold start/Soragan D5; `docs/operasional.md` menjadi panduan setup Laravel, FastAPI, Baileys, Telegram/email, queue/scheduler, dan deployment EC2 (7.5)

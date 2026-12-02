@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\MenuRequest;
 use App\Models\Branch;
 use App\Models\Menu;
+use App\Services\DeletionGuard;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\View\View;
@@ -121,6 +122,14 @@ class MenuController extends Controller
 
     public function destroy(Menu $menu): RedirectResponse
     {
+        // Tolak dulu bila menu masih dipakai item reservasi; foto
+        // tidak boleh ikut terhapus saat penghapusan ditolak.
+        $blockers = DeletionGuard::menuBlockers($menu);
+
+        if ($blockers !== []) {
+            return redirect()->back()->with('error', DeletionGuard::menuMessage($blockers));
+        }
+
         // Simpan path dulu, hapus record dulu, baru hapus file: kalau
         // penghapusan record gagal, foto tetap utuh dan path di
         // database masih menunjuk ke file yang ada.
