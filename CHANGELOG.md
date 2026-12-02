@@ -23,6 +23,8 @@ Di akhir setiap sprint, PM memindahkan isi `[Unreleased]` ke versi baru dengan t
 ---
 
 ## [Unreleased]
+- Uji live reviewer otomatis VPS dengan test yang sengaja gagal agar PR diblokir dan tidak di-merge.
+
 
 ### Changed
 - Keputusan produk 26 Nov 2026 dicatat di PRD §10 dan AGENTS.md: tanpa payment gateway, DP/pelunasan via WhatsApp, kanal WhatsApp memakai Baileys, dan service Python memakai FastAPI (D1/D2/D6/D7)
