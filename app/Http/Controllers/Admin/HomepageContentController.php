@@ -15,7 +15,7 @@ class HomepageContentController extends Controller
 
     public function edit(Request $request): View
     {
-        abort_unless($request->user()?->isOwner() === true, 403, 'Lu nggak punya akses ke halaman ini.');
+        abort_unless($request->user()?->isOwner() === true, 403, 'Anda tidak memiliki akses ke halaman ini.');
 
         return view('admin.homepage-content.edit', [
             'content' => $this->content->all(),
@@ -24,7 +24,7 @@ class HomepageContentController extends Controller
 
     public function update(HomepageContentRequest $request): RedirectResponse
     {
-        abort_unless($request->user()?->isOwner() === true, 403, 'Lu nggak punya akses ke halaman ini.');
+        abort_unless($request->user()?->isOwner() === true, 403, 'Anda tidak memiliki akses ke halaman ini.');
         $this->content->update($request->input('content', []));
 
         return redirect()->route('admin.homepage-content.edit')

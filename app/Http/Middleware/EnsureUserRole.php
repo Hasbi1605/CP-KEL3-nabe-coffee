@@ -26,7 +26,7 @@ class EnsureUserRole
         $role = $user->role instanceof UserRole ? $user->role->value : $user->role;
 
         if (! in_array($role, $roles, true)) {
-            abort(403, 'Lu nggak punya akses ke halaman ini.');
+            abort(403, 'Anda tidak memiliki akses ke halaman ini.');
         }
 
         return $next($request);

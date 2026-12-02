@@ -21,7 +21,7 @@ class PromotionController extends Controller
      */
     private function ensureOwner(Request $request): void
     {
-        abort_unless($request->user()?->isOwner() === true, 403, 'Lu nggak punya akses ke halaman ini.');
+        abort_unless($request->user()?->isOwner() === true, 403, 'Anda tidak memiliki akses ke halaman ini.');
     }
 
     public function index(Request $request): View
