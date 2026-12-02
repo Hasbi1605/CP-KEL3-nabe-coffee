@@ -67,6 +67,28 @@ class QuotaServiceTest extends TestCase
         $this->assertFalse($result['is_available']);
     }
 
+    public function test_status_rescheduled_tetap_mengurangi_kuota_slot_tujuan(): void
+    {
+        $slot = $this->makeSlot(10, 0);
+        $this->book($slot, 7, 'rescheduled'); // pindah ke slot ini, menunggu konfirmasi jadwal baru
+        $this->book($slot, 1, 'confirmed');
+
+        $result = (new QuotaService)->checkAvailability($slot);
+
+        $this->assertEquals(2, $result['remaining_quota']);
+    }
+
+    public function test_status_completed_tidak_mengurangi_kuota(): void
+    {
+        $slot = $this->makeSlot(10, 0);
+        $this->book($slot, 10, 'completed'); // kunjungan selesai = kursi bebas
+
+        $result = (new QuotaService)->checkAvailability($slot);
+
+        $this->assertEquals(10, $result['remaining_quota']);
+        $this->assertTrue($result['is_available']);
+    }
+
     public function test_status_dibatalkan_tidak_mengurangi_kuota(): void
     {
         $slot = $this->makeSlot(10, 0);

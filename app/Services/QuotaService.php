@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Enums\ReservationStatus;
 use App\Models\CapacitySlot;
 use App\Models\Reservation;
 use Carbon\Carbon;
@@ -9,14 +10,21 @@ use Carbon\Carbon;
 class QuotaService
 {
     /**
-     * Jumlah tamu yang sudah ter-book pada satu slot (status pending + confirmed).
-     * Dipakai service reservasi pelanggan (4.2) untuk menghitung sisa kuota
-     * tanpa mengulang query yang sama.
+     * Jumlah tamu yang sudah ter-book pada satu slot (status pending,
+     * confirmed, dan rescheduled). Status rescheduled tetap aktif —
+     * reservasi hanya berpindah slot dan menunggu konfirmasi jadwal
+     * baru — sehingga tamunya tetap memakan kuota slot tujuan.
+     * Dipakai service reservasi pelanggan (4.2) untuk menghitung sisa
+     * kuota tanpa mengulang query yang sama.
      */
     public function bookedGuests(CapacitySlot $slot): int
     {
         return (int) Reservation::where('capacity_slot_id', $slot->id)
-            ->whereIn('status', ['pending', 'confirmed'])
+            ->whereIn('status', [
+                ReservationStatus::Pending->value,
+                ReservationStatus::Confirmed->value,
+                ReservationStatus::Rescheduled->value,
+            ])
             ->sum('guest_count');
     }
 

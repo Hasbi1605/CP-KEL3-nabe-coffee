@@ -35,7 +35,7 @@ class SlotAvailabilityService implements SlotAvailabilityServiceInterface
             $maxQuota = max(0, (int) $slot->max_quota);
 
             // Delegasi ke QuotaService 4.1 (PRD BR-2): sisa = kuota admin
-            // - tamu terbooked (pending + confirmed) - estimasi walk-in.
+            // - tamu terbooked (pending + confirmed + rescheduled) - estimasi walk-in.
             $remaining = (int) $this->quotaService->checkAvailability($slot)['remaining_quota'];
 
             $time = $this->normalizeTime((string) $slot->start_time);
