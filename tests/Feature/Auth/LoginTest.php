@@ -137,7 +137,7 @@ class LoginTest extends TestCase
         $this->actingAs($owner)
             ->post('/logout')
             ->assertRedirect(route('login'))
-            ->assertSessionHas('status', 'Lu sudah keluar. Sampai jumpa lagi.');
+            ->assertSessionHas('status', 'Anda telah berhasil keluar. Sampai jumpa kembali.');
 
         $this->assertGuest();
     }
