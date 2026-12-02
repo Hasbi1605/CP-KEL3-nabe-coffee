@@ -88,7 +88,7 @@ class SlotAlternativeServiceAdapter implements SlotAlternativeServiceInterface
     private function remainingFor(CapacitySlot $slot): int
     {
         // Konsisten dengan SlotAvailabilityService (PRD BR-2):
-        // sisa = kuota admin - tamu terbooked (pending + confirmed) - estimasi walk-in.
+        // sisa = kuota admin - tamu terbooked (pending + confirmed + rescheduled) - estimasi walk-in.
         return max(
             0,
             (int) $slot->max_quota
