@@ -17,14 +17,15 @@ class AuthenticatedSessionController extends Controller
     /**
      * Tujuan setelah login sesuai peran user.
      *
-     * Dashboard admin belum tersedia di main sampai tugas 2.1 masuk;
-     * sementara arahkan ke beranda publik agar alur tetap bisa diuji.
+     * Setelah dashboard admin (2.1) tersedia, Owner dan Admin Cabang
+     * yang sudah lolos 2FA masuk ke dashboard. Fallback beranda hanya
+     * dipakai untuk peran yang tidak dikenal.
      */
     public static function redirectPathFor(?object $user): string
     {
         return match ($user->role ?? null) {
-            UserRole::Owner->value => route('home'),
-            UserRole::BranchAdmin->value => route('home'),
+            UserRole::Owner, UserRole::BranchAdmin => route('admin.dashboard'),
+            UserRole::Owner->value, UserRole::BranchAdmin->value => route('admin.dashboard'),
             default => route('home'),
         };
     }
@@ -32,7 +33,10 @@ class AuthenticatedSessionController extends Controller
     public function create(): View|RedirectResponse
     {
         if (Auth::check()) {
-            return redirect()->intended(self::redirectPathFor(Auth::user()));
+            // Pengguna yang sudah login tidak perlu kembali ke intended lama
+            // (mis. beranda publik dari sesi sebelumnya); langsung ke tujuan
+            // perannya. Middleware auth/2FA di route tujuan tetap berlaku.
+            return redirect(self::redirectPathFor(Auth::user()));
         }
 
         return view('auth.login');

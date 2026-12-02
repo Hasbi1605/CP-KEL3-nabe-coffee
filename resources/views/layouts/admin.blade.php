@@ -13,8 +13,9 @@
     $branchName = $branchName ?? ($role === 'owner' ? 'Semua cabang' : 'Nabe Coffee Kusumanegara');
     $initials = $role === 'owner' ? 'OW' : 'AD';
 
-    // Selama masih mode demo, pertahankan ?role= di semua tautan menu
-    $demoParams = request()->only('role');
+    // Mode mengikuti akun yang login; tautan sidebar tidak membawa
+    // parameter demo apa pun.
+    $demoParams = [];
 
     // Ikon SVG garis (stroke 1.75), isi di dalam <svg>
     $icons = [

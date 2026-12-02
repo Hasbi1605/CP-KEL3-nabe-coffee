@@ -29,8 +29,12 @@ Route::get('/', function (HomepageContentService $content) {
     ]);
 })->name('home');
 
+// Halaman login menangani sendiri pengguna yang sudah masuk agar diarahkan
+// ke dashboard perannya; middleware `guest` bawaan akan mengirim mereka ke
+// route `home` sebelum controller sempat membaca peran/2FA. POST login tetap
+// hanya untuk tamu agar sesi yang sudah login tidak menimpa autentikasi.
+Route::get('/login', [AuthenticatedSessionController::class, 'create'])->name('login');
 Route::middleware('guest')->group(function (): void {
-    Route::get('/login', [AuthenticatedSessionController::class, 'create'])->name('login');
     Route::post('/login', [AuthenticatedSessionController::class, 'store'])->name('login.store');
 });
 
@@ -70,9 +74,21 @@ Route::middleware(['auth', 'role:owner,branch_admin', 'two-factor'])->prefix('ad
 });
 
 Route::get('/admin/dashboard', function () {
-    $role = request('role') === 'branch' ? 'branch' : 'owner';
+    $user = request()->user();
 
-    return view('admin.dashboard', ['role' => $role]);
+    // Mode dashboard mengikuti akun yang benar-benar login, bukan query
+    // string, agar Admin Cabang tidak melihat menu pusat milik Owner.
+    $role = $user?->isBranchAdmin() ? 'branch' : 'owner';
+
+    return view('admin.dashboard', array_merge(
+        [
+            'role' => $role,
+            'userName' => $user?->name,
+            'branchName' => $user?->isOwner()
+                ? 'Semua cabang'
+                : ($user?->branch?->name ?? 'Cabang belum terhubung'),
+        ],
+    ));
 })->middleware(['auth', 'two-factor'])->name('admin.dashboard');
 
 Route::get('/menu', [MenuCatalogController::class, 'index'])->name('menu.index');

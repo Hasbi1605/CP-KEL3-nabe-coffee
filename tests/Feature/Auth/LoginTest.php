@@ -125,9 +125,13 @@ class LoginTest extends TestCase
     {
         $owner = User::factory()->owner()->create();
 
+        // Session bersama antar test dapat membawa intended lama dari
+        // skenario logout tamu; mulai test ini dari session login bersih.
+        $this->flushSession();
+
         $this->actingAs($owner)
             ->get('/login')
-            ->assertRedirect(route('home'));
+            ->assertRedirect(route('admin.dashboard'));
     }
 
     public function test_user_can_logout(): void

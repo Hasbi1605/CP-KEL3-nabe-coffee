@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\Branch;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -15,6 +16,7 @@ class AdminDashboardTest extends TestCase
         parent::setUp();
 
         $owner = User::factory()->owner()->create([
+            'name' => 'Owner Nabe Coffee',
             'two_factor_secret' => 'JBSWY3DPEHPK3PXP',
             'two_factor_confirmed_at' => now(),
         ]);
@@ -25,30 +27,40 @@ class AdminDashboardTest extends TestCase
     {
         $this->get('/admin/dashboard')
             ->assertOk()
-            ->assertSee('Owner Demo')
+            ->assertSee('Owner Nabe Coffee')
+            ->assertSee('Semua cabang')
             ->assertSee('Analitik')
             ->assertSee('Nabe Coffee Kusumanegara')
             ->assertSee('Nabe Coffee Batikan');
     }
 
-    public function test_dashboard_admin_cabang_menampilkan_menu_dan_satu_cabang(): void
+    public function test_dashboard_admin_cabang_mengikuti_akun_login(): void
     {
-        $this->get('/admin/dashboard?role=branch')
+        $branch = Branch::factory()->create(['name' => 'Nabe Coffee Kusumanegara']);
+        $admin = User::factory()->branchAdmin()->create([
+            'name' => 'Admin Kusumanegara',
+            'branch_id' => $branch->id,
+            'two_factor_secret' => 'JBSWY3DPEHPK3PXP',
+            'two_factor_confirmed_at' => now(),
+        ]);
+
+        $this->actingAs($admin)->withSession(['two_factor.passed' => true])
+            ->get('/admin/dashboard')
             ->assertOk()
-            ->assertSee('Admin Cabang Demo')
+            ->assertSee('Admin Kusumanegara')
             ->assertSee('Reservasi Hari Ini')
             ->assertDontSee('Analitik')
             ->assertSee('Nabe Coffee Kusumanegara')
             ->assertDontSee('Nabe Coffee Batikan');
     }
 
-    public function test_tautan_dashboard_mempertahankan_mode_admin_cabang(): void
+    public function test_query_role_tidak_mengubah_mode_dashboard(): void
     {
-        $url = route('admin.dashboard', ['role' => 'branch']);
-
+        // Akun owner yang membuka ?role=branch tetap melihat tampilan owner.
         $this->get('/admin/dashboard?role=branch')
             ->assertOk()
-            ->assertSee('href="'.$url.'"', false);
+            ->assertSee('Analitik')
+            ->assertSee('Semua cabang');
     }
 
     public function test_tautan_dashboard_mode_owner_tanpa_parameter_demo(): void
@@ -61,10 +73,10 @@ class AdminDashboardTest extends TestCase
 
     public function test_identitas_user_dan_cabang_tersedia_di_layout(): void
     {
-        $this->get('/admin/dashboard?role=branch')
+        $this->get('/admin/dashboard')
             ->assertOk()
-            ->assertSee('Admin Cabang Demo')
-            ->assertSee('Nabe Coffee Kusumanegara');
+            ->assertSee('Owner Nabe Coffee')
+            ->assertSee('Semua cabang');
     }
 
     public function test_sidebar_punya_tombol_buka_dan_tutup_untuk_layar_kecil(): void
