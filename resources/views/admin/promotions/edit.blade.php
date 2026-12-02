@@ -12,7 +12,7 @@
             @method('PUT')
             @include('admin.promotions._form')
         </form>
-        <form method="POST" action="{{ route('admin.promotions.destroy', $promotion) }}" class="mt-8" onsubmit="return confirm('Hapus promo ini?')">
+        <form method="POST" action="{{ route('admin.promotions.destroy', $promotion) }}" class="mt-8" onsubmit="return confirm('Hapus promo ini? Banner promo juga akan dihapus. Promo yang dihapus tidak dapat dikembalikan.')">
             @csrf
             @method('DELETE')
             <button type="submit" class="text-red font-bold underline">Hapus promo ini</button>

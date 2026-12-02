@@ -14,7 +14,7 @@
     </dl>
     <div class="flex gap-2 mt-4">
         <a href="{{ route('admin.capacity-slots.edit', $slot) }}" class="bg-stone-900 text-white px-4 py-2 rounded">Ubah</a>
-        <form action="{{ route('admin.capacity-slots.destroy', $slot) }}" method="POST" onsubmit="return confirm('Hapus kuota ini?')">
+        <form action="{{ route('admin.capacity-slots.destroy', $slot) }}" method="POST" onsubmit="return confirm('Hapus kuota ini? Kuota yang dihapus tidak dapat dikembalikan. Penghapusan ditolak bila kuota masih memiliki reservasi.')">
             @csrf
             @method('DELETE')
             <button type="submit" class="bg-red-700 text-white px-4 py-2 rounded">Hapus</button>

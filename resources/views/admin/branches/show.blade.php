@@ -15,7 +15,7 @@
     </dl>
     <div class="flex gap-2 mt-4">
         <a href="{{ route('admin.branches.edit', $branch) }}" class="bg-stone-900 text-white px-4 py-2 rounded">Ubah</a>
-        <form action="{{ route('admin.branches.destroy', $branch) }}" method="POST" onsubmit="return confirm('Hapus cabang ini?')">
+        <form action="{{ route('admin.branches.destroy', $branch) }}" method="POST" onsubmit="return confirm('Hapus cabang ini? Cabang yang dihapus tidak dapat dikembalikan. Penghapusan ditolak bila cabang masih memiliki menu, kuota, promo, reservasi, atau akun pengguna.')">
             @csrf
             @method('DELETE')
             <button type="submit" class="bg-red-700 text-white px-4 py-2 rounded">Hapus</button>

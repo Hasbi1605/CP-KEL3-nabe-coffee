@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\CapacitySlotRequest;
 use App\Models\Branch;
 use App\Models\CapacitySlot;
+use App\Services\DeletionGuard;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\View\View;
 
@@ -63,6 +64,15 @@ class CapacitySlotController extends Controller
 
     public function destroy(CapacitySlot $slot): RedirectResponse
     {
+        // Tolak dari server bila slot masih memiliki reservasi:
+        // tanpa penjaga ini, foreign key cascadeOnDelete akan ikut
+        // menghapus reservasi (beserta item pre-order dan pembayaran).
+        $blockers = DeletionGuard::slotBlockers($slot);
+
+        if ($blockers !== []) {
+            return redirect()->back()->with('error', DeletionGuard::slotMessage($blockers));
+        }
+
         $slot->delete();
 
         return redirect()

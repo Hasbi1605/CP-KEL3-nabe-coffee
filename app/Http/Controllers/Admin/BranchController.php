@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\BranchRequest;
 use App\Models\Branch;
+use App\Services\DeletionGuard;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\View\View;
 
@@ -52,6 +53,15 @@ class BranchController extends Controller
 
     public function destroy(Branch $branch): RedirectResponse
     {
+        // Tolak dari server bila cabang masih memiliki data turunan:
+        // tanpa penjaga ini, foreign key cascadeOnDelete akan ikut
+        // menghapus menu, kuota, promo, reservasi, dan akun pengguna.
+        $blockers = DeletionGuard::branchBlockers($branch);
+
+        if ($blockers !== []) {
+            return redirect()->back()->with('error', DeletionGuard::branchMessage($blockers));
+        }
+
         $branch->delete();
 
         return redirect()
