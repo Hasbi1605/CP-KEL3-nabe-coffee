@@ -6,7 +6,7 @@
 @section('content')
     <div class="w-full py-8">
         <span class="eyebrow text-muted mb-2">CMS PROMO</span>
-        <h1 class="text-ink text-4xl font-display font-bold uppercase leading-none mb-3">DAFTAR PROMO.</h1>
+        <h2 class="text-ink text-4xl font-display font-bold uppercase leading-none mb-3">DAFTAR PROMO.</h2>
         <p class="text-muted text-[13px] leading-relaxed mb-6">Kelola promo yang tampil di katalog dan halaman utama. Promo tanpa cabang berlaku untuk semua cabang.</p>
 
         @if (session('status'))

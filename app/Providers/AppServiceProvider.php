@@ -11,6 +11,8 @@ use App\Services\Reservation\SlotAvailabilityService;
 use App\Services\WhatsApp\FakeWhatsAppGateway;
 use App\Services\WhatsApp\HttpWhatsAppGateway;
 use App\Services\WhatsApp\WhatsAppGateway;
+use App\View\Composers\AdminLayoutComposer;
+use Illuminate\Support\Facades\View;
 use Illuminate\Support\ServiceProvider;
 
 class AppServiceProvider extends ServiceProvider
@@ -41,6 +43,6 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
-        //
+        View::composer('layouts.admin', AdminLayoutComposer::class);
     }
 }
