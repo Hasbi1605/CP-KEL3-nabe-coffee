@@ -20,7 +20,6 @@
             'closes_at' => '00:00:00',
             'admin_whatsapp' => null,
             'image' => 'images/branches/kusumanegara.jpg',
-            'image_placeholder' => '1442512595331-e89e73853f31',
             'is_main' => true,
             'facilities' => ['WiFi · konfirmasi', 'Colokan · konfirmasi', 'Meeting room · konfirmasi', 'Parkir & musholla · konfirmasi'],
             'maps_query' => 'Nabe Coffee Kusumanegara, Jl. Kusumanegara No.11, Semaki, Kec. Umbulharjo, Kota Yogyakarta, DIY 55166',
@@ -36,7 +35,6 @@
             'closes_at' => '00:00:00',
             'admin_whatsapp' => null,
             'image' => 'images/branches/demangan.jpg',
-            'image_placeholder' => '1554118811-1e0d58224f24',
             'is_main' => false,
             'facilities' => ['WiFi · konfirmasi', 'Colokan · konfirmasi', 'Meeting room · konfirmasi', 'Parkir & musholla · konfirmasi'],
             'maps_query' => 'Nabe Coffee Demangan, Jl. Demangan Baru, Mrican, Caturtunggal, Kec. Depok, Kab. Sleman, DIY 55281',
@@ -52,7 +50,6 @@
             'closes_at' => '00:00:00',
             'admin_whatsapp' => null,
             'image' => 'images/branches/soragan.jpg',
-            'image_placeholder' => '1501339847302-ac426a4a7cbb',
             'is_main' => false,
             'facilities' => ['WiFi · konfirmasi', 'Colokan · konfirmasi', 'Meeting room · konfirmasi', 'Parkir & musholla · konfirmasi'],
             'maps_query' => 'Nabe Coffee Soragan, Jl. Soragan No.29, Soragan, Ngestiharjo, Kec. Kasihan, Kab. Bantul, DIY 55184',
@@ -68,7 +65,6 @@
             'closes_at' => '22:00:00',
             'admin_whatsapp' => null,
             'image' => 'images/branches/batikan.jpg',
-            'image_placeholder' => '1521017432531-fbd92d768814',
             'is_main' => false,
             'facilities' => ['WiFi · konfirmasi', 'Colokan · konfirmasi', 'Meeting room · konfirmasi', 'Parkir & musholla · konfirmasi', 'Area padel · THE PADEL'],
             'maps_query' => 'Nabe Coffee Batikan, Jl. Batikan No.9, Umbulharjo, Kota Yogyakarta, DIY 55161',
@@ -143,18 +139,17 @@
 
         $directMapsUrl = $mapsUrl ?: "https://www.google.com/maps/search/?api=1&query={$encodedQuery}";
 
-        // Gambar cabang
+        // Gambar cabang: hanya foto lokal yang ada di repo atau URL yang
+        // diberikan data cabang. Tanpa foto, kartu memakai wadah netral
+        // berlogo Nabe — tidak ada lagi fallback Unsplash atau foto cabang lain.
         $image = is_array($item) ? ($item['image'] ?? null) : ($item->image ?? null);
-        $imagePlaceholder = is_array($item) ? ($item['image_placeholder'] ?? null) : ($item->image_placeholder ?? null);
 
         if ($image && file_exists(public_path($image))) {
             $imageUrl = asset($image);
         } elseif ($image && (str_starts_with($image, 'http://') || str_starts_with($image, 'https://'))) {
             $imageUrl = $image;
-        } elseif ($imagePlaceholder) {
-            $imageUrl = "https://images.unsplash.com/photo-{$imagePlaceholder}?auto=format&fit=crop&w=1200&q=85";
         } else {
-            $imageUrl = asset('images/branches/kusumanegara.jpg');
+            $imageUrl = null;
         }
 
         // Label Cabang Utama murni dari data eksplisit (tidak mengikuti posisi kartu)
@@ -188,15 +183,25 @@
     @endif
         {{-- Kolom Kiri: Foto Cabang --}}
         <div class="relative w-full h-64 sm:h-80 lg:h-full min-h-[260px] lg:min-h-[460px] bg-soft overflow-hidden">
-            <img
-                src="{{ $imageUrl }}"
-                alt="Foto Cabang {{ $cleanName }}"
-                class="w-full h-full object-cover"
-                loading="lazy"
-            />
-            <div class="absolute bottom-4 left-4 bg-ink/75 backdrop-blur-xs text-white text-[10px] font-medium tracking-wide uppercase px-2.5 py-1 rounded-[4px]">
-                Foto Cabang {{ $cleanName }}
-            </div>
+            @if ($imageUrl)
+                <img
+                    src="{{ $imageUrl }}"
+                    alt="Foto Cabang {{ $cleanName }}"
+                    class="w-full h-full object-cover"
+                    loading="lazy"
+                />
+                <div class="absolute bottom-4 left-4 bg-ink/75 backdrop-blur-xs text-white text-[10px] font-medium tracking-wide uppercase px-2.5 py-1 rounded-[4px]">
+                    Foto Cabang {{ $cleanName }}
+                </div>
+            @else
+                <div class="grid size-full place-items-center" aria-hidden="true">
+                    <img
+                        src="{{ asset('images/brand/logo-nabe-480.png') }}"
+                        alt=""
+                        class="h-16 w-auto opacity-70"
+                    >
+                </div>
+            @endif
             @if($isMain)
                 <div class="absolute top-4 left-4 bg-gold text-gold-ink text-[10px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-[4px] shadow-xs">
                     Cabang Utama

@@ -469,11 +469,21 @@
                                             class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-[5px] border border-line bg-white p-3.5"
                                         >
                                             <div class="flex items-center gap-3 min-w-0">
-                                                <img
-                                                    src="{{ asset($menu['image']) }}"
-                                                    alt="{{ $menu['name'] }}"
-                                                    class="w-14 h-14 rounded-[5px] object-cover bg-soft shrink-0"
-                                                />
+                                                @if ($menu['image'])
+                                                    <img
+                                                        src="{{ asset($menu['image']) }}"
+                                                        alt="{{ $menu['name'] }}"
+                                                        class="w-14 h-14 rounded-[5px] object-cover bg-soft shrink-0"
+                                                    />
+                                                @else
+                                                    <div class="grid h-14 w-14 shrink-0 place-items-center rounded-[5px] bg-soft" aria-hidden="true">
+                                                        <img
+                                                            src="{{ asset('images/brand/logo-nabe-160.png') }}"
+                                                            alt=""
+                                                            class="h-6 w-auto opacity-70"
+                                                        >
+                                                    </div>
+                                                @endif
                                                 <div class="min-w-0">
                                                     <div class="flex flex-wrap items-center gap-1.5">
                                                         <span class="text-[10px] font-bold uppercase tracking-wider text-primary">{{ $menu['category'] }}</span>

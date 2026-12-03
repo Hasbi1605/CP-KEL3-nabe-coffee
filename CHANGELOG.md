@@ -26,6 +26,8 @@ Di akhir setiap sprint, PM memindahkan isi `[Unreleased]` ke versi baru dengan t
 - Publikasi daftar 80 menu resmi hasil ekstraksi gambar Drive MENU NABE, manifest aset folder KEBUTUHAN OSCAR, serta foto menu dan suasana Nabe terkurasi untuk menggantikan data/aset dummy pada tugas lanjutan (#83)
 - Tamu reservasi berstatus `rescheduled` kini tetap dihitung memakan kuota slot tujuan, sehingga slot tidak kelebihan booking setelah penjadwalan ulang (4.1).
 
+### Removed
+- Fallback foto stok `images/menu/1461023058943-07fcbe16d735.jpg` dan fallback Unsplash di branch-card dihapus; menu/cabang tanpa foto kini memakai wadah netral berlogo Nabe, dan hero katalog memakai `images/placeholders/hero-cafe.jpg` (80, #85)
 
 ### Changed
 - `MenuSeeder` sekarang menyemai 80 menu resmi Nabe Coffee untuk seluruh cabang (4 × 80 = 320 record) dari data terstruktur `database/seeders/data/official_menus.php` (`docs/daftar-menu-resmi.md` & `docs/manifest-aset-drive.md`), memakai `Harga sistem (Rp)` sebagai harga basis, mempertahankan keterangan varian pada `tags` dan dokumentasi, menautkan `photo` hanya ke 39 file berstatus `Dipakai` di `public/images/menu-drive/` (`null` untuk 41 menu yang belum terpetakan), serta tidak lagi memakai `Menu::factory()` untuk data utama (82)
