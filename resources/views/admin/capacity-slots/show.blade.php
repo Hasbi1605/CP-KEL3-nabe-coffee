@@ -4,21 +4,49 @@
 @section('page_title', 'Detail Kuota')
 
 @section('content')
-    <h1 class="text-2xl font-bold mb-4">Detail Kuota</h1>
-    <dl class="bg-white p-4 rounded border space-y-2">
-        <div><dt class="font-semibold">Cabang</dt><dd>{{ $slot->branch->name }}</dd></div>
-        <div><dt class="font-semibold">Tanggal</dt><dd>{{ $slot->date->format('d-m-Y') }}</dd></div>
-        <div><dt class="font-semibold">Jam</dt><dd>{{ $slot->start_time }} - {{ $slot->end_time }}</dd></div>
-        <div><dt class="font-semibold">Kapasitas Maksimal</dt><dd>{{ $slot->max_quota }}</dd></div>
-        <div><dt class="font-semibold">Estimasi Walk-in</dt><dd>{{ $slot->estimated_walk_in }}</dd></div>
-    </dl>
-    <div class="flex gap-2 mt-4">
-        <a href="{{ route('admin.capacity-slots.edit', $slot) }}" class="bg-stone-900 text-white px-4 py-2 rounded">Ubah</a>
-        <form action="{{ route('admin.capacity-slots.destroy', $slot) }}" method="POST" onsubmit="return confirm('Hapus kuota ini? Kuota yang dihapus tidak dapat dikembalikan. Penghapusan ditolak bila kuota masih memiliki reservasi.')">
-            @csrf
-            @method('DELETE')
-            <button type="submit" class="bg-red-700 text-white px-4 py-2 rounded">Hapus</button>
-        </form>
-        <a href="{{ route('admin.capacity-slots.index') }}" class="px-4 py-2 rounded border">Kembali ke Daftar</a>
+    <div class="w-full max-w-3xl">
+        <a href="{{ route('admin.capacity-slots.index') }}" class="mb-4 inline-flex min-h-11 items-center font-bold text-primary hover:underline">&larr; Kembali ke Daftar</a>
+
+        <div class="mb-6 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+            <div>
+                <p class="eyebrow mb-1 text-muted">Data master · Kuota</p>
+                <h2 class="text-2xl font-bold text-ink">{{ $slot->branch->name }}</h2>
+                <p class="mt-1 text-[13px] text-muted">{{ $slot->date->format('d-m-Y') }}, {{ substr((string) $slot->start_time, 0, 5) }}–{{ substr((string) $slot->end_time, 0, 5) }}</p>
+            </div>
+            <x-button variant="primary" :href="route('admin.capacity-slots.edit', $slot)" class="min-h-11 w-full sm:w-auto">Ubah Kuota</x-button>
+        </div>
+
+        <div class="rounded-[5px] border border-line bg-white p-5">
+            <dl class="grid gap-4 sm:grid-cols-2">
+                <div>
+                    <dt class="text-[11px] font-bold uppercase tracking-wider text-muted">Cabang</dt>
+                    <dd class="mt-1 text-ink">{{ $slot->branch->name }}</dd>
+                </div>
+                <div>
+                    <dt class="text-[11px] font-bold uppercase tracking-wider text-muted">Tanggal</dt>
+                    <dd class="mt-1 text-ink">{{ $slot->date->format('d-m-Y') }}</dd>
+                </div>
+                <div>
+                    <dt class="text-[11px] font-bold uppercase tracking-wider text-muted">Jam</dt>
+                    <dd class="mt-1 tabular-nums text-ink">{{ substr((string) $slot->start_time, 0, 5) }}–{{ substr((string) $slot->end_time, 0, 5) }}</dd>
+                </div>
+                <div>
+                    <dt class="text-[11px] font-bold uppercase tracking-wider text-muted">Kapasitas Maksimal</dt>
+                    <dd class="mt-1 font-bold tabular-nums text-ink">{{ $slot->max_quota }}</dd>
+                </div>
+                <div>
+                    <dt class="text-[11px] font-bold uppercase tracking-wider text-muted">Estimasi Walk-in</dt>
+                    <dd class="mt-1 tabular-nums text-ink">{{ $slot->estimated_walk_in }}</dd>
+                </div>
+            </dl>
+        </div>
+
+        @include('admin.partials.delete-zone', [
+            'title' => 'Hapus kuota',
+            'explanation' => 'Kuota yang dihapus tidak dapat dikembalikan. Penghapusan otomatis ditolak bila kuota masih memiliki reservasi.',
+            'action' => route('admin.capacity-slots.destroy', $slot),
+            'confirm' => 'Hapus kuota ini? Kuota yang dihapus tidak dapat dikembalikan. Penghapusan ditolak bila kuota masih memiliki reservasi.',
+            'buttonLabel' => 'Hapus Kuota',
+        ])
     </div>
 @endsection

@@ -1,5 +1,6 @@
 import './bootstrap';
 import './chatbot';
+import './admin-form-guard';
 
 const categoryTabs = document.querySelectorAll('[data-category-filter]');
 const menuCards = document.querySelectorAll('[data-menu-card]');
