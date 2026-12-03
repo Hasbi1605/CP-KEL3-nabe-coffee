@@ -21,7 +21,9 @@ class DatabaseSeeder extends Seeder
             CapacitySlotSeeder::class,
             PromotionSeeder::class,
             CustomerSeeder::class,
-            ReservationSeeder::class,
+            // ReservationSeeder sengaja TIDAK dipanggil dari seed utama:
+            // data reservasi/pelanggan contoh hanya untuk pengembangan
+            // lokal dan dijalankan eksplisit lewat LocalDemoSeeder.
         ]);
     }
 }

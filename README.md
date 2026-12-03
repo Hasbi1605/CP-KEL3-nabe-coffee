@@ -69,7 +69,8 @@ cd nabe-coffee
 |---|---|
 | `php artisan test` | Menjalankan semua tes |
 | `./vendor/bin/pint` | Merapikan format kode PHP |
-| `php artisan migrate:fresh --seed` | Reset database dan isi data contoh |
+| `php artisan migrate:fresh --seed` | Reset database dan isi data utama (cabang, menu resmi, kuota; akun awal hanya dari env `SEED_OWNER_*`/`SEED_BRANCH_ADMIN_PASSWORD`) |
+| `php artisan db:seed --class=LocalDemoSeeder` | (Lokal/testing saja) isi data contoh pelanggan & reservasi |
 | `php artisan schedule:work` | Menjalankan scheduler lokal (H-1 dan eskalasi Telegram) |
 | `cd ai && pytest -q` | Menjalankan tes service FastAPI |
 | `cd whatsapp-service && npm test` | Menjalankan tes gateway Baileys |
