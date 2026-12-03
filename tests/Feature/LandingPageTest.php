@@ -86,6 +86,8 @@ class LandingPageTest extends TestCase
         $this->get(route('menu.index'))
             ->assertOk()
             ->assertDontSee('data-promo="Promo"', false);
+    }
+
     public function test_landing_page_has_no_duplicate_sections(): void
     {
         $this->seed(DatabaseSeeder::class);
