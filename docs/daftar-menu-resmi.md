@@ -77,7 +77,7 @@ Kolom `Harga sistem (Rp)` adalah harga basis untuk kolom `price` pada tabel `men
 | 67 | Pasta | heavy_meal | Spaghetti Creamy Mushroom | Spaghetti Pasta with Creamy Sauce, Beef Shortplate and Cheese | 28000 | 28000 | CREAMY-MUSHROOM |
 | 68 | Salad | heavy_meal | Chicken Salad | Chicken Karaage, Fresh Greens, Croutons, and Honey Mustard | 22000 | 22000 | SALAD |
 | 69 | Salad | heavy_meal | Vegetable Chicken Wrap | Chicken Karaage Wrap, Fresh Greens and Tangy Honey Mustard | 25000 | 25000 | WRAP |
-| 70 | Light Bites | snack | Croffle | Caramel | Honey | Choco | 25000 | 25000 | Croffle-Caramel / Croffle-Coklat / Croffle-Honey |
+| 70 | Light Bites | snack | Croffle | Caramel / Honey / Choco | 25000 | 25000 | Croffle-Caramel / Croffle-Coklat / Croffle-Honey |
 | 71 | Light Bites | snack | Aci Agemono | Crispy and Chewy Tapioca Balls with Sweet and Spicy Sauce | 22000 | 22000 | ACI-AGEMONO |
 | 72 | Light Bites | snack | Gyoza | Japanese-Style Gyoza with Savory Filling | 27000 | 27000 | GYOZA |
 | 73 | Light Bites | snack | Tofu Crispy | Crispy Tofu with Chili Soy Sauce | 20000 | 20000 |  |

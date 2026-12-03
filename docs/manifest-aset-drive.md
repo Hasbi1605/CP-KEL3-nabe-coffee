@@ -50,7 +50,7 @@ File mentah hasil unduhan disimpan di staging lokal dan **tidak** dimasukkan sel
 | 10.jpg | `1VpYcWzYElaWnUYw6sUalMhjErXKaQsy_` | Menu belum terpetakan |  | - | - | Belum teridentifikasi dari nama — tidak diunduh |  |
 | 11.jpg | `1Vb0Zs84YTrhP7qxs8mAuJyza_-ORXAcz` | Menu belum terpetakan |  | - | - | Belum teridentifikasi dari nama — tidak diunduh |  |
 | 12.jpg | `1kUEOJA3nsEp3hAxZkA6t3X6BTbuHGPex` | Menu belum terpetakan |  | - | - | Belum teridentifikasi dari nama — tidak diunduh |  |
-| AFFOGATTO.jpg | `1EqqVQZiRhen_Ve1PoiVQRnNS_gMPLMlm` | Foto menu | Affogato | - | - | Dipakai — foto menu resmi |  |
+| AFFOGATTO.jpg | `1EqqVQZiRhen_Ve1PoiVQRnNS_gMPLMlm` | Foto menu | Affogato | 1080×1080 | 218 KB | Dipakai — foto menu resmi | public/images/menu-drive/affogato.jpg |
 | CAFE-MOCHA.jpg | `13J3UnmcVT3dVFGNnf-wbmwUtotj1puIW` | Foto menu | Cafe Mocha | 1080×1080 | 229 KB | Dipakai — foto menu resmi | public/images/menu-drive/cafe-mocha.jpg |
 | CHEESE-MATCHA.jpg | `1Ql5rVCBbqYUe0S9o_D86gljvDTVLKNX6` | Menu cadangan |  | 1080×1080 | 70 KB | Cadangan — belum ada padanan menu resmi |  |
 | CHEESECAKE.jpg | `1x5pq7QpKfIQ5VjvNh_6qIK2JMx9te21w` | Menu cadangan |  | 1080×1080 | 51 KB | Cadangan — belum ada padanan menu resmi |  |

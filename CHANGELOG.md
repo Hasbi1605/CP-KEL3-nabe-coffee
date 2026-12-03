@@ -23,6 +23,7 @@ Di akhir setiap sprint, PM memindahkan isi `[Unreleased]` ke versi baru dengan t
 ---
 
 ## [Unreleased]
+- Publikasi daftar 80 menu resmi hasil ekstraksi gambar Drive MENU NABE, manifest aset folder KEBUTUHAN OSCAR, serta foto menu dan suasana Nabe terkurasi untuk menggantikan data/aset dummy pada tugas lanjutan (#83)
 - Tamu reservasi berstatus `rescheduled` kini tetap dihitung memakan kuota slot tujuan, sehingga slot tidak kelebihan booking setelah penjadwalan ulang (4.1).
 
 
