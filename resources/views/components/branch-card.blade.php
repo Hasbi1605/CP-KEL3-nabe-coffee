@@ -5,74 +5,8 @@
 ])
 
 @php
-    // Default data 4 cabang Nabe Coffee (diambil dari NabeUI.tsx & PRD.md)
-    // admin_whatsapp dibiarkan null karena nomor resmi belum diberikan di PRD (D6)
-    // Disiapkan agar mudah diganti jika mengambil langsung dari tabel `branches` (Issue #2).
-    $defaultBranches = [
-        [
-            'id' => 1,
-            'name' => 'Nabe Coffee Kusumanegara',
-            'short_name' => 'Kusumanegara',
-            'city' => 'Yogyakarta',
-            'address' => 'Jl. Kusumanegara No.11, Semaki, Kec. Umbulharjo, Kota Yogyakarta, DIY 55166',
-            'hours' => '07.00–00.00',
-            'opens_at' => '07:00:00',
-            'closes_at' => '00:00:00',
-            'admin_whatsapp' => null,
-            'image' => 'images/branches/kusumanegara.jpg',
-            'is_main' => true,
-            'facilities' => ['WiFi · konfirmasi', 'Colokan · konfirmasi', 'Meeting room · konfirmasi', 'Parkir & musholla · konfirmasi'],
-            'maps_query' => 'Nabe Coffee Kusumanegara, Jl. Kusumanegara No.11, Semaki, Kec. Umbulharjo, Kota Yogyakarta, DIY 55166',
-        ],
-        [
-            'id' => 2,
-            'name' => 'Nabe Coffee Demangan',
-            'short_name' => 'Demangan',
-            'city' => 'Sleman',
-            'address' => 'Jl. Demangan Baru, Mrican, Caturtunggal, Kec. Depok, Kab. Sleman, DIY 55281',
-            'hours' => '07.00–00.00',
-            'opens_at' => '07:00:00',
-            'closes_at' => '00:00:00',
-            'admin_whatsapp' => null,
-            'image' => 'images/branches/demangan.jpg',
-            'is_main' => false,
-            'facilities' => ['WiFi · konfirmasi', 'Colokan · konfirmasi', 'Meeting room · konfirmasi', 'Parkir & musholla · konfirmasi'],
-            'maps_query' => 'Nabe Coffee Demangan, Jl. Demangan Baru, Mrican, Caturtunggal, Kec. Depok, Kab. Sleman, DIY 55281',
-        ],
-        [
-            'id' => 3,
-            'name' => 'Nabe Coffee Soragan',
-            'short_name' => 'Soragan',
-            'city' => 'Bantul',
-            'address' => 'Jl. Soragan No.29, Soragan, Ngestiharjo, Kec. Kasihan, Kab. Bantul, DIY 55184',
-            'hours' => '07.00–00.00',
-            'opens_at' => '07:00:00',
-            'closes_at' => '00:00:00',
-            'admin_whatsapp' => null,
-            'image' => 'images/branches/soragan.jpg',
-            'is_main' => false,
-            'facilities' => ['WiFi · konfirmasi', 'Colokan · konfirmasi', 'Meeting room · konfirmasi', 'Parkir & musholla · konfirmasi'],
-            'maps_query' => 'Nabe Coffee Soragan, Jl. Soragan No.29, Soragan, Ngestiharjo, Kec. Kasihan, Kab. Bantul, DIY 55184',
-        ],
-        [
-            'id' => 4,
-            'name' => 'Nabe Coffee Batikan (THE PADEL)',
-            'short_name' => 'Batikan',
-            'city' => 'Yogyakarta',
-            'address' => 'Jl. Batikan No.9, THE PADEL, Kec. Umbulharjo, Kota Yogyakarta, DIY 55161',
-            'hours' => '09.00–22.00',
-            'opens_at' => '09:00:00',
-            'closes_at' => '22:00:00',
-            'admin_whatsapp' => null,
-            'image' => 'images/branches/batikan.jpg',
-            'is_main' => false,
-            'facilities' => ['WiFi · konfirmasi', 'Colokan · konfirmasi', 'Meeting room · konfirmasi', 'Parkir & musholla · konfirmasi', 'Area padel · THE PADEL'],
-            'maps_query' => 'Nabe Coffee Batikan, Jl. Batikan No.9, Umbulharjo, Kota Yogyakarta, DIY 55161',
-        ],
-    ];
-
     $isSingle = $branch !== null;
-    $items = $isSingle ? [$branch] : ($branches ?? $defaultBranches);
+    $items = $isSingle ? [$branch] : collect($branches ?? []);
 @endphp
 
 @if(!$isSingle)
@@ -97,9 +31,8 @@
                 $openFormatted = str_replace(':', '.', substr((string)$opensAt, 0, 5));
                 $closeFormatted = str_replace(':', '.', substr((string)$closesAt, 0, 5));
                 $hours = "{$openFormatted}–{$closeFormatted}";
-            } else {
-                $hours = '07.00–00.00';
             }
+            // Tanpa opens_at/closes_at dari database, jam tidak ditebak.
         }
 
         // WhatsApp admin & link wa.me (HANYA dibuat jika kontak valid dikonfigurasi)
@@ -155,23 +88,11 @@
         // Label Cabang Utama murni dari data eksplisit (tidak mengikuti posisi kartu)
         $isMain = is_array($item) ? (bool)($item['is_main'] ?? false) : (bool)($item->is_main ?? false);
 
-        // Fasilitas (pertahankan label "konfirmasi" sesuai prototipe dan PRD jika belum diverifikasi)
+        // Fasilitas hanya ditampilkan bila diberikan oleh data terverifikasi.
+        // Tanpa data fasilitas, tidak ada label yang dikarang di tampilan.
         $facilities = is_array($item) ? ($item['facilities'] ?? null) : ($item->facilities ?? null);
+        $facilities = is_array($facilities) ? array_values(array_filter($facilities, fn ($f) => trim((string) $f) !== '')) : [];
         $hasUnconfirmedFacilities = false;
-        if (!is_array($facilities)) {
-            $facilities = ['WiFi · konfirmasi', 'Colokan · konfirmasi', 'Meeting room · konfirmasi', 'Parkir & musholla · konfirmasi'];
-            if (str_contains(strtolower($name), 'batikan')) {
-                $facilities[] = 'Area padel · THE PADEL';
-            }
-            $hasUnconfirmedFacilities = true;
-        } else {
-            foreach ($facilities as $fac) {
-                if (str_contains(strtolower((string)$fac), 'konfirmasi')) {
-                    $hasUnconfirmedFacilities = true;
-                    break;
-                }
-            }
-        }
 
         $eyebrowCity = is_array($item) ? ($item['city'] ?? 'YOGYAKARTA') : ($item->city ?? 'YOGYAKARTA');
     @endphp
@@ -234,25 +155,19 @@
                     <svg class="w-4 h-4 text-primary shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75" aria-hidden="true">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 11-18 0 9 9 0 0118 0z" />
                     </svg>
-                    <span>{{ $hours }} &middot; Setiap hari</span>
+                    @if($hours)<span>{{ $hours }} &middot; Setiap hari</span>@else<span>Jam operasional mengikuti informasi cabang</span>@endif
                 </div>
 
                 {{-- Fasilitas Cabang --}}
+                @if($facilities !== [])
                 <div class="flex flex-wrap gap-1.5 sm:gap-2 mb-2">
                     @foreach($facilities as $facility)
-                        @php
-                            $isPadel = str_contains(strtolower((string)$facility), 'padel');
-                            $isUnconfirmed = str_contains(strtolower((string)$facility), 'konfirmasi');
-                        @endphp
-                        <span class="{{ $isPadel ? 'bg-sky text-primary-dark font-bold' : ($isUnconfirmed ? 'bg-soft text-muted font-medium' : 'bg-soft text-ink font-medium') }} text-[10px] uppercase tracking-wide px-2.5 py-1 rounded-[4px] border border-line">
+                        @php $isPadel = str_contains(strtolower((string)$facility), 'padel'); @endphp
+                        <span class="{{ $isPadel ? 'bg-sky text-primary-dark font-bold' : 'bg-soft text-ink font-medium' }} text-[10px] uppercase tracking-wide px-2.5 py-1 rounded-[4px] border border-line">
                             {{ $facility }}
                         </span>
                     @endforeach
                 </div>
-                @if($hasUnconfirmedFacilities)
-                    <p class="text-[11px] text-muted italic mb-3 font-sans">
-                        Detail ketersediaan fasilitas selain area padel belum diberikan dalam PRD.
-                    </p>
                 @endif
 
                 {{-- Embed Google Maps per Cabang (tanpa API key) --}}
@@ -310,12 +225,12 @@
                     <span
                         class="inline-flex items-center justify-center gap-2 bg-soft text-muted font-bold text-[13px] py-3 px-5 rounded-[5px] border border-line cursor-not-allowed select-none"
                         aria-disabled="true"
-                        title="Nomor WhatsApp cabang belum dikonfigurasi"
+                        title="Kontak cabang"
                     >
                         <svg class="w-4 h-4 fill-current shrink-0 opacity-60" viewBox="0 0 24 24" aria-hidden="true">
                             <path d="M.057 24l1.687-6.163c-1.041-1.804-1.588-3.849-1.587-5.946.003-6.556 5.338-11.891 11.893-11.891 3.181.001 6.167 1.24 8.413 3.488 2.245 2.248 3.481 5.236 3.48 8.414-.003 6.557-5.338 11.892-11.893 11.892-1.99-.001-3.951-.5-5.688-1.448l-6.305 1.654zm6.597-3.807c1.676.995 3.276 1.591 5.392 1.592 5.448 0 9.886-4.434 9.889-9.885.002-5.462-4.415-9.89-9.881-9.892-5.452 0-9.887 4.434-9.889 9.884-.001 2.225.651 3.891 1.746 5.634l-.999 3.648 3.742-.981zm11.387-5.464c-.074-.124-.272-.198-.57-.347-.297-.149-1.758-.868-2.031-.967-.272-.099-.47-.149-.669.149-.198.297-.768.967-.941 1.165-.173.198-.347.223-.644.074-.297-.149-1.255-.462-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.297-.347.446-.521.151-.172.2-.296.3-.495.099-.198.05-.372-.025-.521-.075-.148-.669-1.611-.916-2.206-.242-.579-.487-.501-.669-.51l-.57-.01c-.198 0-.52.074-.792.372s-1.04 1.016-1.04 2.479 1.065 2.876 1.213 3.074c.149.198 2.095 3.2 5.076 4.487.709.306 1.263.489 1.694.626.712.226 1.36.194 1.872.118.571-.085 1.758-.719 2.006-1.413.248-.695.248-1.29.173-1.414z"/>
                         </svg>
-                        <span>WhatsApp Belum Dikonfigurasi</span>
+                        <span>Hubungi Cabang</span>
                     </span>
                 @endif
 

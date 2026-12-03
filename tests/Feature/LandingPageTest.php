@@ -12,6 +12,8 @@ class LandingPageTest extends TestCase
 
     public function test_landing_page_renders_all_required_company_profile_sections(): void
     {
+        $this->seed(BranchSeeder::class);
+
         $response = $this->get('/');
 
         $response->assertStatus(200);
@@ -53,8 +55,13 @@ class LandingPageTest extends TestCase
         $response->assertSee('Kusumanegara', false);
         $response->assertSee('Demangan', false);
         $response->assertSee('Soragan', false);
-        $response->assertSee('Batikan (THE PADEL)', false);
-        $response->assertSee('WhatsApp segera hadir', false);
+        // Nama cabang berasal dari database (BranchSeeder), bukan Blade statis.
+        $response->assertSee('Batikan', false);
+        $response->assertSee('https://wa.me/6282375534060', false);
+        $response->assertSee('https://wa.me/62895378125684', false);
+        $response->assertSee('https://wa.me/62895320865084', false);
+        $response->assertDontSee('WhatsApp segera hadir', false);
+        $response->assertDontSee('WhatsApp Belum Dikonfigurasi', false);
         $response->assertDontSee('6281234567890');
     }
 

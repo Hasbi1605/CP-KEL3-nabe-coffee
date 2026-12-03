@@ -18,6 +18,7 @@ use App\Http\Controllers\Menu\MenuCatalogController;
 use App\Http\Controllers\Reservation\ReservationController as CustomerReservationController;
 use App\Http\Controllers\Reservation\ReservationStatusController;
 use App\Http\Controllers\Telegram\TelegramWebhookController;
+use App\Models\Branch;
 use App\Models\Promotion;
 use App\Services\Menu\HomepageContentService;
 use Illuminate\Foundation\Http\Middleware\ValidateCsrfToken;
@@ -27,6 +28,9 @@ Route::get('/', function (HomepageContentService $content) {
     return view('welcome', [
         'homepageContent' => $content->all(),
         'promotions' => Promotion::activeNow()->with('branch')->orderByDesc('starts_at')->get(),
+        // Cabang publik selalu dari database agar perubahan admin
+        // (nama, alamat, jam, maps, WA) langsung tercermin di storefront.
+        'branches' => Branch::query()->orderBy('id')->get(),
     ]);
 })->name('home');
 

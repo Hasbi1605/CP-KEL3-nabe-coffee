@@ -2,126 +2,107 @@
 
 namespace Tests\Feature;
 
+use App\Models\Branch;
+use Database\Seeders\BranchSeeder;
+use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
 class BranchCardTest extends TestCase
 {
-    public function test_branch_card_component_renders_all_default_branches(): void
+    use RefreshDatabase;
+
+    public function test_branch_card_without_data_renders_nothing_static(): void
     {
         $view = $this->blade('<x-branch-card />');
 
-        // Memastikan ke-4 nama cabang dari NabeUI.tsx / PRD ada
-        $view->assertSee('Nabe Coffee Kusumanegara');
-        $view->assertSee('Nabe Coffee Demangan');
-        $view->assertSee('Nabe Coffee Soragan');
-        $view->assertSee('Nabe Coffee Batikan (THE PADEL)');
-
-        // Memastikan atribut class pada kartu mode daftar dikutip dengan benar (Poin 1)
-        $view->assertSee('class="outlet-detail bg-white border border-line rounded-[5px] overflow-hidden shadow-xs grid grid-cols-1 lg:grid-cols-2"', false);
-
-        // Memastikan alamat cabang muncul
-        $view->assertSee('Jl. Kusumanegara No.11');
-        $view->assertSee('Jl. Demangan Baru');
-        $view->assertSee('Jl. Soragan No.29');
-        $view->assertSee('Jl. Batikan No.9');
-
-        // Memastikan jam operasional muncul
-        $view->assertSee('07.00–00.00');
-        $view->assertSee('09.00–22.00');
-
-        // Pada data default (belum ada no WA resmi di PRD), tombol WA nonaktif & tidak ada link wa.me (Poin 2)
-        $view->assertSee('WhatsApp Belum Dikonfigurasi');
-        $view->assertSee('aria-disabled="true"', false);
-        $view->assertDontSee('https://wa.me/', false);
-
-        // Memastikan penanda "konfirmasi" dan catatan fasilitas PRD muncul pada data belum terverifikasi (Poin 3)
-        $view->assertSee('WiFi · konfirmasi');
-        $view->assertSee('Colokan · konfirmasi');
-        $view->assertSee('Meeting room · konfirmasi');
-        $view->assertSee('Parkir & musholla · konfirmasi');
-        $view->assertSee('Area padel · THE PADEL');
-        $view->assertSee('Detail ketersediaan fasilitas selain area padel belum diberikan dalam PRD.');
-
-        // Memastikan tidak ada focus-visible:outline-none agar outline global aktif (Poin 4)
-        $view->assertDontSee('focus-visible:outline-none');
-
-        // Memastikan hanya cabang yang eksplisit is_main = true yang berlabel "Cabang Utama" (Poin 5)
-        $renderedHtml = (string) $view;
-        $this->assertSame(1, substr_count($renderedHtml, 'Cabang Utama'));
-
-        // Memastikan iframe Google Maps embed ada untuk setiap cabang (tanpa API key)
-        $view->assertSee('<iframe', false);
-        $view->assertSee('maps.google.com/maps?q=', false);
-        $view->assertSee('output=embed', false);
-    }
-
-    public function test_branch_card_component_renders_single_branch_with_active_whatsapp(): void
-    {
-        $singleBranch = [
-            'name' => 'Nabe Coffee Malioboro',
-            'address' => 'Jl. Malioboro No. 50, Yogyakarta',
-            'hours' => '08.00–23.00',
-            'admin_whatsapp' => '08987654321',
-            'facilities' => ['WiFi', 'Outdoor area'],
-        ];
-
-        $view = $this->blade('<x-branch-card :branch="$branch" />', ['branch' => $singleBranch]);
-
-        $view->assertSee('Nabe Coffee Malioboro');
-        $view->assertSee('Jl. Malioboro No. 50, Yogyakarta');
-        $view->assertSee('08.00–23.00');
-
-        // Tombol WhatsApp aktif saat nomor valid diberikan (Poin 2)
-        $view->assertSee('https://wa.me/628987654321', false);
-        $view->assertSee('Hubungi WhatsApp');
-        $view->assertDontSee('WhatsApp Belum Dikonfigurasi');
-
-        // Fasilitas terverifikasi tidak memunculkan catatan unconfirmed PRD (Poin 3)
-        $view->assertSee('WiFi');
-        $view->assertSee('Outdoor area');
-        $view->assertDontSee('Detail ketersediaan fasilitas selain area padel belum diberikan dalam PRD.');
-
-        // Memastikan cabang lain tidak ikut ter-render pada mode single
+        $view->assertDontSee('Nabe Coffee Kusumanegara');
         $view->assertDontSee('Nabe Coffee Demangan');
-    }
-
-    public function test_single_branch_without_is_main_does_not_show_cabang_utama(): void
-    {
-        // Kasus review Hasbi: objek Soragan yang dirender sendirian tanpa is_main tidak boleh berlabel Cabang Utama
-        $soragan = [
-            'name' => 'Nabe Coffee Soragan',
-            'address' => 'Jl. Soragan No.29, Soragan, Ngestiharjo, Kasihan, Bantul 55184',
-            'hours' => '07.00–00.00',
-            'admin_whatsapp' => null,
-        ];
-
-        $view = $this->blade('<x-branch-card :branch="$branch" />', ['branch' => $soragan]);
-
-        $view->assertSee('Nabe Coffee Soragan');
-        $view->assertDontSee('Cabang Utama'); // (Poin 5)
-        $view->assertSee('WhatsApp Belum Dikonfigurasi'); // (Poin 2)
+        $view->assertDontSee('Nabe Coffee Soragan');
+        $view->assertDontSee('Nabe Coffee Batikan');
+        $view->assertDontSee('WhatsApp segera hadir');
+        $view->assertDontSee('WhatsApp Belum Dikonfigurasi');
+        $view->assertDontSee('· konfirmasi');
         $view->assertDontSee('https://wa.me/', false);
     }
 
-    public function test_branch_card_component_supports_eloquent_style_object(): void
+    public function test_branch_card_uses_database_values_for_hours_maps_and_whatsapp(): void
     {
-        $branchObj = (object) [
-            'name' => 'Soragan',
-            'address' => 'Jl. Soragan No.29, Bantul',
+        $branch = Branch::create([
+            'name' => 'Nabe Coffee Uji Peta',
+            'address' => 'Jl. Uji Peta No. 77, Yogyakarta',
+            'opens_at' => '08:30:00',
+            'closes_at' => '21:15:00',
+            'admin_whatsapp' => '0812-3456-7890',
+            'maps_url' => 'https://maps.example.test/nabe-uji-peta',
+        ]);
+
+        $view = $this->blade('<x-branch-card :branch="$branch" />', ['branch' => $branch]);
+
+        $view->assertSee('Nabe Coffee Uji Peta');
+        $view->assertSee('Jl. Uji Peta No. 77, Yogyakarta');
+        $view->assertSee('08.30–21.15');
+        $view->assertSee('https://maps.example.test/nabe-uji-peta', false);
+        $view->assertSee('https://wa.me/6281234567890', false);
+        $view->assertSee('Hubungi WhatsApp');
+        $view->assertDontSee('· konfirmasi');
+    }
+
+    public function test_branch_card_without_whatsapp_shows_professional_empty_state(): void
+    {
+        $branch = Branch::create([
+            'name' => 'Nabe Coffee Tanpa Kontak',
+            'address' => 'Jl. Tanpa Kontak No. 1, Yogyakarta',
             'opens_at' => '07:00:00',
-            'closes_at' => '23:00:00',
-            'admin_whatsapp' => '08123456003',
-            'maps_url' => 'https://maps.google.com/?cid=12345',
-            'is_main' => false,
-        ];
+            'closes_at' => '22:00:00',
+            'admin_whatsapp' => null,
+        ]);
 
-        $view = $this->blade('<x-branch-card :branch="$branch" />', ['branch' => $branchObj]);
+        $view = $this->blade('<x-branch-card :branch="$branch" />', ['branch' => $branch]);
 
-        $view->assertSee('Nabe Coffee Soragan');
-        $view->assertSee('Jl. Soragan No.29, Bantul');
-        $view->assertSee('07.00–23.00');
-        $view->assertSee('https://wa.me/628123456003', false);
-        $view->assertSee('https://maps.google.com/?cid=12345', false);
-        $view->assertDontSee('Cabang Utama');
+        $view->assertSee('Nabe Coffee Tanpa Kontak');
+        $view->assertDontSee('https://wa.me/', false);
+        $view->assertDontSee('WhatsApp segera hadir');
+        $view->assertDontSee('WhatsApp Belum Dikonfigurasi');
+    }
+
+    public function test_official_branch_seeder_assigns_pm_whatsapp_numbers_with_shared_batikan_kusumanegara(): void
+    {
+        $this->seed(BranchSeeder::class);
+
+        $byName = Branch::all()->keyBy('name');
+
+        $this->assertSame('6282375534060', $byName['Nabe Coffee Soragan']->admin_whatsapp);
+        $this->assertSame('62895378125684', $byName['Nabe Coffee Demangan']->admin_whatsapp);
+        $this->assertSame('62895320865084', $byName['Nabe Coffee Batikan']->admin_whatsapp);
+        $this->assertSame('62895320865084', $byName['Nabe Coffee Kusumanegara']->admin_whatsapp);
+    }
+
+    public function test_storefront_reflects_branch_database_changes_and_official_whatsapp_links(): void
+    {
+        $this->seed(BranchSeeder::class);
+        $branch = Branch::where('name', 'Nabe Coffee Soragan')->firstOrFail();
+        $branch->update([
+            'name' => 'Nabe Coffee Soragan Diubah',
+            'address' => 'Jl. Alamat Diubah No. 99, Bantul',
+            'opens_at' => '06:45:00',
+            'closes_at' => '20:30:00',
+            'maps_url' => 'https://maps.example.test/soragan-diubah',
+        ]);
+
+        $response = $this->get('/');
+
+        $response->assertOk();
+        $response->assertSee('Soragan Diubah');
+        $response->assertSee('Jl. Alamat Diubah No. 99, Bantul');
+        $response->assertSee('06.45');
+        $response->assertSee('20.30');
+        $response->assertSee('https://maps.example.test/soragan-diubah', false);
+        // Ketiga pemetaan nomor resmi PM; Batikan dan Kusumanegara berbagi satu nomor.
+        $response->assertSee('https://wa.me/6282375534060', false);
+        $response->assertSee('https://wa.me/62895378125684', false);
+        $response->assertSee('https://wa.me/62895320865084', false);
+        $response->assertDontSee('WhatsApp segera hadir');
+        $response->assertDontSee('WhatsApp Belum Dikonfigurasi');
+        $response->assertDontSee('· konfirmasi');
     }
 }
