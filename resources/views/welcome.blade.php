@@ -266,160 +266,43 @@
                 </span>
             </div>
 
-            <!-- Branch Grid (4 Cabang) -->
+            <!-- Branch Grid dari database (Branch) -->
+            @if(($branches ?? collect())->isEmpty())
+                <p class="text-muted text-[13px]">Informasi cabang sedang diperbarui. Silakan kembali lagi nanti.</p>
+            @else
             <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-                <!-- Cabang 1: Kusumanegara -->
-                <article class="bg-white border border-line rounded-[5px] overflow-hidden flex flex-col justify-between hover:border-primary/50 transition-colors shadow-sm">
-                    <div>
-                        <div class="aspect-[4/3] asset-photo">
-                            <img
-                                src="{{ asset('images/placeholders/cabang-kusumanegara.jpg') }}"
-                                alt="Nabe Coffee Kusumanegara"
-                                class="w-full h-full object-cover"
-                            />
-                            <small>CABANG KUSUMANEGARA</small>
-                        </div>
+                @foreach($branches as $branch)
+                    @php
+                        $shortName = trim(preg_replace('/^Nabe Coffee\s*/i', '', (string) $branch->name));
+                        $opens = $branch->opens_at ? str_replace(':', '.', substr((string) $branch->opens_at, 0, 5)) : null;
+                        $closes = $branch->closes_at ? str_replace(':', '.', substr((string) $branch->closes_at, 0, 5)) : null;
+                        $closeLabel = $closes === '23.59' ? '00.00' : $closes;
+                        $mapsUrl = $branch->maps_url ?: 'https://www.google.com/maps/search/?api=1&query='.urlencode($branch->name.', '.$branch->address);
+                        $waPhone = \App\Services\WhatsApp\WaMeLink::normalizePhone((string) ($branch->admin_whatsapp ?? ''));
+                        $waUrl = $waPhone !== '' ? 'https://wa.me/'.$waPhone.'?text='.rawurlencode('Halo Nabe Coffee '.$shortName.', saya ingin menanyakan informasi tentang reservasi / outlet.') : null;
+                    @endphp
+                    <article class="bg-white border border-line rounded-[5px] overflow-hidden flex flex-col justify-between hover:border-primary/50 transition-colors shadow-sm">
                         <div class="p-5">
-                            <h3 class="font-display font-bold text-2xl text-ink uppercase tracking-tight mb-2">
-                                Kusumanegara
-                            </h3>
-                            <p class="text-muted text-[12px] leading-relaxed mb-3">
-                                Jl. Kusumanegara No.11, Semaki, Umbulharjo, Kota Yogyakarta 55166
-                            </p>
-                            <span class="inline-block text-[11px] font-mono text-primary font-bold bg-soft px-2 py-1 rounded-[3px]">
-                                07.00 &ndash; 00.00 WIB
-                            </span>
+                            <h3 class="font-display font-bold text-2xl text-ink uppercase tracking-tight mb-2">{{ $shortName }}</h3>
+                            <p class="text-muted text-[12px] leading-relaxed mb-3">{{ $branch->address }}</p>
+                            @if($opens && $closeLabel)
+                                <span class="inline-block text-[11px] font-mono text-primary font-bold bg-soft px-2 py-1 rounded-[3px]">{{ $opens }} &ndash; {{ $closeLabel }} WIB</span>
+                            @endif
                         </div>
-                    </div>
-                    <div class="p-5 pt-0 flex items-center justify-between gap-2 border-t border-line/40 mt-4">
-                        <a
-                            href="https://maps.google.com/?q=Nabe+Coffee+Kusumanegara+Yogyakarta"
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            class="text-[11px] font-bold text-primary hover:underline"
-                        >
-                            Peta Lokasi ↗
-                        </a>
-                        <span class="text-[11px] text-muted italic" title="Kontak resmi per cabang menunggu rilis admin">
-                            WhatsApp segera hadir
-                        </span>
-                    </div>
-                </article>
-
-                <!-- Cabang 2: Demangan -->
-                <article class="bg-white border border-line rounded-[5px] overflow-hidden flex flex-col justify-between hover:border-primary/50 transition-colors shadow-sm">
-                    <div>
-                        <div class="aspect-[4/3] asset-photo">
-                            <img
-                                src="{{ asset('images/placeholders/cabang-demangan.jpg') }}"
-                                alt="Nabe Coffee Demangan"
-                                class="w-full h-full object-cover"
-                            />
-                            <small>CABANG DEMANGAN</small>
+                        <div class="p-5 pt-0 flex items-center justify-between gap-2 border-t border-line/40 mt-4">
+                            <a href="{{ $mapsUrl }}" target="_blank" rel="noopener noreferrer" class="text-[11px] font-bold text-primary hover:underline">Peta Lokasi ↗</a>
+                            @if($waUrl)
+                                <a href="{{ $waUrl }}" target="_blank" rel="noopener noreferrer" class="text-[11px] font-bold text-primary hover:underline">WhatsApp ↗</a>
+                            @else
+                                <span class="text-[11px] text-muted">Hubungi Cabang</span>
+                            @endif
                         </div>
-                        <div class="p-5">
-                            <h3 class="font-display font-bold text-2xl text-ink uppercase tracking-tight mb-2">
-                                Demangan
-                            </h3>
-                            <p class="text-muted text-[12px] leading-relaxed mb-3">
-                                Jl. Demangan Baru, Mrican, Caturtunggal, Depok, Sleman 55281
-                            </p>
-                            <span class="inline-block text-[11px] font-mono text-primary font-bold bg-soft px-2 py-1 rounded-[3px]">
-                                07.00 &ndash; 00.00 WIB
-                            </span>
-                        </div>
-                    </div>
-                    <div class="p-5 pt-0 flex items-center justify-between gap-2 border-t border-line/40 mt-4">
-                        <a
-                            href="https://maps.google.com/?q=Nabe+Coffee+Demangan+Yogyakarta"
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            class="text-[11px] font-bold text-primary hover:underline"
-                        >
-                            Peta Lokasi ↗
-                        </a>
-                        <span class="text-[11px] text-muted italic" title="Kontak resmi per cabang menunggu rilis admin">
-                            WhatsApp segera hadir
-                        </span>
-                    </div>
-                </article>
-
-                <!-- Cabang 3: Soragan -->
-                <article class="bg-white border border-line rounded-[5px] overflow-hidden flex flex-col justify-between hover:border-primary/50 transition-colors shadow-sm">
-                    <div>
-                        <div class="aspect-[4/3] asset-photo">
-                            <img
-                                src="{{ asset('images/placeholders/cabang-soragan.jpg') }}"
-                                alt="Nabe Coffee Soragan"
-                                class="w-full h-full object-cover"
-                            />
-                            <small>CABANG SORAGAN</small>
-                        </div>
-                        <div class="p-5">
-                            <h3 class="font-display font-bold text-2xl text-ink uppercase tracking-tight mb-2">
-                                Soragan
-                            </h3>
-                            <p class="text-muted text-[12px] leading-relaxed mb-3">
-                                Jl. Soragan No.29, Ngestiharjo, Kasihan, Bantul 55184
-                            </p>
-                            <span class="inline-block text-[11px] font-mono text-primary font-bold bg-soft px-2 py-1 rounded-[3px]">
-                                07.00 &ndash; 00.00 WIB
-                            </span>
-                        </div>
-                    </div>
-                    <div class="p-5 pt-0 flex items-center justify-between gap-2 border-t border-line/40 mt-4">
-                        <a
-                            href="https://maps.google.com/?q=Nabe+Coffee+Soragan+Bantul"
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            class="text-[11px] font-bold text-primary hover:underline"
-                        >
-                            Peta Lokasi ↗
-                        </a>
-                        <span class="text-[11px] text-muted italic" title="Kontak resmi per cabang menunggu rilis admin">
-                            WhatsApp segera hadir
-                        </span>
-                    </div>
-                </article>
-
-                <!-- Cabang 4: Batikan (THE PADEL) -->
-                <article class="bg-white border border-line rounded-[5px] overflow-hidden flex flex-col justify-between hover:border-primary/50 transition-colors shadow-sm">
-                    <div>
-                        <div class="aspect-[4/3] asset-photo">
-                            <img
-                                src="{{ asset('images/placeholders/cabang-batikan.jpg') }}"
-                                alt="Nabe Coffee Batikan (THE PADEL)"
-                                class="w-full h-full object-cover"
-                            />
-                            <small>CABANG BATIKAN · THE PADEL</small>
-                        </div>
-                        <div class="p-5">
-                            <h3 class="font-display font-bold text-2xl text-ink uppercase tracking-tight mb-2">
-                                Batikan (THE PADEL)
-                            </h3>
-                            <p class="text-muted text-[12px] leading-relaxed mb-3">
-                                Jl. Batikan No.9, Umbulharjo, Kota Yogyakarta 55161
-                            </p>
-                            <span class="inline-block text-[11px] font-mono text-primary font-bold bg-soft px-2 py-1 rounded-[3px]">
-                                09.00 &ndash; 22.00 WIB
-                            </span>
-                        </div>
-                    </div>
-                    <div class="p-5 pt-0 flex items-center justify-between gap-2 border-t border-line/40 mt-4">
-                        <a
-                            href="https://maps.google.com/?q=Nabe+Coffee+Batikan+Yogyakarta"
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            class="text-[11px] font-bold text-primary hover:underline"
-                        >
-                            Peta Lokasi ↗
-                        </a>
-                        <span class="text-[11px] text-muted italic" title="Kontak resmi per cabang menunggu rilis admin">
-                            WhatsApp segera hadir
-                        </span>
-                    </div>
-                </article>
+                    </article>
+                @endforeach
+            </div>
+            @endif
             </div>
         </div>
     </section>
+
 @endsection

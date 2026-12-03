@@ -16,7 +16,9 @@ class BranchSeeder extends Seeder
                 'address' => 'Jl. Kusumanegara No.11, Semaki, Umbulharjo, Kota Yogyakarta 55166',
                 'opens_at' => '07:00:00',
                 'closes_at' => '23:59:59',
-                'admin_whatsapp' => null,
+                // Nomor WA admin resmi dari PM (3 Des 2026): Batikan dan
+                // Kusumanegara memakai satu nomor admin yang sama.
+                'admin_whatsapp' => '62895320865084',
                 'telegram_chat_id' => null,
                 'pic_email' => null,
                 'maps_url' => null,
@@ -26,7 +28,7 @@ class BranchSeeder extends Seeder
                 'address' => 'Jl. Demangan Baru, Mrican, Caturtunggal, Depok, Sleman 55281',
                 'opens_at' => '07:00:00',
                 'closes_at' => '23:59:59',
-                'admin_whatsapp' => null,
+                'admin_whatsapp' => '62895378125684',
                 'telegram_chat_id' => null,
                 'pic_email' => null,
                 'maps_url' => null,
@@ -36,7 +38,7 @@ class BranchSeeder extends Seeder
                 'address' => 'Jl. Soragan No.29, Ngestiharjo, Kasihan, Bantul 55184',
                 'opens_at' => '07:00:00',
                 'closes_at' => '23:59:59',
-                'admin_whatsapp' => null,
+                'admin_whatsapp' => '6282375534060',
                 'telegram_chat_id' => null,
                 'pic_email' => null,
                 'maps_url' => null,
@@ -46,7 +48,8 @@ class BranchSeeder extends Seeder
                 'address' => 'Jl. Batikan No.9, Umbulharjo, Kota Yogyakarta 55161',
                 'opens_at' => '09:00:00',
                 'closes_at' => '22:00:00',
-                'admin_whatsapp' => null,
+                // Sama dengan Kusumanegara: satu nomor admin untuk dua cabang.
+                'admin_whatsapp' => '62895320865084',
                 'telegram_chat_id' => null,
                 'pic_email' => null,
                 'maps_url' => null,
@@ -54,7 +57,10 @@ class BranchSeeder extends Seeder
         ];
 
         foreach ($branches as $branch) {
-            Branch::create($branch);
+            // Idempoten berdasarkan nama cabang agar menjalankan ulang
+            // seeder memperbarui data resmi (termasuk nomor WA admin)
+            // tanpa menduplikasi cabang pada database yang sudah berjalan.
+            Branch::updateOrCreate(['name' => $branch['name']], $branch);
         }
     }
 }

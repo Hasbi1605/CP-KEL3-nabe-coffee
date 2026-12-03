@@ -122,11 +122,11 @@ class MenuPhotoFallbackTest extends TestCase
         $view->assertSee('images/brand/logo-nabe-480.png', false);
     }
 
-    public function test_branch_card_default_branches_still_use_local_photos(): void
+    public function test_branch_card_without_branches_renders_no_static_branch(): void
     {
         $view = $this->blade('<x-branch-card />');
 
-        $view->assertSee('images/branches/kusumanegara.jpg', false);
+        $view->assertDontSee('Nabe Coffee Kusumanegara');
         $view->assertDontSee('unsplash');
     }
 }
