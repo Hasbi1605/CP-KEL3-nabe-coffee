@@ -54,4 +54,3 @@ class AdminLayoutComposer
         return mb_strtoupper(mb_substr($words[0], 0, 2));
     }
 }
-
