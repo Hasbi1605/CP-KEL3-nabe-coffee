@@ -8,13 +8,51 @@ use Illuminate\Database\Seeder;
 
 class MenuSeeder extends Seeder
 {
+    /**
+     * Keputusan cakupan cabang (Issue #82):
+     * Karena kolom `menus.branch_id` wajib terisi dan katalog `/menu` serta
+     * pre-order `/reservasi` memfilter menu per `branch_id`, seluruh 80 menu
+     * resmi disemai untuk setiap cabang yang terdaftar (4 cabang × 80 = 320).
+     */
     public function run(): void
     {
-        // 8 menu contoh per cabang (data dummy, boleh diganti menu asli)
+        $officialMenus = self::officialMenus();
+
         foreach (Branch::all() as $branch) {
-            Menu::factory()->count(8)->create([
-                'branch_id' => $branch->id,
-            ]);
+            foreach ($officialMenus as $item) {
+                Menu::updateOrCreate(
+                    [
+                        'branch_id' => $branch->id,
+                        'name' => $item['name'],
+                    ],
+                    [
+                        'category' => $item['category'],
+                        'price' => $item['price'],
+                        'photo' => $item['photo'],
+                        'tags' => $item['tags'],
+                        'is_best_seller' => false,
+                        'is_available' => true,
+                    ],
+                );
+            }
         }
+    }
+
+    /**
+     * @return list<array{
+     *     no: int,
+     *     source_category: string,
+     *     category: string,
+     *     name: string,
+     *     source_description: ?string,
+     *     price_label: string,
+     *     price: int,
+     *     photo: ?string,
+     *     tags: list<string>,
+     * }>
+     */
+    public static function officialMenus(): array
+    {
+        return require __DIR__.'/data/official_menus.php';
     }
 }
