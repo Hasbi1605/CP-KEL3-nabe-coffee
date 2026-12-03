@@ -32,11 +32,16 @@ Buat database `nabe_coffee_db`, sesuaikan `DB_USERNAME` dan
 
 ```bash
 composer setup
-php artisan migrate:fresh --seed # hanya lokal/pengembangan
+php artisan migrate:fresh --seed # data utama; akun awal hanya dari env SEED_*
+php artisan db:seed --class=LocalDemoSeeder # opsional, khusus lokal/testing
 ```
 
-Seeder membuat akun pengembangan Owner/Admin Cabang. Password contoh
-pada seeder hanya untuk lokal dan wajib diganti pada deployment.
+Seed utama mengisi cabang, menu resmi, dan kuota. Akun Owner/Admin
+Cabang hanya dibuat bila `SEED_OWNER_EMAIL`, `SEED_OWNER_PASSWORD`, dan
+`SEED_BRANCH_ADMIN_PASSWORD` diatur pada environment — tidak ada
+password default di kode. Data contoh pelanggan/reservasi tidak masuk
+seed utama; jalankan `LocalDemoSeeder` secara eksplisit hanya untuk
+pengembangan lokal/testing.
 
 Jalankan Laravel, queue, log, dan Vite:
 

@@ -8,31 +8,66 @@ use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
 
+/**
+ * Akun awal Owner dan Admin Cabang.
+ *
+ * Kredensial TIDAK ditulis di kode. Atur lewat environment:
+ *
+ *   SEED_OWNER_NAME="Owner Nabe Coffee"
+ *   SEED_OWNER_EMAIL=owner@domain-kamu
+ *   SEED_OWNER_PASSWORD=<password dari password manager>
+ *   SEED_BRANCH_ADMIN_PASSWORD=<password admin cabang>
+ *
+ * Tanpa password pada environment, pembuatan akun dilewati dengan aman
+ * (dicatat sebagai peringatan) agar akun berpassword tekaan tidak pernah
+ * tercipta di lingkungan mana pun, termasuk produksi. Lingkungan testing
+ * memakai kredensial uji deterministik internal, bukan kredensial asli.
+ */
 class UserSeeder extends Seeder
 {
     public function run(): void
     {
-        // 1 akun owner (password dummy, jangan password asli)
-        User::create([
-            'name' => 'Owner Nabe Coffee',
-            'email' => 'owner@nabe.coffee',
-            'password' => Hash::make('password'),
-            'role' => 'owner',
-            'branch_id' => null,
-        ]);
+        $isTesting = app()->environment('testing');
 
-        // 1 admin per cabang
+        $ownerEmail = (string) env('SEED_OWNER_EMAIL', $isTesting ? 'owner@nabe.coffee' : '');
+        $ownerName = (string) env('SEED_OWNER_NAME', 'Owner Nabe Coffee');
+        $ownerPassword = (string) env('SEED_OWNER_PASSWORD', $isTesting ? 'password' : '');
+        $adminPassword = (string) env('SEED_BRANCH_ADMIN_PASSWORD', $isTesting ? 'password' : '');
+
+        if ($ownerEmail === '' || $ownerPassword === '') {
+            $this->command?->warn('UserSeeder: SEED_OWNER_EMAIL/SEED_OWNER_PASSWORD belum diatur; akun owner tidak dibuat.');
+
+            return;
+        }
+
+        User::updateOrCreate(
+            ['email' => $ownerEmail],
+            [
+                'name' => $ownerName,
+                'password' => Hash::make($ownerPassword),
+                'role' => 'owner',
+                'branch_id' => null,
+            ],
+        );
+
+        if ($adminPassword === '') {
+            $this->command?->warn('UserSeeder: SEED_BRANCH_ADMIN_PASSWORD belum diatur; akun admin cabang tidak dibuat.');
+
+            return;
+        }
+
         foreach (Branch::all() as $branch) {
-            // Nama cabang lengkap ("Nabe Coffee Kusumanegara") — email pakai nama pendeknya
             $slug = Str::slug(str_replace('Nabe Coffee ', '', $branch->name));
 
-            User::create([
-                'name' => 'Admin '.$branch->name,
-                'email' => 'admin-'.$slug.'@nabe.coffee',
-                'password' => Hash::make('password'),
-                'role' => 'branch_admin',
-                'branch_id' => $branch->id,
-            ]);
+            User::updateOrCreate(
+                ['email' => 'admin-'.$slug.'@nabe.coffee'],
+                [
+                    'name' => 'Admin '.$branch->name,
+                    'password' => Hash::make($adminPassword),
+                    'role' => 'branch_admin',
+                    'branch_id' => $branch->id,
+                ],
+            );
         }
     }
 }
