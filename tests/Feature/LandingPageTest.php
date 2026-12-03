@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -55,5 +56,28 @@ class LandingPageTest extends TestCase
         $response->assertSee('Batikan (THE PADEL)', false);
         $response->assertSee('WhatsApp segera hadir', false);
         $response->assertDontSee('6281234567890');
+    }
+
+    public function test_storefront_menampilkan_empty_state_promo_setelah_seed_utama(): void
+    {
+        $this->seed(DatabaseSeeder::class);
+
+        $response = $this->get('/')
+            ->assertOk()
+            ->assertSee('PROMO &amp; SPESIAL BULAN INI', false)
+            ->assertSee('Belum ada promo yang aktif saat ini.');
+
+        foreach ([
+            'Diskon 20% Semua Menu Kopi',
+            'Beli 2 Gratis 1',
+            'Happy Hour 15.00–17.00',
+            'Promo Akhir Pekan',
+        ] as $dummyTitle) {
+            $response->assertDontSee($dummyTitle);
+        }
+
+        $this->get(route('menu.index'))
+            ->assertOk()
+            ->assertDontSee('data-promo="Promo"', false);
     }
 }

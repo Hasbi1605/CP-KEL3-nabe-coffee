@@ -10,6 +10,7 @@ use App\Models\User;
 use Database\Seeders\BranchSeeder;
 use Database\Seeders\DatabaseSeeder;
 use Database\Seeders\MenuSeeder;
+use Database\Seeders\PromotionSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -32,7 +33,7 @@ class DatabaseSeederTest extends TestCase
 
         $this->assertEquals(320, Menu::count());
         $this->assertEquals(28, CapacitySlot::count());
-        $this->assertEquals(5, Promotion::count());
+        $this->assertEquals(0, Promotion::count());
     }
 
     public function test_daftar_menu_resmi_berjumlah_80_dengan_kategori_sistem_valid(): void
@@ -130,5 +131,23 @@ class DatabaseSeederTest extends TestCase
         $this->assertStringContainsString('R 27000 / L 32000', $doc);
         $this->assertStringContainsString('Hot/Ice R 22000 / 24000; Ice L 28000', $doc);
         $this->assertStringContainsString('Chicken 32000 / Beef 35000', $doc);
+    }
+
+    public function test_promotion_seeder_tidak_membuat_promo_dummy_factory_saat_promo_resmi_belum_ada(): void
+    {
+        $this->seed(DatabaseSeeder::class);
+        $this->seed(PromotionSeeder::class);
+
+        $this->assertSame([], PromotionSeeder::officialPromotions());
+        $this->assertSame(0, Promotion::count());
+
+        foreach ([
+            'Diskon 20% Semua Menu Kopi',
+            'Beli 2 Gratis 1',
+            'Happy Hour 15.00–17.00',
+            'Promo Akhir Pekan',
+        ] as $dummyTitle) {
+            $this->assertDatabaseMissing('promotions', ['title' => $dummyTitle]);
+        }
     }
 }
