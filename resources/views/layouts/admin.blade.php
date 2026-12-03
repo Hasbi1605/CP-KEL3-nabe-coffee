@@ -160,7 +160,12 @@
             @if (session('error'))
                 <p class="mb-4 rounded border border-red-300 bg-red-100 px-4 py-2 text-red-800">{{ session('error') }}</p>
             @endif
-            @if ($errors->any())
+            @if ($errors->any() && $__env->hasSection('inline_errors'))
+                {{-- Halaman yang sudah menempelkan error di tiap field (#67) cukup diberi ringkasan singkat. --}}
+                <p class="mb-4 rounded-[5px] border border-red/30 bg-blush px-4 py-3 text-[13px] text-blush-ink" role="alert">
+                    Ada {{ count($errors->all()) }} isian yang perlu diperbaiki. Periksa field bertanda merah di bawah.
+                </p>
+            @elseif ($errors->any())
                 <div class="mb-4 rounded border border-red-300 bg-red-100 px-4 py-2 text-red-800">
                     <p class="font-semibold">Terjadi kesalahan validasi:</p>
                     <ul class="list-inside list-disc">

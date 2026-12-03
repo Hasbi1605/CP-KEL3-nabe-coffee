@@ -27,6 +27,7 @@ Di akhir setiap sprint, PM memindahkan isi `[Unreleased]` ke versi baru dengan t
 
 
 ### Changed
+- Tampilan CRUD Cabang, Menu, dan Kuota diseragamkan dengan design system: error per field dengan aria-invalid, petunjuk field teknis, badge status dan thumbnail menu, empty state dengan tombol tambah, area hapus seragam, dan perlindungan klik ganda (#67)
 - Keputusan produk 26 Nov 2026 dicatat di PRD §10 dan AGENTS.md: tanpa payment gateway, DP/pelunasan via WhatsApp, kanal WhatsApp memakai Baileys, dan service Python memakai FastAPI (D1/D2/D6/D7)
 
 ### Security
