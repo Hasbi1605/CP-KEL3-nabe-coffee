@@ -12,7 +12,7 @@ class LandingPageTest extends TestCase
 
     public function test_landing_page_renders_all_required_company_profile_sections(): void
     {
-        $this->seed(BranchSeeder::class);
+        $this->seed(DatabaseSeeder::class);
 
         $response = $this->get('/');
 
@@ -86,5 +86,14 @@ class LandingPageTest extends TestCase
         $this->get(route('menu.index'))
             ->assertOk()
             ->assertDontSee('data-promo="Promo"', false);
+    public function test_landing_page_has_no_duplicate_sections(): void
+    {
+        $this->seed(DatabaseSeeder::class);
+
+        $html = (string) $this->get('/')->getContent();
+
+        foreach (['id="about"', 'id="gallery"', 'id="promo"', 'id="outlet"'] as $needle) {
+            $this->assertSame(1, substr_count($html, $needle), "Section {$needle} muncul lebih dari sekali.");
+        }
     }
 }
