@@ -152,11 +152,24 @@ document.addEventListener('DOMContentLoaded', function () {
             const left = document.createElement('div');
             left.className = 'flex items-center gap-3 min-w-0';
 
-            const img = document.createElement('img');
-            const imagePath = String(menu.image || 'images/menu/1461023058943-07fcbe16d735.jpg').replace(/^\/+/, '');
-            img.src = assetBaseUrl + imagePath;
-            img.alt = String(menu.name);
-            img.className = 'w-14 h-14 rounded-[5px] object-cover bg-soft shrink-0';
+            let thumb;
+            if (menu.image) {
+                const img = document.createElement('img');
+                const imagePath = String(menu.image).replace(/^\/+/, '');
+                img.src = assetBaseUrl + imagePath;
+                img.alt = String(menu.name);
+                img.className = 'w-14 h-14 rounded-[5px] object-cover bg-soft shrink-0';
+                thumb = img;
+            } else {
+                thumb = document.createElement('div');
+                thumb.className = 'w-14 h-14 rounded-[5px] bg-soft shrink-0 grid place-items-center';
+                thumb.setAttribute('aria-hidden', 'true');
+                const logo = document.createElement('img');
+                logo.src = assetBaseUrl + 'images/brand/logo-nabe-160.png';
+                logo.alt = '';
+                logo.className = 'h-6 w-auto opacity-70';
+                thumb.appendChild(logo);
+            }
 
             const meta = document.createElement('div');
             meta.className = 'min-w-0';
@@ -194,7 +207,7 @@ document.addEventListener('DOMContentLoaded', function () {
             meta.appendChild(badges);
             meta.appendChild(title);
             meta.appendChild(price);
-            left.appendChild(img);
+            left.appendChild(thumb);
             left.appendChild(meta);
 
             const right = document.createElement('div');

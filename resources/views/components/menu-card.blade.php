@@ -2,11 +2,21 @@
 
 <article class="menu-card" data-menu-card data-category="{{ $menu['category'] }}" data-price="{{ $menu['price'] }}">
     <div class="relative aspect-4/3 overflow-hidden bg-soft">
-        <img
-            src="{{ asset($menu['image']) }}"
-            alt="{{ $menu['name'] }}"
-            class="size-full object-cover"
-        >
+        @if ($menu['image'])
+            <img
+                src="{{ asset($menu['image']) }}"
+                alt="{{ $menu['name'] }}"
+                class="size-full object-cover"
+            >
+        @else
+            <div class="grid size-full place-items-center" aria-hidden="true">
+                <img
+                    src="{{ asset('images/brand/logo-nabe-160.png') }}"
+                    alt=""
+                    class="h-14 w-auto opacity-70"
+                >
+            </div>
+        @endif
 
         <div class="absolute left-3 top-3 flex flex-wrap gap-2">
             @if ($menu['best_seller'])
@@ -33,7 +43,7 @@
             data-category="{{ $menu['category'] }}"
             data-description="{{ $menu['description'] }}"
             data-price="Rp{{ number_format($menu['price'], 0, ',', '.') }}"
-            data-image="{{ asset($menu['image']) }}"
+            data-image="{{ $menu['image'] ? asset($menu['image']) : '' }}"
             data-best-seller="{{ $menu['best_seller'] ? 'Terlaris' : '' }}"
             data-promo="{{ $menu['promo'] ? 'Promo' : '' }}"
         >

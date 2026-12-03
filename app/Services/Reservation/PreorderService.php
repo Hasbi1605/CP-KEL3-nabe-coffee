@@ -12,7 +12,7 @@ class PreorderService
      * lalu hitung harga satuan, subtotal tiap item, dan total di backend.
      *
      * @param  array<int|string, mixed>  $rawItems
-     * @return array{items: list<array{menu_id: int, name: string, quantity: int, unit_price: int, subtotal: int, image: string}>, total: int}
+     * @return array{items: list<array{menu_id: int, name: string, quantity: int, unit_price: int, subtotal: int, image: string|null}>, total: int}
      */
     public function resolveAndValidateItems(int $branchId, array $rawItems): array
     {
@@ -64,7 +64,7 @@ class PreorderService
                 'quantity' => $quantity,
                 'unit_price' => $unitPrice,
                 'subtotal' => $subtotal,
-                'image' => $menu->photo ?: 'images/menu/1461023058943-07fcbe16d735.jpg',
+                'image' => $menu->photo ?: null,
             ];
         }
 

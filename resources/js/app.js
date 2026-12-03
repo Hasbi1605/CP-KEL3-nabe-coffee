@@ -50,8 +50,20 @@ document.querySelectorAll('[data-menu-detail]').forEach((button) => {
     button.addEventListener('click', () => {
         if (!(button instanceof HTMLElement) || !detailModal) return;
 
-        document.querySelector('#menu-modal-image').src = button.dataset.image;
-        document.querySelector('#menu-modal-image').alt = button.dataset.name;
+        const imageUrl = button.dataset.image || '';
+        const modalImage = document.querySelector('#menu-modal-image');
+        const modalImageFallback = document.querySelector('#menu-modal-image-fallback');
+
+        if (modalImage) {
+            modalImage.src = imageUrl;
+            modalImage.alt = button.dataset.name;
+            modalImage.classList.toggle('hidden', imageUrl === '');
+        }
+
+        if (modalImageFallback) {
+            modalImageFallback.classList.toggle('hidden', imageUrl !== '');
+            modalImageFallback.classList.toggle('grid', imageUrl === '');
+        }
         document.querySelector('#menu-modal-category').textContent = button.dataset.category;
         document.querySelector('#menu-modal-name').textContent = button.dataset.name;
         document.querySelector('#menu-modal-description').textContent = button.dataset.description;

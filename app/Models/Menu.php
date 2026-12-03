@@ -42,7 +42,7 @@ class Menu extends Model
     }
 
     /**
-     * @return array{id: int, branch_id: int, name: string, category: string, description: string, price: int, image: string, best_seller: bool, promo: bool}
+     * @return array{id: int, branch_id: int, name: string, category: string, description: string, price: int, image: string|null, best_seller: bool, promo: bool}
      */
     public function toCatalogArray(bool $hasActivePromotion = false): array
     {
@@ -58,7 +58,7 @@ class Menu extends Model
             'category' => MenuCategory::from($this->category)->label(),
             'description' => $description,
             'price' => (int) $this->price,
-            'image' => $this->photo ?: 'images/menu/1461023058943-07fcbe16d735.jpg',
+            'image' => $this->photo ?: null,
             'best_seller' => (bool) $this->is_best_seller,
             'promo' => $hasActivePromotion,
         ];

@@ -4,7 +4,7 @@
 
 @section('content')
     <section class="menu-hero">
-        <img src="{{ asset('images/menu/1461023058943-07fcbe16d735.jpg') }}" alt="Ilustrasi menu Nabe Coffee" class="absolute inset-0 size-full object-cover">
+        <img src="{{ asset('images/placeholders/hero-cafe.jpg') }}" alt="Suasana Nabe Coffee" class="absolute inset-0 size-full object-cover">
         <div class="menu-hero-overlay"></div>
         <div class="menu-hero-content relative z-10">
             <p class="text-[11px] font-bold tracking-wider text-lime">NABE COFFEE · OUR MENU</p>
@@ -81,6 +81,9 @@
         <div class="relative grid overflow-hidden rounded-[5px] bg-white sm:grid-cols-2">
             <button type="button" class="absolute right-3 top-3 z-10 grid size-10 place-items-center rounded-full bg-white text-xl text-ink hover:bg-soft" data-modal-close aria-label="Tutup detail menu">×</button>
             <img id="menu-modal-image" src="" alt="" class="aspect-4/3 size-full object-cover sm:aspect-auto sm:h-full">
+            <div id="menu-modal-image-fallback" class="hidden aspect-4/3 size-full place-items-center bg-soft sm:aspect-auto sm:h-full" aria-hidden="true">
+                <img src="{{ asset('images/brand/logo-nabe-480.png') }}" alt="" class="h-16 w-auto opacity-70">
+            </div>
             <div class="p-7 sm:p-9">
                 <div id="menu-modal-badges" class="flex flex-wrap gap-2"></div>
                 <p id="menu-modal-category" class="mt-5 text-[10px] font-bold tracking-wider text-primary"></p>
