@@ -28,6 +28,7 @@ Di akhir setiap sprint, PM memindahkan isi `[Unreleased]` ke versi baru dengan t
 
 
 ### Changed
+- `MenuSeeder` sekarang menyemai 80 menu resmi Nabe Coffee untuk seluruh cabang (4 × 80 = 320 record) dari data terstruktur `database/seeders/data/official_menus.php` (`docs/daftar-menu-resmi.md` & `docs/manifest-aset-drive.md`), memakai `Harga sistem (Rp)` sebagai harga basis, mempertahankan keterangan varian pada `tags` dan dokumentasi, menautkan `photo` hanya ke 39 file berstatus `Dipakai` di `public/images/menu-drive/` (`null` untuk 41 menu yang belum terpetakan), serta tidak lagi memakai `Menu::factory()` untuk data utama (82)
 - Tampilan CRUD Cabang, Menu, dan Kuota diseragamkan dengan design system: error per field dengan aria-invalid, petunjuk field teknis, badge status dan thumbnail menu, empty state dengan tombol tambah, area hapus seragam, dan perlindungan klik ganda (#67)
 - Keputusan produk 26 Nov 2026 dicatat di PRD §10 dan AGENTS.md: tanpa payment gateway, DP/pelunasan via WhatsApp, kanal WhatsApp memakai Baileys, dan service Python memakai FastAPI (D1/D2/D6/D7)
 
