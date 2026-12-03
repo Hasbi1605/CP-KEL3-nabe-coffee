@@ -6,7 +6,7 @@
 @section('content')
     <div class="w-full py-8">
         <span class="eyebrow text-muted mb-2">CMS PROMO</span>
-        <h1 class="text-ink text-4xl font-display font-bold uppercase leading-none mb-4">{{ $promotion->title }}</h1>
+        <h2 class="text-ink text-4xl font-display font-bold uppercase leading-none mb-4">{{ $promotion->title }}</h2>
 
         @if (session('status'))
             <div class="mb-6 p-4 rounded-[5px] bg-sage border border-sage-ink/20 text-sage-ink text-[13px]" role="status">{{ session('status') }}</div>

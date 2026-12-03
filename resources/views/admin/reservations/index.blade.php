@@ -5,7 +5,7 @@
 
 @section('content')
     <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <h1 class="text-2xl font-bold">Reservasi {{ \Carbon\Carbon::parse($date)->translatedFormat('d F Y') }}</h1>
+        <h2 class="text-2xl font-bold">Reservasi {{ \Carbon\Carbon::parse($date)->translatedFormat('d F Y') }}</h2>
     </div>
 
     <form method="GET" action="{{ route('admin.reservations.index') }}" class="mb-4 flex flex-wrap items-end gap-3 rounded-[5px] border border-line bg-white p-4">

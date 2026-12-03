@@ -6,22 +6,11 @@
 @section('content')
     <div class="w-full py-8">
         <span class="eyebrow text-muted mb-2">CMS HALAMAN UTAMA</span>
-        <h1 class="text-ink text-4xl font-display font-bold uppercase leading-none mb-3">TEKS INFO OUTLET &amp; PROMO.</h1>
+        <h2 class="text-ink text-4xl font-display font-bold uppercase leading-none mb-3">TEKS INFO OUTLET &amp; PROMO.</h2>
         <p class="text-muted text-[13px] leading-relaxed mb-6">Teks ini tampil di section info cabang dan section promo halaman utama. Kosongkan untuk kembali ke teks bawaan.</p>
 
         @if (session('status'))
             <div class="mb-6 p-4 rounded-[5px] bg-sage border border-sage-ink/20 text-sage-ink text-[13px]" role="status">{{ session('status') }}</div>
-        @endif
-
-        @if ($errors->any())
-            <div class="mb-6 p-4 rounded-[5px] bg-blush border border-red/30 text-blush-ink text-[13px]" role="alert">
-                <strong class="font-bold block">Data tidak valid:</strong>
-                <ul class="list-disc list-inside mt-1">
-                    @foreach ($errors->all() as $error)
-                        <li>{{ $error }}</li>
-                    @endforeach
-                </ul>
-            </div>
         @endif
 
         <form method="POST" action="{{ route('admin.homepage-content.update') }}" class="space-y-5">

@@ -1,21 +1,14 @@
 {{--
-    Layout admin Nabe Coffee (tugas 2.1).
+    Layout admin Nabe Coffee.
 
-    Variabel yang bisa dikirim dari route/controller. Kalau tidak dikirim,
-    dipakai data dummy di bawah ini sampai login & role (tugas Galih #1, #2) masuk:
-      $role       'owner' atau 'branch'
-      $userName   nama user yang login
-      $branchName nama cabang (untuk admin cabang)
+    Identitas pengguna ($role, $userName, $branchName, $initials) diisi oleh
+    AdminLayoutComposer langsung dari akun yang sedang login.
 --}}
 @php
-    $role = $role ?? 'owner';
-    $userName = $userName ?? ($role === 'owner' ? 'Owner Demo' : 'Admin Cabang Demo');
-    $branchName = $branchName ?? ($role === 'owner' ? 'Semua cabang' : 'Nabe Coffee Kusumanegara');
-    $initials = $role === 'owner' ? 'OW' : 'AD';
-
-    // Mode mengikuti akun yang login; tautan sidebar tidak membawa
-    // parameter demo apa pun.
-    $demoParams = [];
+    $role = $role ?? 'branch';
+    $userName = $userName ?? 'Pengguna';
+    $branchName = $branchName ?? '-';
+    $initials = $initials ?? 'PG';
 
     // Ikon SVG garis (stroke 1.75), isi di dalam <svg>
     $icons = [
@@ -26,32 +19,23 @@
         'cms' => '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/>',
         'analitik' => '<line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/>',
         'reservasi' => '<rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/>',
-        'pelanggan' => '<path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>',
-        'notifikasi' => '<path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/>',
         'pembayaran' => '<rect x="1" y="4" width="22" height="16" rx="2" ry="2"/><line x1="1" y1="10" x2="23" y2="10"/>',
         'logout' => '<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/>',
     ];
 
-    // Menu sidebar. 'route' = nama route. Kalau route belum dibuat oleh tugas
-    // lain, menu otomatis tampil nonaktif. Begitu route-nya ada, otomatis aktif.
     $menuOwner = [
-        ['label' => 'Dashboard', 'icon' => 'dashboard', 'route' => 'admin.dashboard'],
-        ['label' => 'Cabang', 'icon' => 'cabang', 'route' => 'admin.branches.index'],
-        ['label' => 'Menu', 'icon' => 'menu', 'route' => 'admin.menus.index'],
-        ['label' => 'Kuota', 'icon' => 'kuota', 'route' => 'admin.capacity-slots.index'],
-        ['label' => 'Reservasi', 'icon' => 'reservasi', 'route' => 'admin.reservations.index'],
-        ['label' => 'CMS', 'icon' => 'cms', 'route' => 'admin.promotions.index'],
-        ['label' => 'Analitik', 'icon' => 'analitik', 'route' => 'admin.analytics'],
-        ['label' => 'Pembayaran', 'icon' => 'pembayaran', 'route' => 'admin.payment-settings.edit'],
+        ['label' => 'Dashboard', 'icon' => 'dashboard', 'route' => 'admin.dashboard', 'active' => ['admin.dashboard']],
+        ['label' => 'Cabang', 'icon' => 'cabang', 'route' => 'admin.branches.index', 'active' => ['admin.branches.*']],
+        ['label' => 'Menu', 'icon' => 'menu', 'route' => 'admin.menus.index', 'active' => ['admin.menus.*']],
+        ['label' => 'Kuota', 'icon' => 'kuota', 'route' => 'admin.capacity-slots.index', 'active' => ['admin.capacity-slots.*']],
+        ['label' => 'Reservasi', 'icon' => 'reservasi', 'route' => 'admin.reservations.index', 'active' => ['admin.reservations.*']],
+        ['label' => 'CMS', 'icon' => 'cms', 'route' => 'admin.promotions.index', 'active' => ['admin.promotions.*', 'admin.homepage-content.*']],
+        ['label' => 'Analitik', 'icon' => 'analitik', 'route' => 'admin.analytics', 'active' => ['admin.analytics']],
+        ['label' => 'Pembayaran', 'icon' => 'pembayaran', 'route' => 'admin.payment-settings.edit', 'active' => ['admin.payment-settings.*']],
     ];
     $menuBranch = [
-        ['label' => 'Dashboard', 'icon' => 'dashboard', 'route' => 'admin.dashboard'],
-        ['label' => 'Reservasi Hari Ini', 'icon' => 'reservasi', 'route' => 'admin.reservations.index'],
-    ];
-    // Belum ada tugasnya: tampil tapi nonaktif
-    $menuSoon = [
-        ['label' => 'Pelanggan', 'icon' => 'pelanggan'],
-        ['label' => 'Notifikasi', 'icon' => 'notifikasi'],
+        ['label' => 'Dashboard', 'icon' => 'dashboard', 'route' => 'admin.dashboard', 'active' => ['admin.dashboard']],
+        ['label' => 'Reservasi Hari Ini', 'icon' => 'reservasi', 'route' => 'admin.reservations.index', 'active' => ['admin.reservations.*']],
     ];
     $menuItems = $role === 'owner' ? $menuOwner : $menuBranch;
 @endphp
@@ -92,11 +76,14 @@
 
         <nav class="flex-1 space-y-1 overflow-y-auto px-3 pb-4" aria-label="Menu admin">
             @foreach ($menuItems as $item)
-                @php $aktif = Route::has($item['route']); @endphp
+                @php
+                    $aktif = Route::has($item['route']);
+                    $sedangAktif = request()->routeIs(...($item['active'] ?? [$item['route']]));
+                @endphp
                 @if ($aktif)
-                    <a href="{{ route($item['route'], $demoParams) }}"
-                       @if (request()->routeIs($item['route'])) aria-current="page" @endif
-                       class="flex items-center gap-3 rounded-[5px] px-3 py-2.5 text-sm font-bold {{ request()->routeIs($item['route']) ? 'bg-primary text-white' : 'text-ink hover:bg-soft' }}">
+                    <a href="{{ route($item['route']) }}"
+                       @if ($sedangAktif) aria-current="page" @endif
+                       class="flex items-center gap-3 rounded-[5px] px-3 py-2.5 text-sm font-bold {{ $sedangAktif ? 'bg-primary text-white' : 'text-ink hover:bg-soft' }}">
                         <svg class="h-[18px] w-[18px] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{!! $icons[$item['icon']] !!}</svg>
                         {{ $item['label'] }}
                     </a>
@@ -107,16 +94,6 @@
                         {{ $item['label'] }}
                     </span>
                 @endif
-            @endforeach
-
-            <div class="my-3 border-t border-line"></div>
-            <p class="px-3 pb-1 text-[11px] font-bold tracking-wider text-muted">SEGERA HADIR</p>
-            @foreach ($menuSoon as $item)
-                <span aria-disabled="true" title="Halaman ini belum tersedia"
-                      class="flex cursor-not-allowed items-center gap-3 rounded-[5px] px-3 py-2.5 text-sm font-bold text-muted/60">
-                    <svg class="h-[18px] w-[18px] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{!! $icons[$item['icon']] !!}</svg>
-                    {{ $item['label'] }}
-                </span>
             @endforeach
         </nav>
 
@@ -153,12 +130,12 @@
         </header>
 
         <main class="flex-1 px-5 py-6 lg:px-8">
-            {{-- Pesan sukses/error dari CRUD (dipertahankan dari layout lama 2.2) --}}
+            {{-- Pesan sukses/error dari CRUD (PR #61) dan ringkasan error validasi --}}
             @if (session('success'))
-                <p class="mb-4 rounded border border-green-300 bg-green-100 px-4 py-2 text-green-800">{{ session('success') }}</p>
+                <p class="mb-4 rounded-[5px] border border-sage-ink/20 bg-sage px-4 py-3 text-sm text-sage-ink" role="status">{{ session('success') }}</p>
             @endif
             @if (session('error'))
-                <p class="mb-4 rounded border border-red-300 bg-red-100 px-4 py-2 text-red-800">{{ session('error') }}</p>
+                <p class="mb-4 rounded-[5px] border border-red/30 bg-blush px-4 py-3 text-sm text-blush-ink" role="alert">{{ session('error') }}</p>
             @endif
             @if ($errors->any() && $__env->hasSection('inline_errors'))
                 {{-- Halaman yang sudah menempelkan error di tiap field (#67) cukup diberi ringkasan singkat. --}}
@@ -166,9 +143,9 @@
                     Ada {{ count($errors->all()) }} isian yang perlu diperbaiki. Periksa field bertanda merah di bawah.
                 </p>
             @elseif ($errors->any())
-                <div class="mb-4 rounded border border-red-300 bg-red-100 px-4 py-2 text-red-800">
-                    <p class="font-semibold">Terjadi kesalahan validasi:</p>
-                    <ul class="list-inside list-disc">
+                <div class="mb-4 rounded-[5px] border border-red/30 bg-blush px-4 py-3 text-sm text-blush-ink" role="alert">
+                    <p class="font-bold">Terjadi kesalahan validasi:</p>
+                    <ul class="mt-1 list-inside list-disc">
                         @foreach ($errors->all() as $error)
                             <li>{{ $error }}</li>
                         @endforeach

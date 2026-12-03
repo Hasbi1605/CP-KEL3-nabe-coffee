@@ -10,9 +10,9 @@
             <div class="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
                 <div>
                     <p class="text-[11px] font-bold uppercase tracking-wider text-muted">Pemantauan Performa Cabang</p>
-                    <h1 class="mt-1 font-display text-3xl font-extrabold uppercase tracking-tight text-ink">
+                    <h2 class="mt-1 font-display text-3xl font-extrabold uppercase tracking-tight text-ink">
                         Dashboard Analitik — {{ $branchName }}
-                    </h1>
+                    </h2>
                     <p class="mt-1 text-sm text-muted">
                         Ringkasan reservasi aktif, tingkat kepadatan jam sibuk, proyeksi menu teratas, dan prioritas konfirmasi H-1.
                     </p>

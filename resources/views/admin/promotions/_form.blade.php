@@ -2,17 +2,6 @@
     $isEdit = isset($promotion);
 @endphp
 
-@if ($errors->any())
-    <div class="mb-6 p-4 rounded-[5px] bg-blush border border-red/30 text-blush-ink text-[13px]" role="alert">
-        <strong class="font-bold block">Data tidak valid:</strong>
-        <ul class="list-disc list-inside mt-1">
-            @foreach ($errors->all() as $error)
-                <li>{{ $error }}</li>
-            @endforeach
-        </ul>
-    </div>
-@endif
-
 <div class="space-y-5">
     <x-input name="title" label="Judul promo" :value="old('title', $promotion->title ?? '')" required maxlength="255" />
     <div>
