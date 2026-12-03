@@ -27,6 +27,7 @@ Di akhir setiap sprint, PM memindahkan isi `[Unreleased]` ke versi baru dengan t
 - Tamu reservasi berstatus `rescheduled` kini tetap dihitung memakan kuota slot tujuan, sehingga slot tidak kelebihan booking setelah penjadwalan ulang (4.1).
 
 ### Removed
+- Promo dummy acak dari `PromotionSeeder` (`Diskon 20% Semua Menu Kopi` dan promo factory per cabang) dihapus karena data promo resmi belum diterima dari mitra; saat `PromotionSeeder::officialPromotions()` kosong, storefront menampilkan empty state resmi `"Belum ada promo yang aktif saat ini."` (#79)
 - Fallback foto stok `images/menu/1461023058943-07fcbe16d735.jpg` dan fallback Unsplash di branch-card dihapus; menu/cabang tanpa foto kini memakai wadah netral berlogo Nabe, dan hero katalog memakai `images/placeholders/hero-cafe.jpg` (80, #85)
 
 ### Changed
