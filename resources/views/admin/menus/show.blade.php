@@ -27,8 +27,8 @@
 
         <div class="grid gap-5 rounded-[5px] border border-line bg-white p-5 sm:grid-cols-[12rem_1fr]">
             <div>
-                @if ($menu->photo)
-                    <img src="{{ asset('storage/' . $menu->photo) }}" alt="Foto {{ $menu->name }}" class="aspect-square w-full max-w-xs rounded-[5px] border border-line object-cover">
+                @if ($menu->photoUrl())
+                    <img src="{{ $menu->photoUrl() }}" alt="Foto {{ $menu->name }}" class="aspect-square w-full max-w-xs rounded-[5px] border border-line object-cover">
                 @else
                     <div class="flex aspect-square w-full max-w-xs flex-col items-center justify-center rounded-[5px] border border-dashed border-line bg-cream text-center">
                         <span class="text-4xl font-bold uppercase text-muted" aria-hidden="true">{{ mb_substr($menu->name, 0, 1) }}</span>

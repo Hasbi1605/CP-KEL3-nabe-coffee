@@ -80,8 +80,8 @@
                             <tr class="border-b border-line/60 last:border-b-0 hover:bg-cream">
                                 <th scope="row" class="px-4 py-3 text-left font-normal">
                                     <div class="flex min-w-48 items-center gap-3">
-                                        @if ($menu->photo)
-                                            <img src="{{ asset('storage/' . $menu->photo) }}" alt="" class="h-11 w-11 flex-shrink-0 rounded-[5px] border border-line object-cover" loading="lazy">
+                                        @if ($menu->photoUrl())
+                                            <img src="{{ $menu->photoUrl() }}" alt="" class="h-11 w-11 flex-shrink-0 rounded-[5px] border border-line object-cover" loading="lazy">
                                         @else
                                             <span class="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-[5px] border border-line bg-cream text-[15px] font-bold uppercase text-muted" aria-hidden="true">{{ mb_substr($menu->name, 0, 1) }}</span>
                                         @endif

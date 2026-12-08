@@ -153,11 +153,12 @@ document.addEventListener('DOMContentLoaded', function () {
             left.className = 'flex items-center gap-3 min-w-0';
 
             let thumb;
-            if (menu.image) {
+            const resolvedImageUrl = menu.image_url || (menu.image ? assetBaseUrl + String(menu.image).replace(/^\/+/, '') : '');
+            if (resolvedImageUrl) {
                 const img = document.createElement('img');
-                const imagePath = String(menu.image).replace(/^\/+/, '');
-                img.src = assetBaseUrl + imagePath;
+                img.src = resolvedImageUrl;
                 img.alt = String(menu.name);
+                img.loading = 'lazy';
                 img.className = 'w-14 h-14 rounded-[5px] object-cover bg-soft shrink-0';
                 thumb = img;
             } else {
@@ -533,7 +534,7 @@ document.addEventListener('DOMContentLoaded', function () {
             const isPreorder = radio.value === 'preorder';
             if (preorderCatalogPanel) preorderCatalogPanel.classList.toggle('hidden', !isPreorder);
             if (summaryPathway) {
-                summaryPathway.textContent = isPreorder ? 'Pre-Order Menu (5.1)' : 'Order Langsung di Outlet';
+                summaryPathway.textContent = isPreorder ? 'Pre-Order Menu' : 'Order Langsung di Outlet';
             }
             recalculatePreorderSummary();
 

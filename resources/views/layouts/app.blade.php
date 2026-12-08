@@ -42,9 +42,12 @@
         </div>
 
         <!-- Navigation Right (Desktop) -->
-        <nav class="hidden lg:flex items-center justify-end gap-8 flex-1">
-            <a href="{{ url('/#menu') }}" class="text-[11px] font-bold tracking-wider uppercase text-ink hover:text-primary transition-colors">
+        <nav class="hidden lg:flex items-center justify-end gap-7 flex-1">
+            <a href="{{ route('menu.index') }}" class="text-[11px] font-bold tracking-wider uppercase text-ink hover:text-primary transition-colors">
                 Menu
+            </a>
+            <a href="{{ route('reservation.status') }}" class="text-[11px] font-bold tracking-wider uppercase text-ink hover:text-primary transition-colors whitespace-nowrap">
+                Cek Status
             </a>
             <a href="#contact" class="text-[11px] font-bold tracking-wider uppercase text-ink hover:text-primary transition-colors">
                 Kontak
@@ -90,8 +93,12 @@
             <span>Cabang</span>
             <span class="text-muted text-[10px]">↗</span>
         </a>
-        <a href="{{ url('/#menu') }}" class="text-[12px] font-bold tracking-wider uppercase text-ink hover:text-primary py-2 border-b border-line/40 flex items-center justify-between">
+        <a href="{{ route('menu.index') }}" class="text-[12px] font-bold tracking-wider uppercase text-ink hover:text-primary py-2 border-b border-line/40 flex items-center justify-between">
             <span>Menu</span>
+            <span class="text-muted text-[10px]">↗</span>
+        </a>
+        <a href="{{ route('reservation.status') }}" class="text-[12px] font-bold tracking-wider uppercase text-ink hover:text-primary py-2 border-b border-line/40 flex items-center justify-between">
+            <span>Cek Status Reservasi</span>
             <span class="text-muted text-[10px]">↗</span>
         </a>
         <a href="#contact" class="text-[12px] font-bold tracking-wider uppercase text-ink hover:text-primary py-2 border-b border-line/40 flex items-center justify-between">
@@ -165,7 +172,7 @@
                         <a href="{{ url('/#outlet') }}" class="text-ink hover:text-primary transition-colors">Cabang</a>
                     </li>
                     <li>
-                        <a href="{{ url('/#menu') }}" class="text-ink hover:text-primary transition-colors">Menu</a>
+                        <a href="{{ route('menu.index') }}" class="text-ink hover:text-primary transition-colors">Menu</a>
                     </li>
                     <li>
                         <a href="{{ route('reservation.create') }}" class="text-ink hover:text-primary transition-colors">Reservasi Online</a>

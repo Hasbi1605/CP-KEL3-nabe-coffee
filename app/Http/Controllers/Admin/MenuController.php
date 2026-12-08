@@ -143,7 +143,7 @@ class MenuController extends Controller
             throw $exception;
         }
 
-        if ($newPhotoPath !== null && $oldPhoto !== null) {
+        if ($newPhotoPath !== null && $oldPhoto !== null && ! str_starts_with(ltrim($oldPhoto, '/'), 'images/')) {
             Storage::disk('public')->delete($oldPhoto);
         }
 
@@ -169,7 +169,7 @@ class MenuController extends Controller
 
         $menu->delete();
 
-        if ($photo !== null) {
+        if ($photo !== null && ! str_starts_with(ltrim($photo, '/'), 'images/')) {
             Storage::disk('public')->delete($photo);
         }
 

@@ -18,7 +18,7 @@
             <div>
                 <p class="text-[11px] font-bold tracking-wider text-primary">THE DAILY PICKS</p>
                 <h2 class="mt-3 text-[clamp(36px,3.7vw,56px)]">WHAT'S YOUR CRAVING?</h2>
-                <p class="mt-4 max-w-2xl text-sm leading-7 text-muted">Pilih cabang untuk melihat pilihan menu. Katalog ini sekarang membaca data menu dari database (tugas 3.4).</p>
+                <p class="mt-4 max-w-2xl text-sm leading-7 text-muted">Pilih cabang untuk melihat ketersediaan menu secara langsung atau jelajahi seluruh pilihan kopi, minuman non-kopi, makanan berat, dan camilan Nabe Coffee.</p>
             </div>
 
             <form method="GET" action="{{ route('menu.index') }}" class="flex min-w-0 flex-col gap-2 text-[11px] font-bold tracking-wider text-ink lg:w-72">
@@ -35,7 +35,7 @@
             </form>
         </div>
 
-        <form method="GET" action="{{ route('menu.index') }}" class="mt-8 grid gap-4 lg:grid-cols-[1fr_280px_auto]">
+        <form method="GET" action="{{ route('menu.index') }}" class="mt-8 grid max-w-4xl gap-4 lg:grid-cols-[minmax(0,1fr)_240px_auto]">
             <input type="hidden" name="branch_id" value="{{ $filters['branch_id'] ?? '' }}">
             <input type="hidden" name="category" value="{{ $filters['category'] ?? '' }}">
             <label class="flex flex-col gap-2 text-[11px] font-bold tracking-wider text-ink">
@@ -46,7 +46,7 @@
                 Rentang harga
                 <select id="menu-price-filter" name="max_price" class="rounded-[5px] border border-line bg-white px-3 py-3 text-sm font-normal text-ink">
                     <option value="">Semua harga</option>
-                    @foreach ([15000 => 'Sampai Rp15.000', 20000 => 'Sampai Rp20.000', 30000 => 'Sampai Rp30.000'] as $price => $label)
+                    @foreach ([15000 => 'Sampai Rp15.000', 20000 => 'Sampai Rp20.000', 30000 => 'Sampai Rp30.000', 40000 => 'Sampai Rp40.000', 50000 => 'Sampai Rp50.000'] as $price => $label)
                         <option value="{{ $price }}" @selected(($filters['max_price'] ?? null) == $price)>{{ $label }}</option>
                     @endforeach
                 </select>
@@ -56,12 +56,12 @@
             </div>
         </form>
 
-        <div class="mt-7 flex gap-2 overflow-x-auto pb-2" role="tablist" aria-label="Kategori menu">
-            <a href="{{ route('menu.index', array_filter(['branch_id' => $filters['branch_id'] ?? null, 'max_price' => $filters['max_price'] ?? null, 'search' => $filters['search'] ?? null])) }}" class="menu-category-tab {{ empty($filters['category']) ? 'is-active' : '' }} shrink-0 rounded-full border border-line px-4 py-2 text-[11px] font-bold tracking-wider" aria-pressed="{{ empty($filters['category']) ? 'true' : 'false' }}">Semua</a>
+        <nav class="mt-7 flex gap-2 overflow-x-auto pb-2" aria-label="Kategori menu">
+            <a href="{{ route('menu.index', array_filter(['branch_id' => $filters['branch_id'] ?? null, 'max_price' => $filters['max_price'] ?? null, 'search' => $filters['search'] ?? null])) }}" class="menu-category-tab {{ empty($filters['category']) ? 'is-active' : '' }} shrink-0 rounded-full border border-line px-4 py-2 text-[11px] font-bold tracking-wider" @if (empty($filters['category'])) aria-current="page" @endif>Semua</a>
             @foreach ($categories as $value => $label)
-                <a href="{{ route('menu.index', array_filter(['category' => $value, 'branch_id' => $filters['branch_id'] ?? null, 'max_price' => $filters['max_price'] ?? null, 'search' => $filters['search'] ?? null])) }}" class="menu-category-tab {{ ($filters['category'] ?? null) === $value ? 'is-active' : '' }} shrink-0 rounded-full border border-line px-4 py-2 text-[11px] font-bold tracking-wider" aria-pressed="{{ ($filters['category'] ?? null) === $value ? 'true' : 'false' }}">{{ $label }}</a>
+                <a href="{{ route('menu.index', array_filter(['category' => $value, 'branch_id' => $filters['branch_id'] ?? null, 'max_price' => $filters['max_price'] ?? null, 'search' => $filters['search'] ?? null])) }}" class="menu-category-tab {{ ($filters['category'] ?? null) === $value ? 'is-active' : '' }} shrink-0 rounded-full border border-line px-4 py-2 text-[11px] font-bold tracking-wider" @if (($filters['category'] ?? null) === $value) aria-current="page" @endif>{{ $label }}</a>
             @endforeach
-        </div>
+        </nav>
 
         <p class="mt-4 text-[13px] leading-6 text-muted">Harga, foto, ketersediaan, label Terlaris, dan penanda promo dibaca dari data cabang terpilih. Ketersediaan menu dapat berbeda di tiap cabang.</p>
 
@@ -71,7 +71,7 @@
             @endforeach
         </div>
 
-        <div id="menu-empty-state" class="hidden border border-line bg-white p-8 text-center">
+        <div id="menu-empty-state" class="{{ empty($menus) ? '' : 'hidden' }} mt-6 rounded-[5px] border border-line bg-white p-8 text-center">
             <h3 class="text-xl font-bold">Menu belum tersedia</h3>
             <p class="mx-auto mt-3 max-w-md text-sm leading-7 text-muted">Belum ada menu yang sesuai filter. Coba kategori atau rentang harga lain.</p>
         </div>
@@ -80,8 +80,8 @@
     <dialog id="menu-detail-modal" class="w-[min(92vw,760px)] border-0 bg-transparent p-0 backdrop:bg-ink/60">
         <div class="relative grid overflow-hidden rounded-[5px] bg-white sm:grid-cols-2">
             <button type="button" class="absolute right-3 top-3 z-10 grid size-10 place-items-center rounded-full bg-white text-xl text-ink hover:bg-soft" data-modal-close aria-label="Tutup detail menu">×</button>
-            <img id="menu-modal-image" src="" alt="" class="aspect-4/3 size-full object-cover sm:aspect-auto sm:h-full">
-            <div id="menu-modal-image-fallback" class="hidden aspect-4/3 size-full place-items-center bg-soft sm:aspect-auto sm:h-full" aria-hidden="true">
+            <img id="menu-modal-image" alt="" class="hidden aspect-4/3 size-full object-cover sm:aspect-auto sm:h-full">
+            <div id="menu-modal-image-fallback" class="grid aspect-4/3 size-full place-items-center bg-soft sm:aspect-auto sm:h-full" aria-hidden="true">
                 <img src="{{ asset('images/brand/logo-nabe-480.png') }}" alt="" class="h-16 w-auto opacity-70">
             </div>
             <div class="p-7 sm:p-9">
@@ -90,8 +90,16 @@
                 <h2 id="menu-modal-name" class="mt-2 text-[42px]"></h2>
                 <p id="menu-modal-description" class="mt-5 text-sm leading-7 text-muted"></p>
                 <strong id="menu-modal-price" class="mt-6 block text-lg text-ink"></strong>
-                <button type="button" class="mt-7 inline-flex min-h-11 items-center justify-center rounded-[5px] bg-primary px-5 text-[13px] font-bold text-white hover:brightness-95">Tambah ke reservasi</button>
-                <p class="mt-3 text-xs leading-5 text-muted">Tombol belum terhubung ke reservasi.</p>
+                <a
+                    id="menu-modal-reserve-link"
+                    data-base-url="{{ route('reservation.create') }}"
+                    href="{{ route('reservation.create', array_filter(['branch' => $filters['branch_id'] ?? null])) }}"
+                    class="mt-7 inline-flex min-h-11 items-center justify-center gap-1.5 rounded-[5px] bg-primary px-5 text-[13px] font-bold text-white hover:brightness-95"
+                >
+                    <span>Pesan lewat Reservasi</span>
+                    <span aria-hidden="true">&nearr;</span>
+                </a>
+                <p class="mt-3 text-xs leading-5 text-muted">Pilih menu ini di langkah Pre-Order pada formulir reservasi.</p>
             </div>
         </div>
     </dialog>

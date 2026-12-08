@@ -20,7 +20,7 @@ class MenuCatalogController extends Controller
         return view('menu.index', [
             'branches' => $branches->pluck('name')->all(),
             'branchModels' => $branches,
-            'menus' => $this->catalog->catalog($filters)->all(),
+            'menus' => $this->catalog->catalog($filters, empty($filters['branch_id']))->all(),
             'categories' => MenuCategory::options(),
             'filters' => $filters,
         ]);

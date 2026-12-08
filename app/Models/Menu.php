@@ -41,8 +41,32 @@ class Menu extends Model
         return $this->hasMany(ReservationItem::class);
     }
 
+    public static function resolvePhotoUrl(?string $photo): ?string
+    {
+        if ($photo === null || trim($photo) === '') {
+            return null;
+        }
+
+        if (str_starts_with($photo, 'http://') || str_starts_with($photo, 'https://')) {
+            return $photo;
+        }
+
+        $trimmed = ltrim($photo, '/');
+
+        if (str_starts_with($trimmed, 'images/') || str_starts_with($trimmed, 'storage/')) {
+            return asset($trimmed);
+        }
+
+        return asset('storage/'.$trimmed);
+    }
+
+    public function photoUrl(): ?string
+    {
+        return self::resolvePhotoUrl($this->photo);
+    }
+
     /**
-     * @return array{id: int, branch_id: int, name: string, category: string, description: string, price: int, image: string|null, best_seller: bool, promo: bool}
+     * @return array{id: int, branch_id: int, branch_name: string|null, name: string, category: string, description: string, price: int, image: string|null, image_url: string|null, best_seller: bool, promo: bool}
      */
     public function toCatalogArray(bool $hasActivePromotion = false): array
     {
@@ -54,11 +78,13 @@ class Menu extends Model
         return [
             'id' => $this->id,
             'branch_id' => (int) $this->branch_id,
+            'branch_name' => $this->branch?->name,
             'name' => $this->name,
             'category' => MenuCategory::from($this->category)->label(),
             'description' => $description,
             'price' => (int) $this->price,
             'image' => $this->photo ?: null,
+            'image_url' => $this->photoUrl(),
             'best_seller' => (bool) $this->is_best_seller,
             'promo' => $hasActivePromotion,
         ];
