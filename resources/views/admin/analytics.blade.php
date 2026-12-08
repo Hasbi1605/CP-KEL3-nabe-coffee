@@ -23,7 +23,7 @@
 
                     <div>
                         <label for="branch_id" class="mb-1 block text-[12px] font-bold text-ink">Cabang</label>
-                        <select id="branch_id" name="branch_id" class="rounded-[5px] border border-line bg-white px-3 py-2 text-sm text-ink focus:border-primary focus:outline-none">
+                        <select id="branch_id" name="branch_id" class="rounded-[5px] border border-line bg-white px-3 py-2 text-sm text-ink focus:border-primary">
                             <option value="">Semua cabang (Pusat)</option>
                             @foreach ($branches as $branch)
                                 <option value="{{ $branch->id }}" @selected($branchId === $branch->id)>
@@ -40,7 +40,7 @@
                             id="date"
                             name="date"
                             value="{{ $heatmapDate }}"
-                            class="rounded-[5px] border border-line bg-white px-3 py-2 text-sm text-ink focus:border-primary focus:outline-none"
+                            class="rounded-[5px] border border-line bg-white px-3 py-2 text-sm text-ink focus:border-primary"
                         >
                     </div>
 

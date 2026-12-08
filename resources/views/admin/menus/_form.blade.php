@@ -6,7 +6,7 @@
 @php
     $menu = $menu ?? null;
     $labelClass = 'mb-2 block text-[12px] font-bold uppercase tracking-wider text-ink';
-    $controlClass = 'w-full rounded-[5px] border bg-white px-4 py-3 text-[14px] text-ink transition-colors duration-150 placeholder:text-muted/60 focus:outline-none focus:ring-1';
+    $controlClass = 'w-full rounded-[5px] border bg-white px-4 py-3 text-[14px] text-ink transition-colors duration-150 placeholder:text-muted/60 focus:ring-1';
     $stateClass = fn (string $field): string => $errors->has($field)
         ? 'border-red focus:border-red focus:ring-red'
         : 'border-line hover:border-primary/60 focus:border-primary focus:ring-primary';
@@ -116,6 +116,7 @@
                 <span>Tersedia <span class="block text-[12px] text-muted">Matikan bila menu sedang habis atau tidak dijual.</span></span>
             </label>
             <label class="inline-flex min-h-11 cursor-pointer items-center gap-3 text-[14px] text-ink">
+                <input type="hidden" name="is_best_seller" value="0">
                 <input type="checkbox" name="is_best_seller" value="1" class="h-5 w-5 cursor-pointer rounded border-line accent-primary" @checked(old('is_best_seller', $menu?->is_best_seller))>
                 <span>Terlaris <span class="block text-[12px] text-muted">Menandai menu sebagai Terlaris.</span></span>
             </label>

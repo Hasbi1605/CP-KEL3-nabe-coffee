@@ -153,7 +153,7 @@
                     <svg class="w-4 h-4 text-primary shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75" aria-hidden="true">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 11-18 0 9 9 0 0118 0z" />
                     </svg>
-                    @if($hours)<span>{{ $hours }} &middot; Setiap hari</span>@else<span>Jam operasional mengikuti informasi cabang</span>@endif
+                    @if($hours)<span>{{ $hours }} WIB &middot; Setiap hari</span>@else<span>Jam operasional mengikuti informasi cabang</span>@endif
                 </div>
 
                 {{-- Fasilitas Cabang --}}

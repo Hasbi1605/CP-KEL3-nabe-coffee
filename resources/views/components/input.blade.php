@@ -36,7 +36,7 @@
             value="{{ $computedValue }}"
             @if ($required) required @endif
             {{ $attributes->merge([
-                'class' => 'w-full bg-white text-ink text-[14px] rounded-[5px] px-4 py-3 border transition-colors duration-150 placeholder:text-muted/60 focus:outline-none focus:ring-1 ' .
+                'class' => 'w-full bg-white text-ink text-[14px] rounded-[5px] px-4 py-3 border transition-colors duration-150 placeholder:text-muted/60 focus:ring-1 ' .
                 ($hasError ? 'border-red focus:border-red focus:ring-red' : 'border-line focus:border-primary focus:ring-primary')
             ]) }}
         />

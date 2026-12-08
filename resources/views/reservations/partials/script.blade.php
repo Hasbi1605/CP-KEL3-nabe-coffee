@@ -521,8 +521,9 @@ document.addEventListener('DOMContentLoaded', function () {
             other.classList.toggle('bg-sky/30', selected);
             other.classList.toggle('border-line', !selected);
             other.classList.toggle('bg-white', !selected);
-            const radio = other.querySelector('[data-branch-radio]');
-            if (radio) radio.textContent = selected ? '◉' : '○';
+            other.setAttribute('aria-pressed', selected ? 'true' : 'false');
+            const radioDot = other.querySelector('[data-branch-radio-dot]');
+            if (radioDot) radioDot.classList.toggle('hidden', !selected);
         });
 
         const name = matchedBtn ? matchedBtn.getAttribute('data-branch-name') : fallbackName;

@@ -53,7 +53,12 @@
                             <tr class="border-b border-line/60 last:border-b-0 hover:bg-cream">
                                 <th scope="row" class="px-4 py-3 font-bold text-ink">{{ $branch->name }}</th>
                                 <td class="min-w-56 px-4 py-3 text-muted">{{ $branch->address ?: '-' }}</td>
-                                <td class="whitespace-nowrap px-4 py-3">{{ substr((string) $branch->opens_at, 0, 5) }}–{{ substr((string) $branch->closes_at, 0, 5) }}</td>
+                                @php
+                                    $openTime = substr((string) $branch->opens_at, 0, 5);
+                                    $closeTime = substr((string) $branch->closes_at, 0, 5);
+                                    $closeTime = $closeTime === '23:59' ? '00:00' : $closeTime;
+                                @endphp
+                                <td class="whitespace-nowrap px-4 py-3">{{ $openTime }}–{{ $closeTime }}</td>
                                 <td class="whitespace-nowrap px-4 py-3">
                                     @if ($branch->admin_whatsapp)
                                         {{ $branch->admin_whatsapp }}

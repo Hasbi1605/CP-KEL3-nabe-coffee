@@ -67,7 +67,7 @@
                 id="mobile-nav-toggle"
                 aria-label="Buka menu navigasi"
                 aria-expanded="false"
-                class="w-10 h-10 flex items-center justify-center rounded-[5px] border border-line bg-white text-ink hover:bg-soft focus:outline-none focus:ring-2 focus:ring-primary cursor-pointer"
+                class="w-10 h-10 flex items-center justify-center rounded-[5px] border border-line bg-white text-ink hover:bg-soft focus:ring-2 focus:ring-primary cursor-pointer"
             >
                 <svg id="hamburger-icon" class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16" />
@@ -146,22 +146,35 @@
             <!-- Col 2: Locations & Opening Hours -->
             <div>
                 <span class="eyebrow text-muted mb-3">HUBUNGI KAMI</span>
-                <p class="text-[13px] font-medium text-ink mb-1">Cabang Utama (Kusumanegara)</p>
+                <p class="text-[13px] font-medium text-ink mb-1">{{ $footerMainBranch['title'] ?? 'Cabang Utama (Kusumanegara)' }}</p>
                 <p class="text-[12px] text-muted leading-relaxed mb-3">
-                    Jl. Kusumanegara No.11, Semaki, Kec. Umbulharjo, Kota Yogyakarta, DIY 55166
+                    {{ $footerMainBranch['address'] ?? 'Jl. Kusumanegara No.11, Semaki, Kec. Umbulharjo, Kota Yogyakarta, DIY 55166' }}
                 </p>
                 <p class="text-[11px] text-muted mb-4 font-mono">
-                    Buka setiap hari · 07.00 – 00.00 WIB
+                    {{ $footerMainBranch['hours'] ?? 'Buka setiap hari · 07.00 – 00.00 WIB' }}
                 </p>
-                <a
-                    href="https://www.instagram.com/nabecoffee.id/"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    class="inline-flex items-center gap-1.5 text-[12px] font-bold text-primary hover:underline"
-                >
-                    <span>Hubungi via Instagram</span>
-                    <span>↗</span>
-                </a>
+                <div class="flex flex-wrap items-center gap-4">
+                    @if (! empty($footerMainBranch['whatsapp_url']))
+                        <a
+                            href="{{ $footerMainBranch['whatsapp_url'] }}"
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            class="inline-flex items-center gap-1.5 text-[12px] font-bold text-primary hover:underline"
+                        >
+                            <span>WhatsApp Cabang Utama</span>
+                            <span>↗</span>
+                        </a>
+                    @endif
+                    <a
+                        href="https://www.instagram.com/nabecoffee.id/"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        class="inline-flex items-center gap-1.5 text-[12px] font-bold text-primary hover:underline"
+                    >
+                        <span>Hubungi via Instagram</span>
+                        <span>↗</span>
+                    </a>
+                </div>
             </div>
 
             <!-- Col 3: Explore Navigation -->
