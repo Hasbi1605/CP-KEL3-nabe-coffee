@@ -18,7 +18,9 @@ use App\Services\QuotaService;
 use DateTimeImmutable;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 use Throwable;
 
@@ -133,15 +135,30 @@ class ReservationController extends Controller
         Gate::authorize('update', $reservation);
 
         // Pindah ke slot kuota yang dipilih (sudah divalidasi ada di
-        // Form Request): tanggal reservasi mengikuti tanggal slot.
+        // Form Request): kunci baris slot dalam transaksi agar tidak overbook.
         $slot = $request->targetSlot();
         $previousStatus = $reservation->status->label();
 
-        $reservation->update([
-            'reservation_date' => $request->validated('reservation_date'),
-            'capacity_slot_id' => $slot->id,
-            'status' => ReservationStatus::Rescheduled,
-        ]);
+        DB::transaction(function () use ($request, $reservation, $slot): void {
+            $lockedSlot = CapacitySlot::query()->lockForUpdate()->findOrFail($slot->id);
+
+            if ($lockedSlot->id !== $reservation->capacity_slot_id) {
+                $availability = (new QuotaService)->checkAvailability($lockedSlot);
+
+                if ((int) $availability['remaining_quota'] < (int) $reservation->guest_count) {
+                    throw ValidationException::withMessages([
+                        'reservation_time' => 'Sisa kuota slot tujuan ('.$availability['remaining_quota'].' tamu) tidak mencukupi untuk '.$reservation->guest_count.' tamu.',
+                    ]);
+                }
+            }
+
+            $reservation->update([
+                'reservation_date' => $request->validated('reservation_date'),
+                'capacity_slot_id' => $lockedSlot->id,
+                'status' => ReservationStatus::Rescheduled,
+            ]);
+        });
+
         $this->notifyBranch($reservation, $previousStatus);
 
         return redirect()

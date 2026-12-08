@@ -18,12 +18,12 @@ class ReservationPriorityDetector
             return true;
         }
 
-        $eventPurpose = trim((string) ($context['event_purpose'] ?? ''));
+        $eventPurpose = trim((string) ($context['event_purpose'] ?? $reservation->event_purpose ?? ''));
         if ($eventPurpose !== '') {
             return true;
         }
 
-        $facilities = $context['facilities'] ?? [];
+        $facilities = $context['facilities'] ?? $reservation->facilities ?? [];
         if (is_array($facilities)) {
             foreach ($facilities as $facility) {
                 if (is_string($facility) && str_contains(strtolower($facility), 'meeting room')) {

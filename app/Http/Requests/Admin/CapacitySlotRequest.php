@@ -3,6 +3,7 @@
 namespace App\Http\Requests\Admin;
 
 use App\Models\CapacitySlot;
+use App\Services\QuotaService;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Validator;
@@ -60,6 +61,16 @@ class CapacitySlotRequest extends FormRequest
 
             if ($query->exists()) {
                 $validator->errors()->add('branch_id', 'Kuota untuk cabang, tanggal, dan jam ini sudah ada.');
+            }
+
+            if ($slot instanceof CapacitySlot && is_numeric($this->input('max_quota'))) {
+                $bookedGuests = (new QuotaService)->bookedGuests($slot);
+                if ((int) $this->input('max_quota') < $bookedGuests) {
+                    $validator->errors()->add(
+                        'max_quota',
+                        "Kapasitas maksimal tidak boleh lebih kecil dari jumlah tamu yang sudah memesan ({$bookedGuests} tamu)."
+                    );
+                }
             }
         });
     }

@@ -5,6 +5,7 @@ namespace App\Http\Requests\Admin;
 use App\Enums\ReservationStatus;
 use App\Models\CapacitySlot;
 use App\Models\Reservation;
+use App\Services\QuotaService;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Validator;
@@ -60,11 +61,26 @@ class ReservationRescheduleRequest extends FormRequest
             // Jadwal ulang memindahkan reservasi ke slot kuota yang
             // nyata di cabang itu (skema 4.1): tanggal reservasi
             // mengikuti tanggal slot, jadi slot-nya harus ada dulu.
-            if ($this->targetSlot() === null) {
+            $targetSlot = $this->targetSlot();
+
+            if ($targetSlot === null) {
                 $validator->errors()->add(
                     'reservation_time',
                     'Tidak ada kuota untuk tanggal dan jam tersebut di cabang ini.'
                 );
+
+                return;
+            }
+
+            if ($targetSlot->id !== $reservation->capacity_slot_id) {
+                $availability = (new QuotaService)->checkAvailability($targetSlot);
+
+                if ((int) $availability['remaining_quota'] < (int) $reservation->guest_count) {
+                    $validator->errors()->add(
+                        'reservation_time',
+                        'Sisa kuota slot tujuan ('.$availability['remaining_quota'].' tamu) tidak mencukupi untuk '.$reservation->guest_count.' tamu.'
+                    );
+                }
             }
         });
     }
