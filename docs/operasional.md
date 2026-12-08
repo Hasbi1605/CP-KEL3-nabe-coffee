@@ -157,9 +157,10 @@ Jadwal penting:
 
 ## 6. Data dan konfigurasi bisnis
 
-- Nomor WhatsApp cabang masih kosong pada seeder. Untuk demo internal,
-  gunakan hanya nomor dummy yang disepakati. Ganti dengan nomor resmi
-  melalui data/admin sebelum UAT eksternal; jangan commit nomor pribadi.
+- Nomor WhatsApp admin resmi dari PM sudah diisi di `BranchSeeder`
+  (Soragan `6282375534060`, Demangan `62895378125684`, Kusumanegara & Batikan
+  berbagi `62895320865084`). Perubahan nomor cabang di produksi dilakukan
+  melalui CRUD Cabang admin (re-seed tidak menimpa edit admin).
 - Owner mengatur acuan DP pada `/admin/payment-settings`. Website tidak
   memproses pembayaran, tidak memakai gateway, dan tidak menerima bukti.
 - Owner/Admin Cabang wajib mengaktifkan Google Authenticator. Owner dapat
@@ -188,13 +189,14 @@ Periksa juga:
 
 ## 8. Catatan deployment EC2 Free Tier
 
-Target PRD adalah Ubuntu EC2 1 GiB. Gunakan satu worker Uvicorn, build
-aset di mesin pengembangan/CI bila memori build sempit, dan jalankan
-Laravel, queue, scheduler, FastAPI, serta Baileys di bawah supervisor
-(systemd/pm2) dengan restart policy. Simpan `.env` hanya di server,
-batasi gateway Baileys pada loopback, gunakan HTTPS untuk webhook
-Telegram, dan pantau RAM/log. Backup database dan konfigurasi dilakukan
-di luar repository.
+Target PRD adalah Ubuntu EC2 1 GiB. Gunakan template siap pakai pada
+`deploy/ec2-1gb/` (Nginx, Supervisor, tuning MySQL 128 MiB, PHP-FPM
+`ondemand max_children=3`, Uvicorn 1 worker, Baileys `--max-old-space-size=160`,
+dan panduan swap 2 GiB). Build aset di mesin pengembangan/CI bila memori build
+sempit. Simpan `.env` hanya di server, aktifkan `SESSION_SECURE_COOKIE=true` &
+`LOG_STACK=daily`, batasi gateway Baileys & FastAPI pada loopback dengan shared
+secret, gunakan HTTPS untuk webhook Telegram, dan pantau RAM/log. Backup
+database dan konfigurasi dilakukan di luar repository.
 
 Panduan ini menyiapkan deployment, tetapi tidak mengklaim server
 produksi sudah dipasang. Status UAT dan pemeriksaan manual ada di

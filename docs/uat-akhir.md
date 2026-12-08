@@ -97,8 +97,10 @@ status penutupan. Jangan menutup temuan hanya dengan mengubah test.
 
 ## 5. Daftar wajib sebelum UAT eksternal/demo mitra
 
-- [ ] Ganti nomor dummy/kosong pada `branches.admin_whatsapp` dengan
-      nomor resmi cabang yang disetujui. Jangan commit nomor pribadi.
+- [x] Nomor resmi cabang pada `branches.admin_whatsapp` sudah diisi di
+      `BranchSeeder` (Soragan `6282375534060`, Demangan `62895378125684`,
+      Kusumanegara & Batikan `62895320865084`); verifikasi ulang sebelum
+      demo eksternal.
 - [ ] Isi token Telegram, secret webhook, chat grup, dan email PIC hanya
       di environment server, bukan repository.
 - [ ] Pairing Baileys dilakukan di server melalui QR; folder
