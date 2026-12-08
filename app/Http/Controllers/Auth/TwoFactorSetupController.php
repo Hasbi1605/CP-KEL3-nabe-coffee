@@ -70,7 +70,7 @@ class TwoFactorSetupController extends Controller
                 ->with('error', 'Sesi aktivasi 2FA telah berakhir. Silakan coba lagi.');
         }
 
-        if (! $this->twoFactor->verifyAndConsumeTotp($user, $pending['secret'], (string) $request->input('code'))) {
+        if (! $this->twoFactor->verifyAndConsumeTotp($user, $pending['secret'], trim((string) $request->input('code')))) {
             RateLimiter::hit($throttleKey, 60);
 
             throw ValidationException::withMessages([

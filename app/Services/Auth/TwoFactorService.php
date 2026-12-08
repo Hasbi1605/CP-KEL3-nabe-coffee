@@ -52,11 +52,13 @@ class TwoFactorService
      */
     public function verifyAndConsumeTotp(User $user, ?string $secret, string $code): bool
     {
-        if (! $this->verifyTotp($secret, $code)) {
+        $normalizedCode = trim($code);
+
+        if (! $this->verifyTotp($secret, $normalizedCode)) {
             return false;
         }
 
-        $replayKey = 'two-factor-replay:'.$user->id.':'.hash('sha256', $secret.':'.$code);
+        $replayKey = 'two-factor-replay:'.$user->id.':'.hash('sha256', $secret.':'.$normalizedCode);
 
         return Cache::add($replayKey, true, 90);
     }
