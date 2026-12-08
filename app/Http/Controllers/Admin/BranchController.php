@@ -7,15 +7,22 @@ use App\Http\Requests\Admin\BranchRequest;
 use App\Models\Branch;
 use App\Services\DeletionGuard;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
 use Illuminate\View\View;
 
 class BranchController extends Controller
 {
-    public function index(): View
+    public function index(Request $request): View
     {
-        $branches = Branch::query()->orderBy('name')->paginate(15);
+        $search = is_string($request->query('search')) ? trim($request->query('search')) : '';
 
-        return view('admin.branches.index', compact('branches'));
+        $branches = Branch::query()
+            ->when($search !== '', fn ($query) => $query->where('name', 'like', '%'.$search.'%'))
+            ->orderBy('name')
+            ->paginate(15)
+            ->withQueryString();
+
+        return view('admin.branches.index', compact('branches', 'search'));
     }
 
     public function create(): View
@@ -34,6 +41,8 @@ class BranchController extends Controller
 
     public function show(Branch $branch): View
     {
+        $branch->loadCount(['menus', 'capacitySlots', 'promotions', 'reservations', 'users']);
+
         return view('admin.branches.show', compact('branch'));
     }
 

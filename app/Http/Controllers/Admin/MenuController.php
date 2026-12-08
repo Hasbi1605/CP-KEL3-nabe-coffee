@@ -8,16 +8,48 @@ use App\Models\Branch;
 use App\Models\Menu;
 use App\Services\DeletionGuard;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\View\View;
 
 class MenuController extends Controller
 {
-    public function index(): View
+    public function index(Request $request): View
     {
-        $menus = Menu::query()->with('branch')->orderBy('name')->paginate(15);
+        $branchId = $this->parseBranchFilter($request->query('branch_id'));
+        $category = in_array($request->query('category'), Menu::CATEGORIES, true)
+            ? $request->query('category')
+            : null;
+        $available = in_array($request->query('is_available'), ['0', '1'], true)
+            ? $request->query('is_available')
+            : null;
+        $search = is_string($request->query('search')) ? trim($request->query('search')) : '';
 
-        return view('admin.menus.index', compact('menus'));
+        $menus = Menu::query()->with('branch')
+            ->when($branchId !== null, fn ($query) => $query->where('branch_id', $branchId))
+            ->when($category !== null, fn ($query) => $query->where('category', $category))
+            ->when($available !== null, fn ($query) => $query->where('is_available', $available === '1'))
+            ->when($search !== '', fn ($query) => $query->where('name', 'like', '%'.$search.'%'))
+            ->orderBy('name')
+            ->paginate(15)
+            ->withQueryString();
+
+        $branches = Branch::query()->orderBy('name')->get();
+
+        $hasFilter = $branchId !== null || $category !== null || $available !== null || $search !== '';
+
+        return view('admin.menus.index', compact(
+            'menus', 'branches', 'branchId', 'category', 'available', 'search', 'hasFilter'
+        ));
+    }
+
+    private function parseBranchFilter(mixed $input): ?int
+    {
+        if (is_numeric($input) && (int) $input > 0) {
+            return (int) $input;
+        }
+
+        return null;
     }
 
     public function create(): View

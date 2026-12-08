@@ -40,7 +40,7 @@
             <dl class="grid content-start gap-4 sm:grid-cols-2">
                 <div>
                     <dt class="text-[11px] font-bold uppercase tracking-wider text-muted">Cabang</dt>
-                    <dd class="mt-1 text-ink">{{ $menu->branch->name }}</dd>
+                    <dd class="mt-1 text-ink"><a href="{{ route('admin.branches.show', $menu->branch) }}" class="font-bold text-primary underline hover:text-primary-dark">{{ $menu->branch->name }}</a></dd>
                 </div>
                 <div>
                     <dt class="text-[11px] font-bold uppercase tracking-wider text-muted">Kategori</dt>
