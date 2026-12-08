@@ -13,6 +13,7 @@ use App\Models\User;
 use App\Services\WhatsApp\FakeWhatsAppGateway;
 use App\Services\WhatsApp\HttpWhatsAppGateway;
 use App\Services\WhatsApp\ReservationMessageTemplates;
+use App\Services\WhatsApp\WaMeLink;
 use App\Services\WhatsApp\WhatsAppGateway;
 use App\Services\WhatsApp\WhatsAppNotificationService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -367,5 +368,64 @@ class ReservationWhatsAppTest extends TestCase
         $this->assertStringStartsWith('https://wa.me/6281234567890', $log->fallback_url ?? '');
 
         Http::assertSentCount(3);
+    }
+
+    public function test_etiket_dikirim_ulang_setelah_reschedule_dan_last_error_direset_saat_retry_sukses(): void
+    {
+        $fake = $this->useFakeGateway();
+        $reservation = $this->reservationFor('Tamu Reschedule', '081234567890', ReservationStatus::Confirmed, [
+            'reservation_date' => today()->addDay()->format('Y-m-d'),
+        ]);
+
+        $service = app(WhatsAppNotificationService::class);
+
+        // E-tiket pertama terkirim dan menyertakan akhiran WIB.
+        $firstLog = $service->sendEticket($reservation);
+        $this->assertSame(NotificationStatus::Sent, $firstLog->status);
+        $this->assertStringContainsString('WIB', (string) $firstLog->message);
+
+        // Jadwal berubah -> pesan e-tiket berbeda -> e-tiket baru dikirim.
+        $reservation->update(['reservation_date' => today()->addDays(2)->format('Y-m-d')]);
+        $secondLog = $service->sendEticket($reservation->fresh());
+        $this->assertNotSame($firstLog->id, $secondLog->id);
+        $this->assertSame(NotificationStatus::Sent, $secondLog->status);
+        $this->assertCount(2, $fake->sent);
+
+        // Retry sukses mereset last_error menjadi null.
+        $failingFake = $this->useFakeGateway(fail: true);
+        $retryRes = $this->reservationFor('Tamu Retry', '081234567891', ReservationStatus::Confirmed);
+        $retryLog = app(WhatsAppNotificationService::class)->sendEticket($retryRes);
+        $this->assertNotNull($retryLog->last_error);
+
+        $this->useFakeGateway(fail: false);
+        $succeededLog = app(WhatsAppNotificationService::class)->sendEticket($retryRes);
+        $this->assertSame(NotificationStatus::Sent, $succeededLog->status);
+        $this->assertNull($succeededLog->last_error);
+        $this->assertNull($succeededLog->fallback_url);
+        $this->assertSame(1, $failingFake->attempts);
+    }
+
+    public function test_wame_link_memakai_rawurlencode_dan_h1_mengecualikan_status_queued(): void
+    {
+        $url = WaMeLink::url('081234567890', 'Halo Nabe Coffee');
+        $this->assertStringContainsString('Halo%20Nabe%20Coffee', $url);
+        $this->assertStringNotContainsString('Halo+Nabe', $url);
+
+        $fake = $this->useFakeGateway();
+        $reservation = Reservation::factory()->forStatus(ReservationStatus::Confirmed)->create([
+            'reservation_date' => today()->addDay()->format('Y-m-d'),
+        ]);
+
+        NotificationLog::create([
+            'reservation_id' => $reservation->id,
+            'kind' => WhatsAppNotificationService::KIND_REMINDER,
+            'recipient' => '6281234567890',
+            'channel' => 'whatsapp',
+            'status' => NotificationStatus::Queued,
+            'message' => 'queued',
+        ]);
+
+        $this->artisan('app:send-h1-reminders')->assertSuccessful();
+        $this->assertCount(0, $fake->sent);
     }
 }

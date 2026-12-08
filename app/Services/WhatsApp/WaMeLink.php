@@ -40,6 +40,6 @@ class WaMeLink
             return '';
         }
 
-        return 'https://wa.me/'.$to.'?text='.urlencode($message);
+        return 'https://wa.me/'.$to.'?text='.rawurlencode($message);
     }
 }

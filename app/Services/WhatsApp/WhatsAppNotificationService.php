@@ -54,23 +54,34 @@ class WhatsAppNotificationService
         $existing = NotificationLog::query()
             ->where('reservation_id', $reservation->id)
             ->where('kind', $kind)
+            ->latest('id')
             ->first();
 
-        // Sudah terkirim atau sudah gagal final: jangan kirim lagi.
+        // Idempotent untuk isi pesan (jadwal) yang sama: bila reservasi dijadwal
+        // ulang dan dikonfirmasi ulang, isi pesan berubah sehingga e-tiket baru dikirim.
         if ($existing !== null && ($existing->isSent() || $existing->isFailed())) {
-            return $existing;
+            if ($existing->message === $message) {
+                return $existing;
+            }
+
+            $existing = null;
         }
+
+        $recipient = WaMeLink::normalizePhone((string) ($reservation->customer?->phone ?? ''));
 
         $log = $existing ?? NotificationLog::create([
             'reservation_id' => $reservation->id,
             'kind' => $kind,
-            'recipient' => WaMeLink::normalizePhone($reservation->customer->phone),
+            'recipient' => $recipient,
             'channel' => 'whatsapp',
             'status' => NotificationStatus::Queued,
             'message' => $message,
         ]);
 
-        $log->update(['message' => $message]);
+        $log->update([
+            'recipient' => $recipient,
+            'message' => $message,
+        ]);
 
         if (! (bool) config('services.whatsapp.enabled', false)) {
             return $this->markFailed(
@@ -99,6 +110,8 @@ class WhatsAppNotificationService
         $log->update([
             'status' => NotificationStatus::Sent,
             'attempts' => $log->attempts + 1,
+            'last_error' => null,
+            'fallback_url' => null,
             'payload' => json_encode(['message_id' => $result->messageId]),
             'sent_at' => now(),
         ]);
@@ -128,7 +141,7 @@ class WhatsAppNotificationService
             $log = NotificationLog::create([
                 'reservation_id' => $reservation->id,
                 'kind' => $kind,
-                'recipient' => WaMeLink::normalizePhone($reservation->customer->phone),
+                'recipient' => WaMeLink::normalizePhone((string) ($reservation->customer?->phone ?? '')),
                 'channel' => 'whatsapp',
                 'status' => NotificationStatus::Queued,
                 'message' => $message,
@@ -175,7 +188,7 @@ class WhatsAppNotificationService
             'status' => NotificationStatus::Failed,
             'attempts' => max($log->attempts, 1),
             'last_error' => $error,
-            'fallback_url' => WaMeLink::url($reservation->customer->phone, $message),
+            'fallback_url' => WaMeLink::url((string) ($reservation->customer?->phone ?? ''), $message),
         ]);
 
         return $log->refresh();

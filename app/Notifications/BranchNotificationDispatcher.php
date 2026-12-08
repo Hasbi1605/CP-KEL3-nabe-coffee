@@ -160,11 +160,22 @@ class BranchNotificationDispatcher
             return false;
         }
 
+        $statuses = [
+            NotificationStatus::Sent->value,
+            NotificationStatus::Queued->value,
+        ];
+
+        // Untuk eskalasi cron per menit, sertakan status Failed agar cabang
+        // tanpa Telegram/email atau provider down tidak membanjiri tabel log.
+        if ($kind === ReservationNotificationKind::ESCALATION) {
+            $statuses[] = NotificationStatus::Failed->value;
+        }
+
         return NotificationLog::query()
             ->where('reservation_id', $reservationId)
             ->where('kind', $kind)
             ->where('channel', $channel)
-            ->whereIn('status', [NotificationStatus::Sent->value, NotificationStatus::Queued->value])
+            ->whereIn('status', $statuses)
             ->exists();
     }
 

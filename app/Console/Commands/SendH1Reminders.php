@@ -34,8 +34,12 @@ class SendH1Reminders extends Command
             ->whereDate('reservation_date', $tomorrow)
             ->whereDoesntHave('notificationLogs', function ($query): void {
                 $query->where('kind', WhatsAppNotificationService::KIND_REMINDER)
-                    ->where('status', NotificationStatus::Sent);
+                    ->whereIn('status', [
+                        NotificationStatus::Sent->value,
+                        NotificationStatus::Queued->value,
+                    ]);
             })
+            ->orderByDesc('is_large_group')
             ->orderByDesc('guest_count')
             // Jam reservasi berasal dari slot kuotanya (4.1), bukan kolom
             // di tabel reservations.

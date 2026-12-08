@@ -36,6 +36,7 @@ class EscalateUnconfirmedReservations extends Command
                     ->whereIn('status', [
                         NotificationStatus::Sent->value,
                         NotificationStatus::Queued->value,
+                        NotificationStatus::Failed->value,
                     ]);
             })
             ->orderBy('created_at')
