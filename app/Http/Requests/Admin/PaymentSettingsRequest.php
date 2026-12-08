@@ -2,7 +2,9 @@
 
 namespace App\Http\Requests\Admin;
 
+use App\Services\Payment\PaymentSettingsService;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 
 class PaymentSettingsRequest extends FormRequest
 {
@@ -16,11 +18,13 @@ class PaymentSettingsRequest extends FormRequest
      */
     public function rules(): array
     {
+        $dpType = (string) $this->input('dp_type', 'percent');
+
         return [
             'dp_required' => ['nullable', 'boolean'],
             'dp_type' => ['required', 'in:percent,fixed'],
-            'dp_percent' => ['required', 'integer', 'min:0', 'max:100'],
-            'dp_fixed_amount' => ['required', 'integer', 'min:0'],
+            'dp_percent' => [Rule::requiredIf($dpType === 'percent'), 'nullable', 'integer', 'min:0', 'max:100'],
+            'dp_fixed_amount' => [Rule::requiredIf($dpType === 'fixed'), 'nullable', 'integer', 'min:0'],
         ];
     }
 
@@ -47,11 +51,15 @@ class PaymentSettingsRequest extends FormRequest
      */
     public function settings(): array
     {
+        $existing = app(PaymentSettingsService::class)->all();
+        $dpPercent = $this->validated('dp_percent');
+        $dpFixedAmount = $this->validated('dp_fixed_amount');
+
         return [
             'dp_required' => $this->boolean('dp_required'),
             'dp_type' => (string) $this->validated('dp_type'),
-            'dp_percent' => (int) $this->validated('dp_percent'),
-            'dp_fixed_amount' => (int) $this->validated('dp_fixed_amount'),
+            'dp_percent' => $dpPercent !== null ? (int) $dpPercent : (int) $existing['dp_percent'],
+            'dp_fixed_amount' => $dpFixedAmount !== null ? (int) $dpFixedAmount : (int) $existing['dp_fixed_amount'],
         ];
     }
 }
