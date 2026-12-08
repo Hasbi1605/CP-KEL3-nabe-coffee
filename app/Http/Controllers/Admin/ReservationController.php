@@ -33,6 +33,10 @@ class ReservationController extends Controller
 
         // Admin Cabang selalu ter-scope ke cabangnya; Owner boleh
         // memfilter per cabang atau melihat semua cabang.
+        if (! $user->isOwner() && $user->branch_id === null) {
+            abort(403, 'Akun admin cabang belum terhubung ke cabang mana pun.');
+        }
+
         $branchId = $user->isOwner()
             ? $this->parseBranchFilter($request->query('branch_id'))
             : $user->branch_id;

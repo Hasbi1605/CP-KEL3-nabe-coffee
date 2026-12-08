@@ -8,6 +8,9 @@ use BaconQrCode\Renderer\ImageRenderer;
 use BaconQrCode\Renderer\RendererStyle\RendererStyle;
 use BaconQrCode\Writer;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 use PragmaRX\Google2FALaravel\Facade as Google2FA;
 
@@ -42,6 +45,20 @@ class TwoFactorService
         }
 
         return Google2FA::verifyKey($secret, $code);
+    }
+
+    /**
+     * Verifikasi TOTP sekaligus mencegah replay kode yang sama dalam window 90 detik.
+     */
+    public function verifyAndConsumeTotp(User $user, ?string $secret, string $code): bool
+    {
+        if (! $this->verifyTotp($secret, $code)) {
+            return false;
+        }
+
+        $replayKey = 'two-factor-replay:'.$user->id.':'.hash('sha256', $secret.':'.$code);
+
+        return Cache::add($replayKey, true, 90);
     }
 
     public function getCurrentTotp(?string $secret): ?string
@@ -82,7 +99,14 @@ class TwoFactorService
             'two_factor_secret' => null,
             'two_factor_recovery_codes' => null,
             'two_factor_confirmed_at' => null,
+            'remember_token' => Str::random(60),
         ])->save();
+
+        // Cabut seluruh sesi aktif target agar perangkat lama tidak tetap
+        // masuk setelah 2FA di-reset oleh Owner.
+        if (Schema::hasTable('sessions')) {
+            DB::table('sessions')->where('user_id', $user->id)->delete();
+        }
     }
 
     public function hasConfirmedTwoFactor(User $user): bool

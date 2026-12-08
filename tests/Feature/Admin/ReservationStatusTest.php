@@ -402,4 +402,58 @@ class ReservationStatusTest extends TestCase
             ->assertOk()
             ->assertSee('Tamu Hari Ini');
     }
+
+    public function test_admin_cabang_lain_selalu_mendapat_403_bukan_422_saat_menembak_aksi_reservasi(): void
+    {
+        $branchA = Branch::factory()->create();
+        $branchB = Branch::factory()->create();
+        $slotB = $this->slotFor($branchB, today()->format('Y-m-d'));
+
+        // Reservasi sudah Completed: sebelumnya FormRequest mengembalikan 422
+        // yang membocorkan status reservasi cabang lain sebelum Policy dijalankan.
+        $reservationB = Reservation::factory()->forStatus(ReservationStatus::Completed)->create([
+            'branch_id' => $branchB->id,
+            'capacity_slot_id' => $slotB->id,
+            'reservation_date' => today()->format('Y-m-d'),
+        ]);
+
+        $adminA = $this->branchAdmin($branchA);
+
+        $this->actingAs($adminA)
+            ->post(route('admin.reservations.accept', $reservationB))
+            ->assertForbidden();
+
+        $this->actingAs($adminA)
+            ->post(route('admin.reservations.reschedule', $reservationB), [
+                'reservation_date' => today()->format('Y-m-d'),
+                'reservation_time' => '09:00',
+            ])
+            ->assertForbidden();
+
+        $this->actingAs($adminA)
+            ->post(route('admin.reservations.payment', $reservationB), [
+                'payment_status' => 'paid_in_full',
+            ])
+            ->assertForbidden();
+    }
+
+    public function test_branch_admin_tanpa_branch_id_ditolak_403(): void
+    {
+        $branch = Branch::factory()->create();
+        Reservation::factory()->create([
+            'branch_id' => $branch->id,
+            'reservation_date' => today()->format('Y-m-d'),
+        ]);
+
+        $orphanAdmin = User::factory()->branchAdmin()->create([
+            'branch_id' => null,
+            'two_factor_secret' => 'JBSWY3DPEHPK3PXP',
+            'two_factor_confirmed_at' => now(),
+        ]);
+
+        $this->actingAs($orphanAdmin)
+            ->withSession(['two_factor.passed' => true])
+            ->get(route('admin.reservations.index'))
+            ->assertForbidden();
+    }
 }

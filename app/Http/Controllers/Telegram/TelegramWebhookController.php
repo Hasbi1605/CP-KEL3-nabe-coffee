@@ -13,12 +13,20 @@ class TelegramWebhookController extends Controller
 {
     public function __invoke(Request $request, TelegramBotCommandHandler $handler, TelegramBotClient $client): JsonResponse
     {
+        if (! (bool) config('services.telegram.enabled', false)) {
+            return response()->json(['ok' => false, 'message' => 'Webhook Telegram tidak aktif.'], 503);
+        }
+
+        // Fail-closed: webhook wajib memiliki secret yang dikonfigurasi agar
+        // endpoint tidak dapat dipanggil bebas dari luar Telegram.
         $configuredSecret = trim((string) config('services.telegram.webhook_secret', ''));
-        if ($configuredSecret !== '') {
-            $providedSecret = (string) $request->header('X-Telegram-Bot-Api-Secret-Token', '');
-            if (! hash_equals($configuredSecret, $providedSecret)) {
-                return response()->json(['ok' => false], 403);
-            }
+        if ($configuredSecret === '') {
+            return response()->json(['ok' => false], 403);
+        }
+
+        $providedSecret = (string) $request->header('X-Telegram-Bot-Api-Secret-Token', '');
+        if (! hash_equals($configuredSecret, $providedSecret)) {
+            return response()->json(['ok' => false], 403);
         }
 
         $message = $request->input('message');
@@ -35,9 +43,9 @@ class TelegramWebhookController extends Controller
 
         $result = $handler->handle($chatId, $text);
 
-        // Chat tak terdaftar sengaja tidak dibalas. Kegagalan API Telegram
-        // tidak boleh membuat Telegram mengulang update tanpa henti.
-        if ($result['handled'] && $result['reply'] !== null && (bool) config('services.telegram.enabled', false)) {
+        // Chat tak terdaftar atau obrolan biasa non-perintah sengaja tidak dibalas.
+        // Kegagalan API Telegram tidak boleh membuat Telegram mengulang update tanpa henti.
+        if ($result['handled'] && $result['reply'] !== null) {
             try {
                 $client->sendMessage($chatId, $result['reply']);
             } catch (Throwable $e) {

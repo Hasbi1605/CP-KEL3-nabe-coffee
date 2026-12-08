@@ -99,6 +99,7 @@ Route::post('/status/reset', [ReservationStatusController::class, 'reset'])
     ->name('reservation.status.reset');
 Route::post('/telegram/webhook', TelegramWebhookController::class)
     ->withoutMiddleware([ValidateCsrfToken::class])
+    ->middleware('throttle:60,1')
     ->name('telegram.webhook');
 Route::post('/chatbot/message', [ChatbotController::class, 'message'])
     ->middleware('throttle:30,1')

@@ -168,4 +168,40 @@ class TelegramBotCommandTest extends TestCase
         $this->assertSame(ReservationStatus::Confirmed, $reservation->refresh()->status);
         Http::assertSent(fn (HttpRequest $request): bool => str_contains((string) $request['text'], 'berhasil dikonfirmasi'));
     }
+
+    public function test_webhook_fail_closed_saat_secret_kosong_atau_telegram_nonaktif(): void
+    {
+        $branch = $this->branch('Nabe Coffee Kusumanegara', '-100111');
+        $reservation = $this->reservation($branch, 'NABE-A-006', ReservationStatus::Pending);
+
+        // Secret kosong -> wajib ditolak 403 (tidak fail-open).
+        config(['services.telegram.enabled' => true, 'services.telegram.webhook_secret' => '']);
+        $this->postJson(route('telegram.webhook'), [
+            'message' => [
+                'chat' => ['id' => -100111],
+                'text' => '/konfirmasi NABE-A-006',
+            ],
+        ])->assertForbidden();
+        $this->assertSame(ReservationStatus::Pending, $reservation->refresh()->status);
+
+        // Telegram nonaktif -> wajib ditolak 503 dan perintah tidak dieksekusi.
+        config(['services.telegram.enabled' => false, 'services.telegram.webhook_secret' => 'webhook-secret']);
+        $this->withHeader('X-Telegram-Bot-Api-Secret-Token', 'webhook-secret')
+            ->postJson(route('telegram.webhook'), [
+                'message' => [
+                    'chat' => ['id' => -100111],
+                    'text' => '/konfirmasi NABE-A-006',
+                ],
+            ])->assertStatus(503);
+        $this->assertSame(ReservationStatus::Pending, $reservation->refresh()->status);
+    }
+
+    public function test_obrolan_grup_biasa_tanpa_garis_miring_diabaikan(): void
+    {
+        $this->branch('Nabe Coffee Kusumanegara', '-100111');
+        $result = app(TelegramBotCommandHandler::class)->handle('-100111', 'Halo tim, shift sore sudah siap?');
+
+        $this->assertFalse($result['handled']);
+        $this->assertNull($result['reply']);
+    }
 }

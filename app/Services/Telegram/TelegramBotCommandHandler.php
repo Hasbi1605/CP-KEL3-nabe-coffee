@@ -33,7 +33,14 @@ class TelegramBotCommandHandler
             return ['handled' => false, 'branch_id' => null, 'reply' => null];
         }
 
-        $parts = preg_split('/\s+/', trim($text)) ?: [];
+        $trimmed = trim($text);
+
+        // Abaikan obrolan grup biasa yang tidak diawali "/" agar bot tidak spam.
+        if (! str_starts_with($trimmed, '/')) {
+            return ['handled' => false, 'branch_id' => $branch->id, 'reply' => null];
+        }
+
+        $parts = preg_split('/\s+/', $trimmed) ?: [];
         $command = strtolower((string) ($parts[0] ?? ''));
         $command = preg_replace('/@.+$/', '', $command) ?? $command;
         $argument = isset($parts[1]) ? trim((string) $parts[1]) : '';

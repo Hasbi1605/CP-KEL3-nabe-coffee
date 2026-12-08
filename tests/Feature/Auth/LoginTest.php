@@ -121,6 +121,26 @@ class LoginTest extends TestCase
         $this->assertGuest();
     }
 
+    public function test_user_can_login_with_remember_checkbox_value_on(): void
+    {
+        $owner = User::factory()->owner()->create([
+            'email' => 'remember-owner@nabe.coffee',
+            'password' => 'password-benar',
+        ]);
+
+        $response = $this->post('/login', [
+            'email' => 'remember-owner@nabe.coffee',
+            'password' => 'password-benar',
+            'remember' => 'on',
+        ]);
+
+        $response->assertRedirect(route('two-factor.setup'))
+            ->assertSessionHasNoErrors();
+
+        $this->assertAuthenticatedAs($owner);
+        $this->assertNotNull($owner->fresh()->remember_token);
+    }
+
     public function test_authenticated_user_visiting_login_is_redirected(): void
     {
         $owner = User::factory()->owner()->create();

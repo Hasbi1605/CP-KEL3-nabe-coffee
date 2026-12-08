@@ -13,7 +13,7 @@ class ReservationPolicy
      */
     public function viewAny(User $user): bool
     {
-        return $user->isOwner() || $user->isBranchAdmin();
+        return $user->isOwner() || ($user->isBranchAdmin() && $user->branch_id !== null);
     }
 
     /**
@@ -21,7 +21,7 @@ class ReservationPolicy
      */
     public function view(User $user, Reservation $reservation): bool
     {
-        return $user->isOwner() || $reservation->branch_id === $user->branch_id;
+        return $user->isOwner() || ($user->branch_id !== null && $reservation->branch_id === $user->branch_id);
     }
 
     /**
