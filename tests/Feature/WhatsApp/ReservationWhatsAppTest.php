@@ -6,6 +6,7 @@ use App\Enums\NotificationStatus;
 use App\Enums\ReservationStatus;
 use App\Jobs\SendReservationEticket;
 use App\Jobs\SendReservationReminder;
+use App\Mail\ReservationNotificationMail;
 use App\Models\Customer;
 use App\Models\NotificationLog;
 use App\Models\Reservation;
@@ -18,6 +19,7 @@ use App\Services\WhatsApp\WhatsAppGateway;
 use App\Services\WhatsApp\WhatsAppNotificationService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Mail;
 use Tests\TestCase;
 
 class ReservationWhatsAppTest extends TestCase
@@ -427,5 +429,71 @@ class ReservationWhatsAppTest extends TestCase
 
         $this->artisan('app:send-h1-reminders')->assertSuccessful();
         $this->assertCount(0, $fake->sent);
+    }
+
+    public function test_pengingat_h1_memprioritaskan_skor_noshow_tertinggi_dan_fallback_email_saat_wa_gagal(): void
+    {
+        $fake = $this->useFakeGateway();
+        $tomorrow = today()->addDay()->format('Y-m-d');
+
+        $lowRisk = Reservation::factory()->forStatus(ReservationStatus::Confirmed)->create([
+            'reservation_date' => $tomorrow,
+            'guest_count' => 12,
+            'customer_id' => Customer::factory()->create(['name' => 'Rombongan Risiko Rendah'])->id,
+        ]);
+        $highRisk = Reservation::factory()->forStatus(ReservationStatus::Confirmed)->create([
+            'reservation_date' => $tomorrow,
+            'guest_count' => 3,
+            'customer_id' => Customer::factory()->create(['name' => 'Tamu Risiko Tinggi'])->id,
+        ]);
+
+        config(['services.ai.url' => 'http://127.0.0.1:5000']);
+        Http::fake([
+            'http://127.0.0.1:5000/no-show-score' => function ($request) {
+                $guests = (int) ($request->data()['features']['guest_count'] ?? 0);
+
+                return Http::response([
+                    'score' => $guests === 3 ? 0.85 : 0.15,
+                    'risk_label' => $guests === 3 ? 'tinggi' : 'rendah',
+                    'model' => 'prior',
+                    'trained_rows' => 0,
+                ], 200);
+            },
+        ]);
+
+        $this->artisan('app:send-h1-reminders')->assertSuccessful();
+
+        $this->assertCount(2, $fake->sent);
+        $this->assertStringContainsString('Tamu Risiko Tinggi', $fake->sent[0]['message']);
+        $this->assertStringContainsString('Rombongan Risiko Rendah', $fake->sent[1]['message']);
+        $this->assertNotSame($lowRisk->id, $highRisk->id);
+
+        // Bila gateway WhatsApp tidak aktif/gagal, pelanggan dengan email valid menerima email fallback.
+        Mail::fake();
+        config(['services.whatsapp.enabled' => false, 'services.ai.url' => null]);
+
+        $customerWithEmail = Customer::factory()->create([
+            'name' => 'Tamu Email Fallback',
+            'phone' => '081234500001',
+            'email' => 'fallback-tamu@example.com',
+        ]);
+        $resFallback = Reservation::factory()->forStatus(ReservationStatus::Confirmed)->create([
+            'reservation_date' => $tomorrow,
+            'customer_id' => $customerWithEmail->id,
+        ]);
+
+        $this->artisan('app:send-h1-reminders')->assertSuccessful();
+
+        Mail::assertSent(
+            ReservationNotificationMail::class,
+            fn ($mail) => $mail->hasTo('fallback-tamu@example.com')
+        );
+        $this->assertDatabaseHas('notification_logs', [
+            'reservation_id' => $resFallback->id,
+            'kind' => WhatsAppNotificationService::KIND_REMINDER,
+            'channel' => 'email',
+            'recipient' => 'fallback-tamu@example.com',
+            'status' => NotificationStatus::Sent->value,
+        ]);
     }
 }

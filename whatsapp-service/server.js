@@ -103,6 +103,10 @@ function createApp(gateway, options = {}) {
             return res.status(400).json({ ok: false, error: 'invalid_json' });
         }
 
+        if (err && err.type === 'entity.too.large') {
+            return res.status(413).json({ ok: false, error: 'payload_too_large' });
+        }
+
         return res.status(500).json({ ok: false, error: 'internal_error' });
     });
 

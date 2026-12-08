@@ -256,6 +256,18 @@ test('status fail-closed 503 bila secret belum dikonfigurasi dan body JSON rusak
 
         assert.strictEqual(malformed.status, 400);
         assert.strictEqual((await malformed.json()).error, 'invalid_json');
+
+        const oversized = await fetch(`${baseUrl(server)}/send`, {
+            method: 'POST',
+            headers: {
+                'content-type': 'application/json',
+                'x-whatsapp-secret': SECRET,
+            },
+            body: JSON.stringify({ to: '6281234567890', message: 'a'.repeat(70000) }),
+        });
+
+        assert.strictEqual(oversized.status, 413);
+        assert.strictEqual((await oversized.json()).error, 'payload_too_large');
     } finally {
         server.close();
     }
