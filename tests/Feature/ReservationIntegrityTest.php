@@ -8,6 +8,7 @@ use App\Models\CapacitySlot;
 use App\Models\Customer;
 use App\Models\Reservation;
 use App\Models\User;
+use Carbon\Carbon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Route;
 use Tests\TestCase;
@@ -195,6 +196,24 @@ class ReservationIntegrityTest extends TestCase
 
         $this->assertNotSame($second->reservation_code, $third->reservation_code);
         $this->assertStringEndsWith('-0003', $third->reservation_code);
+
+        // Kode non-numerik (mis. fallback alfanumerik/custom) pada tanggal yang sama tidak boleh merusak nomor urut.
+        $prefix = 'NABE-'.Carbon::parse($date)->format('Ymd').'-';
+        Reservation::factory()->create([
+            'branch_id' => $branch->id,
+            'capacity_slot_id' => $slot->id,
+            'reservation_date' => $date,
+            'reservation_code' => $prefix.'Z9K4PQ',
+        ]);
+
+        $fourth = Reservation::factory()->create([
+            'branch_id' => $branch->id,
+            'capacity_slot_id' => $slot->id,
+            'reservation_date' => $date,
+            'reservation_code' => null,
+        ]);
+
+        $this->assertStringEndsWith('-0004', $fourth->reservation_code);
     }
 
     public function test_timezone_default_asia_jakarta_dan_route_reservasi_diproteksi_throttle(): void

@@ -44,19 +44,23 @@ class Reservation extends Model
     {
         $prefix = 'NABE-'.Carbon::parse($date)->format('Ymd').'-';
 
-        // Cari nomor urut tertinggi untuk tanggal ini agar tidak mudah tabrakan saat ada penghapusan/konkurensi.
-        $latestCode = static::query()
-            ->where('reservation_code', 'like', $prefix.'%')
-            ->orderByDesc('reservation_code')
-            ->value('reservation_code');
+        // Cari nomor urut numerik tertinggi untuk tanggal ini agar kode alfanumerik/random
+        // maupun penghapusan baris sebelumnya tidak merusak urutan atau memicu tabrakan.
+        $prefixLength = strlen($prefix);
+        $maxSeq = 0;
 
-        $nextSeq = 1;
-        if (is_string($latestCode)) {
-            $suffix = substr($latestCode, strlen($prefix));
+        foreach (static::query()->where('reservation_code', 'like', $prefix.'%')->pluck('reservation_code') as $existingCode) {
+            if (! is_string($existingCode)) {
+                continue;
+            }
+
+            $suffix = substr($existingCode, $prefixLength);
             if (ctype_digit($suffix)) {
-                $nextSeq = ((int) $suffix) + 1;
+                $maxSeq = max($maxSeq, (int) $suffix);
             }
         }
+
+        $nextSeq = $maxSeq + 1;
 
         for ($attempt = 0; $attempt < 10; $attempt++) {
             $code = $prefix.str_pad((string) ($nextSeq + $attempt), 4, '0', STR_PAD_LEFT);

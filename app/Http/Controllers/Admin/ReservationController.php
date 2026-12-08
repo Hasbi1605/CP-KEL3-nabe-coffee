@@ -141,23 +141,32 @@ class ReservationController extends Controller
 
         DB::transaction(function () use ($request, $reservation, $slot): void {
             $lockedSlot = CapacitySlot::query()->lockForUpdate()->findOrFail($slot->id);
+            $lockedReservation = Reservation::query()->lockForUpdate()->findOrFail($reservation->id);
 
-            if ($lockedSlot->id !== $reservation->capacity_slot_id) {
+            if (! $lockedReservation->status->canTransitionTo(ReservationStatus::Rescheduled)) {
+                throw ValidationException::withMessages([
+                    'reservation_date' => 'Reservasi dengan status '.$lockedReservation->status->label().' tidak dapat dijadwal ulang.',
+                ]);
+            }
+
+            if ($lockedSlot->id !== $lockedReservation->capacity_slot_id) {
                 $availability = (new QuotaService)->checkAvailability($lockedSlot);
 
-                if ((int) $availability['remaining_quota'] < (int) $reservation->guest_count) {
+                if ((int) $availability['remaining_quota'] < (int) $lockedReservation->guest_count) {
                     throw ValidationException::withMessages([
-                        'reservation_time' => 'Sisa kuota slot tujuan ('.$availability['remaining_quota'].' tamu) tidak mencukupi untuk '.$reservation->guest_count.' tamu.',
+                        'reservation_time' => 'Sisa kuota slot tujuan ('.$availability['remaining_quota'].' tamu) tidak mencukupi untuk '.$lockedReservation->guest_count.' tamu.',
                     ]);
                 }
             }
 
-            $reservation->update([
+            $lockedReservation->update([
                 'reservation_date' => $request->validated('reservation_date'),
                 'capacity_slot_id' => $lockedSlot->id,
                 'status' => ReservationStatus::Rescheduled,
             ]);
         });
+
+        $reservation->refresh();
 
         $this->notifyBranch($reservation, $previousStatus);
 
