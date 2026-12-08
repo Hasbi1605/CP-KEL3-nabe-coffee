@@ -28,9 +28,7 @@
             $opensAt = is_array($item) ? ($item['opens_at'] ?? null) : ($item->opens_at ?? null);
             $closesAt = is_array($item) ? ($item['closes_at'] ?? null) : ($item->closes_at ?? null);
             if ($opensAt && $closesAt) {
-                $openFormatted = str_replace(':', '.', substr((string)$opensAt, 0, 5));
-                $closeFormatted = str_replace(':', '.', substr((string)$closesAt, 0, 5));
-                $hours = "{$openFormatted}–{$closeFormatted}";
+                $hours = \App\Models\Branch::formatOperatingHours((string) $opensAt, (string) $closesAt);
             }
             // Tanpa opens_at/closes_at dari database, jam tidak ditebak.
         }

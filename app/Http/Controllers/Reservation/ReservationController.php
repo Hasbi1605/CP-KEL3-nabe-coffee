@@ -168,13 +168,6 @@ class ReservationController extends Controller
 
     private function formatHours(?string $opensAt, ?string $closesAt): string
     {
-        if (! $opensAt || ! $closesAt) {
-            return '07.00–00.00';
-        }
-
-        $open = str_replace(':', '.', substr($opensAt, 0, 5));
-        $close = str_replace(':', '.', substr($closesAt, 0, 5));
-
-        return "{$open}–{$close}";
+        return Branch::formatOperatingHours($opensAt, $closesAt) ?? '07.00–00.00';
     }
 }

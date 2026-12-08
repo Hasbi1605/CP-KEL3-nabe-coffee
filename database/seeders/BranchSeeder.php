@@ -57,10 +57,13 @@ class BranchSeeder extends Seeder
         ];
 
         foreach ($branches as $branch) {
-            // Idempoten berdasarkan nama cabang agar menjalankan ulang
-            // seeder memperbarui data resmi (termasuk nomor WA admin)
-            // tanpa menduplikasi cabang pada database yang sudah berjalan.
-            Branch::updateOrCreate(['name' => $branch['name']], $branch);
+            // Idempoten berdasarkan nama cabang tanpa menimpa perubahan admin
+            // (telegram_chat_id, pic_email, maps_url, jam, alamat, dll.).
+            $record = Branch::firstOrCreate(['name' => $branch['name']], $branch);
+
+            if ($record->admin_whatsapp === null && $branch['admin_whatsapp'] !== null) {
+                $record->update(['admin_whatsapp' => $branch['admin_whatsapp']]);
+            }
         }
     }
 }

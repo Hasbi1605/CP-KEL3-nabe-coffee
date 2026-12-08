@@ -7,10 +7,13 @@ use App\Models\CapacitySlot;
 use App\Models\Menu;
 use App\Models\Promotion;
 use App\Models\User;
+use App\Services\QuotaService;
 use Database\Seeders\BranchSeeder;
+use Database\Seeders\CapacitySlotSeeder;
 use Database\Seeders\DatabaseSeeder;
 use Database\Seeders\MenuSeeder;
 use Database\Seeders\PromotionSeeder;
+use Database\Seeders\UserSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -32,8 +35,148 @@ class DatabaseSeederTest extends TestCase
         }
 
         $this->assertEquals(320, Menu::count());
-        $this->assertEquals(28, CapacitySlot::count());
+        $this->assertEquals(96, CapacitySlot::count());
         $this->assertEquals(0, Promotion::count());
+    }
+
+    public function test_urutan_migrasi_notification_logs_berada_setelah_reservations_untuk_mysql8(): void
+    {
+        $files = array_map('basename', glob(database_path('migrations/*.php')) ?: []);
+        sort($files);
+
+        $reservationsIndex = null;
+        $notificationLogsIndex = null;
+
+        foreach ($files as $idx => $file) {
+            if (str_contains($file, 'create_reservations_table')) {
+                $reservationsIndex = $idx;
+            }
+            if (str_contains($file, 'create_notification_logs_table')) {
+                $notificationLogsIndex = $idx;
+            }
+        }
+
+        $this->assertNotNull($reservationsIndex);
+        $this->assertNotNull($notificationLogsIndex);
+        $this->assertGreaterThan(
+            $reservationsIndex,
+            $notificationLogsIndex,
+            'Migrasi notification_logs wajib berada setelah reservations agar FK MySQL 8 tidak gagal (Error 1824).'
+        );
+
+        // Pastikan rollback dan migrate ulang bersih tanpa bentrok urutan tabel.
+        $this->artisan('migrate:rollback')->assertSuccessful();
+        $this->artisan('migrate')->assertSuccessful();
+    }
+
+    public function test_capacity_slot_seeder_idempoten_menyediakan_slot_hari_ini_dan_tidak_menimpa_edit_admin(): void
+    {
+        $this->seed(BranchSeeder::class);
+        $this->seed(CapacitySlotSeeder::class);
+
+        $this->assertSame(96, CapacitySlot::count());
+
+        $today = now()->format('Y-m-d');
+        $this->assertSame(12, CapacitySlot::whereDate('date', $today)->count());
+
+        $edited = CapacitySlot::firstOrFail();
+        $edited->update(['max_quota' => 45, 'estimated_walk_in' => 8]);
+
+        // Re-run harus idempoten dan mempertahankan perubahan kuota admin.
+        $this->seed(CapacitySlotSeeder::class);
+
+        $this->assertSame(96, CapacitySlot::count());
+        $this->assertSame(45, $edited->fresh()->max_quota);
+        $this->assertSame(8, $edited->fresh()->estimated_walk_in);
+    }
+
+    public function test_branch_dan_menu_seeder_tidak_menimpa_perubahan_admin(): void
+    {
+        $this->seed(BranchSeeder::class);
+        $this->seed(MenuSeeder::class);
+
+        $branch = Branch::where('name', 'Nabe Coffee Kusumanegara')->firstOrFail();
+        $branch->update([
+            'telegram_chat_id' => '-1001234567890',
+            'pic_email' => 'pic-kusumanegara@nabe.coffee',
+            'maps_url' => 'https://maps.google.com/?q=nabe-kusumanegara',
+        ]);
+
+        $menu = Menu::where('branch_id', $branch->id)->where('name', 'Affogato')->firstOrFail();
+        $menu->update([
+            'price' => 31000,
+            'is_available' => false,
+            'is_best_seller' => true,
+        ]);
+
+        $this->seed(BranchSeeder::class);
+        $this->seed(MenuSeeder::class);
+
+        $branch->refresh();
+        $this->assertSame('-1001234567890', $branch->telegram_chat_id);
+        $this->assertSame('pic-kusumanegara@nabe.coffee', $branch->pic_email);
+        $this->assertSame('https://maps.google.com/?q=nabe-kusumanegara', $branch->maps_url);
+
+        $menu->refresh();
+        $this->assertSame(31000, (int) $menu->price);
+        $this->assertFalse($menu->is_available);
+        $this->assertTrue($menu->is_best_seller);
+    }
+
+    public function test_user_seeder_membaca_config_seeding_tanpa_env_langsung(): void
+    {
+        $this->seed(BranchSeeder::class);
+
+        config()->set('seeding.owner_email', 'pm-owner@nabe.coffee');
+        config()->set('seeding.owner_name', 'Owner Config');
+        config()->set('seeding.owner_password', 'secret-pass-123');
+        config()->set('seeding.branch_admin_password', 'admin-pass-123');
+
+        $this->seed(UserSeeder::class);
+
+        $this->assertDatabaseHas('users', [
+            'email' => 'pm-owner@nabe.coffee',
+            'name' => 'Owner Config',
+            'role' => 'owner',
+        ]);
+        $this->assertSame(4, User::where('role', 'branch_admin')->count());
+    }
+
+    public function test_capacity_slot_menormalisasi_format_waktu_ke_detik_dan_cocok_dengan_quota_service(): void
+    {
+        $branch = Branch::factory()->create();
+        $date = now()->addDay()->format('Y-m-d');
+
+        $slot = CapacitySlot::create([
+            'branch_id' => $branch->id,
+            'date' => $date,
+            'start_time' => '09:00',
+            'end_time' => '12:00',
+            'max_quota' => 25,
+            'estimated_walk_in' => 5,
+        ]);
+
+        $this->assertSame('09:00:00', $slot->start_time);
+        $this->assertSame('12:00:00', $slot->end_time);
+
+        $availability = (new QuotaService)->checkBySlot($branch->id, $date, '09:00:00');
+        $this->assertNotNull($availability);
+        $this->assertSame(20, $availability['remaining_quota']);
+    }
+
+    public function test_format_jam_tutup_2359_dinormalisasi_menjadi_0000(): void
+    {
+        $this->assertSame('07.00–00.00', Branch::formatOperatingHours('07:00:00', '23:59:59'));
+        $this->assertSame('09.00–22.00', Branch::formatOperatingHours('09:00:00', '22:00:00'));
+
+        $branch = Branch::factory()->create([
+            'opens_at' => '07:00:00',
+            'closes_at' => '23:59:59',
+        ]);
+
+        $view = $this->blade('<x-branch-card :branch="$branch" />', ['branch' => $branch]);
+        $view->assertSee('07.00–00.00');
+        $view->assertDontSee('23.59');
     }
 
     public function test_daftar_menu_resmi_berjumlah_80_dengan_kategori_sistem_valid(): void

@@ -20,7 +20,9 @@ class MenuSeeder extends Seeder
 
         foreach (Branch::all() as $branch) {
             foreach ($officialMenus as $item) {
-                Menu::updateOrCreate(
+                // Memakai firstOrCreate agar perubahan harga/ketersediaan/foto
+                // oleh Owner tidak tertimpa saat seeder dijalankan ulang.
+                Menu::firstOrCreate(
                     [
                         'branch_id' => $branch->id,
                         'name' => $item['name'],
