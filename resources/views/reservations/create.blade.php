@@ -76,7 +76,7 @@
         </div>
 
         {{-- 6-Step Progress Bar --}}
-        <nav aria-label="Tahapan reservasi" class="grid grid-cols-3 sm:grid-cols-6 gap-2 sm:gap-3 mb-8">
+        <nav aria-label="Tahapan reservasi" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2 sm:gap-3 mb-8">
             @foreach ($steps as $stepNumber => $stepLabel)
                 @php
                     $isDoneOrActive = $initialStep >= $stepNumber;
@@ -85,12 +85,12 @@
                     type="button"
                     data-progress-step="{{ $stepNumber }}"
                     @if ($ticket && $stepNumber < 6) disabled @endif
-                    class="progress-step-btn flex items-center gap-2.5 px-3 py-2.5 rounded-[5px] border text-left transition-colors {{ $isDoneOrActive ? 'border-primary bg-primary text-white' : 'border-line bg-white text-muted' }} {{ $ticket && $stepNumber < 6 ? 'opacity-60 cursor-not-allowed' : 'cursor-pointer' }}"
+                    class="progress-step-btn flex items-center gap-2 px-3 py-2.5 rounded-[5px] border text-left transition-colors {{ $isDoneOrActive ? 'border-primary bg-primary text-white' : 'border-line bg-white text-muted' }} {{ $ticket && $stepNumber < 6 ? 'opacity-60 cursor-not-allowed' : 'cursor-pointer' }}"
                 >
                     <span class="w-6 h-6 rounded-full flex items-center justify-center text-[11px] font-bold shrink-0 {{ $isDoneOrActive ? 'bg-lime text-primary-dark' : 'bg-soft text-ink' }}" data-progress-badge>
                         {{ $stepNumber }}
                     </span>
-                    <small class="text-[11px] font-bold uppercase tracking-wider truncate">{{ $stepLabel }}</small>
+                    <small class="text-[11px] font-bold uppercase tracking-wider leading-tight">{{ $stepLabel }}</small>
                 </button>
             @endforeach
         </nav>
@@ -268,6 +268,7 @@
                                             data-branch-choice="{{ $branch->id }}"
                                             data-branch-name="{{ $branch->name }}"
                                             data-branch-address="{{ $branch->address }}"
+                                            aria-pressed="{{ $isSelected ? 'true' : 'false' }}"
                                             class="branch-choice-btn w-full text-left flex items-center justify-between gap-4 p-4 rounded-[5px] border transition-colors cursor-pointer {{ $isSelected ? 'border-primary bg-sky/30' : 'border-line bg-white hover:border-primary/50' }}"
                                         >
                                             <div class="space-y-1 min-w-0">
@@ -275,8 +276,11 @@
                                                 <small class="block text-[12px] text-muted">{{ $branch->address }}</small>
                                                 <span class="inline-block text-[11px] font-mono text-primary font-semibold">{{ $hours }} WIB</span>
                                             </div>
-                                            <span data-branch-radio class="text-lg font-bold text-primary shrink-0" aria-hidden="true">
-                                                {{ $isSelected ? '◉' : '○' }}
+                                            <span data-branch-radio class="inline-flex h-5 w-5 shrink-0 items-center justify-center text-primary" aria-hidden="true">
+                                                <svg class="h-5 w-5" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true">
+                                                    <circle cx="10" cy="10" r="8" />
+                                                    <circle data-branch-radio-dot cx="10" cy="10" r="4" fill="currentColor" stroke="none" class="{{ $isSelected ? '' : 'hidden' }}" />
+                                                </svg>
                                             </span>
                                         </button>
                                     @endforeach
@@ -301,7 +305,7 @@
                                         name="reservation_date"
                                         min="{{ now()->toDateString() }}"
                                         value="{{ $initialDate }}"
-                                        class="w-full bg-white text-ink text-[14px] rounded-[5px] px-4 py-3 border border-line focus:border-primary focus:outline-none"
+                                        class="w-full bg-white text-ink text-[14px] rounded-[5px] px-4 py-3 border border-line focus:border-primary"
                                         required
                                     />
                                     @error('reservation_date')
@@ -637,7 +641,7 @@
                                     name="notes"
                                     rows="3"
                                     placeholder="Ceritakan kebutuhanmu di sini…"
-                                    class="w-full bg-white text-ink text-[14px] rounded-[5px] px-4 py-3 border border-line focus:border-primary focus:outline-none placeholder:text-muted/60"
+                                    class="w-full bg-white text-ink text-[14px] rounded-[5px] px-4 py-3 border border-line focus:border-primary placeholder:text-muted/60"
                                 >{{ old('notes') }}</textarea>
                                 @error('notes')
                                     <p class="text-red text-[12px] font-medium mt-1.5" role="alert">{{ $message }}</p>
@@ -680,7 +684,7 @@
                                 <select
                                     id="input-payment-scheme"
                                     name="payment_scheme"
-                                    class="w-full bg-white text-ink text-[14px] rounded-[5px] px-4 py-3 border border-line focus:border-primary focus:outline-none"
+                                    class="w-full bg-white text-ink text-[14px] rounded-[5px] px-4 py-3 border border-line focus:border-primary"
                                 >
                                     <option value="dp" {{ $selectedPayment === 'dp' ? 'selected' : '' }}>DP / Uang Muka</option>
                                     <option value="full" {{ $selectedPayment === 'full' ? 'selected' : '' }}>Pelunasan Penuh</option>

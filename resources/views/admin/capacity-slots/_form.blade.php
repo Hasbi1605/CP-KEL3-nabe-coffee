@@ -6,7 +6,7 @@
 @php
     $slot = $slot ?? null;
     $labelClass = 'mb-2 block text-[12px] font-bold uppercase tracking-wider text-ink';
-    $controlClass = 'w-full rounded-[5px] border bg-white px-4 py-3 text-[14px] text-ink transition-colors duration-150 placeholder:text-muted/60 focus:outline-none focus:ring-1';
+    $controlClass = 'w-full rounded-[5px] border bg-white px-4 py-3 text-[14px] text-ink transition-colors duration-150 placeholder:text-muted/60 focus:ring-1';
     $stateClass = fn (string $field): string => $errors->has($field)
         ? 'border-red focus:border-red focus:ring-red'
         : 'border-line hover:border-primary/60 focus:border-primary focus:ring-primary';

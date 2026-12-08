@@ -31,6 +31,9 @@ Di akhir setiap sprint, PM memindahkan isi `[Unreleased]` ke versi baru dengan t
 - Publikasi daftar 80 menu resmi hasil ekstraksi gambar Drive MENU NABE, manifest aset folder KEBUTUHAN OSCAR, serta foto menu dan suasana Nabe terkurasi untuk menggantikan data/aset dummy pada tugas lanjutan (#83)
 - Tamu reservasi berstatus `rescheduled` kini tetap dihitung memakan kuota slot tujuan, sehingga slot tidak kelebihan booking setelah penjadwalan ulang (4.1).
 
+### Fixed
+- Perbaikan visual & aksesibilitas storefront/admin: mengganti simbol `∅`/`★`/`◉` ke SVG inline, menghapus tag `</div>` ekstra & kapitalisasi `with Nabe.` di beranda, mengangkat z-index caption hero, mengintegrasikan `<x-branch-card>` (Google Maps embed + normalisasi `00.00 WIB`) ke `#outlet`, memperbaiki stepper mobile 390px di `/reservasi`, memperbaiki ARIA navigasi kategori `/menu` & menghapus dead JS `[data-category-filter]`, menghapus 8 `@font-face` duplikat, memulihkan indikator fokus keyboard (`DESIGN.md §4`), membuat footer membaca cabang utama dari DB, memperbaiki `rel="noopener noreferrer"`, hidden input `is_best_seller=0`, dan atribut `address` nullable di form admin, serta menghapus 8 foto placeholder lama di `public/images/{branches,menu}` (3.1, PR 10)
+
 ### Removed
 - Promo dummy acak dari `PromotionSeeder` (`Diskon 20% Semua Menu Kopi` dan promo factory per cabang) dihapus karena data promo resmi belum diterima dari mitra; saat `PromotionSeeder::officialPromotions()` kosong, storefront menampilkan empty state resmi `"Belum ada promo yang aktif saat ini."` (#79)
 - Fallback foto stok `images/menu/1461023058943-07fcbe16d735.jpg` dan fallback Unsplash di branch-card dihapus; menu/cabang tanpa foto kini memakai wadah netral berlogo Nabe, dan hero katalog memakai `images/placeholders/hero-cafe.jpg` (80, #85)

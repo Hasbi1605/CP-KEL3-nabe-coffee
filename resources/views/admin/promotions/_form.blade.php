@@ -13,7 +13,7 @@
     </div>
     <div>
         <label for="description" class="block text-ink text-[12px] font-bold uppercase tracking-wider mb-2">Deskripsi</label>
-        <textarea name="description" id="description" rows="3" maxlength="2000" class="w-full bg-white text-ink px-3 py-2.5 rounded-[5px] border border-line focus:border-primary focus:ring-1 focus:ring-primary focus:outline-none">{{ $descriptionValue }}</textarea>
+        <textarea name="description" id="description" rows="3" maxlength="2000" class="w-full bg-white text-ink px-3 py-2.5 rounded-[5px] border border-line focus:border-primary focus:ring-1 focus:ring-primary">{{ $descriptionValue }}</textarea>
         <p class="mt-1 text-right text-[11px] text-muted" data-char-counter="description">{{ mb_strlen($descriptionValue) }} / 2000 karakter</p>
     </div>
     <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -22,7 +22,7 @@
     </div>
     <div>
         <label for="terms" class="block text-ink text-[12px] font-bold uppercase tracking-wider mb-2">Syarat &amp; ketentuan</label>
-        <textarea name="terms" id="terms" rows="2" maxlength="2000" class="w-full bg-white text-ink px-3 py-2.5 rounded-[5px] border border-line focus:border-primary focus:ring-1 focus:ring-primary focus:outline-none">{{ $termsValue }}</textarea>
+        <textarea name="terms" id="terms" rows="2" maxlength="2000" class="w-full bg-white text-ink px-3 py-2.5 rounded-[5px] border border-line focus:border-primary focus:ring-1 focus:ring-primary">{{ $termsValue }}</textarea>
         <p class="mt-1 text-right text-[11px] text-muted" data-char-counter="terms">{{ mb_strlen($termsValue) }} / 2000 karakter</p>
     </div>
     <div>
@@ -47,7 +47,7 @@
             <div class="text-[12px] text-muted">
                 <p data-image-preview-label="promo-banner">{{ $hasBanner ? 'Banner saat ini. Unggah file baru untuk menggantinya.' : 'Pratinjau banner yang dipilih.' }}</p>
                 @if ($hasBanner)
-                    <a href="{{ asset('storage/'.$promotion->banner) }}" target="_blank" class="font-bold text-primary underline">Lihat ukuran penuh</a>
+                    <a href="{{ asset('storage/'.$promotion->banner) }}" target="_blank" rel="noopener noreferrer" class="font-bold text-primary underline">Lihat ukuran penuh</a>
                 @endif
             </div>
         </div>

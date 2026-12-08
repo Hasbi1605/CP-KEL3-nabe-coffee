@@ -17,7 +17,7 @@
         <!-- Back Link to Public Website -->
         <a
             href="{{ url('/') }}"
-            class="absolute top-6 left-6 lg:top-8 lg:left-10 z-20 text-white/90 hover:text-white text-[12px] font-bold tracking-wider uppercase inline-flex items-center gap-2 transition-colors duration-150 drop-shadow-sm focus:outline-none focus:ring-2 focus:ring-lime rounded-[3px] px-2 py-1"
+            class="absolute top-6 left-6 lg:top-8 lg:left-10 z-20 text-white/90 hover:text-white text-[12px] font-bold tracking-wider uppercase inline-flex items-center gap-2 transition-colors duration-150 drop-shadow-sm focus:ring-2 focus:ring-lime rounded-[3px] px-2 py-1"
         >
             <span>&larr;</span>
             <span>Kembali ke Website</span>

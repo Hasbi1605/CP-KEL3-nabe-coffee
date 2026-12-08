@@ -142,7 +142,7 @@
                                 maxlength="6"
                                 placeholder="123456"
                                 required
-                                class="w-full bg-cream text-ink font-mono font-bold text-center text-2xl tracking-[0.3em] py-2.5 px-3 rounded-[5px] border border-line focus:border-primary focus:ring-1 focus:ring-primary focus:outline-none"
+                                class="w-full bg-cream text-ink font-mono font-bold text-center text-2xl tracking-[0.3em] py-2.5 px-3 rounded-[5px] border border-line focus:border-primary focus:ring-1 focus:ring-primary"
                             />
                         </div>
                         <p class="text-[11px] text-muted mt-1.5">

@@ -57,7 +57,7 @@
                             autocomplete="one-time-code"
                             autofocus
                             required
-                            class="w-full bg-white text-ink font-mono font-bold text-center text-3xl tracking-[0.35em] py-3.5 px-4 rounded-[5px] border border-line focus:border-primary focus:ring-1 focus:ring-primary focus:outline-none transition-colors duration-150"
+                            class="w-full bg-white text-ink font-mono font-bold text-center text-3xl tracking-[0.35em] py-3.5 px-4 rounded-[5px] border border-line focus:border-primary focus:ring-1 focus:ring-primary transition-colors duration-150"
                         />
                     </div>
                     <p class="text-[12px] text-muted text-center mt-2.5">
@@ -104,7 +104,7 @@
                             id="recovery_code"
                             placeholder="XXXX-XXXX"
                             autocomplete="off"
-                            class="w-full bg-white text-ink font-mono font-bold text-center text-xl tracking-widest uppercase py-3 px-4 rounded-[5px] border border-line focus:border-primary focus:ring-1 focus:ring-primary focus:outline-none transition-colors duration-150"
+                            class="w-full bg-white text-ink font-mono font-bold text-center text-xl tracking-widest uppercase py-3 px-4 rounded-[5px] border border-line focus:border-primary focus:ring-1 focus:ring-primary transition-colors duration-150"
                         />
                     </div>
                     <p class="text-[12px] text-muted text-center mt-2.5">

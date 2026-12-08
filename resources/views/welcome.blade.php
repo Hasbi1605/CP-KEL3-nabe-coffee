@@ -12,13 +12,14 @@
                 alt="Eksterior malam gerai Nabe Coffee dengan pencahayaan hangat"
                 class="w-full h-full object-cover object-center brightness-75 scale-105 transition-transform duration-1000 ease-out"
             />
-            <small class="absolute bottom-2 left-2 text-[9px] font-semibold bg-ink/75 text-white px-2 py-0.5 rounded-[2px] tracking-wider uppercase z-10">
-                FOTO SUASANA &middot; NABE COFFEE
-            </small>
         </div>
 
         <!-- Gradient Shade Overlay -->
         <div class="absolute inset-0 z-0 bg-gradient-to-r from-primary-dark/95 via-primary-dark/75 to-primary-dark/25 pointer-events-none"></div>
+
+        <small class="absolute bottom-2 left-2 text-[9px] font-semibold bg-ink/85 text-white px-2 py-0.5 rounded-[2px] tracking-wider uppercase z-20 pointer-events-none">
+            FOTO SUASANA &middot; NABE COFFEE
+        </small>
 
         <!-- Hero Content Container -->
         <div class="relative z-10 max-w-[1600px] mx-auto px-6 lg:px-[7.1%] py-20 lg:py-28 w-full">
@@ -29,7 +30,7 @@
 
                 <h1 class="text-white text-5xl sm:text-7xl lg:text-[96px] font-display font-bold uppercase leading-[0.93] tracking-tight mb-6">
                     LIGHT UP YOUR DAY<br />
-                    <span class="font-sans font-medium text-3xl sm:text-5xl lg:text-[49px] tracking-tight block mt-3 text-white/95">
+                    <span class="font-sans font-medium normal-case text-3xl sm:text-5xl lg:text-[49px] tracking-tight block mt-3 text-white/95">
                         with Nabe.
                     </span>
                 </h1>
@@ -75,17 +76,25 @@
     <!-- 2. Info Strip -->
     <section class="border-b border-line bg-cream py-6 px-6 lg:px-[7.1%]">
         <div class="max-w-[1600px] mx-auto flex flex-col md:flex-row items-start md:items-center justify-between gap-4 md:gap-8 text-[12px] text-muted">
-            <div class="flex items-center gap-3">
-                <span class="w-2.5 h-2.5 rounded-full bg-primary flex-shrink-0"></span>
-                <span><strong class="text-ink font-bold">&empty; 4 Cabang di Jogja:</strong> Kusumanegara, Demangan, Soragan, Batikan</span>
+            <div class="flex items-center gap-2.5">
+                <svg class="w-4 h-4 text-primary shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75" aria-hidden="true">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M15 10.5a3 3 0 11-6 0 3 3 0 016 0z" />
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M19.5 10.5c0 7.142-7.5 11.25-7.5 11.25S4.5 17.642 4.5 10.5a7.5 7.5 0 1115 0z" />
+                </svg>
+                <span><strong class="text-ink font-bold">4 Cabang di Jogja:</strong> Kusumanegara, Demangan, Soragan, Batikan</span>
             </div>
-            <div class="flex items-center gap-3">
-                <span class="w-2.5 h-2.5 rounded-full bg-lime flex-shrink-0"></span>
-                <span><strong class="text-ink font-bold">&bull; Jam Operasional:</strong> 07.00 &ndash; 00.00 WIB* (Batikan 09.00 &ndash; 22.00)</span>
+            <div class="flex items-center gap-2.5">
+                <svg class="w-4 h-4 text-primary shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75" aria-hidden="true">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 11-18 0 9 9 0 0118 0z" />
+                </svg>
+                <span><strong class="text-ink font-bold">Jam Operasional:</strong> 07.00 &ndash; 00.00 WIB* (Batikan 09.00 &ndash; 22.00)</span>
             </div>
-            <div class="flex items-center gap-3">
-                <span class="w-2.5 h-2.5 rounded-full bg-gold flex-shrink-0"></span>
-                <span><strong class="text-ink font-bold">&starf; Kisaran Harga:</strong> Rp25.000 &ndash; Rp50.000 / orang</span>
+            <div class="flex items-center gap-2.5">
+                <svg class="w-4 h-4 text-primary shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75" aria-hidden="true">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M9.568 3H5.25A2.25 2.25 0 003 5.25v4.318c0 .597.237 1.17.659 1.591l9.581 9.581c.699.699 1.78.872 2.607.33a18.095 18.095 0 005.223-5.223c.542-.827.369-1.908-.33-2.607L11.16 3.66A2.25 2.25 0 009.568 3z" />
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M6 6h.008v.008H6V6z" />
+                </svg>
+                <span><strong class="text-ink font-bold">Kisaran Harga:</strong> Rp25.000 &ndash; Rp50.000 / orang</span>
             </div>
         </div>
     </section>
@@ -266,42 +275,12 @@
                 </span>
             </div>
 
-            <!-- Branch Grid dari database (Branch) -->
+            <!-- Branch Grid dari database (Branch) dengan embed Google Maps -->
             @if(($branches ?? collect())->isEmpty())
                 <p class="text-muted text-[13px]">Informasi cabang sedang diperbarui. Silakan kembali lagi nanti.</p>
             @else
-            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-                @foreach($branches as $branch)
-                    @php
-                        $shortName = trim(preg_replace('/^Nabe Coffee\s*/i', '', (string) $branch->name));
-                        $opens = $branch->opens_at ? str_replace(':', '.', substr((string) $branch->opens_at, 0, 5)) : null;
-                        $closes = $branch->closes_at ? str_replace(':', '.', substr((string) $branch->closes_at, 0, 5)) : null;
-                        $closeLabel = $closes === '23.59' ? '00.00' : $closes;
-                        $mapsUrl = $branch->maps_url ?: 'https://www.google.com/maps/search/?api=1&query='.urlencode($branch->name.', '.$branch->address);
-                        $waPhone = \App\Services\WhatsApp\WaMeLink::normalizePhone((string) ($branch->admin_whatsapp ?? ''));
-                        $waUrl = $waPhone !== '' ? 'https://wa.me/'.$waPhone.'?text='.rawurlencode('Halo Nabe Coffee '.$shortName.', saya ingin menanyakan informasi tentang reservasi / outlet.') : null;
-                    @endphp
-                    <article class="bg-white border border-line rounded-[5px] overflow-hidden flex flex-col justify-between hover:border-primary/50 transition-colors shadow-sm">
-                        <div class="p-5">
-                            <h3 class="font-display font-bold text-2xl text-ink uppercase tracking-tight mb-2">{{ $shortName }}</h3>
-                            <p class="text-muted text-[12px] leading-relaxed mb-3">{{ $branch->address }}</p>
-                            @if($opens && $closeLabel)
-                                <span class="inline-block text-[11px] font-mono text-primary font-bold bg-soft px-2 py-1 rounded-[3px]">{{ $opens }} &ndash; {{ $closeLabel }} WIB</span>
-                            @endif
-                        </div>
-                        <div class="p-5 pt-0 flex items-center justify-between gap-2 border-t border-line/40 mt-4">
-                            <a href="{{ $mapsUrl }}" target="_blank" rel="noopener noreferrer" class="text-[11px] font-bold text-primary hover:underline">Peta Lokasi ↗</a>
-                            @if($waUrl)
-                                <a href="{{ $waUrl }}" target="_blank" rel="noopener noreferrer" class="text-[11px] font-bold text-primary hover:underline">WhatsApp ↗</a>
-                            @else
-                                <span class="text-[11px] text-muted">Hubungi Cabang</span>
-                            @endif
-                        </div>
-                    </article>
-                @endforeach
-            </div>
+                <x-branch-card :branches="$branches" />
             @endif
-            </div>
         </div>
     </section>
 
