@@ -237,6 +237,78 @@ class ReservationFormUxTest extends TestCase
         $this->get(route('reservation.create', ['branch' => $branch->id]))
             ->assertOk()
             ->assertSee('id="preorder-menu-search"', false)
-            ->assertSee('id="preorder-category-filter"', false);
+            ->assertSee('id="preorder-category-filter"', false)
+            ->assertSee("document.getElementById('input-payment-scheme')", false)
+            ->assertDontSee('input[name="payment_scheme"]:checked', false);
+    }
+
+    public function test_slot_lewat_hari_ini_disaring_dari_daftar_slot_dan_ditolak_saat_reschedule_pelanggan(): void
+    {
+        Carbon::setTestNow(Carbon::parse('2026-12-08 15:00:00'));
+
+        try {
+            $branch = Branch::factory()->create();
+            $today = today()->toDateString();
+            $tomorrow = today()->addDay()->toDateString();
+
+            $pastSlot = CapacitySlot::factory()->create([
+                'branch_id' => $branch->id,
+                'date' => $today,
+                'start_time' => '09:00:00',
+                'end_time' => '12:00:00',
+                'max_quota' => 20,
+                'estimated_walk_in' => 0,
+            ]);
+            $futureTodaySlot = CapacitySlot::factory()->create([
+                'branch_id' => $branch->id,
+                'date' => $today,
+                'start_time' => '17:00:00',
+                'end_time' => '21:00:00',
+                'max_quota' => 20,
+                'estimated_walk_in' => 0,
+            ]);
+            $tomorrowSlot = CapacitySlot::factory()->create([
+                'branch_id' => $branch->id,
+                'date' => $tomorrow,
+                'start_time' => '09:00:00',
+                'end_time' => '12:00:00',
+                'max_quota' => 20,
+                'estimated_walk_in' => 0,
+            ]);
+
+            // GET /reservasi/slots untuk hari ini jam 15:00 tidak lagi menampilkan slot 09:00 yang sudah lewat.
+            $response = $this->getJson(route('reservation.slots', [
+                'branch_id' => $branch->id,
+                'date' => $today,
+                'guests' => 2,
+            ]))->assertOk();
+
+            $times = collect($response->json('slots'))->pluck('time')->all();
+            $this->assertSame(['17:00'], $times);
+            $this->assertNotNull($futureTodaySlot->id);
+
+            // Reschedule pelanggan melalui /status tidak boleh pindah ke slot hari ini yang sudah lewat.
+            $customer = Customer::factory()->create(['phone' => '081234567890']);
+            $reservation = Reservation::factory()->forStatus(ReservationStatus::Pending)->create([
+                'branch_id' => $branch->id,
+                'capacity_slot_id' => $tomorrowSlot->id,
+                'customer_id' => $customer->id,
+                'reservation_date' => $tomorrow,
+                'guest_count' => 2,
+            ]);
+
+            $this->post(route('reservation.status.lookup'), [
+                'reservation_code' => $reservation->reservation_code,
+                'phone' => '081234567890',
+            ])->assertRedirect(route('reservation.status'));
+
+            $this->post(route('reservation.status.reschedule'), [
+                'capacity_slot_id' => $pastSlot->id,
+            ])->assertSessionHasErrors('capacity_slot_id');
+
+            $this->assertSame($tomorrowSlot->id, $reservation->fresh()->capacity_slot_id);
+        } finally {
+            Carbon::setTestNow();
+        }
     }
 }

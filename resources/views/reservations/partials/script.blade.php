@@ -261,6 +261,7 @@ document.addEventListener('DOMContentLoaded', function () {
         });
 
         bindPreorderRowButtons();
+        filterPreorderRows();
         recalculatePreorderSummary();
     }
 
@@ -559,13 +560,14 @@ document.addEventListener('DOMContentLoaded', function () {
                 summaryPathway.textContent = isPreorder ? 'Pre-Order Menu' : 'Order Langsung di Outlet';
             }
 
-            // Sinkronkan default skema pembayaran agar pilihan outlet/preorder konsisten.
+            // Sinkronkan default skema pembayaran (<select id="input-payment-scheme">) agar pilihan outlet/preorder konsisten.
             const targetScheme = isPreorder ? 'dp' : 'outlet';
-            const checkedPayment = document.querySelector('input[name="payment_scheme"]:checked');
-            if ((isPreorder && (!checkedPayment || checkedPayment.value === 'outlet'))
-                || (!isPreorder && (!checkedPayment || checkedPayment.value === 'dp'))) {
-                const targetRadio = document.querySelector('input[name="payment_scheme"][value="' + targetScheme + '"]');
-                if (targetRadio) targetRadio.checked = true;
+            const paymentSchemeSelect = document.getElementById('input-payment-scheme');
+            if (paymentSchemeSelect instanceof HTMLSelectElement) {
+                const currentScheme = paymentSchemeSelect.value;
+                if ((isPreorder && currentScheme === 'outlet') || (!isPreorder && currentScheme === 'dp')) {
+                    paymentSchemeSelect.value = targetScheme;
+                }
             }
 
             recalculatePreorderSummary();
@@ -607,6 +609,18 @@ document.addEventListener('DOMContentLoaded', function () {
             if (selectedSlotBtn.getAttribute('data-slot-available') === '0') {
                 showError('Slot jam yang dipilih sudah penuh atau sisa kuota tidak mencukupi. Silakan pilih jam atau cabang lain yang tersedia.');
                 return false;
+            }
+        }
+        if (step === 3 && currentPathway() === 'preorder') {
+            const branchMenus = menusByBranch[String(currentPreorderBranchId)] || [];
+            if (branchMenus.length > 0) {
+                const selectedQty = branchMenus.reduce(function (sum, menu) {
+                    return sum + Math.max(0, Number(preorderQuantities[menu.id] || 0));
+                }, 0);
+                if (selectedQty <= 0) {
+                    showError('Pilih minimal 1 menu untuk pre-order, atau pilih opsi Order Langsung di Outlet.');
+                    return false;
+                }
             }
         }
         return true;

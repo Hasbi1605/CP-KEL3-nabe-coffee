@@ -75,9 +75,19 @@ class ReservationStatusService
      */
     public function upcomingBranchSlots(Reservation $reservation): Collection
     {
+        $today = today()->format('Y-m-d');
+        $nowTime = now()->format('H:i:s');
+
         return CapacitySlot::query()
             ->where('branch_id', $reservation->branch_id)
-            ->whereDate('date', '>=', today()->format('Y-m-d'))
+            ->where(function ($query) use ($today, $nowTime, $reservation): void {
+                $query->whereDate('date', '>', $today)
+                    ->orWhere(function ($sameDay) use ($today, $nowTime): void {
+                        $sameDay->whereDate('date', $today)
+                            ->where('start_time', '>', $nowTime);
+                    })
+                    ->orWhere('id', $reservation->capacity_slot_id);
+            })
             ->orderBy('date')
             ->orderBy('start_time')
             ->limit(20)

@@ -21,9 +21,13 @@ class SlotAvailabilityService implements SlotAvailabilityServiceInterface
             return [];
         }
 
+        $isToday = $date === today()->toDateString();
+        $nowTime = now()->format('H:i:s');
+
         $slots = CapacitySlot::query()
             ->where('branch_id', $branchId)
             ->whereDate('date', $date)
+            ->when($isToday, fn ($query) => $query->where('start_time', '>', $nowTime))
             ->orderBy('start_time')
             ->get();
 
