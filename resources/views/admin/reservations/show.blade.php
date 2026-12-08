@@ -56,6 +56,18 @@
                 <dt class="text-[13px] font-bold text-muted">Status</dt>
                 <dd><x-badge :variant="$reservation->status->value">{{ $reservation->status->label() }}</x-badge></dd>
             </div>
+            @if (! empty($reservation->event_purpose))
+                <div>
+                    <dt class="text-[13px] font-bold text-muted">Keperluan / Acara</dt>
+                    <dd>{{ $reservation->event_purpose }}</dd>
+                </div>
+            @endif
+            @if (! empty($reservation->facilities))
+                <div>
+                    <dt class="text-[13px] font-bold text-muted">Kebutuhan Fasilitas</dt>
+                    <dd>{{ is_array($reservation->facilities) ? implode(', ', $reservation->facilities) : $reservation->facilities }}</dd>
+                </div>
+            @endif
             @if ($reservation->notes)
                 <div>
                     <dt class="text-[13px] font-bold text-muted">Catatan</dt>

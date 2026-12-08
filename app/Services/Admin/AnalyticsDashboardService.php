@@ -347,11 +347,14 @@ class AnalyticsDashboardService
     }
 
     /**
+     * Selaras dengan ambang kepadatan SlotAvailabilityService pada form reservasi:
+     * Ramai (>70%), Sedang (41–70%), Sepi (≤40%).
+     *
      * @return array{level: string, label: string, badge_variant: string, cell_class: string}
      */
     private function classifyOccupancy(int $occupancyPct): array
     {
-        if ($occupancyPct >= 85) {
+        if ($occupancyPct > 70) {
             return [
                 'level' => 'high',
                 'label' => 'Ramai',
@@ -360,7 +363,7 @@ class AnalyticsDashboardService
             ];
         }
 
-        if ($occupancyPct >= 50) {
+        if ($occupancyPct > 40) {
             return [
                 'level' => 'medium',
                 'label' => 'Sedang',
@@ -383,30 +386,116 @@ class AnalyticsDashboardService
      */
     private function buildMenuForecast(Collection $branches, ?Branch $selectedBranch, int $periodDays): array
     {
-        $targetBranch = $selectedBranch;
+        $horizonDays = $periodDays === 30 ? 30 : 7;
 
-        if ($targetBranch === null) {
-            $branchWithMenuId = Menu::query()
-                ->where('is_available', true)
-                ->orderBy('branch_id')
-                ->value('branch_id');
-
-            $targetBranch = ($branchWithMenuId !== null ? $branches->firstWhere('id', $branchWithMenuId) : null)
-                ?? $branches->first();
+        if ($selectedBranch !== null) {
+            return $this->buildSingleBranchMenuForecast($selectedBranch, $horizonDays);
         }
 
-        if ($targetBranch === null) {
+        if ($branches->isEmpty()) {
             return [
                 'branch_name' => null,
                 'method' => 'admin_best_seller',
                 'source' => 'laravel_fallback',
                 'cold_start' => true,
-                'horizon_days' => $periodDays,
+                'horizon_days' => $horizonDays,
                 'items' => [],
             ];
         }
 
-        $horizonDays = $periodDays === 30 ? 30 : 7;
+        // Mode "Semua cabang": gabungkan hasil forecast semua cabang per nama menu unik
+        // alih-alih diam-diam hanya menampilkan cabang pertama.
+        $aggregated = [];
+        $allColdStart = true;
+        $method = 'admin_best_seller';
+        $source = 'laravel_fallback';
+
+        foreach ($branches as $branch) {
+            $branchResult = $this->buildSingleBranchMenuForecast($branch, $horizonDays);
+
+            if (! $branchResult['cold_start']) {
+                $allColdStart = false;
+                $method = $branchResult['method'];
+                $source = $branchResult['source'];
+            }
+
+            foreach ($branchResult['items'] as $entry) {
+                $key = mb_strtolower(trim($entry['name']));
+
+                if (! isset($aggregated[$key])) {
+                    $aggregated[$key] = [
+                        'name' => $entry['name'],
+                        'category' => $entry['category'],
+                        'forecast_next_period' => $entry['forecast_next_period'],
+                        'suggested_stock' => $entry['suggested_stock'],
+                        'is_best_seller' => $entry['is_best_seller'],
+                        'best_rank' => $entry['rank'],
+                    ];
+
+                    continue;
+                }
+
+                if ($entry['forecast_next_period'] !== null) {
+                    $aggregated[$key]['forecast_next_period'] = round(
+                        (float) ($aggregated[$key]['forecast_next_period'] ?? 0.0) + $entry['forecast_next_period'],
+                        2
+                    );
+                }
+                if ($entry['suggested_stock'] !== null) {
+                    $aggregated[$key]['suggested_stock'] = (int) ($aggregated[$key]['suggested_stock'] ?? 0) + $entry['suggested_stock'];
+                }
+                $aggregated[$key]['is_best_seller'] = $aggregated[$key]['is_best_seller'] || $entry['is_best_seller'];
+                $aggregated[$key]['best_rank'] = min($aggregated[$key]['best_rank'], $entry['rank']);
+            }
+        }
+
+        $ranked = array_values($aggregated);
+        usort($ranked, static function (array $a, array $b): int {
+            $hasA = $a['forecast_next_period'] !== null ? 1 : 0;
+            $hasB = $b['forecast_next_period'] !== null ? 1 : 0;
+            if ($hasA !== $hasB) {
+                return $hasB <=> $hasA;
+            }
+            if ($hasA === 1 && $a['forecast_next_period'] !== $b['forecast_next_period']) {
+                return $b['forecast_next_period'] <=> $a['forecast_next_period'];
+            }
+            if ($a['is_best_seller'] !== $b['is_best_seller']) {
+                return ($b['is_best_seller'] ? 1 : 0) <=> ($a['is_best_seller'] ? 1 : 0);
+            }
+            if ($a['best_rank'] !== $b['best_rank']) {
+                return $a['best_rank'] <=> $b['best_rank'];
+            }
+
+            return strcasecmp($a['name'], $b['name']);
+        });
+
+        $items = [];
+        foreach (array_slice($ranked, 0, 5) as $idx => $entry) {
+            $items[] = [
+                'rank' => $idx + 1,
+                'name' => $entry['name'],
+                'category' => $entry['category'],
+                'forecast_next_period' => $entry['forecast_next_period'],
+                'suggested_stock' => $entry['suggested_stock'],
+                'is_best_seller' => $entry['is_best_seller'],
+            ];
+        }
+
+        return [
+            'branch_name' => 'Semua cabang',
+            'method' => $method,
+            'source' => $source,
+            'cold_start' => $allColdStart,
+            'horizon_days' => $horizonDays,
+            'items' => $items,
+        ];
+    }
+
+    /**
+     * @return array{branch_name: string, method: string, source: string, cold_start: bool, horizon_days: int, items: list<array{rank: int, name: string, category: string, forecast_next_period: ?float, suggested_stock: ?int, is_best_seller: bool}>}
+     */
+    private function buildSingleBranchMenuForecast(Branch $targetBranch, int $horizonDays): array
+    {
         $forecast = $this->menuForecastService->rankingForBranch($targetBranch, $horizonDays);
         $topRanking = array_slice($forecast['ranking'] ?? [], 0, 5);
 

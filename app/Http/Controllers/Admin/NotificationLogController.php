@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Enums\NotificationStatus;
+use App\Enums\ReservationStatus;
 use App\Http\Controllers\Controller;
 use App\Jobs\SendBranchEmailNotification;
 use App\Jobs\SendBranchTelegramNotification;
@@ -17,6 +18,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
+use Throwable;
 
 class NotificationLogController extends Controller
 {
@@ -88,32 +90,69 @@ class NotificationLogController extends Controller
             return redirect()->back()->with('error', 'Hanya notifikasi berstatus gagal yang dapat dikirim ulang.');
         }
 
+        if ($notificationLog->channel === 'whatsapp') {
+            if ($reservation->status !== ReservationStatus::Confirmed) {
+                return redirect()->back()->with('error', 'Notifikasi WhatsApp hanya dapat dikirim ulang untuk reservasi berstatus Terkonfirmasi.');
+            }
+
+            $hasNewerLog = NotificationLog::query()
+                ->where('reservation_id', $reservation->id)
+                ->where('kind', $notificationLog->kind)
+                ->where('channel', 'whatsapp')
+                ->where('id', '>', $notificationLog->id)
+                ->exists();
+
+            if ($hasNewerLog) {
+                return redirect()->back()->with('error', 'Sudah ada catatan pengiriman WhatsApp yang lebih baru untuk reservasi ini.');
+            }
+        }
+
         $notificationLog->update([
             'status' => NotificationStatus::Queued,
             'attempts' => 0,
             'last_error' => null,
         ]);
 
-        if ($notificationLog->channel === 'whatsapp') {
-            if ($notificationLog->kind === WhatsAppNotificationService::KIND_REMINDER) {
-                SendReservationReminder::dispatch($reservation->id);
-            } else {
-                SendReservationEticket::dispatch($reservation->id);
+        try {
+            if ($notificationLog->channel === 'whatsapp') {
+                if ($notificationLog->kind === WhatsAppNotificationService::KIND_REMINDER) {
+                    SendReservationReminder::dispatch($reservation->id);
+                } else {
+                    SendReservationEticket::dispatch($reservation->id);
+                }
+            } elseif ($notificationLog->channel === BranchNotificationDispatcher::CHANNEL_TELEGRAM) {
+                SendBranchTelegramNotification::dispatch(
+                    $notificationLog->id,
+                    $reservation->id,
+                    $reservation->branch_id,
+                    ReservationNotificationMessage::subject($reservation, $notificationLog->kind),
+                );
+            } elseif ($notificationLog->channel === BranchNotificationDispatcher::CHANNEL_EMAIL) {
+                SendBranchEmailNotification::dispatch(
+                    $notificationLog->id,
+                    $reservation->id,
+                    $reservation->branch_id,
+                    ReservationNotificationMessage::subject($reservation, $notificationLog->kind),
+                );
             }
-        } elseif ($notificationLog->channel === BranchNotificationDispatcher::CHANNEL_TELEGRAM) {
-            SendBranchTelegramNotification::dispatch(
-                $notificationLog->id,
-                $reservation->id,
-                $reservation->branch_id,
-                ReservationNotificationMessage::subject($reservation, $notificationLog->kind),
-            );
-        } elseif ($notificationLog->channel === BranchNotificationDispatcher::CHANNEL_EMAIL) {
-            SendBranchEmailNotification::dispatch(
-                $notificationLog->id,
-                $reservation->id,
-                $reservation->branch_id,
-                ReservationNotificationMessage::subject($reservation, $notificationLog->kind),
-            );
+        } catch (Throwable $e) {
+            report($e);
+
+            $notificationLog->refresh();
+            if ($notificationLog->status !== NotificationStatus::Sent) {
+                $notificationLog->update([
+                    'status' => NotificationStatus::Failed,
+                    'attempts' => max($notificationLog->attempts, 1),
+                    'last_error' => $notificationLog->last_error ?: $e->getMessage(),
+                ]);
+            }
+
+            return redirect()->back()->with('error', 'Pengiriman ulang gagal: '.($notificationLog->last_error ?: $e->getMessage()));
+        }
+
+        $notificationLog->refresh();
+        if ($notificationLog->status === NotificationStatus::Failed) {
+            return redirect()->back()->with('error', 'Pengiriman ulang gagal: '.($notificationLog->last_error ?: 'Gateway tidak tersedia.'));
         }
 
         return redirect()->back()->with('success', 'Pengiriman ulang notifikasi telah dijadwalkan.');

@@ -80,7 +80,7 @@
                                 </td>
                                 <td class="whitespace-nowrap px-4 py-3">
                                     @if ($user->isBranchAdmin() && $user->two_factor_confirmed_at)
-                                        <form method="POST" action="{{ route('admin.users.reset-two-factor', $user) }}" class="inline" data-submit-guard onsubmit="return confirm('Reset 2FA untuk {{ $user->name }}? Pengguna wajib memindai QR baru saat login berikutnya.')">
+                                        <form method="POST" action="{{ route('admin.users.reset-two-factor', $user) }}" class="inline" data-submit-guard data-confirm="Reset 2FA untuk {{ $user->name }}? Pengguna wajib memindai QR baru saat login berikutnya.">
                                             @csrf
                                             <button type="submit" data-loading-text="Mereset..." class="rounded-[5px] border border-red/40 bg-blush px-3 py-1.5 text-[12px] font-bold text-blush-ink hover:bg-red hover:text-white">
                                                 Reset 2FA

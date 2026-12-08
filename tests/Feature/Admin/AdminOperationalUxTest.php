@@ -8,6 +8,7 @@ use App\Enums\ReservationStatus;
 use App\Models\Branch;
 use App\Models\CapacitySlot;
 use App\Models\Customer;
+use App\Models\Menu;
 use App\Models\NotificationLog;
 use App\Models\Payment;
 use App\Models\Reservation;
@@ -212,5 +213,112 @@ class AdminOperationalUxTest extends TestCase
 
         $view->assertSee('Judul promo wajib diisi.')
             ->assertSee('border-red', false);
+    }
+
+    public function test_reset_2fa_aman_terhadap_tanda_kutip_retry_gagal_tidak_500_dan_dp_tanpa_preorder_diizinkan(): void
+    {
+        $branchA = Branch::factory()->create(['name' => 'Cabang Satu']);
+        $branchB = Branch::factory()->create(['name' => 'Cabang Dua']);
+
+        // 1. Nama admin mengandung tanda kutip tunggal -> tidak boleh masuk ke inline onsubmit JS.
+        User::factory()->branchAdmin()->create([
+            'branch_id' => $branchA->id,
+            'name' => "Ma'ruf O'Connor",
+            'two_factor_secret' => 'JBSWY3DPEHPK3PXP',
+            'two_factor_confirmed_at' => now(),
+        ]);
+
+        $this->verifiedOwner();
+
+        $this->get(route('admin.users.index'))
+            ->assertOk()
+            ->assertSee('data-confirm=', false)
+            ->assertDontSee('onsubmit="return confirm(', false);
+
+        // 2. Retry WA pada reservasi yang sudah dibatalkan ditolak rapi (tidak macet di Queued).
+        $canceledRes = Reservation::factory()->forStatus(ReservationStatus::Canceled)->create([
+            'branch_id' => $branchA->id,
+        ]);
+        $canceledLog = NotificationLog::create([
+            'reservation_id' => $canceledRes->id,
+            'kind' => 'eticket',
+            'recipient' => '6281234567890',
+            'channel' => 'whatsapp',
+            'status' => NotificationStatus::Failed,
+            'attempts' => 3,
+            'last_error' => 'Gateway mati.',
+            'message' => 'Halo e-tiket',
+        ]);
+
+        $this->post(route('admin.notifications.retry', $canceledLog))
+            ->assertRedirect()
+            ->assertSessionHas('error');
+        $this->assertSame(NotificationStatus::Failed, $canceledLog->fresh()->status);
+
+        // 3. Retry WA ketika gateway masih gagal pada sync queue tidak menghasilkan 500.
+        $confirmedRes = Reservation::factory()->forStatus(ReservationStatus::Confirmed)->create([
+            'branch_id' => $branchA->id,
+        ]);
+        $failedLog = NotificationLog::create([
+            'reservation_id' => $confirmedRes->id,
+            'kind' => 'eticket',
+            'recipient' => '6281234567890',
+            'channel' => 'whatsapp',
+            'status' => NotificationStatus::Failed,
+            'attempts' => 3,
+            'last_error' => 'Gateway mati.',
+            'message' => 'Halo e-tiket',
+        ]);
+
+        $this->app->instance(WhatsAppGateway::class, new FakeWhatsAppGateway(fail: true));
+        config(['services.whatsapp.enabled' => true]);
+
+        $this->post(route('admin.notifications.retry', $failedLog))
+            ->assertRedirect()
+            ->assertSessionHas('error');
+        $this->assertSame(NotificationStatus::Failed, $failedLog->fresh()->status);
+
+        // 4. Reservasi tanpa pre-order (total_amount = 0) tetap bisa ditandai DP Diterima (tidak deadlock).
+        $tableBooking = Reservation::factory()->forStatus(ReservationStatus::Pending)->create([
+            'branch_id' => $branchA->id,
+        ]);
+        $payment = Payment::create([
+            'reservation_id' => $tableBooking->id,
+            'status' => PaymentStatus::AwaitingConfirmation,
+            'total_amount' => 0,
+            'down_payment_amount' => 0,
+        ]);
+
+        $this->post(route('admin.reservations.payment', $tableBooking), [
+            'payment_status' => PaymentStatus::DownPaymentReceived->value,
+            'paid_amount' => 50000,
+            'payment_notes' => 'DP meja meeting room via WA.',
+        ])->assertRedirect(route('admin.reservations.show', $tableBooking));
+
+        $this->assertSame(PaymentStatus::DownPaymentReceived, $payment->fresh()->status);
+        $this->assertSame(50000, (int) $payment->fresh()->paid_amount);
+
+        // 5. Mode "Semua cabang" pada /admin/analytics menggabungkan menu lintas cabang & menyamakan ambang okupansi.
+        Menu::factory()->create([
+            'branch_id' => $branchA->id,
+            'name' => 'Menu Cabang Satu',
+            'is_available' => true,
+            'is_best_seller' => true,
+        ]);
+        Menu::factory()->create([
+            'branch_id' => $branchB->id,
+            'name' => 'Menu Cabang Dua',
+            'is_available' => true,
+            'is_best_seller' => true,
+        ]);
+
+        config(['services.ai.url' => null]);
+
+        $this->get(route('admin.analytics'))
+            ->assertOk()
+            ->assertSee('Proyeksi 7 hari — Semua cabang')
+            ->assertSee('Menu Cabang Satu')
+            ->assertSee('Menu Cabang Dua')
+            ->assertSee('Ramai (>70%)');
     }
 }

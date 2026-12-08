@@ -90,7 +90,7 @@ class PaymentService
             ]);
         }
 
-        if ($paidAmount !== null && ($paidAmount < 0 || $paidAmount > $total)) {
+        if ($paidAmount !== null && ($paidAmount < 0 || ($total > 0 && $paidAmount > $total))) {
             throw ValidationException::withMessages([
                 'paid_amount' => 'Nominal yang diterima tidak boleh melebihi total reservasi.',
             ]);
