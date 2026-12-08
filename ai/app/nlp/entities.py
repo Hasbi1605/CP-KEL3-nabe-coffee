@@ -1,6 +1,9 @@
 import re
 from dataclasses import dataclass
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
+from zoneinfo import ZoneInfo
+
+WIB_TZ = ZoneInfo("Asia/Jakarta")
 
 BRANCH_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
     ("kusumanegara", re.compile(r"\b(?:kusuma\s*negara|semaki|ksm)\b", re.IGNORECASE)),
@@ -61,6 +64,7 @@ WORD_GUEST_MAP: dict[str, int] = {
 
 ISO_DATE_RE = re.compile(r"\b(\d{4})-(\d{1,2})-(\d{1,2})\b")
 DMY_DATE_RE = re.compile(r"\b(\d{1,2})[/-](\d{1,2})(?:[/-](\d{2,4}))?\b")
+PREFIXED_DOT_DATE_RE = re.compile(r"\b(?:tanggal|tgl)\s+(\d{1,2})\.(\d{1,2})(?:\.(\d{2,4}))?\b", re.IGNORECASE)
 MONTH_NAME_RE = re.compile(
     r"\b(?:(?:tanggal|tgl)\s+)?(\d{1,2})\s+("
     + "|".join(MONTH_MAP.keys())
@@ -121,9 +125,13 @@ def _safe_date(year: int, month: int, day: int) -> date | None:
         return None
 
 
+def _today_wib() -> date:
+    return datetime.now(WIB_TZ).date()
+
+
 def extract_date(text: str, today: date | None = None) -> str | None:
-    """Extract date expression and normalize to YYYY-MM-DD."""
-    ref = today or date.today()
+    """Extract date expression and normalize to YYYY-MM-DD (WIB default)."""
+    ref = today or _today_wib()
     lowered = text.lower()
 
     if re.search(r"\b(?:hari\s+ini|sekarang|malam\s+ini|nanti\s+malam|sore\s+ini|siang\s+ini|pagi\s+ini)\b", lowered):
@@ -143,8 +151,24 @@ def extract_date(text: str, today: date | None = None) -> str | None:
     if month_match:
         day = int(month_match.group(1))
         month = MONTH_MAP[month_match.group(2).lower()]
-        year = int(month_match.group(3)) if month_match.group(3) else ref.year
+        explicit_year = month_match.group(3)
+        year = int(explicit_year) if explicit_year else ref.year
         parsed = _safe_date(year, month, day)
+        # Lintas tahun (mis. akhir Desember menyebut "5 Januari") -> tahun berikutnya.
+        if parsed and not explicit_year and parsed < ref - timedelta(days=1):
+            parsed = _safe_date(year + 1, month, day)
+        if parsed:
+            return parsed.isoformat()
+
+    dot_date_match = PREFIXED_DOT_DATE_RE.search(lowered)
+    if dot_date_match:
+        day = int(dot_date_match.group(1))
+        month = int(dot_date_match.group(2))
+        year_raw = dot_date_match.group(3)
+        year = (int(year_raw) if len(year_raw) == 4 else 2000 + int(year_raw)) if year_raw else ref.year
+        parsed = _safe_date(year, month, day)
+        if parsed and not year_raw and parsed < ref - timedelta(days=1):
+            parsed = _safe_date(year + 1, month, day)
         if parsed:
             return parsed.isoformat()
 
@@ -158,15 +182,19 @@ def extract_date(text: str, today: date | None = None) -> str | None:
         else:
             year = ref.year
         parsed = _safe_date(year, month, day)
+        if parsed and not year_raw and parsed < ref - timedelta(days=1):
+            parsed = _safe_date(year + 1, month, day)
         if parsed:
             return parsed.isoformat()
 
     weekday_match = WEEKDAY_RE.search(lowered)
     if weekday_match:
         target_weekday = WEEKDAY_MAP[weekday_match.group(1).lower()]
-        days_ahead = (target_weekday - ref.weekday()) % 7
         if weekday_match.group(2):
-            days_ahead = days_ahead or 7
+            # "X depan" selalu merujuk ke hari X di minggu kalender berikutnya.
+            days_ahead = (7 - ref.weekday()) + target_weekday
+        else:
+            days_ahead = (target_weekday - ref.weekday()) % 7
         return (ref + timedelta(days=days_ahead)).isoformat()
 
     return None
@@ -191,7 +219,10 @@ def _adjust_hour_by_period(hour: int, period: str | None) -> int:
 
 def extract_time(text: str) -> str | None:
     """Extract time expression and normalize to 24-hour HH:MM format."""
-    half_match = HALF_HOUR_RE.search(text)
+    # Hapus ekspresi tanggal "tanggal/tgl 15.12" agar tidak terbaca sebagai jam 15:12.
+    cleaned = PREFIXED_DOT_DATE_RE.sub(" ", text)
+
+    half_match = HALF_HOUR_RE.search(cleaned)
     if half_match:
         raw_hour = int(half_match.group(1))
         hour = (raw_hour - 1) if raw_hour > 1 else 12
@@ -199,21 +230,21 @@ def extract_time(text: str) -> str | None:
         if 0 <= hour <= 23:
             return f"{hour:02d}:30"
 
-    prefix_match = EXPLICIT_TIME_PREFIX_RE.search(text)
+    prefix_match = EXPLICIT_TIME_PREFIX_RE.search(cleaned)
     if prefix_match:
         hour = _adjust_hour_by_period(int(prefix_match.group(1)), prefix_match.group(3))
         minute = int(prefix_match.group(2)) if prefix_match.group(2) else 0
         if 0 <= hour <= 23 and 0 <= minute <= 59:
             return f"{hour:02d}:{minute:02d}"
 
-    colon_match = COLON_DOT_TIME_RE.search(text)
+    colon_match = COLON_DOT_TIME_RE.search(cleaned)
     if colon_match:
         hour = _adjust_hour_by_period(int(colon_match.group(1)), colon_match.group(3))
         minute = int(colon_match.group(2))
         if 0 <= hour <= 23 and 0 <= minute <= 59:
             return f"{hour:02d}:{minute:02d}"
 
-    period_match = PERIOD_TIME_RE.search(text)
+    period_match = PERIOD_TIME_RE.search(cleaned)
     if period_match:
         hour = _adjust_hour_by_period(int(period_match.group(1)), period_match.group(2))
         if 0 <= hour <= 23:

@@ -6,6 +6,7 @@ use App\Enums\MenuCategory;
 use App\Models\Branch;
 use App\Models\Menu;
 use App\Models\Promotion;
+use App\Services\Ai\MenuForecastService;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Route;
@@ -13,6 +14,8 @@ use Illuminate\Support\Str;
 
 class ChatbotReplyService
 {
+    public function __construct(private readonly ?MenuForecastService $menuForecast = null) {}
+
     private const KNOWN_INTENTS = [
         'rekomendasi_menu',
         'tanya_promo',
@@ -75,14 +78,20 @@ class ChatbotReplyService
         if ($baseUrl !== '') {
             $connectTimeout = max(0.5, (float) config('services.ai.connect_timeout', 2.0));
             $timeout = max($connectTimeout, (float) config('services.ai.timeout', 4.0));
+            $secret = trim((string) config('services.ai.secret', ''));
 
             try {
-                $response = Http::connectTimeout($connectTimeout)
+                $request = Http::connectTimeout($connectTimeout)
                     ->timeout($timeout)
-                    ->acceptJson()
-                    ->post(rtrim($baseUrl, '/').'/infer', [
-                        'text' => $message,
-                    ]);
+                    ->acceptJson();
+
+                if ($secret !== '') {
+                    $request = $request->withHeaders(['X-AI-Secret' => $secret]);
+                }
+
+                $response = $request->post(rtrim($baseUrl, '/').'/infer', [
+                    'text' => $message,
+                ]);
 
                 if ($response->successful()) {
                     $payload = $response->json();
@@ -134,7 +143,9 @@ class ChatbotReplyService
         return match (true) {
             Str::contains($query, ['rekomendasi', 'terlaris', 'favorit', 'best seller', 'enak', 'saran']) => 'rekomendasi_menu',
             Str::contains($query, ['promo', 'diskon', 'penawaran', 'voucher', 'hemat']) => 'tanya_promo',
-            Str::contains($query, ['status', 'tiket', 'nab-', 'ubah reservasi', 'batal reservasi', 'cek reservasi']) => 'cek_reservasi',
+            Str::contains($query, ['batal', 'cancel', 'batalkan']) => 'batal_reservasi',
+            Str::contains($query, ['ubah jadwal', 'ubah reservasi', 'ubah tanggal', 'ubah jam', 'ganti jadwal', 'ganti tanggal', 'ganti jam', 'pindah jadwal', 'pindah jam', 'geser jadwal', 'edit reservasi', 'revisi reservasi', 'reschedule']) => 'ubah_reservasi',
+            Str::contains($query, ['status', 'tiket', 'nabe-', 'cek reservasi']) => 'cek_reservasi',
             Str::contains($query, ['reservasi', 'booking', 'pesan tempat', 'meja', 'slot', 'amankan']) => 'reservasi_baru',
             Str::contains($query, ['jam', 'buka', 'tutup', 'operasional']) => 'tanya_jam',
             Str::contains($query, ['lokasi', 'alamat', 'cabang', 'outlet', 'peta', 'maps', 'di mana', 'dimana']) => 'tanya_lokasi',
@@ -173,14 +184,60 @@ class ChatbotReplyService
             ->all();
         $hasGlobalPromotion = in_array(0, $promotionBranchIds, true);
 
-        $menus = Menu::query()
-            ->where('is_available', true)
-            ->when($branch !== null, fn ($q) => $q->where('branch_id', $branch->id))
-            ->with('branch')
-            ->orderByDesc('is_best_seller')
-            ->orderBy('name')
-            ->limit(3)
-            ->get();
+        $menus = collect();
+
+        // Jika cabang spesifik dipilih, prioritaskan urutan dari MenuForecastService (6.3).
+        if ($branch !== null) {
+            $forecastService = $this->menuForecast ?? app(MenuForecastService::class);
+            $forecast = $forecastService->rankingForBranch($branch);
+            $rankedIds = collect($forecast['ranking'] ?? [])
+                ->pluck('menu_id')
+                ->filter()
+                ->take(3)
+                ->values()
+                ->all();
+
+            if ($rankedIds !== []) {
+                $byId = Menu::query()
+                    ->whereIn('id', $rankedIds)
+                    ->where('is_available', true)
+                    ->with('branch')
+                    ->get()
+                    ->keyBy('id');
+
+                $menus = collect($rankedIds)
+                    ->map(fn (int $id) => $byId->get($id))
+                    ->filter()
+                    ->values();
+            }
+        }
+
+        if ($menus->count() < 3) {
+            $existingNames = $menus->map(fn (Menu $m) => mb_strtolower(trim($m->name)))->all();
+
+            $candidates = Menu::query()
+                ->where('is_available', true)
+                ->when($branch !== null, fn ($q) => $q->where('branch_id', $branch->id))
+                ->with('branch')
+                ->orderByDesc('is_best_seller')
+                ->orderBy('name')
+                ->get();
+
+            // Deduplikasi nama menu agar tidak menampilkan 3 kartu menu yang sama dari cabang berbeda.
+            foreach ($candidates as $candidate) {
+                $key = mb_strtolower(trim($candidate->name));
+                if (in_array($key, $existingNames, true)) {
+                    continue;
+                }
+
+                $existingNames[] = $key;
+                $menus->push($candidate);
+
+                if ($menus->count() >= 3) {
+                    break;
+                }
+            }
+        }
 
         $catalogUrl = route('menu.index', $branch !== null ? ['branch_id' => $branch->id] : []);
         $branchLabel = $branch?->name ?? 'seluruh cabang Nabe Coffee';
@@ -342,7 +399,9 @@ class ChatbotReplyService
             ->where('is_available', true)
             ->when($branch !== null, fn ($q) => $q->where('branch_id', $branch->id));
 
-        $count = $query->count();
+        $count = $branch !== null
+            ? (clone $query)->count()
+            : (clone $query)->distinct('name')->count('name');
         $catalogUrl = route('menu.index', $branch !== null ? ['branch_id' => $branch->id] : []);
 
         if ($count === 0) {
@@ -365,7 +424,7 @@ class ChatbotReplyService
             ->values()
             ->join(', ');
 
-        $branchText = $branch !== null ? " di {$branch->name}" : ' di seluruh cabang';
+        $branchText = $branch !== null ? " di {$branch->name}" : ' unik di seluruh cabang';
 
         return [
             'intent' => 'tanya_menu',
@@ -418,7 +477,7 @@ class ChatbotReplyService
                 [
                     'label' => $hasBookingRoute ? 'Mulai Reservasi' : 'Lihat Lokasi Cabang',
                     'url' => $hasBookingRoute
-                        ? route('reservation.create', array_filter(['branch_id' => $branch?->id]))
+                        ? route('reservation.create', array_filter(['branch' => $branch?->id]))
                         : url('/#outlet'),
                 ],
             ],
@@ -490,6 +549,7 @@ class ChatbotReplyService
 
         $open = str_replace(':', '.', substr($opensAt, 0, 5));
         $close = str_replace(':', '.', substr($closesAt, 0, 5));
+        $close = $close === '23.59' ? '00.00' : $close;
 
         return "{$open}–{$close} WIB";
     }

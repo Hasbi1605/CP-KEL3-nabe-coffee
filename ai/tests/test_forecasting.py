@@ -100,6 +100,26 @@ def test_empty_menus_and_history_do_not_error() -> None:
     assert cold_start is True
 
 
+def test_forecast_enforces_lookback_window_and_ignores_invalid_dates() -> None:
+    menus = [MenuInput(menu_id=1), MenuInput(menu_id=2)]
+    history = [
+        # Menu 1 hanya punya data > 30 hari lalu -> harus terpotong oleh HISTORY_LOOKBACK_DAYS.
+        HistoryPoint(menu_id=1, date="2026-09-01", quantity=50),
+        HistoryPoint(menu_id=1, date="2026-09-02", quantity=50),
+        HistoryPoint(menu_id=1, date="2026-09-03", quantity=50),
+        # Tanggal invalid tidak boleh masuk seri.
+        HistoryPoint(menu_id=1, date="9999-99-99", quantity=999),
+        # Menu 2 aktif dalam 30 hari terakhir.
+        HistoryPoint(menu_id=2, date="2026-11-28", quantity=10),
+        HistoryPoint(menu_id=2, date="2026-11-29", quantity=10),
+        HistoryPoint(menu_id=2, date="2026-11-30", quantity=10),
+    ]
+    ranking, cold_start = forecast_branch(menus, history, horizon_days=7)
+
+    assert cold_start is False
+    assert [item.menu_id for item in ranking] == [2]
+
+
 def test_forecast_endpoint_returns_ranking(client: TestClient) -> None:
     response = client.post(
         "/forecast",

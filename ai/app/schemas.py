@@ -113,10 +113,12 @@ class ForecastRequest(BaseModel):
     )
     menus: list[ForecastMenuItem] = Field(
         default_factory=list,
+        max_length=500,
         description="Daftar menu cabang; boleh kosong (ranking kosong, cold start).",
     )
     history: list[ForecastHistoryPoint] = Field(
         default_factory=list,
+        max_length=10000,
         description="Histori harian per menu; boleh kosong (cold start).",
     )
 
@@ -220,6 +222,7 @@ class NoShowScoreRequest(BaseModel):
     features: NoShowFeaturesSchema
     training: list[NoShowTrainingRow] = Field(
         default_factory=list,
+        max_length=2000,
         description="Baris latih berlabel; boleh kosong (pakai skor prior).",
     )
 
@@ -243,3 +246,24 @@ class NoShowScoreResponse(BaseModel):
         ge=0,
         description="Jumlah baris latih yang dipakai (0 bila prior).",
     )
+
+
+class NoShowBatchRequest(BaseModel):
+    """Request body penilaian risiko no-show batch (1x fit model untuk banyak reservasi)."""
+
+    items: list[NoShowFeaturesSchema] = Field(
+        default_factory=list,
+        max_length=50,
+        description="Daftar fitur reservasi anonim untuk dinilai sekaligus (maks. 50).",
+    )
+    training: list[NoShowTrainingRow] = Field(
+        default_factory=list,
+        max_length=2000,
+        description="Baris latih berlabel; boleh kosong (pakai skor prior).",
+    )
+
+
+class NoShowBatchResponse(BaseModel):
+    """Response body penilaian risiko no-show batch (urutan mengikuti `items`)."""
+
+    results: list[NoShowScoreResponse] = Field(default_factory=list)
