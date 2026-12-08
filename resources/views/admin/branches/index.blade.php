@@ -13,10 +13,26 @@
             <x-button variant="primary" :href="route('admin.branches.create')" class="min-h-11 w-full sm:w-auto">+ Tambah Cabang</x-button>
         </div>
 
+        <form method="GET" action="{{ route('admin.branches.index') }}" class="mb-4 flex flex-wrap items-end gap-3 rounded-[5px] border border-line bg-white p-4">
+            <div class="min-w-56 flex-1">
+                <label for="search" class="mb-1 block text-[13px] font-bold text-ink">Cari nama cabang</label>
+                <input type="search" id="search" name="search" value="{{ $search }}" placeholder="Nama cabang..." class="w-full rounded-[5px] border border-line bg-white px-3 py-2 text-sm text-ink">
+            </div>
+            <button type="submit" class="rounded-[5px] bg-primary px-4 py-2 text-[13px] font-bold text-white hover:brightness-95">Cari</button>
+            @if ($search !== '')
+                <a href="{{ route('admin.branches.index') }}" class="inline-flex min-h-11 items-center px-2 font-bold text-primary underline hover:text-primary-dark">Reset</a>
+            @endif
+        </form>
+
         @if ($branches->isEmpty())
             <div class="rounded-[5px] border border-dashed border-line bg-white px-6 py-10 text-center">
-                <p class="text-[15px] font-bold text-ink">Belum ada cabang.</p>
-                <p class="mx-auto mt-1 max-w-md text-[13px] leading-relaxed text-muted">Silakan tambah cabang baru. Menu, kuota, dan promo baru bisa dibuat setelah ada cabang.</p>
+                @if ($search !== '')
+                    <p class="text-[15px] font-bold text-ink">Tidak ada cabang yang cocok dengan pencarian "{{ $search }}".</p>
+                    <p class="mx-auto mt-1 max-w-md text-[13px] leading-relaxed text-muted">Coba kata kunci lain atau <a href="{{ route('admin.branches.index') }}" class="font-bold text-primary underline">reset filter</a>.</p>
+                @else
+                    <p class="text-[15px] font-bold text-ink">Belum ada cabang.</p>
+                    <p class="mx-auto mt-1 max-w-md text-[13px] leading-relaxed text-muted">Silakan tambah cabang baru. Menu, kuota, dan promo baru bisa dibuat setelah ada cabang.</p>
+                @endif
                 <x-button variant="primary" :href="route('admin.branches.create')" class="mt-5 min-h-11">Tambah Cabang</x-button>
             </div>
         @else

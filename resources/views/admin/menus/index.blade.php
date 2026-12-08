@@ -13,10 +13,52 @@
             <x-button variant="primary" :href="route('admin.menus.create')" class="min-h-11 w-full sm:w-auto">+ Tambah Menu</x-button>
         </div>
 
+        <form method="GET" action="{{ route('admin.menus.index') }}" class="mb-4 flex flex-wrap items-end gap-3 rounded-[5px] border border-line bg-white p-4">
+            <div>
+                <label for="branch_id" class="mb-1 block text-[13px] font-bold text-ink">Cabang</label>
+                <select id="branch_id" name="branch_id" class="rounded-[5px] border border-line bg-white px-3 py-2 text-sm text-ink">
+                    <option value="">Semua cabang</option>
+                    @foreach ($branches as $branch)
+                        <option value="{{ $branch->id }}" @selected($branchId === $branch->id)>{{ $branch->name }}</option>
+                    @endforeach
+                </select>
+            </div>
+            <div>
+                <label for="category" class="mb-1 block text-[13px] font-bold text-ink">Kategori</label>
+                <select id="category" name="category" class="rounded-[5px] border border-line bg-white px-3 py-2 text-sm text-ink">
+                    <option value="">Semua kategori</option>
+                    @foreach (\App\Models\Menu::CATEGORIES as $cat)
+                        <option value="{{ $cat }}" @selected($category === $cat)>{{ \App\Models\Menu::CATEGORY_LABELS[$cat] }}</option>
+                    @endforeach
+                </select>
+            </div>
+            <div>
+                <label for="is_available" class="mb-1 block text-[13px] font-bold text-ink">Ketersediaan</label>
+                <select id="is_available" name="is_available" class="rounded-[5px] border border-line bg-white px-3 py-2 text-sm text-ink">
+                    <option value="">Semua status</option>
+                    <option value="1" @selected($available === '1')>Tersedia</option>
+                    <option value="0" @selected($available === '0')>Tidak tersedia</option>
+                </select>
+            </div>
+            <div class="min-w-48 flex-1">
+                <label for="search" class="mb-1 block text-[13px] font-bold text-ink">Cari nama menu</label>
+                <input type="search" id="search" name="search" value="{{ $search }}" placeholder="Nama menu..." class="w-full rounded-[5px] border border-line bg-white px-3 py-2 text-sm text-ink">
+            </div>
+            <button type="submit" class="rounded-[5px] bg-primary px-4 py-2 text-[13px] font-bold text-white hover:brightness-95">Tampilkan</button>
+            @if ($hasFilter)
+                <a href="{{ route('admin.menus.index') }}" class="inline-flex min-h-11 items-center px-2 font-bold text-primary underline hover:text-primary-dark">Reset</a>
+            @endif
+        </form>
+
         @if ($menus->isEmpty())
             <div class="rounded-[5px] border border-dashed border-line bg-white px-6 py-10 text-center">
-                <p class="text-[15px] font-bold text-ink">Belum ada menu.</p>
-                <p class="mx-auto mt-1 max-w-md text-[13px] leading-relaxed text-muted">Silakan tambah menu baru agar tampil di katalog dan bisa dipilih saat pre-order.</p>
+                @if ($hasFilter)
+                    <p class="text-[15px] font-bold text-ink">Tidak ada menu yang cocok dengan filter.</p>
+                    <p class="mx-auto mt-1 max-w-md text-[13px] leading-relaxed text-muted">Coba filter lain atau <a href="{{ route('admin.menus.index') }}" class="font-bold text-primary underline">reset filter</a>.</p>
+                @else
+                    <p class="text-[15px] font-bold text-ink">Belum ada menu.</p>
+                    <p class="mx-auto mt-1 max-w-md text-[13px] leading-relaxed text-muted">Silakan tambah menu baru agar tampil di katalog dan bisa dipilih saat pre-order.</p>
+                @endif
                 <x-button variant="primary" :href="route('admin.menus.create')" class="mt-5 min-h-11">Tambah Menu</x-button>
             </div>
         @else

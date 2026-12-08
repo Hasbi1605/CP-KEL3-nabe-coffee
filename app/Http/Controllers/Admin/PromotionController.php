@@ -27,12 +27,42 @@ class PromotionController extends Controller
     public function index(Request $request): View
     {
         $this->ensureOwner($request);
+
+        $branchId = $this->parseBranchFilter($request->query('branch_id'));
+        $status = in_array($request->query('status'), ['active', 'upcoming', 'ended'], true)
+            ? $request->query('status')
+            : null;
+
+        $now = now();
+
         $promotions = Promotion::query()
             ->with('branch')
+            ->when($branchId !== null, fn ($query) => $query->where(function ($q) use ($branchId): void {
+                // Promo tanpa cabang berlaku untuk semua cabang, jadi
+                // tetap tampil saat memfilter satu cabang.
+                $q->whereNull('branch_id')->orWhere('branch_id', $branchId);
+            }))
+            ->when($status === 'active', fn ($query) => $query->where('starts_at', '<=', $now)->where('ends_at', '>=', $now))
+            ->when($status === 'upcoming', fn ($query) => $query->where('starts_at', '>', $now))
+            ->when($status === 'ended', fn ($query) => $query->where('ends_at', '<', $now))
             ->orderByDesc('starts_at')
-            ->paginate(15);
+            ->paginate(15)
+            ->withQueryString();
 
-        return view('admin.promotions.index', compact('promotions'));
+        $branches = Branch::query()->orderBy('name')->get();
+
+        $hasFilter = $branchId !== null || $status !== null;
+
+        return view('admin.promotions.index', compact('promotions', 'branches', 'branchId', 'status', 'hasFilter'));
+    }
+
+    private function parseBranchFilter(mixed $input): ?int
+    {
+        if (is_numeric($input) && (int) $input > 0) {
+            return (int) $input;
+        }
+
+        return null;
     }
 
     public function create(Request $request): View

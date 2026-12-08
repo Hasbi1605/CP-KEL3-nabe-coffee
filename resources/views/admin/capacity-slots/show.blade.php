@@ -38,6 +38,26 @@
                     <dt class="text-[11px] font-bold uppercase tracking-wider text-muted">Estimasi Walk-in</dt>
                     <dd class="mt-1 tabular-nums text-ink">{{ $slot->estimated_walk_in }}</dd>
                 </div>
+                <div>
+                    <dt class="text-[11px] font-bold uppercase tracking-wider text-muted">Tamu Terbooked</dt>
+                    <dd class="mt-1 tabular-nums text-ink">{{ $quota['booked_guests'] }}</dd>
+                </div>
+                <div>
+                    <dt class="text-[11px] font-bold uppercase tracking-wider text-muted">Sisa Kuota</dt>
+                    <dd class="mt-1 font-bold tabular-nums text-ink">Sisa {{ $quota['remaining_quota'] }} / {{ $slot->max_quota }}
+                        @if ($quota['is_available'])
+                            <x-badge variant="sage">Tersedia</x-badge>
+                        @else
+                            <x-badge variant="gagal">Penuh</x-badge>
+                        @endif
+                    </dd>
+                </div>
+                <div>
+                    <dt class="text-[11px] font-bold uppercase tracking-wider text-muted">Reservasi Terkait</dt>
+                    <dd class="mt-1">
+                        <a href="{{ route('admin.reservations.index', ['date' => $slot->date->format('Y-m-d'), 'branch_id' => $slot->branch_id]) }}" class="inline-flex min-h-11 items-center font-bold text-primary underline hover:text-primary-dark">Lihat reservasi slot ini</a>
+                    </dd>
+                </div>
             </dl>
         </div>
 

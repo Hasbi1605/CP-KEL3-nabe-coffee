@@ -56,6 +56,32 @@
             </dl>
         </div>
 
+        <div class="mt-6 rounded-[5px] border border-line bg-white p-5">
+            <h3 class="text-[11px] font-bold uppercase tracking-wider text-muted">Ringkasan relasi</h3>
+            <div class="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+                <a href="{{ route('admin.menus.index', ['branch_id' => $branch->id]) }}" class="rounded-[5px] border border-line p-4 hover:bg-cream">
+                    <span class="block text-2xl font-bold text-ink">{{ $branch->menus_count }}</span>
+                    <span class="mt-1 block text-[12px] text-muted">Menu</span>
+                </a>
+                <a href="{{ route('admin.capacity-slots.index', ['branch_id' => $branch->id]) }}" class="rounded-[5px] border border-line p-4 hover:bg-cream">
+                    <span class="block text-2xl font-bold text-ink">{{ $branch->capacity_slots_count }}</span>
+                    <span class="mt-1 block text-[12px] text-muted">Slot Kuota</span>
+                </a>
+                <a href="{{ route('admin.promotions.index', ['branch_id' => $branch->id]) }}" class="rounded-[5px] border border-line p-4 hover:bg-cream">
+                    <span class="block text-2xl font-bold text-ink">{{ $branch->promotions_count }}</span>
+                    <span class="mt-1 block text-[12px] text-muted">Promo</span>
+                </a>
+                <a href="{{ route('admin.reservations.index', ['branch_id' => $branch->id]) }}" class="rounded-[5px] border border-line p-4 hover:bg-cream">
+                    <span class="block text-2xl font-bold text-ink">{{ $branch->reservations_count }}</span>
+                    <span class="mt-1 block text-[12px] text-muted">Reservasi</span>
+                </a>
+                <a href="{{ route('admin.users.index', ['branch_id' => $branch->id]) }}" class="rounded-[5px] border border-line p-4 hover:bg-cream">
+                    <span class="block text-2xl font-bold text-ink">{{ $branch->users_count }}</span>
+                    <span class="mt-1 block text-[12px] text-muted">Akun Pengguna</span>
+                </a>
+            </div>
+        </div>
+
         @include('admin.partials.delete-zone', [
             'title' => 'Hapus cabang',
             'explanation' => 'Cabang yang dihapus tidak dapat dikembalikan. Penghapusan otomatis ditolak bila cabang masih memiliki menu, kuota, promo, reservasi, atau akun pengguna. Pindahkan atau hapus data tersebut terlebih dahulu.',
