@@ -277,7 +277,8 @@ class ReservationFormTest extends TestCase
         $ticketPage->assertSee('Pending');
         $ticketPage->assertSee($ticket['code']);
         $ticketPage->assertSee('Ariq Fairuza');
-        $ticketPage->assertSee('Pre-Order Menu (5.1)');
+        $ticketPage->assertSee('Pre-Order Menu');
+        $ticketPage->assertDontSee('(5.1)');
         $ticketPage->assertSee('Terminal charger, Meeting room');
         $ticketPage->assertSee('DP / Uang Muka');
     }

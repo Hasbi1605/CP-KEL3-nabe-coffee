@@ -414,7 +414,7 @@
                                         {{ $selectedPathway === 'preorder' ? 'checked' : '' }}
                                     />
                                     <span>
-                                        <strong class="block text-[14px] text-ink">Pre-Order Menu (5.1)</strong>
+                                        <strong class="block text-[14px] text-ink">Pre-Order Menu</strong>
                                         <small class="block text-[12px] text-muted mt-1">
                                             Siapkan menu favoritmu lebih awal sebelum tiba di cabang.
                                         </small>
@@ -469,11 +469,15 @@
                                             class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-[5px] border border-line bg-white p-3.5"
                                         >
                                             <div class="flex items-center gap-3 min-w-0">
-                                                @if ($menu['image'])
+                                                @php
+                                                    $preorderImageUrl = $menu['image_url'] ?? \App\Models\Menu::resolvePhotoUrl($menu['image'] ?? null);
+                                                @endphp
+                                                @if ($preorderImageUrl)
                                                     <img
-                                                        src="{{ asset($menu['image']) }}"
+                                                        src="{{ $preorderImageUrl }}"
                                                         alt="{{ $menu['name'] }}"
                                                         class="w-14 h-14 rounded-[5px] object-cover bg-soft shrink-0"
+                                                        loading="lazy"
                                                     />
                                                 @else
                                                     <div class="grid h-14 w-14 shrink-0 place-items-center rounded-[5px] bg-soft" aria-hidden="true">
@@ -481,6 +485,7 @@
                                                             src="{{ asset('images/brand/logo-nabe-160.png') }}"
                                                             alt=""
                                                             class="h-6 w-auto opacity-70"
+                                                            loading="lazy"
                                                         >
                                                     </div>
                                                 @endif
@@ -732,7 +737,7 @@
                     <p class="flex items-center justify-between gap-2">
                         <span class="text-muted">Menu</span>
                         <strong id="summary-pathway">
-                            {{ $ticket['preorder_pathway_label'] ?? ($selectedPathway === 'preorder' ? 'Pre-Order Menu (5.1)' : 'Order Langsung di Outlet') }}
+                            {{ $ticket['preorder_pathway_label'] ?? ($selectedPathway === 'preorder' ? 'Pre-Order Menu' : 'Order Langsung di Outlet') }}
                         </strong>
                     </p>
                     <div

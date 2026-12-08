@@ -73,15 +73,15 @@
 
     <div>
         <label for="photo" class="{{ $labelClass }}">{{ $menu ? 'Foto Menu (kosongkan jika tidak diganti, maksimal 2 MB)' : 'Foto Menu (maksimal 2 MB)' }}</label>
-        <div class="mb-3 flex items-center gap-3 @if (! $menu?->photo) hidden @endif" data-image-preview-wrapper="menu-photo">
+        <div class="mb-3 flex items-center gap-3 @if (! $menu?->photoUrl()) hidden @endif" data-image-preview-wrapper="menu-photo">
             <img
-                src="{{ $menu?->photo ? asset('storage/' . $menu->photo) : '' }}"
-                alt="{{ $menu?->photo ? 'Foto saat ini: ' . $menu->name : 'Pratinjau foto menu' }}"
+                @if ($menu?->photoUrl()) src="{{ $menu->photoUrl() }}" @endif
+                alt="{{ $menu?->photoUrl() ? 'Foto saat ini: ' . $menu->name : 'Pratinjau foto menu' }}"
                 data-image-preview-img="menu-photo"
                 class="h-16 w-16 rounded-[5px] border border-line object-cover"
                 loading="lazy"
             >
-            <p class="text-[12px] text-muted" data-image-preview-label="menu-photo">{{ $menu?->photo ? 'Foto saat ini. Unggah file baru untuk menggantinya.' : 'Pratinjau foto yang dipilih.' }}</p>
+            <p class="text-[12px] text-muted" data-image-preview-label="menu-photo">{{ $menu?->photoUrl() ? 'Foto saat ini. Unggah file baru untuk menggantinya.' : 'Pratinjau foto yang dipilih.' }}</p>
         </div>
         <input type="file" id="photo" name="photo" accept="image/*"
             data-image-preview="menu-photo"

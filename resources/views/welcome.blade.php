@@ -230,7 +230,7 @@
                 <article class="bg-white border border-line rounded-[5px] overflow-hidden flex flex-col sm:flex-row shadow-sm">
                     @if ($promotion->banner)
                         <div class="sm:w-2/5 aspect-[4/3] sm:aspect-auto asset-photo">
-                            <img src="{{ Storage::disk('public')->url($promotion->banner) }}" alt="{{ $promotion->title }}" class="w-full h-full object-cover" />
+                            <img src="{{ asset('storage/' . ltrim($promotion->banner, '/')) }}" alt="{{ $promotion->title }}" class="w-full h-full object-cover" loading="lazy" />
                         </div>
                     @endif
                     <div class="p-6 sm:p-8 flex-1 min-w-0">

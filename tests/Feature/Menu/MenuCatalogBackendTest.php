@@ -5,6 +5,7 @@ namespace Tests\Feature\Menu;
 use App\Models\Branch;
 use App\Models\Menu;
 use App\Models\Promotion;
+use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -97,5 +98,86 @@ class MenuCatalogBackendTest extends TestCase
 
         $this->get('/menu?category=kategori-ngawur')->assertSessionHasErrors('category');
         $this->get('/menu?branch_id=999999')->assertSessionHasErrors('branch_id');
+    }
+
+    public function test_catalog_deduplicates_across_branches_shows_empty_state_and_clean_public_copy(): void
+    {
+        $branchA = Branch::factory()->create(['name' => 'Nabe Coffee A']);
+        $branchB = Branch::factory()->create(['name' => 'Nabe Coffee B']);
+
+        Menu::factory()->create([
+            'branch_id' => $branchA->id,
+            'name' => 'Signature Latte',
+            'category' => 'coffee',
+            'price' => 35000,
+            'photo' => 'images/menu-drive/affogato.jpg',
+        ]);
+        Menu::factory()->create([
+            'branch_id' => $branchB->id,
+            'name' => 'Signature Latte',
+            'category' => 'coffee',
+            'price' => 35000,
+            'photo' => 'menus/uploaded-latte.jpg',
+        ]);
+
+        // Semua cabang: deduplikasi 1 kartu unik, tampil label cabang, harga hingga Rp50.000, tanpa teks internal.
+        $response = $this->get('/menu');
+        $response->assertOk()
+            ->assertSee('Signature Latte')
+            ->assertSee('Tersedia di 2 cabang')
+            ->assertSee('Sampai Rp50.000')
+            ->assertSee('loading="lazy"', false)
+            ->assertDontSee('(tugas 3.4)')
+            ->assertDontSee('Tombol belum terhubung ke reservasi.')
+            ->assertDontSee('src=""', false)
+            ->assertSee(route('menu.index'), false)
+            ->assertSee(route('reservation.status'), false)
+            ->assertDontSee('/#menu', false);
+
+        $this->assertSame(1, substr_count($response->getContent(), 'data-menu-card'));
+
+        // Pencarian server-side kosong: empty state langsung tampil (tanpa class hidden).
+        $emptyResponse = $this->get('/menu?search=TIDAKADA999');
+        $emptyResponse->assertOk()
+            ->assertSee('Menu belum tersedia')
+            ->assertDontSee('id="menu-empty-state" class="hidden', false);
+    }
+
+    public function test_menu_photo_url_resolves_seed_and_uploaded_storage_paths_symmetrically(): void
+    {
+        $branch = Branch::factory()->create();
+        $seeded = Menu::factory()->create([
+            'branch_id' => $branch->id,
+            'name' => 'Menu Seeded',
+            'photo' => 'images/menu-drive/affogato.jpg',
+        ]);
+        $uploaded = Menu::factory()->create([
+            'branch_id' => $branch->id,
+            'name' => 'Menu Uploaded',
+            'photo' => 'menus/custom-upload.jpg',
+        ]);
+
+        $this->assertStringEndsWith('/images/menu-drive/affogato.jpg', (string) $seeded->photoUrl());
+        $this->assertStringEndsWith('/storage/menus/custom-upload.jpg', (string) $uploaded->photoUrl());
+
+        // Storefront menampilkan kedua URL dengan benar.
+        $this->get('/menu?branch_id='.$branch->id)
+            ->assertOk()
+            ->assertSee('/images/menu-drive/affogato.jpg', false)
+            ->assertSee('/storage/menus/custom-upload.jpg', false);
+
+        // Panel admin juga menampilkan kedua URL dengan benar (tidak lagi /storage/images/...).
+        $owner = User::factory()->owner()->create([
+            'two_factor_secret' => 'JBSWY3DPEHPK3PXP',
+            'two_factor_confirmed_at' => now(),
+        ]);
+
+        $this->actingAs($owner)
+            ->withSession(['two_factor.passed' => true])
+            ->get(route('admin.menus.index'))
+            ->assertOk()
+            ->assertSee('/images/menu-drive/affogato.jpg', false)
+            ->assertSee('/storage/menus/custom-upload.jpg', false)
+            ->assertDontSee('/storage/images/menu-drive/', false);
     }
 }

@@ -125,7 +125,7 @@ class DatabaseReservationCreator implements ReservationCreatorInterface
             'is_large_group' => (bool) $reservation->is_large_group,
             'preorder_pathway' => $data['preorder_pathway'],
             'preorder_pathway_label' => $data['preorder_pathway'] === 'preorder'
-                ? 'Pre-Order Menu (5.1)'
+                ? 'Pre-Order Menu'
                 : 'Order Langsung di Outlet',
             'preorder_items' => $preorder['items'],
             'preorder_item_count' => $preorderItemCount,
