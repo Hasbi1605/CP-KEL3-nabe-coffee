@@ -52,6 +52,7 @@ return new class extends Migration
 
         Schema::table('menus', function (Blueprint $table) {
             $table->dropIndex('menus_branch_available_category_idx');
+            $table->dropIndex('menus_branch_id_rollback_idx');
         });
 
         Schema::table('reservations', function (Blueprint $table) {
@@ -65,6 +66,8 @@ return new class extends Migration
             $table->dropIndex('reservations_status_created_idx');
             $table->dropIndex('reservations_slot_status_idx');
             $table->dropIndex('reservations_branch_date_status_idx');
+            $table->dropIndex('reservations_branch_id_rollback_idx');
+            $table->dropIndex('reservations_slot_id_rollback_idx');
         });
 
         Schema::table('promotions', function (Blueprint $table) {
