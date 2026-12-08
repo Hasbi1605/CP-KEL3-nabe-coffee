@@ -61,6 +61,121 @@ class NoShowScoreService
             return null;
         }
 
+        $normalized = $this->normalizeResponse($response);
+        if ($normalized === null) {
+            return null;
+        }
+
+        Cache::put($cacheKey, $normalized, self::CACHE_TTL_SECONDS);
+
+        return $normalized;
+    }
+
+    /**
+     * Nilai banyak reservasi sekaligus dalam 1 panggilan POST /no-show-score/batch
+     * (menghemat HTTP round-trip & 1x fit LogisticRegression di EC2 1 GiB RAM).
+     * Bila endpoint batch belum tersedia, fallback ke penilaian per-item dengan circuit breaker.
+     *
+     * @param  Collection<int, Reservation>  $reservations
+     * @param  array<int, array<string, mixed>>|null  $training
+     * @param  array<int, array{completed: int, canceled: int}>|null  $customerHistoryMap
+     * @return array{available: bool, scores: array<int, array{score: float, risk_label: string, model: string, trained_rows: int}>}
+     */
+    public function scoreBatch(
+        Collection $reservations,
+        ?array $training = null,
+        ?array $customerHistoryMap = null,
+    ): array {
+        if ($reservations->isEmpty()) {
+            return ['available' => true, 'scores' => []];
+        }
+
+        $first = $reservations->first();
+        $trainingRows = $training ?? $this->trainingRowsForBranch($first instanceof Reservation ? $first->branch_id : null);
+        $historyMap = $customerHistoryMap ?? $this->buildCustomerHistoryMap($reservations->pluck('customer_id'));
+
+        $scores = [];
+        $uncached = [];
+
+        foreach ($reservations as $reservation) {
+            $cacheKey = $this->cacheKey($reservation, count($trainingRows));
+            if (! app()->runningUnitTests()) {
+                $cached = Cache::get($cacheKey);
+                if (is_array($cached)) {
+                    $scores[$reservation->id] = $cached;
+
+                    continue;
+                }
+            }
+            $uncached[] = ['reservation' => $reservation, 'cache_key' => $cacheKey];
+        }
+
+        if ($uncached === []) {
+            return ['available' => true, 'scores' => $scores];
+        }
+
+        if (count($uncached) > 1) {
+            $batchPayload = [
+                'items' => array_map(
+                    fn (array $entry): array => $this->featuresForReservation($entry['reservation'], $historyMap),
+                    $uncached
+                ),
+                'training' => $trainingRows,
+            ];
+
+            $batchResponse = $this->client->post('/no-show-score/batch', $batchPayload);
+
+            if (
+                is_array($batchResponse)
+                && isset($batchResponse['results'])
+                && is_array($batchResponse['results'])
+                && count($batchResponse['results']) === count($uncached)
+            ) {
+                foreach ($uncached as $index => $entry) {
+                    $item = $batchResponse['results'][$index] ?? null;
+                    $normalized = is_array($item) ? $this->normalizeResponse($item) : null;
+                    if ($normalized !== null) {
+                        Cache::put($entry['cache_key'], $normalized, self::CACHE_TTL_SECONDS);
+                        $scores[$entry['reservation']->id] = $normalized;
+                    }
+                }
+
+                return ['available' => true, 'scores' => $scores];
+            }
+        }
+
+        // Fallback per-item (untuk 1 kandidat atau endpoint legacy tanpa /batch) dengan circuit breaker.
+        $available = true;
+        foreach ($uncached as $index => $entry) {
+            $result = $this->scoreForReservation($entry['reservation'], $trainingRows, $historyMap);
+            if ($result === null) {
+                if ($index === 0 && $scores === []) {
+                    $available = false;
+                }
+                break;
+            }
+            $scores[$entry['reservation']->id] = $result;
+        }
+
+        return ['available' => $available, 'scores' => $scores];
+    }
+
+    private function cacheKey(Reservation $reservation, int $trainingCount): string
+    {
+        return sprintf(
+            'ai:no_show:%d:%s:%d',
+            $reservation->id,
+            (string) ($reservation->updated_at?->timestamp ?? 0),
+            $trainingCount
+        );
+    }
+
+    /**
+     * @param  array<string, mixed>  $response
+     * @return array{score: float, risk_label: string, model: string, trained_rows: int}|null
+     */
+    private function normalizeResponse(array $response): ?array
+    {
         $score = $response['score'] ?? null;
         $riskLabel = $response['risk_label'] ?? null;
         $model = $response['model'] ?? null;
@@ -75,16 +190,12 @@ class NoShowScoreService
             return null;
         }
 
-        $normalized = [
+        return [
             'score' => (float) $score,
             'risk_label' => $riskLabel,
             'model' => $model,
             'trained_rows' => (int) ($response['trained_rows'] ?? 0),
         ];
-
-        Cache::put($cacheKey, $normalized, self::CACHE_TTL_SECONDS);
-
-        return $normalized;
     }
 
     /**

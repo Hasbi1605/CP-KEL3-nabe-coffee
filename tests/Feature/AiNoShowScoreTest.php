@@ -198,4 +198,27 @@ class AiNoShowScoreTest extends TestCase
         $this->assertContains(1, $labels);
         $this->assertNotSame($completed->id, $canceled->id);
     }
+
+    public function test_score_batch_mengirim_satu_request_http_untuk_banyak_reservasi(): void
+    {
+        $res1 = $this->makeReservation(['guest_count' => 2]);
+        $res2 = $this->makeReservation(['branch_id' => $res1->branch_id, 'guest_count' => 12]);
+
+        config(['services.ai.url' => 'http://127.0.0.1:5000']);
+        Http::fake([
+            'http://127.0.0.1:5000/no-show-score/batch' => Http::response([
+                'results' => [
+                    ['score' => 0.15, 'risk_label' => 'rendah', 'model' => 'prior', 'trained_rows' => 0],
+                    ['score' => 0.70, 'risk_label' => 'tinggi', 'model' => 'prior', 'trained_rows' => 0],
+                ],
+            ], 200),
+        ]);
+
+        $batch = app(NoShowScoreService::class)->scoreBatch(collect([$res1, $res2]), []);
+
+        $this->assertTrue($batch['available']);
+        $this->assertSame(0.15, $batch['scores'][$res1->id]['score']);
+        $this->assertSame('tinggi', $batch['scores'][$res2->id]['risk_label']);
+        Http::assertSentCount(1);
+    }
 }

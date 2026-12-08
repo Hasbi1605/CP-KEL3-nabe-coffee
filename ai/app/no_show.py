@@ -109,16 +109,14 @@ def _to_vector(features: NoShowFeatures) -> list[float]:
     ]
 
 
-def score_no_show(
-    features: NoShowFeatures,
+def score_no_show_batch(
+    features_list: list[NoShowFeatures],
     training: list[TrainingRow] | None = None,
-) -> NoShowResult:
-    """Nilai risiko no-show satu reservasi.
+) -> list[NoShowResult]:
+    """Nilai risiko no-show banyak reservasi sekaligus (1x fit model per batch)."""
+    if not features_list:
+        return []
 
-    Bila `training` mencukupi (≥ MIN_TRAINING_ROWS baris dengan minimal
-    MIN_CLASS_COUNT tiap kelas), fit Logistic Regression per request
-    (stateless, tanpa artefak model tersimpan). Bila tidak, pakai prior.
-    """
     rows = training or []
     labels = [row.label for row in rows]
     enough = (
@@ -132,19 +130,39 @@ def score_no_show(
         y = np.array(labels, dtype=int)
         model = make_pipeline(StandardScaler(), LogisticRegression(max_iter=1000))
         model.fit(X, y)
-        probability = float(model.predict_proba([_to_vector(features)])[0][1])
-        score = _clamp(probability)
-        return NoShowResult(
-            score=round(score, 4),
-            risk_label=risk_label(score),
-            model="logistic_regression",
+        probs = model.predict_proba([_to_vector(item) for item in features_list])
+        results: list[NoShowResult] = []
+        for prob_row in probs:
+            score = _clamp(float(prob_row[1]))
+            results.append(
+                NoShowResult(
+                    score=round(score, 4),
+                    risk_label=risk_label(score),
+                    model="logistic_regression",
+                    trained_rows=len(rows),
+                )
+            )
+        return results
+
+    return [
+        NoShowResult(
+            score=round(prior_score(item), 4),
+            risk_label=risk_label(prior_score(item)),
+            model="prior",
             trained_rows=len(rows),
         )
+        for item in features_list
+    ]
 
-    score = prior_score(features)
-    return NoShowResult(
-        score=round(score, 4),
-        risk_label=risk_label(score),
-        model="prior",
-        trained_rows=len(rows),
-    )
+
+def score_no_show(
+    features: NoShowFeatures,
+    training: list[TrainingRow] | None = None,
+) -> NoShowResult:
+    """Nilai risiko no-show satu reservasi.
+
+    Bila `training` mencukupi (≥ MIN_TRAINING_ROWS baris dengan minimal
+    MIN_CLASS_COUNT tiap kelas), fit Logistic Regression per request
+    (stateless, tanpa artefak model tersimpan). Bila tidak, pakai prior.
+    """
+    return score_no_show_batch([features], training)[0]

@@ -144,7 +144,7 @@ class ChatbotReplyService
             Str::contains($query, ['rekomendasi', 'terlaris', 'favorit', 'best seller', 'enak', 'saran']) => 'rekomendasi_menu',
             Str::contains($query, ['promo', 'diskon', 'penawaran', 'voucher', 'hemat']) => 'tanya_promo',
             Str::contains($query, ['batal', 'cancel', 'batalkan']) => 'batal_reservasi',
-            Str::contains($query, ['ubah jadwal', 'ubah reservasi', 'ganti jadwal', 'pindah jadwal', 'reschedule']) => 'ubah_reservasi',
+            Str::contains($query, ['ubah jadwal', 'ubah reservasi', 'ubah tanggal', 'ubah jam', 'ganti jadwal', 'ganti tanggal', 'ganti jam', 'pindah jadwal', 'pindah jam', 'geser jadwal', 'edit reservasi', 'revisi reservasi', 'reschedule']) => 'ubah_reservasi',
             Str::contains($query, ['status', 'tiket', 'nabe-', 'cek reservasi']) => 'cek_reservasi',
             Str::contains($query, ['reservasi', 'booking', 'pesan tempat', 'meja', 'slot', 'amankan']) => 'reservasi_baru',
             Str::contains($query, ['jam', 'buka', 'tutup', 'operasional']) => 'tanya_jam',

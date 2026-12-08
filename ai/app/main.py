@@ -11,7 +11,7 @@ from app.forecasting import (
 )
 from app.nlp.classifier import IntentClassifier
 from app.nlp.entities import extract_entities
-from app.no_show import NoShowFeatures, TrainingRow, score_no_show
+from app.no_show import NoShowFeatures, TrainingRow, score_no_show, score_no_show_batch
 from app.schemas import (
     EntitiesSchema,
     ForecastRequest,
@@ -19,6 +19,8 @@ from app.schemas import (
     HealthResponse,
     InferRequest,
     InferResponse,
+    NoShowBatchRequest,
+    NoShowBatchResponse,
     NoShowScoreRequest,
     NoShowScoreResponse,
 )
@@ -182,4 +184,53 @@ def no_show_score(payload: NoShowScoreRequest) -> NoShowScoreResponse:
         risk_label=result.risk_label,
         model=result.model,
         trained_rows=result.trained_rows,
+    )
+
+
+@app.post(
+    "/no-show-score/batch",
+    response_model=NoShowBatchResponse,
+    tags=["No-Show"],
+    dependencies=[Depends(verify_ai_secret)],
+)
+def no_show_score_batch(payload: NoShowBatchRequest) -> NoShowBatchResponse:
+    """Nilai banyak reservasi sekaligus dalam 1 panggilan HTTP & 1x fit LogisticRegression."""
+    features_list = [
+        NoShowFeatures(
+            guest_count=item.guest_count,
+            is_large_group=item.is_large_group,
+            lead_days=item.lead_days,
+            hour=item.hour,
+            customer_completed_count=item.customer_completed_count,
+            customer_canceled_count=item.customer_canceled_count,
+            has_down_payment=item.has_down_payment,
+        )
+        for item in payload.items
+    ]
+    training = [
+        TrainingRow(
+            guest_count=row.guest_count,
+            is_large_group=row.is_large_group,
+            lead_days=row.lead_days,
+            hour=row.hour,
+            customer_completed_count=row.customer_completed_count,
+            customer_canceled_count=row.customer_canceled_count,
+            has_down_payment=row.has_down_payment,
+            label=row.label,
+        )
+        for row in payload.training
+    ]
+
+    results = score_no_show_batch(features_list, training)
+
+    return NoShowBatchResponse(
+        results=[
+            NoShowScoreResponse(
+                score=res.score,
+                risk_label=res.risk_label,
+                model=res.model,
+                trained_rows=res.trained_rows,
+            )
+            for res in results
+        ]
     )

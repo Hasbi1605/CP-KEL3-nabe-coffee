@@ -89,22 +89,22 @@ def forecast_branch(
     """
     # Batasi histori ke jendela HISTORY_LOOKBACK_DAYS (30 hari terakhir dari titik terbaru)
     # agar data lama yang sudah tidak relevan tidak mendistorsi skor MA+ES.
-    cutoff_iso: str | None = None
-    valid_dates: list[date] = []
+    parsed_points: list[tuple[date, HistoryPoint]] = []
     for point in history:
         try:
-            valid_dates.append(date.fromisoformat(point.date))
+            parsed_points.append((date.fromisoformat(point.date), point))
         except ValueError:
             continue
 
-    if valid_dates:
-        latest_date = max(valid_dates)
-        cutoff_iso = (latest_date - timedelta(days=HISTORY_LOOKBACK_DAYS)).isoformat()
+    cutoff_date: date | None = None
+    if parsed_points:
+        latest_date = max(d for d, _ in parsed_points)
+        cutoff_date = latest_date - timedelta(days=HISTORY_LOOKBACK_DAYS)
 
-    # Deret harian per menu, diurutkan tanggal (tanggal sudah ISO).
+    # Deret harian per menu, diurutkan tanggal (hanya tanggal ISO valid).
     series: dict[int, list[float]] = {}
-    for point in sorted(history, key=lambda p: (p.menu_id, p.date)):
-        if cutoff_iso is not None and point.date < cutoff_iso:
+    for parsed_date, point in sorted(parsed_points, key=lambda item: (item[1].menu_id, item[0])):
+        if cutoff_date is not None and parsed_date < cutoff_date:
             continue
         series.setdefault(point.menu_id, []).append(float(point.quantity))
 

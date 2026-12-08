@@ -183,3 +183,29 @@ def test_no_show_endpoint_rejects_bad_input(client: TestClient) -> None:
     assert client.post("/no-show-score", json={"features": {"guest_count": 0}}).status_code == 422
     assert client.post("/no-show-score", json={"features": {"guest_count": 4, "hour": 25}}).status_code == 422
     assert client.post("/no-show-score", json={}).status_code == 422
+
+
+def test_no_show_batch_endpoint_scores_multiple_items_in_one_call(client: TestClient) -> None:
+    response = client.post(
+        "/no-show-score/batch",
+        json={
+            "items": [
+                {"guest_count": 2, "has_down_payment": True},
+                {
+                    "guest_count": 12,
+                    "is_large_group": True,
+                    "lead_days": 20,
+                    "customer_canceled_count": 3,
+                    "has_down_payment": False,
+                },
+            ],
+            "training": [],
+        },
+    )
+    assert response.status_code == 200
+    results = response.json()["results"]
+    assert len(results) == 2
+    assert results[0]["score"] == pytest.approx(0.05)
+    assert results[0]["risk_label"] == "rendah"
+    assert results[1]["score"] == pytest.approx(0.70)
+    assert results[1]["risk_label"] == "tinggi"

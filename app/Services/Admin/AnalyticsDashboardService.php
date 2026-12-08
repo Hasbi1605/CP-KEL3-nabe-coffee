@@ -466,20 +466,15 @@ class AnalyticsDashboardService
 
         $training = $this->noShowScoreService->trainingRowsForBranch($branchId);
         $historyMap = $this->noShowScoreService->buildCustomerHistoryMap($candidates->pluck('customer_id'));
+        $batch = $this->noShowScoreService->scoreBatch($candidates, $training, $historyMap);
 
         $items = [];
-        $available = true;
+        $available = $batch['available'];
 
-        foreach ($candidates as $index => $reservation) {
-            $result = $this->noShowScoreService->scoreForReservation($reservation, $training, $historyMap);
-
-            // Bila panggilan pertama ke FastAPI mengembalikan null (service mati/timeout),
-            // hentikan pemanggilan berulang agar halaman tetap responsif.
+        foreach ($candidates as $reservation) {
+            $result = $batch['scores'][$reservation->id] ?? null;
             if ($result === null) {
-                if ($index === 0) {
-                    $available = false;
-                }
-                break;
+                continue;
             }
 
             $riskLabel = strtolower((string) ($result['risk_label'] ?? 'rendah'));

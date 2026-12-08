@@ -328,6 +328,9 @@ class ChatbotWidgetTest extends TestCase
         $this->postJson('/chatbot/message', ['message' => 'Mau ubah jadwal reservasi saya'])
             ->assertOk()
             ->assertJsonPath('intent', 'cek_reservasi');
+        $this->postJson('/chatbot/message', ['message' => 'Mau ganti tanggal reservasi saya'])
+            ->assertOk()
+            ->assertJsonPath('intent', 'cek_reservasi');
         $this->postJson('/chatbot/message', ['message' => 'Tolong batalkan reservasi saya'])
             ->assertOk()
             ->assertJsonPath('intent', 'cek_reservasi');

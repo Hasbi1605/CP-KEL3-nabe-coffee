@@ -1,4 +1,5 @@
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
+from zoneinfo import ZoneInfo
 
 import pytest
 from fastapi.testclient import TestClient
@@ -56,7 +57,7 @@ def test_infer_extracts_all_entities(client: TestClient) -> None:
     assert data["intent"] == "reservasi_baru"
     assert data["is_fallback"] is False
 
-    expected_tomorrow = (date.today() + timedelta(days=1)).isoformat()
+    expected_tomorrow = (datetime.now(ZoneInfo("Asia/Jakarta")).date() + timedelta(days=1)).isoformat()
     assert data["entities"] == {
         "cabang": "kusumanegara",
         "tanggal": expected_tomorrow,
@@ -158,3 +159,28 @@ def test_infer_fallback(client: TestClient, text: str) -> None:
 def test_infer_rejects_blank_text(client: TestClient) -> None:
     response = client.post("/infer", json={"text": "   "})
     assert response.status_code == 422
+
+
+def test_docs_disabled_by_default_and_secret_auth_enforced(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    assert client.get("/docs").status_code == 404
+
+    monkeypatch.setenv("AI_SERVICE_SECRET", "super-secret-ai")
+    assert client.post("/infer", json={"text": "rekomendasi menu"}).status_code == 401
+    assert (
+        client.post(
+            "/infer",
+            json={"text": "rekomendasi menu"},
+            headers={"X-AI-Secret": "wrong-secret"},
+        ).status_code
+        == 401
+    )
+    assert (
+        client.post(
+            "/infer",
+            json={"text": "rekomendasi menu"},
+            headers={"X-AI-Secret": "super-secret-ai"},
+        ).status_code
+        == 200
+    )
