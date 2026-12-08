@@ -15,9 +15,13 @@ class UserController extends Controller
         $branchId = $this->parseBranchFilter($request->query('branch_id'));
         $search = is_string($request->query('search')) ? trim($request->query('search')) : '';
         $search = mb_substr($search, 0, 100);
+        $role = in_array($request->query('role'), ['owner', 'branch_admin'], true)
+            ? (string) $request->query('role')
+            : null;
 
         $users = User::query()->with('branch')
             ->when($branchId !== null, fn ($query) => $query->where('branch_id', $branchId))
+            ->when($role !== null, fn ($query) => $query->where('role', $role))
             ->when($search !== '', function ($query) use ($search) {
                 $query->where('name', 'like', '%'.$search.'%')
                     ->orWhere('email', 'like', '%'.$search.'%');
@@ -28,10 +32,10 @@ class UserController extends Controller
 
         $branches = Branch::query()->orderBy('name')->get();
 
-        $hasFilter = $branchId !== null || $search !== '';
+        $hasFilter = $branchId !== null || $search !== '' || $role !== null;
 
         return view('admin.users.index', compact(
-            'users', 'branches', 'branchId', 'search', 'hasFilter'
+            'users', 'branches', 'branchId', 'search', 'hasFilter', 'role'
         ));
     }
 

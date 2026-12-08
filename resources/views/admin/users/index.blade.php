@@ -26,6 +26,14 @@
                 <label for="search" class="mb-1 block text-[13px] font-bold text-ink">Cari nama atau email</label>
                 <input type="search" id="search" name="search" value="{{ $search }}" placeholder="Nama atau email..." class="w-full rounded-[5px] border border-line bg-white px-3 py-2 text-sm text-ink">
             </div>
+            <div>
+                <label for="role" class="mb-1 block text-[13px] font-bold text-ink">Peran</label>
+                <select id="role" name="role" class="rounded-[5px] border border-line bg-white px-3 py-2 text-sm text-ink">
+                    <option value="">Semua peran</option>
+                    <option value="owner" @selected($role === 'owner')>Owner</option>
+                    <option value="branch_admin" @selected($role === 'branch_admin')>Admin Cabang</option>
+                </select>
+            </div>
             <button type="submit" class="rounded-[5px] bg-primary px-4 py-2 text-[13px] font-bold text-white hover:brightness-95">Tampilkan</button>
             @if ($hasFilter)
                 <a href="{{ route('admin.users.index') }}" class="inline-flex min-h-11 items-center px-2 font-bold text-primary underline hover:text-primary-dark">Reset</a>
@@ -52,6 +60,7 @@
                             <th scope="col" class="px-4 py-3">Email</th>
                             <th scope="col" class="px-4 py-3">Peran</th>
                             <th scope="col" class="px-4 py-3">Cabang</th>
+                            <th scope="col" class="px-4 py-3">2FA</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -61,6 +70,13 @@
                                 <td class="px-4 py-3 break-all text-muted">{{ $user->email }}</td>
                                 <td class="whitespace-nowrap px-4 py-3">{{ $user->role->label() }}</td>
                                 <td class="whitespace-nowrap px-4 py-3">{{ $user->branch->name ?? '-' }}</td>
+                                <td class="whitespace-nowrap px-4 py-3">
+                                    @if ($user->two_factor_confirmed_at)
+                                        <x-badge variant="sage">Aktif</x-badge>
+                                    @else
+                                        <x-badge variant="grey">Belum aktif</x-badge>
+                                    @endif
+                                </td>
                             </tr>
                         @endforeach
                     </tbody>
