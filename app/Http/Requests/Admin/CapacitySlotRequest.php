@@ -32,8 +32,8 @@ class CapacitySlotRequest extends FormRequest
             'date' => ['required', 'date'],
             'start_time' => ['required', 'date_format:H:i', 'before:end_time'],
             'end_time' => ['required', 'date_format:H:i', 'after:start_time'],
-            'max_quota' => ['required', 'integer', 'min:1'],
-            'estimated_walk_in' => ['sometimes', 'integer', 'min:0'],
+            'max_quota' => ['required', 'integer', 'min:1', 'max:1000'],
+            'estimated_walk_in' => ['sometimes', 'integer', 'min:0', 'max:1000'],
         ];
     }
 

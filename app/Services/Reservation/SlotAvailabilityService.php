@@ -6,7 +6,7 @@ use App\Models\CapacitySlot;
 use App\Services\QuotaService;
 use App\Services\Reservation\Contracts\SlotAvailabilityServiceInterface;
 use Carbon\Carbon;
-use Illuminate\Support\Facades\Schema;
+use Illuminate\Database\QueryException;
 
 class SlotAvailabilityService implements SlotAvailabilityServiceInterface
 {
@@ -17,10 +17,6 @@ class SlotAvailabilityService implements SlotAvailabilityServiceInterface
     public function getSlotsForDate(int $branchId, string $date, int $guests = 1): array
     {
         $guests = max(1, $guests);
-
-        if (! Schema::hasTable('capacity_slots')) {
-            return [];
-        }
 
         try {
             $parsedDate = Carbon::parse($date)->startOfDay();
@@ -36,12 +32,17 @@ class SlotAvailabilityService implements SlotAvailabilityServiceInterface
         $isToday = $parsedDate->isToday();
         $nowTime = now()->format('H:i:s');
 
-        $slots = CapacitySlot::query()
-            ->where('branch_id', $branchId)
-            ->whereDate('date', $normalizedDate)
-            ->when($isToday, fn ($query) => $query->where('start_time', '>', $nowTime))
-            ->orderBy('start_time')
-            ->get();
+        // Hindari Schema::hasTable() per request; tangkap QueryException hanya bila tabel belum tersedia.
+        try {
+            $slots = CapacitySlot::query()
+                ->where('branch_id', $branchId)
+                ->whereDate('date', $normalizedDate)
+                ->when($isToday, fn ($query) => $query->where('start_time', '>', $nowTime))
+                ->orderBy('start_time')
+                ->get();
+        } catch (QueryException) {
+            return [];
+        }
 
         if ($slots->isEmpty()) {
             return [];
