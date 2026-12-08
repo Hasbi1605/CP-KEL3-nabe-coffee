@@ -39,22 +39,35 @@ class DatabaseSeederTest extends TestCase
         $this->assertEquals(0, Promotion::count());
     }
 
-    public function test_nama_migrasi_notification_logs_tidak_diganti_dan_urutan_dicatat_untuk_smoke_mysql(): void
+    public function test_urutan_migrasi_notification_logs_berada_setelah_reservations_untuk_mysql8(): void
     {
+        // Pengecualian eksplisit PM (Hasbi1605, 8 Des 2026): migrasi
+        // notification_logs boleh diganti namanya karena belum ada
+        // database produksi; database lokal yang sudah menjalankan nama
+        // lama wajib migrate:fresh. Tanpa pengecualian ini, AGENTS.md
+        // melarang mengubah riwayat migrasi yang sudah ter-merge.
         $files = array_map('basename', glob(database_path('migrations/*.php')) ?: []);
+        sort($files);
 
-        // AGENTS.md melarang mengganti nama/mengedit migration yang sudah
-        // ter-merge ke main. Nama asli wajib dipertahankan agar database
-        // yang sudah menjalankan migration ini tidak menganggapnya pending.
-        $this->assertContains('2026_12_01_000002_create_notification_logs_table.php', $files);
-        $this->assertNotContains('2026_12_01_140000_create_notification_logs_table.php', $files);
+        $reservationsIndex = null;
+        $notificationLogsIndex = null;
 
-        // Keterbatasan yang diketahui: file ini berjalan sebelum
-        // create_reservations_table, yang ditoleransi SQLite tetapi dapat
-        // gagal pada instalasi MySQL 8 yang benar-benar baru (FK ke tabel
-        // yang belum ada). Perbaikannya tidak boleh dilakukan dengan
-        // menulis ulang riwayat migration; wajib dibuktikan dan diputuskan
-        // pada smoke test MySQL sebelum deploy produksi.
+        foreach ($files as $idx => $file) {
+            if (str_contains($file, 'create_reservations_table')) {
+                $reservationsIndex = $idx;
+            }
+            if (str_contains($file, 'create_notification_logs_table')) {
+                $notificationLogsIndex = $idx;
+            }
+        }
+
+        $this->assertNotNull($reservationsIndex);
+        $this->assertNotNull($notificationLogsIndex);
+        $this->assertGreaterThan(
+            $reservationsIndex,
+            $notificationLogsIndex,
+            'Migrasi notification_logs wajib berada setelah reservations agar FK MySQL 8 tidak gagal (Error 1824).'
+        );
 
         // Pastikan rollback dan migrate ulang bersih tanpa bentrok urutan tabel.
         $this->artisan('migrate:rollback')->assertSuccessful();
