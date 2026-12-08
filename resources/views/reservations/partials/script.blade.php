@@ -10,6 +10,7 @@ document.addEventListener('DOMContentLoaded', function () {
     let currentStep = @json($initialStep);
     let currentPreorderBranchId = @json((string) ($initialBranchId ?? ''));
     let preorderQuantities = @json($initialPreorderItems ?? []);
+    const initialAlternatives = @json($initialAlternatives ?? []);
 
     const branchInput = document.getElementById('input-branch-id');
     const dateInput = document.getElementById('input-reservation-date');
@@ -21,6 +22,7 @@ document.addEventListener('DOMContentLoaded', function () {
     const slotsEmptyMessage = document.getElementById('slots-empty-message');
     const slotsLoading = document.getElementById('slots-loading-indicator');
     const alternativesContainer = document.getElementById('slot-alternatives-container');
+    const alternativesHeading = document.getElementById('slot-alternatives-heading');
     const alternativesList = document.getElementById('slot-alternatives-list');
 
     const stepEyebrow = document.getElementById('step-eyebrow');
@@ -350,13 +352,21 @@ document.addEventListener('DOMContentLoaded', function () {
         });
     }
 
-    function renderAlternatives(isFull, alternatives) {
+    function renderAlternatives(isFull, alternatives, isElapsedEmpty) {
         if (!alternativesContainer || !alternativesList) return;
-        alternativesContainer.classList.toggle('hidden', !isFull);
-        if (!isFull) return;
+        const hasAlternatives = Array.isArray(alternatives) && alternatives.length > 0;
+        const shouldShow = Boolean(isFull) || (Boolean(isElapsedEmpty) && hasAlternatives);
+        alternativesContainer.classList.toggle('hidden', !shouldShow);
+        if (!shouldShow) return;
+
+        if (alternativesHeading) {
+            alternativesHeading.textContent = isElapsedEmpty
+                ? 'Slot hari ini sudah lewat — pilih jadwal berikutnya'
+                : 'Slot penuh — alternatif untukmu';
+        }
 
         alternativesList.innerHTML = '';
-        if (!Array.isArray(alternatives) || alternatives.length === 0) {
+        if (!hasAlternatives) {
             const p = document.createElement('p');
             p.className = 'text-[12px] text-ink';
             p.textContent = 'Slot yang dipilih tidak mencukupi untuk jumlah tamu saat ini. Silakan pilih jam lain yang tersedia atau hubungi admin cabang untuk penyesuaian rombongan.';
@@ -431,7 +441,8 @@ document.addEventListener('DOMContentLoaded', function () {
                     if (slotsEmptyMessage) slotsEmptyMessage.classList.remove('hidden');
                     if (timeInput) timeInput.value = '';
                     updateSummary();
-                    renderAlternatives(false, []);
+                    const upcomingAlternatives = Array.isArray(data.alternatives) ? data.alternatives : [];
+                    renderAlternatives(false, upcomingAlternatives, true);
                     return;
                 }
 
@@ -465,7 +476,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 });
 
                 bindSlotButtons();
-                renderAlternatives(Boolean(data.is_full), data.alternatives || []);
+                renderAlternatives(Boolean(data.is_full), data.alternatives || [], false);
             })
             .finally(function () {
                 if (slotsLoading) slotsLoading.classList.add('hidden');
@@ -662,5 +673,8 @@ document.addEventListener('DOMContentLoaded', function () {
     bindPreorderRowButtons();
     recalculatePreorderSummary();
     updateSummary();
+    if (Array.isArray(initialAlternatives) && initialAlternatives.length > 0) {
+        renderAlternatives(false, initialAlternatives, true);
+    }
 });
 </script>

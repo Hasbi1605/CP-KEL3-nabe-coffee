@@ -311,4 +311,173 @@ class ReservationFormUxTest extends TestCase
             Carbon::setTestNow();
         }
     }
+
+    public function test_kunjungan_malam_hari_di_reservasi_mengarahkan_tanggal_awal_ke_hari_berikutnya_dengan_min_tetap_hari_ini(): void
+    {
+        Carbon::setTestNow(Carbon::parse('2026-12-08 20:30:00'));
+
+        try {
+            $branch = Branch::factory()->create(['name' => 'Nabe Coffee Kusumanegara']);
+            $today = today()->toDateString();
+            $tomorrow = today()->addDay()->toDateString();
+            $dayAfter = today()->addDays(2)->toDateString();
+
+            foreach (['09:00:00' => '12:00:00', '13:00:00' => '16:00:00', '17:00:00' => '20:00:00'] as $start => $end) {
+                CapacitySlot::factory()->create([
+                    'branch_id' => $branch->id,
+                    'date' => $today,
+                    'start_time' => $start,
+                    'end_time' => $end,
+                    'max_quota' => 30,
+                    'estimated_walk_in' => 4,
+                ]);
+            }
+
+            // Besok: 09:00 penuh, 13:00 masih tersedia.
+            $tomorrowFull = CapacitySlot::factory()->create([
+                'branch_id' => $branch->id,
+                'date' => $tomorrow,
+                'start_time' => '09:00:00',
+                'end_time' => '12:00:00',
+                'max_quota' => 5,
+                'estimated_walk_in' => 5,
+            ]);
+            $tomorrowOpen = CapacitySlot::factory()->create([
+                'branch_id' => $branch->id,
+                'date' => $tomorrow,
+                'start_time' => '13:00:00',
+                'end_time' => '16:00:00',
+                'max_quota' => 30,
+                'estimated_walk_in' => 4,
+            ]);
+            CapacitySlot::factory()->create([
+                'branch_id' => $branch->id,
+                'date' => $dayAfter,
+                'start_time' => '09:00:00',
+                'end_time' => '12:00:00',
+                'max_quota' => 30,
+                'estimated_walk_in' => 2,
+            ]);
+
+            $response = $this->get(route('reservation.create', ['branch' => $branch->id]))
+                ->assertOk();
+
+            $response->assertSee('min="'.$today.'"', false);
+            $response->assertSee('value="'.$tomorrow.'"', false);
+            $response->assertSee('data-slot-time="13:00"', false);
+            $response->assertSee('name="reservation_time" id="input-reservation-time" value="13:00"', false);
+            $response->assertSee('renderAlternatives(false, upcomingAlternatives, true)', false);
+
+            // Bila besok penuh semua, tanggal awal meloncat ke H+2 yang memiliki slot tersedia.
+            $tomorrowOpen->update(['max_quota' => 4, 'estimated_walk_in' => 4]);
+            $this->assertNotNull($tomorrowFull->id);
+
+            $this->get(route('reservation.create', ['branch' => $branch->id]))
+                ->assertOk()
+                ->assertSee('min="'.$today.'"', false)
+                ->assertSee('value="'.$dayAfter.'"', false)
+                ->assertSee('data-slot-time="09:00"', false);
+
+            // Bila ada old('reservation_date') dari redirect validasi, pilihan user tidak ditimpa.
+            $this->withSession(['_old_input' => ['reservation_date' => $today]])
+                ->get(route('reservation.create', ['branch' => $branch->id]))
+                ->assertOk()
+                ->assertSee('value="'.$today.'"', false)
+                ->assertSee($dayAfter);
+        } finally {
+            Carbon::setTestNow();
+        }
+    }
+
+    public function test_endpoint_slots_malam_hari_untuk_hari_ini_mengembalikan_alternatif_hari_berikutnya(): void
+    {
+        Carbon::setTestNow(Carbon::parse('2026-12-08 20:30:00'));
+
+        try {
+            $branch = Branch::factory()->create(['name' => 'Nabe Coffee Kusumanegara']);
+            $today = today()->toDateString();
+            $tomorrow = today()->addDay()->toDateString();
+            $dayAfter = today()->addDays(2)->toDateString();
+
+            foreach (['09:00:00' => '12:00:00', '13:00:00' => '16:00:00', '17:00:00' => '20:00:00'] as $start => $end) {
+                CapacitySlot::factory()->create([
+                    'branch_id' => $branch->id,
+                    'date' => $today,
+                    'start_time' => $start,
+                    'end_time' => $end,
+                    'max_quota' => 30,
+                    'estimated_walk_in' => 4,
+                ]);
+            }
+
+            CapacitySlot::factory()->create([
+                'branch_id' => $branch->id,
+                'date' => $tomorrow,
+                'start_time' => '09:00:00',
+                'end_time' => '12:00:00',
+                'max_quota' => 14,
+                'estimated_walk_in' => 4,
+            ]);
+            CapacitySlot::factory()->create([
+                'branch_id' => $branch->id,
+                'date' => $dayAfter,
+                'start_time' => '09:00:00',
+                'end_time' => '12:00:00',
+                'max_quota' => 30,
+                'estimated_walk_in' => 5,
+            ]);
+
+            // Query hari ini pukul 20:30 tanpa selected_time: slots kosong, tetapi alternatif hari berikutnya dikembalikan.
+            $response = $this->getJson(route('reservation.slots', [
+                'branch_id' => $branch->id,
+                'date' => $today,
+                'guests' => 2,
+            ]))->assertOk();
+
+            $response->assertJsonPath('slots', [])
+                ->assertJsonPath('is_full', false)
+                ->assertJsonPath('alternatives.0.branch_id', $branch->id)
+                ->assertJsonPath('alternatives.0.date', $tomorrow)
+                ->assertJsonPath('alternatives.0.time', '09:00')
+                ->assertJsonPath('alternatives.0.remaining', 10)
+                ->assertJsonPath('alternatives.1.date', $dayAfter)
+                ->assertJsonPath('alternatives.1.remaining', 25);
+
+            // Query dengan selected_time lama (mis. user mengganti tanggal kembali ke hari ini) tetap konsisten.
+            $this->getJson(route('reservation.slots', [
+                'branch_id' => $branch->id,
+                'date' => $today,
+                'guests' => 2,
+                'selected_time' => '09:00',
+            ]))->assertOk()
+                ->assertJsonPath('slots', [])
+                ->assertJsonPath('is_full', false)
+                ->assertJsonPath('alternatives.0.date', $tomorrow);
+
+            // Bila jumlah tamu melebihi sisa kuota besok (10), besok dilewati dan H+2 (25 kursi) ditawarkan.
+            $this->getJson(route('reservation.slots', [
+                'branch_id' => $branch->id,
+                'date' => $today,
+                'guests' => 15,
+            ]))->assertOk()
+                ->assertJsonPath('slots', [])
+                ->assertJsonPath('is_full', false)
+                ->assertJsonCount(1, 'alternatives')
+                ->assertJsonPath('alternatives.0.date', $dayAfter)
+                ->assertJsonPath('alternatives.0.remaining', 25);
+
+            // Batas tepat pukul 17:00:00 (saat slot terakhir dimulai): tidak ada celah antara > dan <=.
+            Carbon::setTestNow(Carbon::parse('2026-12-08 17:00:00'));
+            $this->getJson(route('reservation.slots', [
+                'branch_id' => $branch->id,
+                'date' => $today,
+                'guests' => 2,
+            ]))->assertOk()
+                ->assertJsonPath('slots', [])
+                ->assertJsonPath('is_full', false)
+                ->assertJsonPath('alternatives.0.date', $tomorrow);
+        } finally {
+            Carbon::setTestNow();
+        }
+    }
 }

@@ -19,7 +19,8 @@ class SlotAlternativeServiceAdapter implements SlotAlternativeServiceInterface
      * Alternatif dari service 4.3 (`alternativesForFullSlot`) dipetakan ke
      * bentuk ringkas yang dipakai form reservasi: maks. 3 pilihan dengan
      * sisa kuota yang masih cukup untuk jumlah tamu. Bila tidak ada
-     * alternatif pada hari yang dipilih, cari slot pada 3 hari berikutnya.
+     * alternatif pada hari yang dipilih (atau seluruh slot hari ini sudah
+     * lewat), cari slot yang tersedia pada 7 hari berikutnya.
      *
      * @return array<int, array<string, mixed>>
      */
@@ -27,11 +28,14 @@ class SlotAlternativeServiceAdapter implements SlotAlternativeServiceInterface
     {
         $guests = max(1, $guests);
 
-        $selectedSlot = CapacitySlot::query()
-            ->where('branch_id', $branchId)
-            ->whereDate('date', $date)
-            ->where('start_time', $this->normalizeStartTime($startTime))
-            ->first();
+        $selectedSlot = null;
+        if (trim($startTime) !== '') {
+            $selectedSlot = CapacitySlot::query()
+                ->where('branch_id', $branchId)
+                ->whereDate('date', $date)
+                ->where('start_time', $this->normalizeStartTime($startTime))
+                ->first();
+        }
 
         $result = [];
 
@@ -72,23 +76,42 @@ class SlotAlternativeServiceAdapter implements SlotAlternativeServiceInterface
         }
 
         // Fallback lintas-hari: cari slot pertama yang masih cukup pada
-        // 3 hari berikutnya agar tidak mengarang data.
-        for ($offset = 1; $offset <= 3 && count($result) < 3; $offset++) {
-            $nextDate = Carbon::parse($date)->addDays($offset)->toDateString();
+        // hari-hari berikutnya (hingga 7 hari ke depan) agar tidak mengarang data.
+        $baseNextDate = Carbon::parse($date)->addDay();
+        $today = today();
+        $startNextDate = $baseNextDate->greaterThan($today) ? $baseNextDate->toDateString() : $today->toDateString();
+        $endNextDate = Carbon::parse($startNextDate)->addDays(6)->toDateString();
+        $todayString = $today->toDateString();
+        $nowTime = now()->format('H:i:s');
 
-            $slots = CapacitySlot::query()
-                ->with('branch')
-                ->where('branch_id', $branchId)
-                ->whereDate('date', $nextDate)
-                ->orderBy('start_time')
-                ->get();
+        $upcomingSlots = CapacitySlot::query()
+            ->with('branch')
+            ->where('branch_id', $branchId)
+            ->whereDate('date', '>=', $startNextDate)
+            ->whereDate('date', '<=', $endNextDate)
+            ->orderBy('date')
+            ->orderBy('start_time')
+            ->get();
 
-            foreach ($slots as $slot) {
-                if ($this->remainingFor($slot) < $guests) {
-                    continue;
-                }
+        $pickedDates = [];
+        foreach ($upcomingSlots as $slot) {
+            $slotDate = Carbon::parse($slot->date)->toDateString();
+            if (isset($pickedDates[$slotDate])) {
+                continue;
+            }
 
-                $result[] = $this->toAlternativeArray($slot, 'Hari lain di cabang yang sama');
+            if ($slotDate === $todayString && (string) $slot->start_time <= $nowTime) {
+                continue;
+            }
+
+            if ($this->remainingFor($slot) < $guests) {
+                continue;
+            }
+
+            $pickedDates[$slotDate] = true;
+            $result[] = $this->toAlternativeArray($slot, 'Hari lain di cabang yang sama');
+
+            if (count($result) >= 3) {
                 break;
             }
         }

@@ -30,7 +30,8 @@
             'Lainnya',
         ];
 
-        $selectedTime = old('reservation_time', $initialSlots[0]['time'] ?? '');
+        $defaultSlot = collect($initialSlots)->firstWhere('is_available', true) ?? ($initialSlots[0] ?? null);
+        $selectedTime = old('reservation_time', $defaultSlot['time'] ?? '');
         $selectedPathway = old('preorder_pathway', 'outlet');
         $selectedFacilities = old('facilities', []);
         $selectedPayment = old('payment_scheme', $selectedPathway === 'outlet' ? 'outlet' : 'dp');
@@ -387,7 +388,7 @@
                                 class="rounded-[5px] border border-red/40 bg-blush/30 p-4 space-y-3 {{ $isCurrentSlotFull ? '' : 'hidden' }}"
                                 aria-live="polite"
                             >
-                                <h4 class="text-[13px] font-bold text-blush-ink uppercase tracking-wider">
+                                <h4 id="slot-alternatives-heading" class="text-[13px] font-bold text-blush-ink uppercase tracking-wider">
                                     Slot penuh — alternatif untukmu
                                 </h4>
                                 <div id="slot-alternatives-list" class="space-y-2">
@@ -808,6 +809,7 @@
             'menusByBranch' => $menusByBranch,
             'initialBranchId' => $selectedBranchId,
             'initialPreorderItems' => $oldPreorderItems,
+            'initialAlternatives' => $initialAlternatives ?? [],
         ])
     @endif
 @endsection
