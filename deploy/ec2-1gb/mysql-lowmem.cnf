@@ -2,7 +2,8 @@
 # Simpan di /etc/mysql/mysql.conf.d/99-nabe-lowmem.cnf lalu restart mysql.
 [mysqld]
 innodb_buffer_pool_size = 128M
-innodb_log_file_size = 32M
+# MySQL 8.0.30+ memakai innodb_redo_log_capacity (untuk MySQL <8.0.30 ganti ke innodb_log_file_size = 32M).
+innodb_redo_log_capacity = 64M
 innodb_flush_method = O_DIRECT
 max_connections = 30
 performance_schema = OFF

@@ -52,14 +52,23 @@ class SecurityHeadersAndOpsTest extends TestCase
             'estimated_walk_in' => 0,
         ])->assertSessionHasErrors(['max_quota']);
 
-        // Branch: maps_url skema non-http(s) ditolak.
+        // Branch: maps_url skema non-http(s) dan nomor WA tanpa digit (hanya tanda strip) ditolak.
         $this->post(route('admin.branches.store'), [
             'name' => 'Cabang Uji',
             'opens_at' => '07:00',
             'closes_at' => '22:00',
-            'admin_whatsapp' => 'abc-bukan-nomor',
+            'admin_whatsapp' => '--------',
             'maps_url' => 'javascript:alert(1)',
         ])->assertSessionHasErrors(['maps_url', 'admin_whatsapp']);
+
+        // Branch: nomor WA valid dengan pemisah strip diterima.
+        $this->post(route('admin.branches.store'), [
+            'name' => 'Cabang Uji Valid',
+            'opens_at' => '07:00',
+            'closes_at' => '22:00',
+            'admin_whatsapp' => '0812-3456-7890',
+            'maps_url' => 'https://maps.google.com/?q=nabe',
+        ])->assertSessionHasNoErrors();
     }
 
     public function test_artefak_deploy_ec2_1gb_tersedia_di_repo(): void

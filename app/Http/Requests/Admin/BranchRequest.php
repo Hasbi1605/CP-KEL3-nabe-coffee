@@ -31,7 +31,7 @@ class BranchRequest extends FormRequest
             'address' => ['nullable', 'string', 'max:500'],
             'opens_at' => ['required', 'date_format:H:i'],
             'closes_at' => ['required', 'date_format:H:i'],
-            'admin_whatsapp' => ['nullable', 'string', 'max:20', 'regex:/^(\+62|62|0)?[0-9\s\-\(\)]{8,20}$/'],
+            'admin_whatsapp' => ['nullable', 'string', 'max:20', 'regex:/^(?:\+62|62|0)[0-9](?:[\s\-\(\)]*[0-9]){6,14}$/'],
             'telegram_chat_id' => ['nullable', 'string', 'max:255'],
             'pic_email' => ['nullable', 'email', 'max:255'],
             'maps_url' => ['nullable', 'url:http,https', 'max:1000'],
