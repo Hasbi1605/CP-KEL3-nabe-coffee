@@ -14,6 +14,24 @@ class Branch extends Model
         'admin_whatsapp', 'telegram_chat_id', 'pic_email', 'maps_url',
     ];
 
+    public static function formatOperatingHours(?string $opensAt, ?string $closesAt): ?string
+    {
+        if (! $opensAt || ! $closesAt) {
+            return null;
+        }
+
+        $open = str_replace(':', '.', substr($opensAt, 0, 5));
+        $close = str_replace(':', '.', substr($closesAt, 0, 5));
+        $close = $close === '23.59' ? '00.00' : $close;
+
+        return "{$open}–{$close}";
+    }
+
+    public function operatingHoursLabel(): ?string
+    {
+        return self::formatOperatingHours($this->opens_at, $this->closes_at);
+    }
+
     public function menus()
     {
         return $this->hasMany(Menu::class);

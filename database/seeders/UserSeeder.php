@@ -29,10 +29,10 @@ class UserSeeder extends Seeder
     {
         $isTesting = app()->environment('testing');
 
-        $ownerEmail = (string) env('SEED_OWNER_EMAIL', $isTesting ? 'owner@nabe.coffee' : '');
-        $ownerName = (string) env('SEED_OWNER_NAME', 'Owner Nabe Coffee');
-        $ownerPassword = (string) env('SEED_OWNER_PASSWORD', $isTesting ? 'password' : '');
-        $adminPassword = (string) env('SEED_BRANCH_ADMIN_PASSWORD', $isTesting ? 'password' : '');
+        $ownerEmail = (string) (config('seeding.owner_email') ?? ($isTesting ? 'owner@nabe.coffee' : ''));
+        $ownerName = (string) (config('seeding.owner_name') ?: 'Owner Nabe Coffee');
+        $ownerPassword = (string) (config('seeding.owner_password') ?? ($isTesting ? 'password' : ''));
+        $adminPassword = (string) (config('seeding.branch_admin_password') ?? ($isTesting ? 'password' : ''));
 
         if ($ownerEmail === '' || $ownerPassword === '') {
             $this->command?->warn('UserSeeder: SEED_OWNER_EMAIL/SEED_OWNER_PASSWORD belum diatur; akun owner tidak dibuat.');
@@ -40,7 +40,7 @@ class UserSeeder extends Seeder
             return;
         }
 
-        User::updateOrCreate(
+        User::firstOrCreate(
             ['email' => $ownerEmail],
             [
                 'name' => $ownerName,
@@ -59,7 +59,7 @@ class UserSeeder extends Seeder
         foreach (Branch::all() as $branch) {
             $slug = Str::slug(str_replace('Nabe Coffee ', '', $branch->name));
 
-            User::updateOrCreate(
+            User::firstOrCreate(
                 ['email' => 'admin-'.$slug.'@nabe.coffee'],
                 [
                     'name' => 'Admin '.$branch->name,

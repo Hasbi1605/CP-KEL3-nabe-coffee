@@ -64,13 +64,32 @@ class CapacitySlotRequest extends FormRequest
         });
     }
 
-    private function toSeconds(mixed $time): mixed
+    /**
+     * @param  string|null  $key
+     * @param  mixed  $default
+     */
+    public function validated($key = null, $default = null): mixed
     {
-        if (is_string($time) && preg_match('/^\d{2}:\d{2}$/', $time) === 1) {
-            return $time.':00';
+        $data = parent::validated();
+
+        if (isset($data['start_time'])) {
+            $data['start_time'] = CapacitySlot::normalizeTime($data['start_time']);
         }
 
-        return $time;
+        if (isset($data['end_time'])) {
+            $data['end_time'] = CapacitySlot::normalizeTime($data['end_time']);
+        }
+
+        if ($key !== null) {
+            return data_get($data, $key, $default);
+        }
+
+        return $data;
+    }
+
+    private function toSeconds(mixed $time): mixed
+    {
+        return CapacitySlot::normalizeTime($time);
     }
 
     /**
