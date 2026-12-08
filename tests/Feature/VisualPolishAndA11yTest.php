@@ -64,7 +64,16 @@ class VisualPolishAndA11yTest extends TestCase
 
     public function test_halaman_reservasi_pakai_stepper_mobile_rapi_dan_svg_radio(): void
     {
-        $branch = Branch::factory()->create(['name' => 'Nabe Coffee Kusumanegara']);
+        $branch = Branch::factory()->create([
+            'name' => 'Nabe Coffee Kusumanegara',
+            'opens_at' => '07:00:00',
+            'closes_at' => '23:59:59',
+        ]);
+        $normalBranch = Branch::factory()->create([
+            'name' => 'Nabe Coffee Soragan',
+            'opens_at' => '09:00:00',
+            'closes_at' => '22:00:00',
+        ]);
 
         $response = $this->get(route('reservation.create', ['branch' => $branch->id]));
 
@@ -73,6 +82,49 @@ class VisualPolishAndA11yTest extends TestCase
         $response->assertDontSee('◉');
         $response->assertSee('data-branch-radio-dot', false);
         $response->assertSee('aria-pressed="true"', false);
+        $response->assertSee('07.00–00.00 WIB');
+        $response->assertSee('09.00–22.00 WIB');
+        $response->assertDontSee('23.59');
+        $this->assertNotNull($normalBranch->id);
+    }
+
+    public function test_daftar_dan_detail_cabang_admin_menormalisasi_jam_tutup_tengah_malam(): void
+    {
+        $owner = User::factory()->owner()->create([
+            'two_factor_secret' => 'SECRET',
+            'two_factor_confirmed_at' => now(),
+        ]);
+        $midnightBranch = Branch::factory()->create([
+            'name' => 'Nabe Coffee Kusumanegara',
+            'opens_at' => '07:00:00',
+            'closes_at' => '23:59:59',
+        ]);
+        $regularBranch = Branch::factory()->create([
+            'name' => 'Nabe Coffee Soragan',
+            'opens_at' => '09:00:00',
+            'closes_at' => '22:00:00',
+        ]);
+
+        $this->actingAs($owner)
+            ->withSession(['two_factor.passed' => true])
+            ->get(route('admin.branches.index'))
+            ->assertOk()
+            ->assertSee('07:00–00:00')
+            ->assertSee('09:00–22:00')
+            ->assertDontSee('23:59');
+
+        $this->actingAs($owner)
+            ->withSession(['two_factor.passed' => true])
+            ->get(route('admin.branches.show', $midnightBranch))
+            ->assertOk()
+            ->assertSee('07:00–00:00')
+            ->assertDontSee('23:59');
+
+        $this->actingAs($owner)
+            ->withSession(['two_factor.passed' => true])
+            ->get(route('admin.branches.show', $regularBranch))
+            ->assertOk()
+            ->assertSee('09:00–22:00');
     }
 
     public function test_katalog_menu_tidak_memakai_role_tablist_invalid_pada_tautan(): void

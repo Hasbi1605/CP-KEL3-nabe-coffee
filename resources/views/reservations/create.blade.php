@@ -261,7 +261,12 @@
                                     @foreach ($branches as $branch)
                                         @php
                                             $isSelected = (int) $selectedBranchId === (int) $branch->id;
-                                            $hours = str_replace(':', '.', substr((string) $branch->opens_at, 0, 5)).'–'.str_replace(':', '.', substr((string) $branch->closes_at, 0, 5));
+                                            $openLabel = str_replace(':', '.', substr((string) $branch->opens_at, 0, 5));
+                                            $closeLabel = str_replace(':', '.', substr((string) $branch->closes_at, 0, 5));
+                                            if ($closeLabel === '23.59') {
+                                                $closeLabel = '00.00';
+                                            }
+                                            $hours = "{$openLabel}–{$closeLabel}";
                                         @endphp
                                         <button
                                             type="button"

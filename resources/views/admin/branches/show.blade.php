@@ -23,7 +23,12 @@
                 </div>
                 <div>
                     <dt class="text-[11px] font-bold uppercase tracking-wider text-muted">Jam Operasional</dt>
-                    <dd class="mt-1 text-ink">{{ substr((string) $branch->opens_at, 0, 5) }}–{{ substr((string) $branch->closes_at, 0, 5) }}</dd>
+                    @php
+                        $openTime = substr((string) $branch->opens_at, 0, 5);
+                        $closeTime = substr((string) $branch->closes_at, 0, 5);
+                        $closeTime = $closeTime === '23:59' ? '00:00' : $closeTime;
+                    @endphp
+                    <dd class="mt-1 text-ink">{{ $openTime }}–{{ $closeTime }}</dd>
                 </div>
                 <div>
                     <dt class="text-[11px] font-bold uppercase tracking-wider text-muted">WhatsApp Admin</dt>
