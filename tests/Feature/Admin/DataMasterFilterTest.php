@@ -236,6 +236,14 @@ class DataMasterFilterTest extends TestCase
         $this->get(route('admin.users.index', ['search' => 'admin-a@nabe.coffee']))
             ->assertOk()->assertSee('Admin A')->assertDontSee('Admin B');
 
+        // Filter cabang + pencarian dipakai bersamaan: email cabang lain
+        // yang cocok dengan kata pencarian tidak boleh bocor ke hasil.
+        $this->get(route('admin.users.index', ['branch_id' => $a->id, 'search' => 'admin-b@nabe.coffee']))
+            ->assertOk()->assertDontSee('Admin B');
+
+        $this->get(route('admin.users.index', ['branch_id' => $a->id, 'search' => 'admin-a@nabe.coffee']))
+            ->assertOk()->assertSee('Admin A')->assertDontSee('Admin B');
+
         // Parameter tidak valid diabaikan: semua pengguna tetap tampil.
         $this->get(route('admin.users.index', ['branch_id' => 'abc']))
             ->assertOk()->assertSee('Admin A')->assertSee('Admin B');

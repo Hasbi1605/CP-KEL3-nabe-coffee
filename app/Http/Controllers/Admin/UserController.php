@@ -19,8 +19,10 @@ class UserController extends Controller
         $users = User::query()->with('branch')
             ->when($branchId !== null, fn ($query) => $query->where('branch_id', $branchId))
             ->when($search !== '', function ($query) use ($search) {
-                $query->where('name', 'like', '%'.$search.'%')
-                    ->orWhere('email', 'like', '%'.$search.'%');
+                $query->where(function ($query) use ($search) {
+                    $query->where('name', 'like', '%'.$search.'%')
+                        ->orWhere('email', 'like', '%'.$search.'%');
+                });
             })
             ->orderBy('name')
             ->paginate(15)
