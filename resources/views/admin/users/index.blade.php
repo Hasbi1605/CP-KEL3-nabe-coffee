@@ -1,0 +1,73 @@
+@extends('layouts.admin')
+
+@section('title', 'Daftar Pengguna')
+@section('page_title', 'Daftar Pengguna')
+
+@section('content')
+    <div class="w-full">
+        <div class="mb-6 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+            <div>
+                <p class="eyebrow mb-1 text-muted">Data master · Pengguna</p>
+                <p class="max-w-prose text-[13px] leading-relaxed text-muted">Kelola akun pengguna: owner dan admin tiap cabang.</p>
+            </div>
+        </div>
+
+        <form method="GET" action="{{ route('admin.users.index') }}" class="mb-4 flex flex-wrap items-end gap-3 rounded-[5px] border border-line bg-white p-4">
+            <div>
+                <label for="branch_id" class="mb-1 block text-[13px] font-bold text-ink">Cabang</label>
+                <select id="branch_id" name="branch_id" class="rounded-[5px] border border-line bg-white px-3 py-2 text-sm text-ink">
+                    <option value="">Semua cabang</option>
+                    @foreach ($branches as $branch)
+                        <option value="{{ $branch->id }}" @selected($branchId === $branch->id)>{{ $branch->name }}</option>
+                    @endforeach
+                </select>
+            </div>
+            <div class="min-w-56 flex-1">
+                <label for="search" class="mb-1 block text-[13px] font-bold text-ink">Cari nama atau email</label>
+                <input type="search" id="search" name="search" value="{{ $search }}" placeholder="Nama atau email..." class="w-full rounded-[5px] border border-line bg-white px-3 py-2 text-sm text-ink">
+            </div>
+            <button type="submit" class="rounded-[5px] bg-primary px-4 py-2 text-[13px] font-bold text-white hover:brightness-95">Tampilkan</button>
+            @if ($hasFilter)
+                <a href="{{ route('admin.users.index') }}" class="inline-flex min-h-11 items-center px-2 font-bold text-primary underline hover:text-primary-dark">Reset</a>
+            @endif
+        </form>
+
+        @if ($users->isEmpty())
+            <div class="rounded-[5px] border border-dashed border-line bg-white px-6 py-10 text-center">
+                @if ($hasFilter)
+                    <p class="text-[15px] font-bold text-ink">Tidak ada pengguna yang cocok dengan filter.</p>
+                    <p class="mx-auto mt-1 max-w-md text-[13px] leading-relaxed text-muted">Coba filter lain atau <a href="{{ route('admin.users.index') }}" class="font-bold text-primary underline">reset filter</a>.</p>
+                @else
+                    <p class="text-[15px] font-bold text-ink">Belum ada pengguna.</p>
+                    <p class="mx-auto mt-1 max-w-md text-[13px] leading-relaxed text-muted">Akun owner dan admin cabang dibuat melalui seeder awal.</p>
+                @endif
+            </div>
+        @else
+            <div class="relative overflow-x-auto rounded-[5px] border border-line bg-white">
+                <table class="w-full text-left text-[13px]">
+                    <caption class="sr-only">Daftar pengguna Nabe Coffee</caption>
+                    <thead>
+                        <tr class="border-b border-line text-[11px] uppercase tracking-wider text-muted">
+                            <th scope="col" class="px-4 py-3">Nama</th>
+                            <th scope="col" class="px-4 py-3">Email</th>
+                            <th scope="col" class="px-4 py-3">Peran</th>
+                            <th scope="col" class="px-4 py-3">Cabang</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach ($users as $user)
+                            <tr class="border-b border-line/60 last:border-b-0 hover:bg-cream">
+                                <th scope="row" class="px-4 py-3 font-bold text-ink">{{ $user->name }}</th>
+                                <td class="px-4 py-3 break-all text-muted">{{ $user->email }}</td>
+                                <td class="whitespace-nowrap px-4 py-3">{{ $user->role->label() }}</td>
+                                <td class="whitespace-nowrap px-4 py-3">{{ $user->branch->name ?? '-' }}</td>
+                            </tr>
+                        @endforeach
+                    </tbody>
+                </table>
+            </div>
+
+            <div class="mt-6">{{ $users->links() }}</div>
+        @endif
+    </div>
+@endsection

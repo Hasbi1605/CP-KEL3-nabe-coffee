@@ -10,6 +10,7 @@ use App\Models\Promotion;
 use App\Models\Reservation;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Auth;
 use Tests\TestCase;
 
 class DataMasterFilterTest extends TestCase
@@ -191,6 +192,7 @@ class DataMasterFilterTest extends TestCase
         $response->assertSee(route('admin.capacity-slots.index', ['branch_id' => $branch->id]), false);
         $response->assertSee(route('admin.promotions.index', ['branch_id' => $branch->id]), false);
         $response->assertSee(route('admin.reservations.index', ['branch_id' => $branch->id]), false);
+        $response->assertSee(route('admin.users.index', ['branch_id' => $branch->id]), false);
 
         // Angka tiap kartu harus sama dengan jumlah di database:
         // 2 menu, 1 slot kuota, 1 promo, 1 reservasi, 1 akun pengguna.
@@ -211,6 +213,40 @@ class DataMasterFilterTest extends TestCase
             ->get(route('admin.menus.show', $menu))
             ->assertOk()
             ->assertSee(route('admin.branches.show', $menu->branch), false);
+    }
+
+    public function test_daftar_pengguna_bisa_difilter_cabang_dan_dicari_nama_atau_email(): void
+    {
+        $a = Branch::factory()->create(['name' => 'Cabang A']);
+        $b = Branch::factory()->create(['name' => 'Cabang B']);
+
+        User::factory()->branchAdmin()->create(['branch_id' => $a->id, 'name' => 'Admin A', 'email' => 'admin-a@nabe.coffee']);
+        User::factory()->branchAdmin()->create(['branch_id' => $b->id, 'name' => 'Admin B', 'email' => 'admin-b@nabe.coffee']);
+
+        $this->actingAs($this->owner());
+
+        // Filter cabang: hanya pengguna cabang A yang tampil.
+        $this->get(route('admin.users.index', ['branch_id' => $a->id]))
+            ->assertOk()->assertSee('Admin A')->assertDontSee('Admin B');
+
+        // Pencarian cocok dengan nama atau email.
+        $this->get(route('admin.users.index', ['search' => 'Admin B']))
+            ->assertOk()->assertSee('Admin B')->assertDontSee('Admin A');
+
+        $this->get(route('admin.users.index', ['search' => 'admin-a@nabe.coffee']))
+            ->assertOk()->assertSee('Admin A')->assertDontSee('Admin B');
+
+        // Parameter tidak valid diabaikan: semua pengguna tetap tampil.
+        $this->get(route('admin.users.index', ['branch_id' => 'abc']))
+            ->assertOk()->assertSee('Admin A')->assertSee('Admin B');
+
+        // Admin cabang dan tamu tidak boleh membuka daftar pengguna.
+        $this->actingAs(User::factory()->branchAdmin()->create())
+            ->get(route('admin.users.index'))
+            ->assertForbidden();
+
+        Auth::logout();
+        $this->get(route('admin.users.index'))->assertForbidden();
     }
 
     public function test_parameter_filter_tidak_valid_diabaikan_dengan_aman(): void

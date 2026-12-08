@@ -75,10 +75,10 @@
                     <span class="block text-2xl font-bold text-ink">{{ $branch->reservations_count }}</span>
                     <span class="mt-1 block text-[12px] text-muted">Reservasi</span>
                 </a>
-                <div class="rounded-[5px] border border-line p-4">
+                <a href="{{ route('admin.users.index', ['branch_id' => $branch->id]) }}" class="rounded-[5px] border border-line p-4 hover:bg-cream">
                     <span class="block text-2xl font-bold text-ink">{{ $branch->users_count }}</span>
                     <span class="mt-1 block text-[12px] text-muted">Akun Pengguna</span>
-                </div>
+                </a>
             </div>
         </div>
 
