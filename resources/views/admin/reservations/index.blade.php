@@ -66,25 +66,27 @@
                         </td>
                         <td class="px-4 py-2"><x-badge :variant="$reservation->status->value">{{ $reservation->status->label() }}</x-badge></td>
                         <td class="px-4 py-2">
-                            <a href="{{ route('admin.reservations.show', $reservation) }}" class="underline">Lihat</a>
-                            @if ($reservation->status->canTransitionTo(\App\Enums\ReservationStatus::Confirmed))
-                                <form method="POST" action="{{ route('admin.reservations.accept', $reservation) }}" class="inline" onsubmit="return confirm('Konfirmasi reservasi ini?')">
-                                    @csrf
-                                    <button type="submit" class="ml-2 underline">Terima</button>
-                                </form>
-                            @endif
-                            @if ($reservation->status->canTransitionTo(\App\Enums\ReservationStatus::Canceled))
-                                <form method="POST" action="{{ route('admin.reservations.reject', $reservation) }}" class="inline" onsubmit="return confirm('Batalkan reservasi ini?')">
-                                    @csrf
-                                    <button type="submit" class="ml-2 underline">Tolak</button>
-                                </form>
-                            @endif
-                            @if ($reservation->status->canTransitionTo(\App\Enums\ReservationStatus::Completed))
-                                <form method="POST" action="{{ route('admin.reservations.check-in', $reservation) }}" class="inline" onsubmit="return confirm('Tandai reservasi ini sudah check-in?')">
-                                    @csrf
-                                    <button type="submit" class="ml-2 underline">Check-in</button>
-                                </form>
-                            @endif
+                            <div class="flex flex-wrap items-center gap-2">
+                                <a href="{{ route('admin.reservations.show', $reservation) }}" class="text-[13px] font-bold text-primary underline hover:text-primary-dark">Lihat</a>
+                                @if ($reservation->status->canTransitionTo(\App\Enums\ReservationStatus::Confirmed))
+                                    <form method="POST" action="{{ route('admin.reservations.accept', $reservation) }}" class="inline" data-submit-guard onsubmit="return confirm('Konfirmasi reservasi ini?')">
+                                        @csrf
+                                        <button type="submit" data-loading-text="Memproses..." class="rounded-[5px] bg-primary px-3 py-1.5 text-[12px] font-bold text-white hover:brightness-95">Terima</button>
+                                    </form>
+                                @endif
+                                @if ($reservation->status->canTransitionTo(\App\Enums\ReservationStatus::Completed))
+                                    <form method="POST" action="{{ route('admin.reservations.check-in', $reservation) }}" class="inline" data-submit-guard onsubmit="return confirm('Tandai reservasi ini sudah check-in?')">
+                                        @csrf
+                                        <button type="submit" data-loading-text="Memproses..." class="rounded-[5px] bg-charcoal px-3 py-1.5 text-[12px] font-bold text-white hover:brightness-95">Check-in</button>
+                                    </form>
+                                @endif
+                                @if ($reservation->status->canTransitionTo(\App\Enums\ReservationStatus::Canceled))
+                                    <form method="POST" action="{{ route('admin.reservations.reject', $reservation) }}" class="inline" data-submit-guard onsubmit="return confirm('Batalkan reservasi ini?')">
+                                        @csrf
+                                        <button type="submit" data-loading-text="Memproses..." class="rounded-[5px] border border-red/40 bg-blush px-3 py-1.5 text-[12px] font-bold text-blush-ink hover:bg-red hover:text-white">Tolak</button>
+                                    </form>
+                                @endif
+                            </div>
                         </td>
                     </tr>
                 @endforeach

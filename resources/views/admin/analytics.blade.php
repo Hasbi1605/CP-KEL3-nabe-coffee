@@ -19,6 +19,8 @@
                 </div>
 
                 <form method="GET" action="{{ route('admin.analytics') }}" class="flex flex-wrap items-end gap-3">
+                    <input type="hidden" name="period" value="{{ $periodDays }}">
+
                     <div>
                         <label for="branch_id" class="mb-1 block text-[12px] font-bold text-ink">Cabang</label>
                         <select id="branch_id" name="branch_id" class="rounded-[5px] border border-line bg-white px-3 py-2 text-sm text-ink focus:border-primary focus:outline-none">
@@ -40,14 +42,6 @@
                             value="{{ $heatmapDate }}"
                             class="rounded-[5px] border border-line bg-white px-3 py-2 text-sm text-ink focus:border-primary focus:outline-none"
                         >
-                    </div>
-
-                    <div>
-                        <label for="period" class="mb-1 block text-[12px] font-bold text-ink">Rentang Tren</label>
-                        <select id="period" name="period" class="rounded-[5px] border border-line bg-white px-3 py-2 text-sm text-ink focus:border-primary focus:outline-none">
-                            <option value="7" @selected($periodDays === 7)>7 Hari Terakhir</option>
-                            <option value="30" @selected($periodDays === 30)>30 Hari Terakhir</option>
-                        </select>
                     </div>
 
                     <button type="submit" class="rounded-[5px] bg-primary px-4 py-2 text-[13px] font-bold text-white transition hover:bg-primary-dark">
@@ -95,15 +89,17 @@
                         </p>
                     </div>
 
-                    <div class="inline-flex rounded-[5px] border border-line bg-soft p-1">
+                    <div class="inline-flex rounded-[5px] border border-line bg-soft p-1" role="group" aria-label="Pilih rentang tren reservasi">
                         <a
                             href="{{ route('admin.analytics', array_filter(['branch_id' => $branchId, 'date' => $heatmapDate, 'period' => 7], fn ($v) => $v !== null)) }}"
+                            @if ($periodDays === 7) aria-current="true" @endif
                             class="rounded-[4px] px-3 py-1 text-xs font-bold transition {{ $periodDays === 7 ? 'bg-primary text-white' : 'text-ink hover:bg-white' }}"
                         >
                             7 Hari
                         </a>
                         <a
                             href="{{ route('admin.analytics', array_filter(['branch_id' => $branchId, 'date' => $heatmapDate, 'period' => 30], fn ($v) => $v !== null)) }}"
+                            @if ($periodDays === 30) aria-current="true" @endif
                             class="rounded-[4px] px-3 py-1 text-xs font-bold transition {{ $periodDays === 30 ? 'bg-primary text-white' : 'text-ink hover:bg-white' }}"
                         >
                             30 Hari

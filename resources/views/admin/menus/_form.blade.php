@@ -73,13 +73,18 @@
 
     <div>
         <label for="photo" class="{{ $labelClass }}">{{ $menu ? 'Foto Menu (kosongkan jika tidak diganti, maksimal 2 MB)' : 'Foto Menu (maksimal 2 MB)' }}</label>
-        @if ($menu?->photo)
-            <div class="mb-3 flex items-center gap-3">
-                <img src="{{ asset('storage/' . $menu->photo) }}" alt="Foto saat ini: {{ $menu->name }}" class="h-16 w-16 rounded-[5px] border border-line object-cover" loading="lazy">
-                <p class="text-[12px] text-muted">Foto saat ini. Unggah file baru untuk menggantinya.</p>
-            </div>
-        @endif
+        <div class="mb-3 flex items-center gap-3 @if (! $menu?->photo) hidden @endif" data-image-preview-wrapper="menu-photo">
+            <img
+                src="{{ $menu?->photo ? asset('storage/' . $menu->photo) : '' }}"
+                alt="{{ $menu?->photo ? 'Foto saat ini: ' . $menu->name : 'Pratinjau foto menu' }}"
+                data-image-preview-img="menu-photo"
+                class="h-16 w-16 rounded-[5px] border border-line object-cover"
+                loading="lazy"
+            >
+            <p class="text-[12px] text-muted" data-image-preview-label="menu-photo">{{ $menu?->photo ? 'Foto saat ini. Unggah file baru untuk menggantinya.' : 'Pratinjau foto yang dipilih.' }}</p>
+        </div>
         <input type="file" id="photo" name="photo" accept="image/*"
+            data-image-preview="menu-photo"
             class="{{ $controlClass }} {{ $stateClass('photo') }} file:mr-3 file:cursor-pointer file:rounded-[5px] file:border-0 file:bg-cream file:px-3 file:py-1.5 file:text-[12px] file:font-bold file:text-primary"
             aria-describedby="photo-hint @error('photo') photo-error @enderror"
             @error('photo') aria-invalid="true" @enderror>

@@ -126,7 +126,7 @@
             @endif
         </dl>
 
-        <form method="POST" action="{{ route('admin.reservations.payment', $reservation) }}" class="grid gap-3 border-t border-line pt-4 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
+        <form method="POST" action="{{ route('admin.reservations.payment', $reservation) }}" class="grid gap-3 border-t border-line pt-4 sm:grid-cols-[1fr_1fr_auto] sm:items-end" data-submit-guard>
             @csrf
             <div>
                 <label for="payment_status" class="mb-1 block text-[13px] font-bold text-ink">Tandai status pembayaran</label>
@@ -142,7 +142,7 @@
                 <input id="paid_amount" type="number" name="paid_amount" value="{{ old('paid_amount', $reservation->payment?->paid_amount) }}" min="0" class="w-full rounded-[5px] border border-line bg-white px-3 py-2 text-sm text-ink">
                 @error('paid_amount')<p class="mt-1 text-[13px] text-red">{{ $message }}</p>@enderror
             </div>
-            <button type="submit" class="rounded-[5px] bg-primary px-4 py-2 text-[13px] font-bold text-white hover:brightness-95">Simpan Penandaan</button>
+            <button type="submit" data-loading-text="Menyimpan..." class="rounded-[5px] bg-primary px-4 py-2 text-[13px] font-bold text-white hover:brightness-95">Simpan Penandaan</button>
             <div class="sm:col-span-3">
                 <label for="payment_notes" class="mb-1 block text-[13px] font-bold text-ink">Catatan verifikasi WhatsApp</label>
                 <textarea id="payment_notes" name="payment_notes" rows="2" maxlength="1000" class="w-full rounded-[5px] border border-line bg-white px-3 py-2 text-sm text-ink" placeholder="Contoh: bukti transfer diterima di WhatsApp cabang">{{ old('payment_notes', $reservation->payment?->notes) }}</textarea>
@@ -156,27 +156,27 @@
 
         <div class="mb-4 flex flex-wrap gap-2">
             @if ($reservation->status->canTransitionTo(\App\Enums\ReservationStatus::Confirmed))
-                <form method="POST" action="{{ route('admin.reservations.accept', $reservation) }}" onsubmit="return confirm('Konfirmasi reservasi ini?')">
+                <form method="POST" action="{{ route('admin.reservations.accept', $reservation) }}" data-submit-guard onsubmit="return confirm('Konfirmasi reservasi ini?')">
                     @csrf
-                    <button type="submit" class="rounded-[5px] bg-primary px-4 py-2 text-[13px] font-bold text-white hover:brightness-95">Terima</button>
+                    <button type="submit" data-loading-text="Memproses..." class="rounded-[5px] bg-primary px-4 py-2 text-[13px] font-bold text-white hover:brightness-95">Terima</button>
                 </form>
             @endif
             @if ($reservation->status->canTransitionTo(\App\Enums\ReservationStatus::Completed))
-                <form method="POST" action="{{ route('admin.reservations.check-in', $reservation) }}" onsubmit="return confirm('Tandai reservasi ini sudah check-in?')">
+                <form method="POST" action="{{ route('admin.reservations.check-in', $reservation) }}" data-submit-guard onsubmit="return confirm('Tandai reservasi ini sudah check-in?')">
                     @csrf
-                    <button type="submit" class="rounded-[5px] bg-charcoal px-4 py-2 text-[13px] font-bold text-white hover:brightness-95">Check-in</button>
+                    <button type="submit" data-loading-text="Memproses..." class="rounded-[5px] bg-charcoal px-4 py-2 text-[13px] font-bold text-white hover:brightness-95">Check-in</button>
                 </form>
             @endif
             @if ($reservation->status->canTransitionTo(\App\Enums\ReservationStatus::Canceled))
-                <form method="POST" action="{{ route('admin.reservations.reject', $reservation) }}" onsubmit="return confirm('Batalkan reservasi ini?')">
+                <form method="POST" action="{{ route('admin.reservations.reject', $reservation) }}" data-submit-guard onsubmit="return confirm('Batalkan reservasi ini?')">
                     @csrf
-                    <button type="submit" class="rounded-[5px] bg-red px-4 py-2 text-[13px] font-bold text-white hover:brightness-95">Tolak</button>
+                    <button type="submit" data-loading-text="Memproses..." class="rounded-[5px] border border-red/40 bg-blush px-4 py-2 text-[13px] font-bold text-blush-ink hover:bg-red hover:text-white">Tolak</button>
                 </form>
             @endif
         </div>
 
         @if ($reservation->status->canTransitionTo(\App\Enums\ReservationStatus::Rescheduled))
-            <form method="POST" action="{{ route('admin.reservations.reschedule', $reservation) }}" class="flex flex-wrap items-end gap-3 border-t border-line pt-4">
+            <form method="POST" action="{{ route('admin.reservations.reschedule', $reservation) }}" class="flex flex-wrap items-end gap-3 border-t border-line pt-4" data-submit-guard>
                 @csrf
                 <div>
                     <label for="reservation_date" class="mb-1 block text-[13px] font-bold text-ink">Tanggal baru</label>
@@ -186,7 +186,7 @@
                     <label for="reservation_time" class="mb-1 block text-[13px] font-bold text-ink">Jam baru</label>
                     <input type="time" id="reservation_time" name="reservation_time" value="{{ $reservation->capacitySlot ? substr($reservation->capacitySlot->start_time, 0, 5) : '' }}" class="rounded-[5px] border border-line bg-white px-3 py-2 text-sm text-ink">
                 </div>
-                <button type="submit" class="rounded-[5px] border border-primary bg-transparent px-4 py-2 text-[13px] font-bold text-primary hover:bg-primary/5">Jadwal Ulang</button>
+                <button type="submit" data-loading-text="Menyimpan..." class="rounded-[5px] border border-primary bg-transparent px-4 py-2 text-[13px] font-bold text-primary hover:bg-primary/5">Jadwal Ulang</button>
             </form>
             <p class="mt-2 text-[13px] text-muted">Jadwal ulang memindahkan reservasi ke slot kuota yang tersedia pada tanggal dan jam tersebut di cabang ini.</p>
         @endif
