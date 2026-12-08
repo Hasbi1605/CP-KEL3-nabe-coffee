@@ -32,31 +32,45 @@ class DatabaseReservationCreator implements ReservationCreatorInterface
     {
         $branch = Branch::query()->find($data['branch_id']);
 
-        $slot = CapacitySlot::query()
-            ->where('branch_id', (int) $data['branch_id'])
-            ->whereDate('date', (string) $data['reservation_date'])
-            ->where('start_time', $this->normalizeStartTime((string) $data['reservation_time']))
-            ->first();
-
-        if ($slot === null) {
-            throw ValidationException::withMessages([
-                'reservation_time' => 'Slot jam yang dipilih sudah penuh atau sisa kuota tidak mencukupi untuk jumlah tamu. Silakan pilih jam atau cabang lain.',
-            ]);
-        }
-
-        $remaining = (int) $this->quotaService->checkAvailability($slot)['remaining_quota'];
-
-        if ($remaining < (int) $data['guests']) {
-            throw ValidationException::withMessages([
-                'reservation_time' => 'Slot jam yang dipilih sudah penuh atau sisa kuota tidak mencukupi untuk jumlah tamu. Silakan pilih jam atau cabang lain.',
-            ]);
-        }
-
         $preorder = $data['preorder_pathway'] === 'preorder'
             ? $this->preorderService->resolveAndValidateItems((int) $data['branch_id'], (array) ($data['preorder_items'] ?? []))
             : ['items' => [], 'total' => 0];
 
-        $reservation = DB::transaction(function () use ($data, $slot, $preorder): Reservation {
+        $eventPurpose = isset($data['event_purpose']) && trim((string) $data['event_purpose']) !== ''
+            ? trim((string) $data['event_purpose'])
+            : null;
+        $facilities = array_values(array_filter(
+            (array) ($data['facilities'] ?? []),
+            fn ($item): bool => is_string($item) && trim($item) !== ''
+        ));
+        $notes = isset($data['notes']) && trim((string) $data['notes']) !== ''
+            ? trim((string) $data['notes'])
+            : null;
+
+        $reservation = DB::transaction(function () use ($data, $preorder, $eventPurpose, $facilities, $notes): Reservation {
+            // Kunci baris slot selama pengecekan & penyimpanan untuk mencegah
+            // TOCTOU double-booking saat dua pelanggan memesan bersamaan.
+            $slot = CapacitySlot::query()
+                ->where('branch_id', (int) $data['branch_id'])
+                ->whereDate('date', (string) $data['reservation_date'])
+                ->where('start_time', $this->normalizeStartTime((string) $data['reservation_time']))
+                ->lockForUpdate()
+                ->first();
+
+            if ($slot === null) {
+                throw ValidationException::withMessages([
+                    'reservation_time' => 'Slot jam yang dipilih sudah penuh atau sisa kuota tidak mencukupi untuk jumlah tamu. Silakan pilih jam atau cabang lain.',
+                ]);
+            }
+
+            $remaining = (int) $this->quotaService->checkAvailability($slot)['remaining_quota'];
+
+            if ($remaining < (int) $data['guests']) {
+                throw ValidationException::withMessages([
+                    'reservation_time' => 'Slot jam yang dipilih sudah penuh atau sisa kuota tidak mencukupi untuk jumlah tamu. Silakan pilih jam atau cabang lain.',
+                ]);
+            }
+
             // Reservasi, item pre-order, dan catatan status pembayaran dibuat
             // atomik. Website hanya mencatat status; pembayaran tetap di WhatsApp.
             $customer = Customer::query()->firstOrCreate(
@@ -74,6 +88,9 @@ class DatabaseReservationCreator implements ReservationCreatorInterface
                 'reservation_date' => $data['reservation_date'],
                 'guest_count' => (int) $data['guests'],
                 'status' => ReservationStatus::Pending,
+                'event_purpose' => $eventPurpose,
+                'facilities' => $facilities !== [] ? $facilities : null,
+                'notes' => $notes,
             ]);
 
             foreach ($preorder['items'] as $item) {

@@ -11,6 +11,7 @@ use App\Services\SlotAlternativeService;
 use App\Services\WhatsApp\WaMeLink;
 use Carbon\Carbon;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Throwable;
 
@@ -115,10 +116,50 @@ class ReservationStatusService
             ];
         }
 
-        $availability = $this->quotaService->checkAvailability($targetSlot);
+        $previousStatus = $reservation->status->label();
 
-        if (! $availability['is_available'] || $availability['remaining_quota'] < $reservation->guest_count) {
-            $fallback = $this->alternativeService->alternativesForFullSlot($targetSlot, $reservation->guest_count);
+        $outcome = DB::transaction(function () use ($reservation, $targetSlot): array {
+            $lockedSlot = CapacitySlot::query()->lockForUpdate()->find($targetSlot->id);
+            $lockedReservation = Reservation::query()->lockForUpdate()->find($reservation->id);
+
+            if ($lockedSlot === null || $lockedReservation === null) {
+                return ['ok' => false, 'reason' => 'quota', 'slot' => $targetSlot];
+            }
+
+            if (! $lockedReservation->status->canTransitionTo(ReservationStatus::Rescheduled)) {
+                return [
+                    'ok' => false,
+                    'reason' => 'status',
+                    'slot' => $lockedSlot,
+                    'status_label' => $lockedReservation->status->label(),
+                ];
+            }
+
+            $availability = $this->quotaService->checkAvailability($lockedSlot);
+
+            if (! $availability['is_available'] || $availability['remaining_quota'] < $lockedReservation->guest_count) {
+                return ['ok' => false, 'reason' => 'quota', 'slot' => $lockedSlot];
+            }
+
+            $lockedReservation->update([
+                'reservation_date' => Carbon::parse($lockedSlot->date)->format('Y-m-d'),
+                'capacity_slot_id' => $lockedSlot->id,
+                'status' => ReservationStatus::Rescheduled,
+            ]);
+
+            return ['ok' => true, 'slot' => $lockedSlot];
+        });
+
+        if (! $outcome['ok']) {
+            if (($outcome['reason'] ?? 'quota') === 'status') {
+                return [
+                    'ok' => false,
+                    'message' => 'Reservasi dengan status '.($outcome['status_label'] ?? $reservation->status->label()).' tidak dapat dijadwal ulang.',
+                    'alternatives' => [],
+                ];
+            }
+
+            $fallback = $this->alternativeService->alternativesForFullSlot($outcome['slot'], $reservation->guest_count);
 
             return [
                 'ok' => false,
@@ -127,13 +168,7 @@ class ReservationStatusService
             ];
         }
 
-        $previousStatus = $reservation->status->label();
-
-        $reservation->update([
-            'reservation_date' => Carbon::parse($targetSlot->date)->format('Y-m-d'),
-            'capacity_slot_id' => $targetSlot->id,
-            'status' => ReservationStatus::Rescheduled,
-        ]);
+        $reservation->refresh();
 
         try {
             app(BranchNotificationDispatcher::class)->dispatchStatusChanged($reservation, $previousStatus);

@@ -106,8 +106,12 @@ Route::post('/chatbot/message', [ChatbotController::class, 'message'])
     ->name('chatbot.message');
 
 Route::get('/reservasi', [CustomerReservationController::class, 'create'])->name('reservation.create');
-Route::get('/reservasi/slots', [CustomerReservationController::class, 'slots'])->name('reservation.slots');
-Route::post('/reservasi', [CustomerReservationController::class, 'store'])->name('reservation.store');
+Route::get('/reservasi/slots', [CustomerReservationController::class, 'slots'])
+    ->middleware('throttle:60,1')
+    ->name('reservation.slots');
+Route::post('/reservasi', [CustomerReservationController::class, 'store'])
+    ->middleware('throttle:20,1')
+    ->name('reservation.store');
 
 Route::middleware(['auth', 'role:owner', 'two-factor'])->prefix('admin')->name('admin.')->group(function (): void {
     Route::get('analytics', [AnalyticsController::class, 'index'])->name('analytics');

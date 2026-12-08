@@ -11,6 +11,8 @@ use App\Services\QuotaService;
 use DateTimeImmutable;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
 class CapacitySlotController extends Controller
@@ -83,7 +85,20 @@ class CapacitySlotController extends Controller
 
     public function update(CapacitySlotRequest $request, CapacitySlot $slot): RedirectResponse
     {
-        $slot->update($request->validated());
+        $validated = $request->validated();
+
+        DB::transaction(function () use ($slot, $validated): void {
+            $lockedSlot = CapacitySlot::query()->lockForUpdate()->findOrFail($slot->id);
+            $bookedGuests = (new QuotaService)->bookedGuests($lockedSlot);
+
+            if ((int) $validated['max_quota'] < $bookedGuests) {
+                throw ValidationException::withMessages([
+                    'max_quota' => "Kapasitas maksimal tidak boleh lebih kecil dari jumlah tamu yang sudah memesan ({$bookedGuests} tamu).",
+                ]);
+            }
+
+            $lockedSlot->update($validated);
+        });
 
         return redirect()
             ->route('admin.capacity-slots.show', $slot)

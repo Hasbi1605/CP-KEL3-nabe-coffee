@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\ReservationStatus;
+use App\Notifications\ReservationPriorityDetector;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -15,13 +16,15 @@ class Reservation extends Model
     protected $fillable = [
         'customer_id', 'branch_id', 'capacity_slot_id',
         'reservation_code', 'guest_count', 'status',
-        'is_large_group', 'reservation_date', 'notes',
+        'is_large_group', 'reservation_date',
+        'event_purpose', 'facilities', 'notes',
     ];
 
     protected $casts = [
         'status' => ReservationStatus::class,
         'is_large_group' => 'boolean',
         'reservation_date' => 'date',
+        'facilities' => 'array',
     ];
 
     protected static function booted(): void
@@ -30,8 +33,10 @@ class Reservation extends Model
             if (empty($reservation->reservation_code)) {
                 $reservation->reservation_code = static::generateCode($reservation->reservation_date);
             }
-            // Tandai rombongan besar otomatis
-            $reservation->is_large_group = $reservation->guest_count >= 10;
+
+            // Tandai prioritas tinggi otomatis (PRD BR-4: >=10 tamu, event, atau meeting room)
+            // tanpa menimpa flag prioritas yang sudah bernilai true.
+            $reservation->is_large_group = ReservationPriorityDetector::isHighPriority($reservation);
         });
     }
 
@@ -39,18 +44,41 @@ class Reservation extends Model
     {
         $prefix = 'NABE-'.Carbon::parse($date)->format('Ymd').'-';
 
-        // Nomor urut hari itu (0001, 0002, ...) — retry kalau tabrakan
-        for ($attempt = 0; $attempt < 5; $attempt++) {
-            $count = static::whereDate('reservation_date', $date)->count() + 1 + $attempt;
-            $code = $prefix.str_pad((string) $count, 4, '0', STR_PAD_LEFT);
+        // Cari nomor urut numerik tertinggi untuk tanggal ini agar kode alfanumerik/random
+        // maupun penghapusan baris sebelumnya tidak merusak urutan atau memicu tabrakan.
+        $prefixLength = strlen($prefix);
+        $maxSeq = 0;
+
+        foreach (static::query()->where('reservation_code', 'like', $prefix.'%')->pluck('reservation_code') as $existingCode) {
+            if (! is_string($existingCode)) {
+                continue;
+            }
+
+            $suffix = substr($existingCode, $prefixLength);
+            if (ctype_digit($suffix)) {
+                $maxSeq = max($maxSeq, (int) $suffix);
+            }
+        }
+
+        $nextSeq = $maxSeq + 1;
+
+        for ($attempt = 0; $attempt < 10; $attempt++) {
+            $code = $prefix.str_pad((string) ($nextSeq + $attempt), 4, '0', STR_PAD_LEFT);
 
             if (! static::where('reservation_code', $code)->exists()) {
                 return $code;
             }
         }
 
-        // Fallback kalau masih tabrakan: tambah random
-        return $prefix.strtoupper(Str::random(4));
+        // Fallback tahan tabrakan: 6 karakter acak alfanumerik.
+        for ($attempt = 0; $attempt < 10; $attempt++) {
+            $code = $prefix.strtoupper(Str::random(6));
+            if (! static::where('reservation_code', $code)->exists()) {
+                return $code;
+            }
+        }
+
+        return $prefix.strtoupper(Str::random(8));
     }
 
     public function customer()

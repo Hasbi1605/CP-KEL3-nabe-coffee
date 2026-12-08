@@ -18,7 +18,9 @@ use App\Services\QuotaService;
 use DateTimeImmutable;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 use Throwable;
 
@@ -133,15 +135,39 @@ class ReservationController extends Controller
         Gate::authorize('update', $reservation);
 
         // Pindah ke slot kuota yang dipilih (sudah divalidasi ada di
-        // Form Request): tanggal reservasi mengikuti tanggal slot.
+        // Form Request): kunci baris slot dalam transaksi agar tidak overbook.
         $slot = $request->targetSlot();
         $previousStatus = $reservation->status->label();
 
-        $reservation->update([
-            'reservation_date' => $request->validated('reservation_date'),
-            'capacity_slot_id' => $slot->id,
-            'status' => ReservationStatus::Rescheduled,
-        ]);
+        DB::transaction(function () use ($request, $reservation, $slot): void {
+            $lockedSlot = CapacitySlot::query()->lockForUpdate()->findOrFail($slot->id);
+            $lockedReservation = Reservation::query()->lockForUpdate()->findOrFail($reservation->id);
+
+            if (! $lockedReservation->status->canTransitionTo(ReservationStatus::Rescheduled)) {
+                throw ValidationException::withMessages([
+                    'reservation_date' => 'Reservasi dengan status '.$lockedReservation->status->label().' tidak dapat dijadwal ulang.',
+                ]);
+            }
+
+            if ($lockedSlot->id !== $lockedReservation->capacity_slot_id) {
+                $availability = (new QuotaService)->checkAvailability($lockedSlot);
+
+                if ((int) $availability['remaining_quota'] < (int) $lockedReservation->guest_count) {
+                    throw ValidationException::withMessages([
+                        'reservation_time' => 'Sisa kuota slot tujuan ('.$availability['remaining_quota'].' tamu) tidak mencukupi untuk '.$lockedReservation->guest_count.' tamu.',
+                    ]);
+                }
+            }
+
+            $lockedReservation->update([
+                'reservation_date' => $request->validated('reservation_date'),
+                'capacity_slot_id' => $lockedSlot->id,
+                'status' => ReservationStatus::Rescheduled,
+            ]);
+        });
+
+        $reservation->refresh();
+
         $this->notifyBranch($reservation, $previousStatus);
 
         return redirect()
