@@ -103,7 +103,7 @@ class ReservationController extends Controller
         ]);
 
         $branchId = (int) $validated['branch_id'];
-        $date = (string) $validated['date'];
+        $date = Carbon::parse((string) $validated['date'])->toDateString();
         $guests = (int) ($validated['guests'] ?? 1);
         $selectedTime = $validated['selected_time'] ?? null;
 
@@ -117,7 +117,7 @@ class ReservationController extends Controller
                 $selectedSlot = collect($slots)->firstWhere('time', $normalized)
                     ?? $this->slotAvailability->checkSlotAvailability($branchId, $date, $selectedTime, $guests);
             } else {
-                $selectedSlot = $slots[0] ?? null;
+                $selectedSlot = collect($slots)->firstWhere('is_available', true) ?? ($slots[0] ?? null);
             }
         }
 

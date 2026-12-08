@@ -5,6 +5,7 @@ namespace App\Services\Reservation;
 use App\Models\CapacitySlot;
 use App\Services\QuotaService;
 use App\Services\Reservation\Contracts\SlotAvailabilityServiceInterface;
+use Carbon\Carbon;
 use Illuminate\Support\Facades\Schema;
 
 class SlotAvailabilityService implements SlotAvailabilityServiceInterface
@@ -21,12 +22,23 @@ class SlotAvailabilityService implements SlotAvailabilityServiceInterface
             return [];
         }
 
-        $isToday = $date === today()->toDateString();
+        try {
+            $parsedDate = Carbon::parse($date)->startOfDay();
+        } catch (\Throwable) {
+            return [];
+        }
+
+        if ($parsedDate->lt(today())) {
+            return [];
+        }
+
+        $normalizedDate = $parsedDate->toDateString();
+        $isToday = $parsedDate->isToday();
         $nowTime = now()->format('H:i:s');
 
         $slots = CapacitySlot::query()
             ->where('branch_id', $branchId)
-            ->whereDate('date', $date)
+            ->whereDate('date', $normalizedDate)
             ->when($isToday, fn ($query) => $query->where('start_time', '>', $nowTime))
             ->orderBy('start_time')
             ->get();

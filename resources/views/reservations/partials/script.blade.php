@@ -410,6 +410,8 @@ document.addEventListener('DOMContentLoaded', function () {
         });
     }
 
+    let slotsRequestSeq = 0;
+
     function refreshSlots() {
         if (!branchInput || !dateInput || !guestsInput || !slotGrid) return;
         const branchId = branchInput.value;
@@ -419,6 +421,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
         if (!branchId || !dateVal) return;
 
+        const requestSeq = ++slotsRequestSeq;
         if (slotsLoading) slotsLoading.classList.remove('hidden');
 
         const params = new URLSearchParams({
@@ -433,6 +436,7 @@ document.addEventListener('DOMContentLoaded', function () {
         })
             .then(function (res) { return res.ok ? res.json() : null; })
             .then(function (data) {
+                if (requestSeq !== slotsRequestSeq) return;
                 if (!data || !Array.isArray(data.slots)) return;
 
                 if (data.slots.length === 0) {
@@ -446,11 +450,26 @@ document.addEventListener('DOMContentLoaded', function () {
                     return;
                 }
 
+                // Pastikan selalu ada jam terpilih yang valid pada tanggal/cabang baru
+                // (mis. setelah berpindah dari hari ini yang kosong ke hari berikutnya).
+                let activeSlot = data.slots.find(function (slot) { return slot.time === selectedTime; }) || null;
+                let autoSwitched = false;
+                if (!activeSlot) {
+                    activeSlot = data.slots.find(function (slot) { return Boolean(slot.is_available); }) || data.slots[0];
+                    autoSwitched = true;
+                    if (timeInput && activeSlot) {
+                        timeInput.value = activeSlot.time;
+                    }
+                    updateSummary();
+                }
+
+                const activeTime = timeInput ? timeInput.value : (activeSlot ? activeSlot.time : '');
+
                 if (slotsEmptyMessage) slotsEmptyMessage.classList.add('hidden');
                 slotGrid.classList.remove('hidden');
                 slotGrid.innerHTML = '';
                 data.slots.forEach(function (slot) {
-                    const isSelected = (timeInput && timeInput.value === slot.time);
+                    const isSelected = activeTime === slot.time;
                     const btn = document.createElement('button');
                     btn.type = 'button';
                     btn.setAttribute('data-slot-time', slot.time);
@@ -476,10 +495,17 @@ document.addEventListener('DOMContentLoaded', function () {
                 });
 
                 bindSlotButtons();
-                renderAlternatives(Boolean(data.is_full), data.alternatives || [], false);
+                if (autoSwitched && activeSlot && !activeSlot.is_available && selectedTime !== '') {
+                    refreshSlots();
+                    return;
+                }
+                const effectiveIsFull = activeSlot ? !activeSlot.is_available : Boolean(data.is_full);
+                renderAlternatives(effectiveIsFull, effectiveIsFull ? (data.alternatives || []) : [], false);
             })
             .finally(function () {
-                if (slotsLoading) slotsLoading.classList.add('hidden');
+                if (requestSeq === slotsRequestSeq && slotsLoading) {
+                    slotsLoading.classList.add('hidden');
+                }
             });
     }
 

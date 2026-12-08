@@ -31,7 +31,9 @@
         ];
 
         $defaultSlot = collect($initialSlots)->firstWhere('is_available', true) ?? ($initialSlots[0] ?? null);
-        $selectedTime = old('reservation_time', $defaultSlot['time'] ?? '');
+        $oldTime = old('reservation_time');
+        $hasValidOldTime = is_string($oldTime) && collect($initialSlots)->contains('time', $oldTime);
+        $selectedTime = $hasValidOldTime ? $oldTime : ($defaultSlot['time'] ?? '');
         $selectedPathway = old('preorder_pathway', 'outlet');
         $selectedFacilities = old('facilities', []);
         $selectedPayment = old('payment_scheme', $selectedPathway === 'outlet' ? 'outlet' : 'dp');

@@ -63,7 +63,11 @@ class SlotAlternativeServiceAdapter implements SlotAlternativeServiceInterface
                     continue;
                 }
 
-                $result[] = $this->toAlternativeArray($candidate, (string) ($item['title'] ?? 'Alternatif tersedia'));
+                $result[] = $this->toAlternativeArray(
+                    $candidate,
+                    (string) ($item['title'] ?? 'Alternatif tersedia'),
+                    (int) ($item['remaining_quota'] ?? 0)
+                );
 
                 if (count($result) >= 3) {
                     return $result;
@@ -94,25 +98,47 @@ class SlotAlternativeServiceAdapter implements SlotAlternativeServiceInterface
             ->get();
 
         $pickedDates = [];
+        $secondarySlots = [];
         foreach ($upcomingSlots as $slot) {
             $slotDate = Carbon::parse($slot->date)->toDateString();
-            if (isset($pickedDates[$slotDate])) {
-                continue;
-            }
 
             if ($slotDate === $todayString && (string) $slot->start_time <= $nowTime) {
                 continue;
             }
 
-            if ($this->remainingFor($slot) < $guests) {
+            if (isset($pickedDates[$slotDate])) {
+                $secondarySlots[] = $slot;
+
+                continue;
+            }
+
+            $remaining = $this->remainingFor($slot);
+            if ($remaining < $guests) {
                 continue;
             }
 
             $pickedDates[$slotDate] = true;
-            $result[] = $this->toAlternativeArray($slot, 'Hari lain di cabang yang sama');
+            $result[] = $this->toAlternativeArray($slot, 'Hari lain di cabang yang sama', $remaining);
 
             if (count($result) >= 3) {
                 break;
+            }
+        }
+
+        // Jika kurang dari 3 tanggal mendatang yang tersedia, lengkapi hingga 3
+        // pilihan dari jam lain pada tanggal mendatang yang sama.
+        if (count($result) < 3) {
+            foreach ($secondarySlots as $slot) {
+                $remaining = $this->remainingFor($slot);
+                if ($remaining < $guests) {
+                    continue;
+                }
+
+                $result[] = $this->toAlternativeArray($slot, 'Hari lain di cabang yang sama', $remaining);
+
+                if (count($result) >= 3) {
+                    break;
+                }
             }
         }
 
@@ -134,7 +160,7 @@ class SlotAlternativeServiceAdapter implements SlotAlternativeServiceInterface
     /**
      * @return array<string, mixed>
      */
-    private function toAlternativeArray(CapacitySlot $slot, string $title): array
+    private function toAlternativeArray(CapacitySlot $slot, string $title, ?int $remaining = null): array
     {
         $time = substr((string) $slot->start_time, 0, 5);
         $endTime = substr((string) $slot->end_time, 0, 5);
@@ -146,7 +172,7 @@ class SlotAlternativeServiceAdapter implements SlotAlternativeServiceInterface
             'date' => Carbon::parse($slot->date)->toDateString(),
             'time' => $time,
             'label' => str_replace(':', '.', $time).' - '.str_replace(':', '.', $endTime),
-            'remaining' => $this->remainingFor($slot),
+            'remaining' => $remaining ?? $this->remainingFor($slot),
         ];
     }
 
