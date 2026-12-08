@@ -169,7 +169,14 @@ test('send berhasil lewat gateway palsu dan status melaporkan nomor', async () =
     const server = await listen(createApp(fakeGateway, { secret: SECRET }));
 
     try {
-        const status = await (await fetch(`${baseUrl(server)}/status`)).json();
+        const unauthStatus = await fetch(`${baseUrl(server)}/status`);
+        assert.strictEqual(unauthStatus.status, 401);
+
+        const statusRes = await fetch(`${baseUrl(server)}/status`, {
+            headers: { 'x-whatsapp-secret': SECRET },
+        });
+        assert.strictEqual(statusRes.status, 200);
+        const status = await statusRes.json();
 
         assert.strictEqual(status.connected, true);
         assert.strictEqual(status.phone, '6281200000000@s.whatsapp.net');
@@ -202,6 +209,65 @@ test('send mengembalikan 502 bila gateway melempar error', async () => {
 
         assert.strictEqual(response.status, 502);
         assert.strictEqual((await response.json()).error, 'boom');
+    } finally {
+        server.close();
+    }
+});
+
+test('header secret UTF-8 multi-byte dengan panjang karakter sama tidak membuat crash timingSafeEqual', async () => {
+    const server = await listen(createApp(null, { secret: 'abcd' }));
+
+    try {
+        const response = await postSend(server, { to: '6281234567890', message: 'halo' }, 'éééé');
+
+        assert.strictEqual(response.status, 401);
+        assert.strictEqual((await response.json()).error, 'unauthorized');
+
+        // Server harus tetap hidup melayani /health setelah request UTF-8.
+        const health = await fetch(`${baseUrl(server)}/health`);
+        assert.strictEqual(health.status, 200);
+    } finally {
+        server.close();
+    }
+});
+
+test('status fail-closed 503 bila secret belum dikonfigurasi dan body JSON rusak dibalas 400', async () => {
+    const serverNoSecret = await listen(createApp(null));
+
+    try {
+        const res = await fetch(`${baseUrl(serverNoSecret)}/status`);
+        assert.strictEqual(res.status, 503);
+        assert.strictEqual((await res.json()).error, 'secret_not_configured');
+    } finally {
+        serverNoSecret.close();
+    }
+
+    const server = await listen(createApp(null, { secret: SECRET }));
+
+    try {
+        const malformed = await fetch(`${baseUrl(server)}/send`, {
+            method: 'POST',
+            headers: {
+                'content-type': 'application/json',
+                'x-whatsapp-secret': SECRET,
+            },
+            body: '{json-rusak',
+        });
+
+        assert.strictEqual(malformed.status, 400);
+        assert.strictEqual((await malformed.json()).error, 'invalid_json');
+
+        const oversized = await fetch(`${baseUrl(server)}/send`, {
+            method: 'POST',
+            headers: {
+                'content-type': 'application/json',
+                'x-whatsapp-secret': SECRET,
+            },
+            body: JSON.stringify({ to: '6281234567890', message: 'a'.repeat(70000) }),
+        });
+
+        assert.strictEqual(oversized.status, 413);
+        assert.strictEqual((await oversized.json()).error, 'payload_too_large');
     } finally {
         server.close();
     }

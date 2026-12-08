@@ -23,15 +23,22 @@ class ReservationMessageTemplates
     {
         $reservation->loadMissing(['branch', 'customer', 'capacitySlot']);
 
+        $customerName = $reservation->customer?->name ?? 'Pelanggan';
+        $branchName = $reservation->branch?->name ?? 'Nabe Coffee';
+        $dateLabel = $reservation->reservation_date?->translatedFormat('d F Y') ?? '-';
+        $timeLabel = $reservation->capacitySlot
+            ? substr((string) $reservation->capacitySlot->start_time, 0, 5).' WIB'
+            : '-';
+
         $lines = [
-            'Halo '.$reservation->customer->name.', reservasi Anda di '.$reservation->branch->name.' sudah dikonfirmasi.',
+            'Halo '.$customerName.', reservasi Anda di '.$branchName.' sudah dikonfirmasi.',
             '',
             'Kode reservasi: '.self::code($reservation),
-            'Tanggal: '.$reservation->reservation_date->translatedFormat('d F Y'),
-            'Jam: '.substr($reservation->capacitySlot->start_time, 0, 5),
+            'Tanggal: '.$dateLabel,
+            'Jam: '.$timeLabel,
             'Jumlah tamu: '.$reservation->guest_count.' orang',
             '',
-            'Mohon datang 15 menit lebih awal. Bila ada perubahan, hubungi admin cabang '.$reservation->branch->name.'.',
+            'Mohon datang 15 menit lebih awal. Bila ada perubahan, hubungi admin cabang '.$branchName.'.',
             '',
             'Terima kasih — Nabe Coffee.',
         ];
@@ -46,15 +53,22 @@ class ReservationMessageTemplates
     {
         $reservation->loadMissing(['branch', 'customer', 'capacitySlot']);
 
+        $customerName = $reservation->customer?->name ?? 'Pelanggan';
+        $branchName = $reservation->branch?->name ?? 'Nabe Coffee';
+        $dateLabel = $reservation->reservation_date?->translatedFormat('d F Y') ?? '-';
+        $timeLabel = $reservation->capacitySlot
+            ? substr((string) $reservation->capacitySlot->start_time, 0, 5).' WIB'
+            : '-';
+
         $lines = [
-            'Halo '.$reservation->customer->name.', pengingat reservasi Anda di '.$reservation->branch->name.' BESOK.',
+            'Halo '.$customerName.', pengingat reservasi Anda di '.$branchName.' BESOK.',
             '',
             'Kode reservasi: '.self::code($reservation),
-            'Tanggal: '.$reservation->reservation_date->translatedFormat('d F Y'),
-            'Jam: '.substr($reservation->capacitySlot->start_time, 0, 5),
+            'Tanggal: '.$dateLabel,
+            'Jam: '.$timeLabel,
             'Jumlah tamu: '.$reservation->guest_count.' orang',
             '',
-            'Mohon konfirmasi kehadiran dengan membalas pesan ini. Bila ada perubahan, hubungi admin cabang '.$reservation->branch->name.'.',
+            'Mohon konfirmasi kehadiran dengan membalas pesan ini. Bila ada perubahan, hubungi admin cabang '.$branchName.'.',
             '',
             'Terima kasih — Nabe Coffee.',
         ];

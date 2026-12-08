@@ -3,8 +3,10 @@
 namespace App\Services\WhatsApp;
 
 use App\Enums\NotificationStatus;
+use App\Mail\ReservationNotificationMail;
 use App\Models\NotificationLog;
 use App\Models\Reservation;
+use Illuminate\Support\Facades\Mail;
 use Throwable;
 
 class WhatsAppNotificationService
@@ -54,23 +56,35 @@ class WhatsAppNotificationService
         $existing = NotificationLog::query()
             ->where('reservation_id', $reservation->id)
             ->where('kind', $kind)
+            ->where('channel', 'whatsapp')
+            ->latest('id')
             ->first();
 
-        // Sudah terkirim atau sudah gagal final: jangan kirim lagi.
+        // Idempotent untuk isi pesan (jadwal) yang sama: bila reservasi dijadwal
+        // ulang dan dikonfirmasi ulang, isi pesan berubah sehingga e-tiket baru dikirim.
         if ($existing !== null && ($existing->isSent() || $existing->isFailed())) {
-            return $existing;
+            if ($existing->message === $message) {
+                return $existing;
+            }
+
+            $existing = null;
         }
+
+        $recipient = WaMeLink::normalizePhone((string) ($reservation->customer?->phone ?? ''));
 
         $log = $existing ?? NotificationLog::create([
             'reservation_id' => $reservation->id,
             'kind' => $kind,
-            'recipient' => WaMeLink::normalizePhone($reservation->customer->phone),
+            'recipient' => $recipient,
             'channel' => 'whatsapp',
             'status' => NotificationStatus::Queued,
             'message' => $message,
         ]);
 
-        $log->update(['message' => $message]);
+        $log->update([
+            'recipient' => $recipient,
+            'message' => $message,
+        ]);
 
         if (! (bool) config('services.whatsapp.enabled', false)) {
             return $this->markFailed(
@@ -99,6 +113,8 @@ class WhatsAppNotificationService
         $log->update([
             'status' => NotificationStatus::Sent,
             'attempts' => $log->attempts + 1,
+            'last_error' => null,
+            'fallback_url' => null,
             'payload' => json_encode(['message_id' => $result->messageId]),
             'sent_at' => now(),
         ]);
@@ -117,6 +133,7 @@ class WhatsAppNotificationService
         $log = NotificationLog::query()
             ->where('reservation_id', $reservation->id)
             ->where('kind', $kind)
+            ->where('channel', 'whatsapp')
             ->latest('id')
             ->first();
 
@@ -128,7 +145,7 @@ class WhatsAppNotificationService
             $log = NotificationLog::create([
                 'reservation_id' => $reservation->id,
                 'kind' => $kind,
-                'recipient' => WaMeLink::normalizePhone($reservation->customer->phone),
+                'recipient' => WaMeLink::normalizePhone((string) ($reservation->customer?->phone ?? '')),
                 'channel' => 'whatsapp',
                 'status' => NotificationStatus::Queued,
                 'message' => $message,
@@ -175,9 +192,72 @@ class WhatsAppNotificationService
             'status' => NotificationStatus::Failed,
             'attempts' => max($log->attempts, 1),
             'last_error' => $error,
-            'fallback_url' => WaMeLink::url($reservation->customer->phone, $message),
+            'fallback_url' => WaMeLink::url((string) ($reservation->customer?->phone ?? ''), $message),
         ]);
 
+        // Fallback email pelanggan (PRD BR-7 / D4) bila gateway WhatsApp gagal/nonaktif
+        // dan pelanggan memiliki alamat email valid. Kegagalan email tidak boleh membatalkan proses utama.
+        $this->attemptCustomerEmailFallback($reservation, $log->kind, $message);
+
         return $log->refresh();
+    }
+
+    private function attemptCustomerEmailFallback(Reservation $reservation, string $kind, string $message): void
+    {
+        if (trim($message) === '') {
+            return;
+        }
+
+        $reservation->loadMissing('customer');
+        $email = trim((string) ($reservation->customer?->email ?? ''));
+
+        if ($email === '' || filter_var($email, FILTER_VALIDATE_EMAIL) === false) {
+            return;
+        }
+
+        $alreadySent = NotificationLog::query()
+            ->where('reservation_id', $reservation->id)
+            ->where('kind', $kind)
+            ->where('channel', 'email')
+            ->where('status', NotificationStatus::Sent->value)
+            ->where('message', $message)
+            ->exists();
+
+        if ($alreadySent) {
+            return;
+        }
+
+        $subject = $kind === self::KIND_REMINDER
+            ? '[Nabe Coffee] Pengingat Reservasi Besok — '.$reservation->reservation_code
+            : '[Nabe Coffee] E-Tiket Reservasi — '.$reservation->reservation_code;
+
+        try {
+            Mail::to($email)->send(new ReservationNotificationMail($subject, $message));
+
+            NotificationLog::create([
+                'reservation_id' => $reservation->id,
+                'kind' => $kind,
+                'recipient' => $email,
+                'channel' => 'email',
+                'status' => NotificationStatus::Sent,
+                'attempts' => 1,
+                'message' => $message,
+                'payload' => json_encode(['fallback_for' => 'whatsapp', 'email' => $email]),
+                'sent_at' => now(),
+            ]);
+        } catch (Throwable $e) {
+            report($e);
+
+            NotificationLog::create([
+                'reservation_id' => $reservation->id,
+                'kind' => $kind,
+                'recipient' => $email,
+                'channel' => 'email',
+                'status' => NotificationStatus::Failed,
+                'attempts' => 1,
+                'last_error' => $e->getMessage(),
+                'message' => $message,
+            ]);
+        }
     }
 }

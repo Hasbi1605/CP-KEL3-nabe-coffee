@@ -469,4 +469,30 @@ class BranchNotificationDispatcherTest extends TestCase
             $commands->contains(fn (string $cmd): bool => str_contains($cmd, 'app:escalate-unconfirmed-reservations'))
         );
     }
+
+    public function test_eskalasi_tidak_membanjiri_notification_logs_saat_cabang_gagal_konfigurasi(): void
+    {
+        [$branch, $slot] = $this->createBranchWithSlot('Cabang Tanpa Kanal', '', '');
+
+        $overdue = Reservation::factory()->forStatus(ReservationStatus::Pending)->create([
+            'branch_id' => $branch->id,
+            'capacity_slot_id' => $slot->id,
+            'guest_count' => 14,
+            'created_at' => now()->subMinutes(20),
+        ]);
+
+        // Jalankan cron eskalasi 3x berturut-turut: harus tetap maksimal 2 log (telegram + email), tidak infinite flood.
+        $this->artisan('app:escalate-unconfirmed-reservations')->assertExitCode(0);
+        $this->artisan('app:escalate-unconfirmed-reservations')->assertExitCode(0);
+        $this->artisan('app:escalate-unconfirmed-reservations')->assertExitCode(0);
+
+        $this->assertSame(
+            2,
+            NotificationLog::query()
+                ->where('reservation_id', $overdue->id)
+                ->where('kind', ReservationNotificationKind::ESCALATION)
+                ->where('status', NotificationStatus::Failed->value)
+                ->count()
+        );
+    }
 }
