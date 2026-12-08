@@ -23,8 +23,12 @@ class UserController extends Controller
             ->when($branchId !== null, fn ($query) => $query->where('branch_id', $branchId))
             ->when($role !== null, fn ($query) => $query->where('role', $role))
             ->when($search !== '', function ($query) use ($search) {
-                $query->where('name', 'like', '%'.$search.'%')
-                    ->orWhere('email', 'like', '%'.$search.'%');
+                // Grup OR wajib dibungkus agar pencarian email/nama tidak
+                // menembus filter cabang dan peran (presedens AND/OR SQL).
+                $query->where(function ($inner) use ($search) {
+                    $inner->where('name', 'like', '%'.$search.'%')
+                        ->orWhere('email', 'like', '%'.$search.'%');
+                });
             })
             ->orderBy('name')
             ->paginate(15)

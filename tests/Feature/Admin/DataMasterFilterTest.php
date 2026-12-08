@@ -262,4 +262,30 @@ class DataMasterFilterTest extends TestCase
         $this->get(route('admin.capacity-slots.index', ['date_from' => 'bukan-tanggal', 'date_to' => '2026-13-40']))
             ->assertOk()->assertSee('10-12-2026');
     }
+
+    public function test_pencarian_email_pengguna_tidak_menembus_filter_cabang_dan_peran(): void
+    {
+        $a = Branch::factory()->create(['name' => 'Cabang Uji A']);
+        $b = Branch::factory()->create(['name' => 'Cabang Uji B']);
+        User::factory()->branchAdmin()->create([
+            'name' => 'Admin A Uji', 'email' => 'admin-a-uji@nabe.coffee', 'branch_id' => $a->id,
+        ]);
+        User::factory()->branchAdmin()->create([
+            'name' => 'Admin B Uji', 'email' => 'admin-b-uji@nabe.coffee', 'branch_id' => $b->id,
+        ]);
+
+        $this->actingAs($this->owner());
+
+        // Baris pengguna cabang B tidak boleh tampil saat cabang A dipilih.
+        // (String email sengaja tidak di-assert mentah karena tergema
+        // sebagai value pada input pencarian form.)
+        $this->get(route('admin.users.index', ['branch_id' => $a->id, 'search' => 'admin-b-uji@nabe.coffee']))
+            ->assertOk()
+            ->assertDontSee('Admin B Uji');
+
+        // Baris Owner tidak boleh tampil saat peran Admin Cabang dipilih.
+        $this->get(route('admin.users.index', ['role' => 'branch_admin', 'search' => 'Tangkapan']))
+            ->assertOk()
+            ->assertDontSee('Admin B Uji');
+    }
 }
