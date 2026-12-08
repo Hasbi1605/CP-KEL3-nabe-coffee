@@ -8,6 +8,7 @@ use App\Models\Menu;
 use App\Models\User;
 use App\Services\Auth\TwoFactorService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Route;
 use Tests\TestCase;
@@ -344,6 +345,92 @@ class TwoFactorTest extends TestCase
             ->assertOk()
             ->assertSee('VERIFIKASI 2FA.')
             ->assertSee('name="code"', false)
-            ->assertSee('name="recovery_code"', false);
+            ->assertSee('name="recovery_code"', false)
+            ->assertSee(route('logout'), false);
+    }
+
+    public function test_totp_code_cannot_be_replayed_within_window(): void
+    {
+        $user = $this->userWithConfirmedTwoFactor(['email' => 'replay@nabe.coffee']);
+        $code = $this->twoFactor->getCurrentTotp($user->two_factor_secret);
+
+        $this->actingAs($user)
+            ->post('/two-factor-challenge', ['code' => $code])
+            ->assertRedirect(route('admin.dashboard'));
+
+        session()->forget('two_factor.passed');
+
+        $this->actingAs($user)
+            ->post('/two-factor-challenge', ['code' => $code])
+            ->assertSessionHasErrors('code');
+    }
+
+    public function test_recovery_code_lockout_errors_on_recovery_code_field_and_keeps_panel_open(): void
+    {
+        $user = $this->userWithConfirmedTwoFactor(['email' => 'lockout-rec@nabe.coffee']);
+        $key = 'two-factor:'.$user->id.'|127.0.0.1';
+        RateLimiter::clear($key);
+
+        $this->actingAs($user);
+
+        foreach (range(1, 5) as $attempt) {
+            $this->post('/two-factor-challenge', ['recovery_code' => 'WRONG-000'.$attempt])
+                ->assertSessionHasErrors('recovery_code');
+        }
+
+        $this->post('/two-factor-challenge', ['recovery_code' => $user->two_factor_recovery_codes[0]])
+            ->assertSessionHasErrors('recovery_code');
+    }
+
+    public function test_reset_two_factor_revokes_active_sessions_and_rotates_remember_token(): void
+    {
+        $owner = $this->userWithConfirmedTwoFactor(['email' => 'owner-revoke@nabe.coffee']);
+        $admin = $this->userWithConfirmedTwoFactor([
+            'email' => 'admin-revoke@nabe.coffee',
+            'role' => 'branch_admin',
+            'branch_id' => Branch::factory(),
+            'remember_token' => 'old-remember-token',
+        ]);
+
+        DB::table('sessions')->insert([
+            'id' => 'sess-admin-1',
+            'user_id' => $admin->id,
+            'ip_address' => '127.0.0.1',
+            'user_agent' => 'phpunit',
+            'payload' => base64_encode('a:0:{}'),
+            'last_activity' => time(),
+        ]);
+
+        $this->actingAs($owner)
+            ->withSession(['two_factor.passed' => true])
+            ->post(route('admin.users.reset-two-factor', $admin))
+            ->assertRedirect();
+
+        $this->assertDatabaseMissing('sessions', ['id' => 'sess-admin-1']);
+        $this->assertNotSame('old-remember-token', $admin->fresh()->remember_token);
+    }
+
+    public function test_two_factor_setup_is_rate_limited_and_exposes_logout_button(): void
+    {
+        $user = User::factory()->owner()->create(['email' => 'setup-limit@nabe.coffee']);
+        $key = 'two-factor-setup:'.$user->id.'|127.0.0.1';
+        RateLimiter::clear($key);
+
+        $this->actingAs($user)->get('/two-factor-setup')
+            ->assertOk()
+            ->assertSee(route('logout'), false)
+            ->assertSee('[&>svg]:size-full', false);
+
+        foreach (range(1, 5) as $attempt) {
+            $this->post('/two-factor-setup', ['code' => '00000'.$attempt])
+                ->assertSessionHasErrors('code');
+        }
+
+        $this->post('/two-factor-setup', ['code' => '123456'])
+            ->assertSessionHasErrors('code');
+        $this->assertStringContainsString(
+            'Terlalu banyak kode salah',
+            session('errors')->getBag('default')->first('code')
+        );
     }
 }

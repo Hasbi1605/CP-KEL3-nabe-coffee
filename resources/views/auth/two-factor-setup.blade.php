@@ -42,7 +42,7 @@
 
                 <div class="flex flex-col sm:flex-row items-center gap-5 my-4">
                     <!-- QR Code Frame -->
-                    <div class="w-36 h-36 bg-cream border border-line rounded-[5px] flex items-center justify-center p-2 flex-shrink-0 shadow-inner">
+                    <div class="w-44 h-44 bg-cream border border-line rounded-[5px] flex items-center justify-center p-2 flex-shrink-0 shadow-inner overflow-hidden [&>svg]:size-full">
                         @if(isset($qrCodeSvg))
                             {!! $qrCodeSvg !!}
                         @elseif(isset($qrCodeUrl))
@@ -163,23 +163,63 @@
             </div>
         </div>
 
-        <!-- Help Notice -->
-        <div class="mt-6 text-center">
-            <span class="text-[11px] text-muted">
+        <!-- Help Notice & Logout -->
+        <div class="mt-6 pt-4 border-t border-line text-center space-y-2">
+            <span class="block text-[11px] text-muted">
                 Mengalami kendala aktivasi? Hubungi Product Owner / Administrator Nabe Coffee.
             </span>
+            <form method="POST" action="{{ route('logout') }}" class="inline">
+                @csrf
+                <button type="submit" class="text-[12px] text-muted hover:text-ink transition-colors cursor-pointer">
+                    Gunakan akun lain &middot; Keluar
+                </button>
+            </form>
         </div>
     </div>
 
-    <!-- Script for copy buttons -->
+    <!-- Script for copy buttons (HTTP-safe fallback) -->
     <script>
         document.addEventListener('DOMContentLoaded', function () {
+            function copyText(text) {
+                if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+                    return navigator.clipboard.writeText(text).catch(function () {
+                        return fallbackCopy(text);
+                    });
+                }
+
+                return fallbackCopy(text);
+            }
+
+            function fallbackCopy(text) {
+                return new Promise(function (resolve, reject) {
+                    const textarea = document.createElement('textarea');
+                    textarea.value = text;
+                    textarea.setAttribute('readonly', '');
+                    textarea.style.position = 'fixed';
+                    textarea.style.opacity = '0';
+                    document.body.appendChild(textarea);
+                    textarea.select();
+
+                    try {
+                        const copied = document.execCommand('copy');
+                        document.body.removeChild(textarea);
+                        copied ? resolve() : reject(new Error('Copy command gagal'));
+                    } catch (err) {
+                        document.body.removeChild(textarea);
+                        reject(err);
+                    }
+                });
+            }
+
             const copySecretBtn = document.getElementById('copy-secret-btn');
             const secretKeyDisplay = document.getElementById('secret-key-display');
             if (copySecretBtn && secretKeyDisplay) {
                 copySecretBtn.addEventListener('click', function () {
-                    navigator.clipboard.writeText(secretKeyDisplay.innerText.trim()).then(function () {
+                    copyText(secretKeyDisplay.innerText.trim()).then(function () {
                         copySecretBtn.innerText = 'Tersalin!';
+                        setTimeout(() => copySecretBtn.innerText = 'Salin', 2000);
+                    }).catch(function () {
+                        copySecretBtn.innerText = 'Salin manual';
                         setTimeout(() => copySecretBtn.innerText = 'Salin', 2000);
                     });
                 });
@@ -189,8 +229,11 @@
             if (copyCodesBtn) {
                 copyCodesBtn.addEventListener('click', function () {
                     const codes = @json($backupCodes);
-                    navigator.clipboard.writeText(codes.join('\n')).then(function () {
+                    copyText(codes.join('\n')).then(function () {
                         copyCodesBtn.innerText = 'Semua Tersalin!';
+                        setTimeout(() => copyCodesBtn.innerText = 'Salin Semua Kode', 2000);
+                    }).catch(function () {
+                        copyCodesBtn.innerText = 'Salin manual';
                         setTimeout(() => copyCodesBtn.innerText = 'Salin Semua Kode', 2000);
                     });
                 });

@@ -45,25 +45,25 @@ class TwoFactorChallengeController extends Controller
         $user = $request->user();
         $throttleKey = 'two-factor:'.$user->id.'|'.$request->ip();
 
+        $code = trim((string) $request->input('code', ''));
+        $recoveryCode = trim((string) $request->input('recovery_code', ''));
+        $field = $code !== '' ? 'code' : 'recovery_code';
+
         if (RateLimiter::tooManyAttempts($throttleKey, 5)) {
             $seconds = RateLimiter::availableIn($throttleKey);
 
             throw ValidationException::withMessages([
-                'code' => "Terlalu banyak kode salah. Login dikunci {$seconds} detik lagi.",
+                $field => "Terlalu banyak kode salah. Login dikunci {$seconds} detik lagi.",
             ]);
         }
 
-        $code = trim((string) $request->input('code', ''));
-        $recoveryCode = trim((string) $request->input('recovery_code', ''));
-
         $valid = $code !== ''
-            ? $this->twoFactor->verifyTotp($user->two_factor_secret, $code)
+            ? $this->twoFactor->verifyAndConsumeTotp($user, $user->two_factor_secret, $code)
             : $this->twoFactor->consumeRecoveryCode($user, $recoveryCode);
 
         if (! $valid) {
             RateLimiter::hit($throttleKey, 60);
 
-            $field = $code !== '' ? 'code' : 'recovery_code';
             $message = $code !== ''
                 ? 'Kode autentikasi salah.'
                 : 'Kode cadangan salah atau sudah dipakai.';

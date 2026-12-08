@@ -3,6 +3,7 @@
 namespace App\Http\Requests\Admin;
 
 use App\Enums\PaymentStatus;
+use App\Models\Reservation;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -10,7 +11,12 @@ class PaymentMarkRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        return true;
+        $user = $this->user();
+        $reservation = $this->route('reservation');
+
+        return $user !== null
+            && $reservation instanceof Reservation
+            && $user->can('update', $reservation);
     }
 
     /**

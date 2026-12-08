@@ -37,7 +37,7 @@
                 </svg>
                 <div>
                     <strong class="font-bold block">Autentikasi gagal:</strong>
-                    <span>{{ session('error') ?? 'Email atau kata sandi salah. Silakan periksa kembali kredensial Anda.' }}</span>
+                    <span>{{ session('error') ?? $errors->first() }}</span>
                 </div>
             </div>
         @endif
@@ -74,6 +74,7 @@
                         type="checkbox"
                         name="remember"
                         id="remember"
+                        value="1"
                         class="w-4 h-4 rounded-[3px] border-line text-primary focus:ring-primary focus:ring-offset-cream"
                         {{ old('remember') ? 'checked' : '' }}
                     />

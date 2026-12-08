@@ -12,12 +12,17 @@ use Illuminate\Validation\Validator;
 class ReservationRescheduleRequest extends FormRequest
 {
     /**
-     * Otorisasi per reservasi dicek di controller lewat Policy,
-     * karena route ini dipakai Owner dan Admin Cabang.
+     * Otorisasi dijalankan di FormRequest sebelum validasi transisi/slot
+     * agar admin cabang lain tidak mendapat bocoran data (422) — selalu 403.
      */
     public function authorize(): bool
     {
-        return true;
+        $user = $this->user();
+        $reservation = $this->route('reservation');
+
+        return $user !== null
+            && $reservation instanceof Reservation
+            && $user->can('update', $reservation);
     }
 
     /**

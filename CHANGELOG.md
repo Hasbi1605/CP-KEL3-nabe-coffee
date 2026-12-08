@@ -43,6 +43,7 @@ Di akhir setiap sprint, PM memindahkan isi `[Unreleased]` ke versi baru dengan t
 - Keputusan produk 26 Nov 2026 dicatat di PRD §10 dan AGENTS.md: tanpa payment gateway, DP/pelunasan via WhatsApp, kanal WhatsApp memakai Baileys, dan service Python memakai FastAPI (D1/D2/D6/D7)
 
 ### Security
+- Memperbaiki fail-open webhook Telegram (wajib `TELEGRAM_ENABLED=true`, `webhook_secret` terisi, `throttle:60,1`, serta abaikan pesan grup non-`/`), memindahkan otorisasi `Policy` ke `authorize()` pada 3 FormRequest reservasi/pembayaran untuk mencegah bocoran lintas cabang (`403` bukan `422`), memblokir `branch_admin` dengan `branch_id = null`, serta mengeraskan 2FA (anti-replay TOTP, rate limit & regenerasi sesi setup, pencabutan sesi aktif + `remember_token` saat reset 2FA, tombol keluar di setup/challenge, fix checkbox `remember=on`, QR fit container, fallback clipboard HTTP) (1.3, 1.5)
 - Reset 2FA wajib lolos verifikasi Owner dan hanya untuk Admin Cabang; konsumsi kode cadangan memakai transaksi dan row lock agar tidak dapat dipakai ulang oleh request stale (1.5, #23)
 - Sinkronisasi login dan 2FA dengan main; dashboard admin wajib login dan lolos verifikasi dua langkah (1.5, #23)
 - CRUD cabang, menu, dan kuota mewajibkan verifikasi 2FA setelah sinkronisasi hasil merge #21 (1.5, #23)

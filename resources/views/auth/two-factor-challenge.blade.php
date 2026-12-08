@@ -32,8 +32,12 @@
             </div>
         @endif
 
+        @php
+            $showRecovery = $errors->has('recovery_code') || old('recovery_code') !== null;
+        @endphp
+
         <!-- Form 1: TOTP Code Input (Default) -->
-        <div id="totp-container">
+        <div id="totp-container" class="{{ $showRecovery ? 'hidden' : '' }}">
             <form method="POST" action="{{ url('/two-factor-challenge') }}" class="space-y-6">
                 @csrf
 
@@ -85,7 +89,7 @@
         </div>
 
         <!-- Form 2: Emergency Recovery Code (Hidden by default) -->
-        <div id="recovery-container" class="hidden">
+        <div id="recovery-container" class="{{ $showRecovery ? '' : 'hidden' }}">
             <form method="POST" action="{{ url('/two-factor-challenge') }}" class="space-y-6">
                 @csrf
 
@@ -131,11 +135,14 @@
             </div>
         </div>
 
-        <!-- Back to login link -->
+        <!-- Back to login via logout so authenticated user is not bounced back -->
         <div class="mt-8 pt-6 border-t border-line text-center">
-            <a href="{{ route('login') }}" class="text-[12px] text-muted hover:text-ink transition-colors">
-                Gunakan akun lain &middot; Batal verifikasi
-            </a>
+            <form method="POST" action="{{ route('logout') }}" class="inline">
+                @csrf
+                <button type="submit" class="text-[12px] text-muted hover:text-ink transition-colors cursor-pointer">
+                    Gunakan akun lain &middot; Batal verifikasi
+                </button>
+            </form>
         </div>
     </div>
 
