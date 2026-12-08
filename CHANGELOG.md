@@ -23,6 +23,7 @@ Di akhir setiap sprint, PM memindahkan isi `[Unreleased]` ke versi baru dengan t
 ---
 
 ## [Unreleased]
+- Perbaikan rollback MySQL pada migrasi indeks performa: indeks pengganti satu kolom dibuat sebelum indeks komposit yang menopang foreign key dihapus agar `migrate:rollback` tidak gagal dengan error 1553, dibuktikan lewat smoke test MySQL lokal (migrate:fresh --seed, db:seed, rollback, migrate)
 
 - Filter data master (Cabang/Menu/Kuota/Promo), tampil sisa kuota di daftar Kuota (QuotaService PR #46), ringkasan relasi di detail Cabang (UX, #68)
 - Tambah daftar pengguna admin (filter cabang, cari nama/email) dan tautkan angka Akun Pengguna di detail Cabang (UX, #68)
