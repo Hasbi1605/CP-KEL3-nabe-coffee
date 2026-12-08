@@ -6,8 +6,8 @@
     {{-- Hero Header Halaman Cek Status --}}
     <section class="menu-hero">
         <img
-            src="{{ asset('images/placeholders/hero-cafe.jpg') }}"
-            alt="Suasana ruang Nabe Coffee"
+            src="{{ asset('images/gallery/vy6_0547-1.jpg') }}"
+            alt="Area duduk dalam ruangan Nabe Coffee"
             class="absolute inset-0 size-full object-cover"
         />
         <div class="menu-hero-overlay"></div>
