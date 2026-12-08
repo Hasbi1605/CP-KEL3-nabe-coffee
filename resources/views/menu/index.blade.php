@@ -4,7 +4,7 @@
 
 @section('content')
     <section class="menu-hero">
-        <img src="{{ asset('images/placeholders/hero-cafe.jpg') }}" alt="Suasana Nabe Coffee" class="absolute inset-0 size-full object-cover">
+        <img src="{{ asset('images/gallery/dscf3469x.jpg') }}" alt="Area bar kopi dan etalase Nabe Coffee" class="absolute inset-0 size-full object-cover">
         <div class="menu-hero-overlay"></div>
         <div class="menu-hero-content relative z-10">
             <p class="text-[11px] font-bold tracking-wider text-lime">NABE COFFEE · OUR MENU</p>

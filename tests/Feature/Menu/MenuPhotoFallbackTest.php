@@ -68,7 +68,8 @@ class MenuPhotoFallbackTest extends TestCase
         $this->get('/menu')
             ->assertOk()
             ->assertSee('Menu Tanpa Foto Unik')
-            ->assertSee('images/placeholders/hero-cafe.jpg', false)
+            ->assertSee('images/gallery/dscf3469x.jpg', false)
+            ->assertDontSee('images/placeholders/', false)
             ->assertDontSee('1461023058943')
             ->assertSee('images/brand/logo-nabe-160.png', false);
     }

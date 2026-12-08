@@ -8,8 +8,8 @@
         <!-- Asset Photo Background (Absolute with Layered Handling) -->
         <div class="absolute inset-0 z-0 overflow-hidden">
             <img
-                src="{{ asset('images/placeholders/hero-cafe.jpg') }}"
-                alt="Suasana Kafe Nabe Coffee"
+                src="{{ asset('images/gallery/vy6_7517-1.jpg') }}"
+                alt="Eksterior malam gerai Nabe Coffee dengan pencahayaan hangat"
                 class="w-full h-full object-cover object-center brightness-75 scale-105 transition-transform duration-1000 ease-out"
             />
             <small class="absolute bottom-2 left-2 text-[9px] font-semibold bg-ink/75 text-white px-2 py-0.5 rounded-[2px] tracking-wider uppercase z-10">
@@ -97,8 +97,8 @@
             <!-- Left: Visual Story Photo -->
             <div class="asset-photo rounded-[5px] overflow-hidden aspect-[4/3] shadow-md">
                 <img
-                    src="{{ asset('images/placeholders/about-story.jpg') }}"
-                    alt="Cerita Ruang Nabe Coffee"
+                    src="{{ asset('images/gallery/dscf3424x.jpg') }}"
+                    alt="Area bar kopi dan ruang duduk dalam ruangan Nabe Coffee"
                     class="w-full h-full object-cover"
                 />
                 <small>FOTO SUASANA NABE &middot; JOGJA</small>
@@ -183,8 +183,8 @@
                 <!-- Gallery Item 1 -->
                 <div class="asset-photo rounded-[5px] overflow-hidden aspect-[4/3] group shadow-sm">
                     <img
-                        src="{{ asset('images/placeholders/hero-cafe.jpg') }}"
-                        alt="Area Indoor Work & Meet"
+                        src="{{ asset('images/gallery/vy6_0532-1.jpg') }}"
+                        alt="Area duduk dalam ruangan Nabe Coffee dengan meja kerja dan bar kopi"
                         class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
                     />
                     <small>AREA INDOOR &middot; WORK &amp; MEET</small>
@@ -193,21 +193,21 @@
                 <!-- Gallery Item 2 -->
                 <div class="asset-photo rounded-[5px] overflow-hidden aspect-[4/3] group shadow-sm">
                     <img
-                        src="{{ asset('images/placeholders/galeri-kopi.jpg') }}"
-                        alt="Barista & Sajian Kopi Spesialti"
+                        src="{{ asset('images/gallery/dscf3469x.jpg') }}"
+                        alt="Area bar kopi dan mesin espresso Nabe Coffee"
                         class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
                     />
-                    <small>BARISTA &middot; DAILY ESPRESSO</small>
+                    <small>BAR KOPI &middot; DAILY ESPRESSO</small>
                 </div>
 
                 <!-- Gallery Item 3 -->
                 <div class="asset-photo rounded-[5px] overflow-hidden aspect-[4/3] group shadow-sm">
                     <img
-                        src="{{ asset('images/placeholders/galeri-suasana.jpg') }}"
-                        alt="Sudut Santai & Komunitas"
+                        src="{{ asset('images/gallery/008-nabe-meandpartners.jpg') }}"
+                        alt="Area duduk luar ruangan Nabe Coffee dengan bangku beton dan pencahayaan malam"
                         class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
                     />
-                    <small>SUASANA SANTAI &middot; JEDAMU</small>
+                    <small>AREA OUTDOOR &middot; SUASANA MALAM</small>
                 </div>
             </div>
         </div>

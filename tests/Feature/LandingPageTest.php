@@ -98,4 +98,37 @@ class LandingPageTest extends TestCase
             $this->assertSame(1, substr_count($html, $needle), "Section {$needle} muncul lebih dari sekali.");
         }
     }
+
+    public function test_storefront_dan_halaman_publik_memakai_foto_nabe_asli_tanpa_placeholder(): void
+    {
+        $this->seed(DatabaseSeeder::class);
+
+        $expectedGalleryAssets = [
+            'images/gallery/vy6_7517-1.jpg',
+            'images/gallery/dscf3424x.jpg',
+            'images/gallery/vy6_0532-1.jpg',
+            'images/gallery/dscf3469x.jpg',
+            'images/gallery/008-nabe-meandpartners.jpg',
+        ];
+
+        $homeResponse = $this->get('/')->assertOk()->assertDontSee('images/placeholders/', false);
+
+        foreach ($expectedGalleryAssets as $assetPath) {
+            $homeResponse->assertSee($assetPath, false);
+            $this->assertFileExists(public_path($assetPath));
+        }
+
+        $this->get(route('menu.index'))
+            ->assertOk()
+            ->assertDontSee('images/placeholders/', false)
+            ->assertSee('images/gallery/dscf3469x.jpg', false);
+
+        $this->get(route('reservation.status'))
+            ->assertOk()
+            ->assertDontSee('images/placeholders/', false)
+            ->assertSee('images/gallery/vy6_0547-1.jpg', false);
+
+        $this->assertFileExists(public_path('images/gallery/vy6_0547-1.jpg'));
+        $this->assertDirectoryDoesNotExist(public_path('images/placeholders'));
+    }
 }
