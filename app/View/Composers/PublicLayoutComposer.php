@@ -30,10 +30,9 @@ class PublicLayoutComposer
 
         try {
             $branch = Branch::query()
-                ->where('name', 'like', '%Kusumanegara%')
+                ->orderByRaw("CASE WHEN LOWER(name) LIKE '%kusumanegara%' THEN 0 ELSE 1 END")
                 ->orderBy('id')
-                ->first()
-                ?? Branch::query()->orderBy('id')->first();
+                ->first();
         } catch (QueryException) {
             return $fallback;
         }
