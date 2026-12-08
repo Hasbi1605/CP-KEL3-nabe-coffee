@@ -91,7 +91,7 @@ class DataMasterFilterTest extends TestCase
             ->assertDontSee('Menu B-01');
     }
 
-        public function test_kuota_bisa_difilter_cabang_dan_rentang_tanggal(): void
+    public function test_kuota_bisa_difilter_cabang_dan_rentang_tanggal(): void
     {
         $a = Branch::factory()->create(['name' => 'Cabang A']);
         $b = Branch::factory()->create(['name' => 'Cabang B']);
@@ -191,6 +191,16 @@ class DataMasterFilterTest extends TestCase
         $response->assertSee(route('admin.capacity-slots.index', ['branch_id' => $branch->id]), false);
         $response->assertSee(route('admin.promotions.index', ['branch_id' => $branch->id]), false);
         $response->assertSee(route('admin.reservations.index', ['branch_id' => $branch->id]), false);
+
+        // Angka tiap kartu harus sama dengan jumlah di database:
+        // 2 menu, 1 slot kuota, 1 promo, 1 reservasi, 1 akun pengguna.
+        $content = $response->getContent();
+
+        $this->assertMatchesRegularExpression('/>2<\/span>\s*<span[^>]*>Menu<\/span>/', $content);
+        $this->assertMatchesRegularExpression('/>1<\/span>\s*<span[^>]*>Slot Kuota<\/span>/', $content);
+        $this->assertMatchesRegularExpression('/>1<\/span>\s*<span[^>]*>Promo<\/span>/', $content);
+        $this->assertMatchesRegularExpression('/>1<\/span>\s*<span[^>]*>Reservasi<\/span>/', $content);
+        $this->assertMatchesRegularExpression('/>1<\/span>\s*<span[^>]*>Akun Pengguna<\/span>/', $content);
     }
 
     public function test_detail_menu_menautkan_ke_cabang_pemiliknya(): void
