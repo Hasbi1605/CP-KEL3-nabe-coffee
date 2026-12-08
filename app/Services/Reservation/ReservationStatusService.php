@@ -37,7 +37,7 @@ class ReservationStatusService
         }
 
         $reservation = Reservation::query()
-            ->with(['customer', 'branch', 'capacitySlot'])
+            ->with(['customer', 'branch', 'capacitySlot', 'items.menu', 'payment'])
             ->whereRaw('UPPER(reservation_code) = ?', [$normalizedCode])
             ->first();
 
@@ -61,7 +61,7 @@ class ReservationStatusService
         }
 
         return Reservation::query()
-            ->with(['customer', 'branch', 'capacitySlot'])
+            ->with(['customer', 'branch', 'capacitySlot', 'items.menu', 'payment'])
             ->where('id', $reservationId)
             ->where('reservation_code', $reservationCode)
             ->first();
@@ -75,9 +75,19 @@ class ReservationStatusService
      */
     public function upcomingBranchSlots(Reservation $reservation): Collection
     {
+        $today = today()->format('Y-m-d');
+        $nowTime = now()->format('H:i:s');
+
         return CapacitySlot::query()
             ->where('branch_id', $reservation->branch_id)
-            ->whereDate('date', '>=', today()->format('Y-m-d'))
+            ->where(function ($query) use ($today, $nowTime, $reservation): void {
+                $query->whereDate('date', '>', $today)
+                    ->orWhere(function ($sameDay) use ($today, $nowTime): void {
+                        $sameDay->whereDate('date', $today)
+                            ->where('start_time', '>', $nowTime);
+                    })
+                    ->orWhere('id', $reservation->capacity_slot_id);
+            })
             ->orderBy('date')
             ->orderBy('start_time')
             ->limit(20)
@@ -160,11 +170,16 @@ class ReservationStatusService
                 ];
             }
 
-            $fallback = $this->alternativeService->alternativesForFullSlot($outcome['slot'], $reservation->guest_count);
+            $fallback = $this->alternativeService->alternativesForFullSlot(
+                $outcome['slot'],
+                $reservation->guest_count,
+                sameBranchOnly: true,
+                excludeSlotId: $reservation->capacity_slot_id,
+            );
 
             return [
                 'ok' => false,
-                'message' => $fallback['message'] ?? 'Kuota pada slot tersebut tidak mencukupi untuk '.$reservation->guest_count.' tamu. Berikut alternatif slot yang tersedia:',
+                'message' => $fallback['message'] ?? 'Kuota pada slot tersebut tidak mencukupi untuk '.$reservation->guest_count.' tamu. Berikut alternatif slot di cabang yang sama:',
                 'alternatives' => $fallback['alternatives'],
             ];
         }

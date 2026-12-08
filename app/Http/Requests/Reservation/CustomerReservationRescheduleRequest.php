@@ -95,10 +95,21 @@ class CustomerReservationRescheduleRequest extends FormRequest
                 return;
             }
 
-            if ($this->resolveTargetSlot($reservation) === null) {
+            $targetSlot = $this->resolveTargetSlot($reservation);
+            if ($targetSlot === null) {
                 $validator->errors()->add(
                     'capacity_slot_id',
                     'Slot kuota untuk tanggal dan jam tersebut tidak tersedia di cabang ini.'
+                );
+
+                return;
+            }
+
+            if ($targetSlot->date->format('Y-m-d') === today()->format('Y-m-d')
+                && (string) $targetSlot->start_time <= now()->format('H:i:s')) {
+                $validator->errors()->add(
+                    'capacity_slot_id',
+                    'Slot jam yang dipilih untuk hari ini sudah terlewat. Silakan pilih jam atau tanggal lain.'
                 );
             }
         });

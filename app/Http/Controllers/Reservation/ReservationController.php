@@ -5,10 +5,13 @@ namespace App\Http\Controllers\Reservation;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Reservation\StoreReservationRequest;
 use App\Models\Branch;
+use App\Models\CapacitySlot;
 use App\Services\Menu\MenuCatalogService;
 use App\Services\Reservation\Contracts\ReservationCreatorInterface;
 use App\Services\Reservation\Contracts\SlotAlternativeServiceInterface;
 use App\Services\Reservation\Contracts\SlotAvailabilityServiceInterface;
+use Carbon\Carbon;
+use Illuminate\Database\QueryException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -44,10 +47,10 @@ class ReservationController extends Controller
             }
         }
 
-        $initialDate = (string) old('reservation_date', now()->toDateString());
         $initialGuests = max(1, (int) old('guests', 2));
-        $initialSlots = $selectedBranchId
-            ? $this->slotAvailability->getSlotsForDate($selectedBranchId, $initialDate, $initialGuests)
+        [$initialDate, $initialSlots] = $this->resolveInitialDateAndSlots($selectedBranchId, $initialGuests);
+        $initialAlternatives = ($selectedBranchId && $initialSlots === [] && $this->hasElapsedTodaySlots($selectedBranchId, $initialDate))
+            ? $this->slotAlternatives->getAlternatives($selectedBranchId, $initialDate, '', $initialGuests)
             : [];
 
         $ticket = null;
@@ -79,6 +82,7 @@ class ReservationController extends Controller
             'initialDate' => $initialDate,
             'initialGuests' => $initialGuests,
             'initialSlots' => $initialSlots,
+            'initialAlternatives' => $initialAlternatives,
             'initialStep' => $initialStep,
             'ticket' => $ticket,
         ]);
@@ -99,23 +103,33 @@ class ReservationController extends Controller
         ]);
 
         $branchId = (int) $validated['branch_id'];
-        $date = (string) $validated['date'];
+        $date = Carbon::parse((string) $validated['date'])->toDateString();
         $guests = (int) ($validated['guests'] ?? 1);
         $selectedTime = $validated['selected_time'] ?? null;
 
         $slots = $this->slotAvailability->getSlotsForDate($branchId, $date, $guests);
+        $isElapsedToday = $slots === [] && $this->hasElapsedTodaySlots($branchId, $date);
 
         $selectedSlot = null;
-        if ($selectedTime !== null) {
-            $selectedSlot = $this->slotAvailability->checkSlotAvailability($branchId, $date, $selectedTime, $guests);
-        } else {
-            $selectedSlot = $slots[0] ?? null;
+        if (! $isElapsedToday) {
+            if ($selectedTime !== null && trim($selectedTime) !== '') {
+                $normalized = substr(str_replace('.', ':', trim($selectedTime)), 0, 5);
+                $selectedSlot = collect($slots)->firstWhere('time', $normalized)
+                    ?? $this->slotAvailability->checkSlotAvailability($branchId, $date, $selectedTime, $guests);
+            } else {
+                $selectedSlot = collect($slots)->firstWhere('is_available', true) ?? ($slots[0] ?? null);
+            }
         }
 
         $isFull = $selectedSlot ? ! $selectedSlot['is_available'] : false;
-        $alternatives = $isFull && $selectedSlot
-            ? $this->slotAlternatives->getAlternatives($branchId, $date, $selectedSlot['time'], $guests)
-            : [];
+
+        if ($isFull && $selectedSlot) {
+            $alternatives = $this->slotAlternatives->getAlternatives($branchId, $date, $selectedSlot['time'], $guests);
+        } elseif ($isElapsedToday) {
+            $alternatives = $this->slotAlternatives->getAlternatives($branchId, $date, '', $guests);
+        } else {
+            $alternatives = [];
+        }
 
         return response()->json([
             'branch_id' => $branchId,
@@ -134,6 +148,84 @@ class ReservationController extends Controller
         return redirect()
             ->route('reservation.create', ['step' => 6])
             ->with('reservation_ticket', $ticket);
+    }
+
+    /**
+     * Tentukan tanggal awal dan daftar slot untuk halaman form reservasi.
+     * Bila tidak ada input tanggal lama (old) dan cabang terpilih tidak memiliki
+     * slot tersisa hari ini (mis. kunjungan malam hari), arahkan tanggal awal ke
+     * tanggal mendatang terdekat yang punya slot tersedia, sambil menjaga min = hari ini.
+     *
+     * @return array{0: string, 1: array<int, array<string, mixed>>}
+     */
+    private function resolveInitialDateAndSlots(?int $branchId, int $guests): array
+    {
+        $today = today()->toDateString();
+        $oldDate = old('reservation_date');
+        $hasOldDate = is_string($oldDate) && trim($oldDate) !== '';
+        $initialDate = $hasOldDate ? trim($oldDate) : $today;
+
+        if ($branchId === null) {
+            return [$initialDate, []];
+        }
+
+        $initialSlots = $this->slotAvailability->getSlotsForDate($branchId, $initialDate, $guests);
+
+        if ($hasOldDate || $initialSlots !== []) {
+            return [$initialDate, $initialSlots];
+        }
+
+        try {
+            $upcomingDates = CapacitySlot::query()
+                ->where('branch_id', $branchId)
+                ->whereDate('date', '>', $today)
+                ->select('date')
+                ->distinct()
+                ->orderBy('date')
+                ->limit(30)
+                ->pluck('date')
+                ->map(fn ($date): string => Carbon::parse($date)->toDateString())
+                ->unique()
+                ->take(14);
+        } catch (QueryException) {
+            return [$initialDate, $initialSlots];
+        }
+
+        foreach ($upcomingDates as $candidateDate) {
+            $candidateSlots = $this->slotAvailability->getSlotsForDate($branchId, $candidateDate, $guests);
+            $hasAvailableSlot = collect($candidateSlots)->contains(
+                fn (array $slot): bool => (bool) ($slot['is_available'] ?? false)
+            );
+
+            if ($hasAvailableSlot) {
+                return [$candidateDate, $candidateSlots];
+            }
+        }
+
+        return [$initialDate, $initialSlots];
+    }
+
+    private function hasElapsedTodaySlots(int $branchId, string $date): bool
+    {
+        try {
+            $parsedDate = Carbon::parse($date);
+        } catch (\Throwable) {
+            return false;
+        }
+
+        if (! $parsedDate->isToday()) {
+            return false;
+        }
+
+        try {
+            return CapacitySlot::query()
+                ->where('branch_id', $branchId)
+                ->whereDate('date', $parsedDate->toDateString())
+                ->where('start_time', '<=', now()->format('H:i:s'))
+                ->exists();
+        } catch (QueryException) {
+            return false;
+        }
     }
 
     private function resolveInitialStep(Request $request, bool $hasTicket): int

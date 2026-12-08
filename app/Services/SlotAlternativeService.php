@@ -41,14 +41,21 @@ class SlotAlternativeService
     public function alternativesForFullSlot(
         CapacitySlot $requestedSlot,
         int $guestCount,
+        bool $sameBranchOnly = false,
+        ?int $excludeSlotId = null,
     ): array {
         $guestCount = max(1, $guestCount);
         $date = Carbon::parse($requestedSlot->date)->format('Y-m-d');
+        $isToday = $date === today()->format('Y-m-d');
+        $nowTime = now()->format('H:i:s');
 
         $slots = CapacitySlot::query()
             ->with('branch')
             ->whereDate('date', $date)
             ->where('id', '!=', $requestedSlot->id)
+            ->when($excludeSlotId !== null, fn ($query) => $query->where('id', '!=', $excludeSlotId))
+            ->when($sameBranchOnly, fn ($query) => $query->where('branch_id', $requestedSlot->branch_id))
+            ->when($isToday, fn ($query) => $query->where('start_time', '>', $nowTime))
             ->orderBy('start_time')
             ->orderBy('branch_id')
             ->get();

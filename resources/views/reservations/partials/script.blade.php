@@ -10,6 +10,7 @@ document.addEventListener('DOMContentLoaded', function () {
     let currentStep = @json($initialStep);
     let currentPreorderBranchId = @json((string) ($initialBranchId ?? ''));
     let preorderQuantities = @json($initialPreorderItems ?? []);
+    const initialAlternatives = @json($initialAlternatives ?? []);
 
     const branchInput = document.getElementById('input-branch-id');
     const dateInput = document.getElementById('input-reservation-date');
@@ -21,6 +22,7 @@ document.addEventListener('DOMContentLoaded', function () {
     const slotsEmptyMessage = document.getElementById('slots-empty-message');
     const slotsLoading = document.getElementById('slots-loading-indicator');
     const alternativesContainer = document.getElementById('slot-alternatives-container');
+    const alternativesHeading = document.getElementById('slot-alternatives-heading');
     const alternativesList = document.getElementById('slot-alternatives-list');
 
     const stepEyebrow = document.getElementById('step-eyebrow');
@@ -147,6 +149,7 @@ document.addEventListener('DOMContentLoaded', function () {
             row.setAttribute('data-preorder-item-row', String(menu.id));
             row.setAttribute('data-menu-price', String(menu.price));
             row.setAttribute('data-menu-name', String(menu.name));
+            row.setAttribute('data-menu-category', String(menu.category || ''));
             row.className = 'flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-[5px] border border-line bg-white p-3.5';
 
             const left = document.createElement('div');
@@ -260,6 +263,7 @@ document.addEventListener('DOMContentLoaded', function () {
         });
 
         bindPreorderRowButtons();
+        filterPreorderRows();
         recalculatePreorderSummary();
     }
 
@@ -348,13 +352,21 @@ document.addEventListener('DOMContentLoaded', function () {
         });
     }
 
-    function renderAlternatives(isFull, alternatives) {
+    function renderAlternatives(isFull, alternatives, isElapsedEmpty) {
         if (!alternativesContainer || !alternativesList) return;
-        alternativesContainer.classList.toggle('hidden', !isFull);
-        if (!isFull) return;
+        const hasAlternatives = Array.isArray(alternatives) && alternatives.length > 0;
+        const shouldShow = Boolean(isFull) || (Boolean(isElapsedEmpty) && hasAlternatives);
+        alternativesContainer.classList.toggle('hidden', !shouldShow);
+        if (!shouldShow) return;
+
+        if (alternativesHeading) {
+            alternativesHeading.textContent = isElapsedEmpty
+                ? 'Slot hari ini sudah lewat — pilih jadwal berikutnya'
+                : 'Slot penuh — alternatif untukmu';
+        }
 
         alternativesList.innerHTML = '';
-        if (!Array.isArray(alternatives) || alternatives.length === 0) {
+        if (!hasAlternatives) {
             const p = document.createElement('p');
             p.className = 'text-[12px] text-ink';
             p.textContent = 'Slot yang dipilih tidak mencukupi untuk jumlah tamu saat ini. Silakan pilih jam lain yang tersedia atau hubungi admin cabang untuk penyesuaian rombongan.';
@@ -372,7 +384,8 @@ document.addEventListener('DOMContentLoaded', function () {
             title.textContent = alt.title || 'Alternatif tersedia';
             const meta = document.createElement('small');
             meta.className = 'block text-[11px] text-muted';
-            meta.textContent = (alt.branch_name || '') + ' · ' + (alt.label || alt.time || '') + ' · tersisa ' + (alt.remaining ?? 0) + ' kursi';
+            const datePart = alt.date ? alt.date + ' · ' : '';
+            meta.textContent = (alt.branch_name || '') + ' · ' + datePart + (alt.label || alt.time || '') + ' · tersisa ' + (alt.remaining ?? 0) + ' kursi';
             info.appendChild(title);
             info.appendChild(meta);
 
@@ -384,6 +397,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 if (alt.branch_id) {
                     selectBranch(alt.branch_id, alt.branch_name);
                 }
+                if (alt.date && dateInput) dateInput.value = alt.date;
                 if (alt.time && timeInput) timeInput.value = alt.time;
                 showError('');
                 updateSummary();
@@ -396,6 +410,8 @@ document.addEventListener('DOMContentLoaded', function () {
         });
     }
 
+    let slotsRequestSeq = 0;
+
     function refreshSlots() {
         if (!branchInput || !dateInput || !guestsInput || !slotGrid) return;
         const branchId = branchInput.value;
@@ -405,6 +421,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
         if (!branchId || !dateVal) return;
 
+        const requestSeq = ++slotsRequestSeq;
         if (slotsLoading) slotsLoading.classList.remove('hidden');
 
         const params = new URLSearchParams({
@@ -419,6 +436,7 @@ document.addEventListener('DOMContentLoaded', function () {
         })
             .then(function (res) { return res.ok ? res.json() : null; })
             .then(function (data) {
+                if (requestSeq !== slotsRequestSeq) return;
                 if (!data || !Array.isArray(data.slots)) return;
 
                 if (data.slots.length === 0) {
@@ -427,15 +445,31 @@ document.addEventListener('DOMContentLoaded', function () {
                     if (slotsEmptyMessage) slotsEmptyMessage.classList.remove('hidden');
                     if (timeInput) timeInput.value = '';
                     updateSummary();
-                    renderAlternatives(false, []);
+                    const upcomingAlternatives = Array.isArray(data.alternatives) ? data.alternatives : [];
+                    renderAlternatives(false, upcomingAlternatives, true);
                     return;
                 }
+
+                // Pastikan selalu ada jam terpilih yang valid pada tanggal/cabang baru
+                // (mis. setelah berpindah dari hari ini yang kosong ke hari berikutnya).
+                let activeSlot = data.slots.find(function (slot) { return slot.time === selectedTime; }) || null;
+                let autoSwitched = false;
+                if (!activeSlot) {
+                    activeSlot = data.slots.find(function (slot) { return Boolean(slot.is_available); }) || data.slots[0];
+                    autoSwitched = true;
+                    if (timeInput && activeSlot) {
+                        timeInput.value = activeSlot.time;
+                    }
+                    updateSummary();
+                }
+
+                const activeTime = timeInput ? timeInput.value : (activeSlot ? activeSlot.time : '');
 
                 if (slotsEmptyMessage) slotsEmptyMessage.classList.add('hidden');
                 slotGrid.classList.remove('hidden');
                 slotGrid.innerHTML = '';
                 data.slots.forEach(function (slot) {
-                    const isSelected = (timeInput && timeInput.value === slot.time);
+                    const isSelected = activeTime === slot.time;
                     const btn = document.createElement('button');
                     btn.type = 'button';
                     btn.setAttribute('data-slot-time', slot.time);
@@ -461,10 +495,17 @@ document.addEventListener('DOMContentLoaded', function () {
                 });
 
                 bindSlotButtons();
-                renderAlternatives(Boolean(data.is_full), data.alternatives || []);
+                if (autoSwitched && activeSlot && !activeSlot.is_available && selectedTime !== '') {
+                    refreshSlots();
+                    return;
+                }
+                const effectiveIsFull = activeSlot ? !activeSlot.is_available : Boolean(data.is_full);
+                renderAlternatives(effectiveIsFull, effectiveIsFull ? (data.alternatives || []) : [], false);
             })
             .finally(function () {
-                if (slotsLoading) slotsLoading.classList.add('hidden');
+                if (requestSeq === slotsRequestSeq && slotsLoading) {
+                    slotsLoading.classList.add('hidden');
+                }
             });
     }
 
@@ -529,6 +570,25 @@ document.addEventListener('DOMContentLoaded', function () {
         });
     }
 
+    const preorderSearchInput = document.getElementById('preorder-menu-search');
+    const preorderCategorySelect = document.getElementById('preorder-category-filter');
+
+    function filterPreorderRows() {
+        if (!preorderMenuList) return;
+        const term = (preorderSearchInput ? preorderSearchInput.value : '').toLowerCase().trim();
+        const cat = preorderCategorySelect ? preorderCategorySelect.value : '';
+
+        preorderMenuList.querySelectorAll('[data-preorder-item-row]').forEach(function (row) {
+            const name = (row.getAttribute('data-menu-name') || '').toLowerCase();
+            const rowCat = row.getAttribute('data-menu-category') || '';
+            const visible = (!term || name.includes(term)) && (!cat || rowCat === cat);
+            row.classList.toggle('hidden', !visible);
+        });
+    }
+
+    if (preorderSearchInput) preorderSearchInput.addEventListener('input', filterPreorderRows);
+    if (preorderCategorySelect) preorderCategorySelect.addEventListener('change', filterPreorderRows);
+
     document.querySelectorAll('input[name="preorder_pathway"]').forEach(function (radio) {
         radio.addEventListener('change', function () {
             const isPreorder = radio.value === 'preorder';
@@ -536,6 +596,17 @@ document.addEventListener('DOMContentLoaded', function () {
             if (summaryPathway) {
                 summaryPathway.textContent = isPreorder ? 'Pre-Order Menu' : 'Order Langsung di Outlet';
             }
+
+            // Sinkronkan default skema pembayaran (<select id="input-payment-scheme">) agar pilihan outlet/preorder konsisten.
+            const targetScheme = isPreorder ? 'dp' : 'outlet';
+            const paymentSchemeSelect = document.getElementById('input-payment-scheme');
+            if (paymentSchemeSelect instanceof HTMLSelectElement) {
+                const currentScheme = paymentSchemeSelect.value;
+                if ((isPreorder && currentScheme === 'outlet') || (!isPreorder && currentScheme === 'dp')) {
+                    paymentSchemeSelect.value = targetScheme;
+                }
+            }
+
             recalculatePreorderSummary();
 
             document.querySelectorAll('[data-pathway-card]').forEach(function (card) {
@@ -577,6 +648,18 @@ document.addEventListener('DOMContentLoaded', function () {
                 return false;
             }
         }
+        if (step === 3 && currentPathway() === 'preorder') {
+            const branchMenus = menusByBranch[String(currentPreorderBranchId)] || [];
+            if (branchMenus.length > 0) {
+                const selectedQty = branchMenus.reduce(function (sum, menu) {
+                    return sum + Math.max(0, Number(preorderQuantities[menu.id] || 0));
+                }, 0);
+                if (selectedQty <= 0) {
+                    showError('Pilih minimal 1 menu untuk pre-order, atau pilih opsi Order Langsung di Outlet.');
+                    return false;
+                }
+            }
+        }
         return true;
     }
 
@@ -601,7 +684,12 @@ document.addEventListener('DOMContentLoaded', function () {
         btn.addEventListener('click', function () {
             const targetStep = Number(btn.getAttribute('data-progress-step'));
             if (targetStep >= 1 && targetStep <= 5) {
-                if (targetStep > currentStep && !validateStep(currentStep)) return;
+                // Validasi semua langkah antara currentStep dan targetStep agar step tengah tidak dilewati.
+                if (targetStep > currentStep) {
+                    for (let step = currentStep; step < targetStep; step++) {
+                        if (!validateStep(step)) return;
+                    }
+                }
                 updateStepView(targetStep);
             }
         });
@@ -611,5 +699,8 @@ document.addEventListener('DOMContentLoaded', function () {
     bindPreorderRowButtons();
     recalculatePreorderSummary();
     updateSummary();
+    if (Array.isArray(initialAlternatives) && initialAlternatives.length > 0) {
+        renderAlternatives(false, initialAlternatives, true);
+    }
 });
 </script>

@@ -192,6 +192,40 @@
                         </div>
                     </dl>
 
+                    @if ($reservation->items->isNotEmpty())
+                        <div class="border-t border-line pt-5">
+                            <h4 class="font-sans text-[13px] font-bold uppercase tracking-wider text-muted mb-3">
+                                Rincian Menu Pre-Order
+                            </h4>
+                            <div class="overflow-x-auto rounded-[5px] border border-line bg-cream/60">
+                                <table class="w-full text-left text-[13px]">
+                                    <thead>
+                                        <tr class="border-b border-line text-[11px] uppercase tracking-wider text-muted">
+                                            <th class="px-3.5 py-2.5">Menu</th>
+                                            <th class="px-3.5 py-2.5 text-center">Jumlah</th>
+                                            <th class="px-3.5 py-2.5 text-right">Subtotal</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        @foreach ($reservation->items as $item)
+                                            <tr class="border-b border-line/60 last:border-b-0">
+                                                <td class="px-3.5 py-2 font-medium text-ink">{{ $item->menu?->name ?? 'Menu' }}</td>
+                                                <td class="px-3.5 py-2 text-center text-muted">{{ $item->quantity }}×</td>
+                                                <td class="px-3.5 py-2 text-right font-medium text-ink">Rp{{ number_format((int) $item->subtotal, 0, ',', '.') }}</td>
+                                            </tr>
+                                        @endforeach
+                                    </tbody>
+                                    <tfoot>
+                                        <tr class="border-t border-line bg-white">
+                                            <th colspan="2" class="px-3.5 py-2.5 text-right text-[12px] uppercase tracking-wider text-muted">Total Pre-Order</th>
+                                            <td class="px-3.5 py-2.5 text-right font-bold text-primary">Rp{{ number_format($reservation->preorderTotal(), 0, ',', '.') }}</td>
+                                        </tr>
+                                    </tfoot>
+                                </table>
+                            </div>
+                        </div>
+                    @endif
+
                     {{-- Aksi Ubah Jadwal & Batalkan Reservasi (sesuai transisi ReservationStatus) --}}
                     @php
                         $canReschedule = $reservation->status->canTransitionTo(\App\Enums\ReservationStatus::Rescheduled);

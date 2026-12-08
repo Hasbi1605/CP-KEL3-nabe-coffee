@@ -19,7 +19,8 @@ class SlotAlternativeServiceAdapter implements SlotAlternativeServiceInterface
      * Alternatif dari service 4.3 (`alternativesForFullSlot`) dipetakan ke
      * bentuk ringkas yang dipakai form reservasi: maks. 3 pilihan dengan
      * sisa kuota yang masih cukup untuk jumlah tamu. Bila tidak ada
-     * alternatif pada hari yang dipilih, cari slot pada 3 hari berikutnya.
+     * alternatif pada hari yang dipilih (atau seluruh slot hari ini sudah
+     * lewat), cari slot yang tersedia pada 7 hari berikutnya.
      *
      * @return array<int, array<string, mixed>>
      */
@@ -27,29 +28,46 @@ class SlotAlternativeServiceAdapter implements SlotAlternativeServiceInterface
     {
         $guests = max(1, $guests);
 
-        $selectedSlot = CapacitySlot::query()
-            ->where('branch_id', $branchId)
-            ->whereDate('date', $date)
-            ->where('start_time', $this->normalizeStartTime($startTime))
-            ->first();
+        $selectedSlot = null;
+        if (trim($startTime) !== '') {
+            $selectedSlot = CapacitySlot::query()
+                ->where('branch_id', $branchId)
+                ->whereDate('date', $date)
+                ->where('start_time', $this->normalizeStartTime($startTime))
+                ->first();
+        }
 
         $result = [];
 
         if ($selectedSlot !== null) {
             $payload = $this->alternativeService->alternativesForFullSlot($selectedSlot, $guests);
+            $candidateIds = collect($payload['alternatives'] ?? [])
+                ->filter(fn (array $item): bool => ($item['remaining_quota'] ?? 0) >= $guests)
+                ->pluck('slot_id')
+                ->filter()
+                ->values()
+                ->all();
+
+            $candidatesById = $candidateIds !== []
+                ? CapacitySlot::query()->with('branch')->whereIn('id', $candidateIds)->get()->keyBy('id')
+                : collect();
 
             foreach ($payload['alternatives'] ?? [] as $item) {
                 if (($item['remaining_quota'] ?? 0) < $guests) {
                     continue;
                 }
 
-                $candidate = CapacitySlot::query()->find($item['slot_id'] ?? null);
+                $candidate = $candidatesById->get($item['slot_id'] ?? null);
 
                 if ($candidate === null) {
                     continue;
                 }
 
-                $result[] = $this->toAlternativeArray($candidate, (string) ($item['title'] ?? 'Alternatif tersedia'));
+                $result[] = $this->toAlternativeArray(
+                    $candidate,
+                    (string) ($item['title'] ?? 'Alternatif tersedia'),
+                    (int) ($item['remaining_quota'] ?? 0)
+                );
 
                 if (count($result) >= 3) {
                     return $result;
@@ -62,23 +80,65 @@ class SlotAlternativeServiceAdapter implements SlotAlternativeServiceInterface
         }
 
         // Fallback lintas-hari: cari slot pertama yang masih cukup pada
-        // 3 hari berikutnya agar tidak mengarang data.
-        for ($offset = 1; $offset <= 3 && count($result) < 3; $offset++) {
-            $nextDate = Carbon::parse($date)->addDays($offset)->toDateString();
+        // hari-hari berikutnya (hingga 7 hari ke depan) agar tidak mengarang data.
+        $baseNextDate = Carbon::parse($date)->addDay();
+        $today = today();
+        $startNextDate = $baseNextDate->greaterThan($today) ? $baseNextDate->toDateString() : $today->toDateString();
+        $endNextDate = Carbon::parse($startNextDate)->addDays(6)->toDateString();
+        $todayString = $today->toDateString();
+        $nowTime = now()->format('H:i:s');
 
-            $slots = CapacitySlot::query()
-                ->where('branch_id', $branchId)
-                ->whereDate('date', $nextDate)
-                ->orderBy('start_time')
-                ->get();
+        $upcomingSlots = CapacitySlot::query()
+            ->with('branch')
+            ->where('branch_id', $branchId)
+            ->whereDate('date', '>=', $startNextDate)
+            ->whereDate('date', '<=', $endNextDate)
+            ->orderBy('date')
+            ->orderBy('start_time')
+            ->get();
 
-            foreach ($slots as $slot) {
-                if ($this->remainingFor($slot) < $guests) {
+        $pickedDates = [];
+        $secondarySlots = [];
+        foreach ($upcomingSlots as $slot) {
+            $slotDate = Carbon::parse($slot->date)->toDateString();
+
+            if ($slotDate === $todayString && (string) $slot->start_time <= $nowTime) {
+                continue;
+            }
+
+            if (isset($pickedDates[$slotDate])) {
+                $secondarySlots[] = $slot;
+
+                continue;
+            }
+
+            $remaining = $this->remainingFor($slot);
+            if ($remaining < $guests) {
+                continue;
+            }
+
+            $pickedDates[$slotDate] = true;
+            $result[] = $this->toAlternativeArray($slot, 'Hari lain di cabang yang sama', $remaining);
+
+            if (count($result) >= 3) {
+                break;
+            }
+        }
+
+        // Jika kurang dari 3 tanggal mendatang yang tersedia, lengkapi hingga 3
+        // pilihan dari jam lain pada tanggal mendatang yang sama.
+        if (count($result) < 3) {
+            foreach ($secondarySlots as $slot) {
+                $remaining = $this->remainingFor($slot);
+                if ($remaining < $guests) {
                     continue;
                 }
 
-                $result[] = $this->toAlternativeArray($slot, 'Hari lain di cabang yang sama');
-                break;
+                $result[] = $this->toAlternativeArray($slot, 'Hari lain di cabang yang sama', $remaining);
+
+                if (count($result) >= 3) {
+                    break;
+                }
             }
         }
 
@@ -100,7 +160,7 @@ class SlotAlternativeServiceAdapter implements SlotAlternativeServiceInterface
     /**
      * @return array<string, mixed>
      */
-    private function toAlternativeArray(CapacitySlot $slot, string $title): array
+    private function toAlternativeArray(CapacitySlot $slot, string $title, ?int $remaining = null): array
     {
         $time = substr((string) $slot->start_time, 0, 5);
         $endTime = substr((string) $slot->end_time, 0, 5);
@@ -112,7 +172,7 @@ class SlotAlternativeServiceAdapter implements SlotAlternativeServiceInterface
             'date' => Carbon::parse($slot->date)->toDateString(),
             'time' => $time,
             'label' => str_replace(':', '.', $time).' - '.str_replace(':', '.', $endTime),
-            'remaining' => $this->remainingFor($slot),
+            'remaining' => $remaining ?? $this->remainingFor($slot),
         ];
     }
 
