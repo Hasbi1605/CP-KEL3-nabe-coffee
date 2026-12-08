@@ -40,10 +40,7 @@ class CapacitySlotController extends Controller
         $branches = Branch::query()->orderBy('name')->get();
 
         $service = new QuotaService;
-        $quota = [];
-        foreach ($slots as $slot) {
-            $quota[$slot->id] = $service->checkAvailability($slot);
-        }
+        $quota = $service->checkAvailabilityBatch($slots->getCollection());
 
         $hasFilter = $branchId !== null || $dateFrom !== null || $dateTo !== null;
 
@@ -107,16 +104,24 @@ class CapacitySlotController extends Controller
 
     public function destroy(CapacitySlot $slot): RedirectResponse
     {
-        // Tolak dari server bila slot masih memiliki reservasi:
-        // tanpa penjaga ini, foreign key cascadeOnDelete akan ikut
-        // menghapus reservasi (beserta item pre-order dan pembayaran).
-        $blockers = DeletionGuard::slotBlockers($slot);
+        // Tolak dari server di dalam transaksi agar insert konkuren tidak lolos
+        // di antara pengecekan DeletionGuard dan penghapusan parent.
+        $blockerMessage = DB::transaction(function () use ($slot): ?string {
+            $locked = CapacitySlot::query()->lockForUpdate()->findOrFail($slot->id);
+            $blockers = DeletionGuard::slotBlockers($locked);
 
-        if ($blockers !== []) {
-            return redirect()->back()->with('error', DeletionGuard::slotMessage($blockers));
+            if ($blockers !== []) {
+                return DeletionGuard::slotMessage($blockers);
+            }
+
+            $locked->delete();
+
+            return null;
+        });
+
+        if ($blockerMessage !== null) {
+            return redirect()->back()->with('error', $blockerMessage);
         }
-
-        $slot->delete();
 
         return redirect()
             ->route('admin.capacity-slots.index')

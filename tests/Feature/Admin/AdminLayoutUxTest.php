@@ -66,7 +66,7 @@ class AdminLayoutUxTest extends TestCase
                 ->assertDontSee('>OW<', false)
                 ->assertDontSee('SEGERA HADIR')
                 ->assertDontSee('Pelanggan')
-                ->assertDontSee('Notifikasi');
+                ->assertSee('Log Notifikasi');
         }
     }
 

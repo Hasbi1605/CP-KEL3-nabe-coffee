@@ -24,7 +24,23 @@
                 </select>
             </div>
         @endif
+        <div>
+            <label for="status" class="mb-1 block text-[13px] font-bold text-ink">Status</label>
+            <select id="status" name="status" class="rounded-[5px] border border-line bg-white px-3 py-2 text-sm text-ink">
+                <option value="">Semua status</option>
+                @foreach (\App\Enums\ReservationStatus::cases() as $statusCase)
+                    <option value="{{ $statusCase->value }}" @selected(($statusFilter ?? null) === $statusCase->value)>{{ $statusCase->label() }}</option>
+                @endforeach
+            </select>
+        </div>
+        <div class="min-w-48 flex-1">
+            <label for="search" class="mb-1 block text-[13px] font-bold text-ink">Cari kode / nama / HP</label>
+            <input type="search" id="search" name="search" value="{{ $search ?? '' }}" placeholder="NABE-..., nama, atau nomor HP..." class="w-full rounded-[5px] border border-line bg-white px-3 py-2 text-sm text-ink">
+        </div>
         <button type="submit" class="rounded-[5px] bg-primary px-4 py-2 text-[13px] font-bold text-white hover:brightness-95">Tampilkan</button>
+        @if ($hasFilter ?? false)
+            <a href="{{ route('admin.reservations.index', ['date' => $date]) }}" class="inline-flex min-h-11 items-center px-2 font-bold text-primary underline hover:text-primary-dark">Reset</a>
+        @endif
     </form>
 
     @if ($reservations->isEmpty())

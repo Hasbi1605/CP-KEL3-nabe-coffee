@@ -56,6 +56,18 @@
                 <dt class="text-[13px] font-bold text-muted">Status</dt>
                 <dd><x-badge :variant="$reservation->status->value">{{ $reservation->status->label() }}</x-badge></dd>
             </div>
+            @if (! empty($reservation->event_purpose))
+                <div>
+                    <dt class="text-[13px] font-bold text-muted">Keperluan / Acara</dt>
+                    <dd>{{ $reservation->event_purpose }}</dd>
+                </div>
+            @endif
+            @if (! empty($reservation->facilities))
+                <div>
+                    <dt class="text-[13px] font-bold text-muted">Kebutuhan Fasilitas</dt>
+                    <dd>{{ is_array($reservation->facilities) ? implode(', ', $reservation->facilities) : $reservation->facilities }}</dd>
+                </div>
+            @endif
             @if ($reservation->notes)
                 <div>
                     <dt class="text-[13px] font-bold text-muted">Catatan</dt>
@@ -131,7 +143,7 @@
             <div>
                 <label for="payment_status" class="mb-1 block text-[13px] font-bold text-ink">Tandai status pembayaran</label>
                 <select id="payment_status" name="payment_status" class="w-full rounded-[5px] border border-line bg-white px-3 py-2 text-sm text-ink">
-                    @foreach (\App\Enums\PaymentStatus::cases() as $status)
+                    @foreach ($allowedPaymentStatuses ?? \App\Enums\PaymentStatus::cases() as $status)
                         <option value="{{ $status->value }}" @selected(old('payment_status', $reservation->payment?->status->value) === $status->value)>{{ $status->label() }}</option>
                     @endforeach
                 </select>
@@ -176,23 +188,121 @@
         </div>
 
         @if ($reservation->status->canTransitionTo(\App\Enums\ReservationStatus::Rescheduled))
-            <form method="POST" action="{{ route('admin.reservations.reschedule', $reservation) }}" class="flex flex-wrap items-end gap-3 border-t border-line pt-4" data-submit-guard>
+            <form method="POST" action="{{ route('admin.reservations.reschedule', $reservation) }}" class="space-y-3 border-t border-line pt-4" data-submit-guard>
                 @csrf
-                <div>
-                    <label for="reservation_date" class="mb-1 block text-[13px] font-bold text-ink">Tanggal baru</label>
-                    <input type="date" id="reservation_date" name="reservation_date" value="{{ $reservation->reservation_date->format('Y-m-d') }}" class="rounded-[5px] border border-line bg-white px-3 py-2 text-sm text-ink">
+                @if (($upcomingSlots ?? collect())->isNotEmpty())
+                    <div>
+                        <label for="reschedule-slot-preset" class="mb-1 block text-[13px] font-bold text-ink">Pilih slot tersedia di {{ $reservation->branch->name }}</label>
+                        <select id="reschedule-slot-preset" class="w-full max-w-lg rounded-[5px] border border-line bg-white px-3 py-2 text-sm text-ink">
+                            <option value="">-- Pilih slot untuk mengisi tanggal &amp; jam otomatis --</option>
+                            @foreach ($upcomingSlots as $slotOption)
+                                @php
+                                    $slotDate = $slotOption->date->format('Y-m-d');
+                                    $slotTime = substr((string) $slotOption->start_time, 0, 5);
+                                    $remaining = (int) ($slotAvailability[$slotOption->id]['remaining_quota'] ?? 0);
+                                @endphp
+                                <option value="{{ $slotDate }}|{{ $slotTime }}">
+                                    {{ $slotOption->date->translatedFormat('d M Y') }} · {{ $slotTime }}–{{ substr((string) $slotOption->end_time, 0, 5) }} WIB (sisa {{ $remaining }} tamu)
+                                </option>
+                            @endforeach
+                        </select>
+                    </div>
+                @endif
+                <div class="flex flex-wrap items-end gap-3">
+                    <div>
+                        <label for="reservation_date" class="mb-1 block text-[13px] font-bold text-ink">Tanggal baru</label>
+                        <input type="date" id="reservation_date" name="reservation_date" value="{{ old('reservation_date', $reservation->reservation_date->format('Y-m-d')) }}" class="rounded-[5px] border border-line bg-white px-3 py-2 text-sm text-ink">
+                    </div>
+                    <div>
+                        <label for="reservation_time" class="mb-1 block text-[13px] font-bold text-ink">Jam baru</label>
+                        <input type="time" id="reservation_time" name="reservation_time" value="{{ old('reservation_time', $reservation->capacitySlot ? substr($reservation->capacitySlot->start_time, 0, 5) : '') }}" class="rounded-[5px] border border-line bg-white px-3 py-2 text-sm text-ink">
+                    </div>
+                    <button type="submit" data-loading-text="Menyimpan..." class="rounded-[5px] border border-primary bg-transparent px-4 py-2 text-[13px] font-bold text-primary hover:bg-primary/5">Jadwal Ulang</button>
                 </div>
-                <div>
-                    <label for="reservation_time" class="mb-1 block text-[13px] font-bold text-ink">Jam baru</label>
-                    <input type="time" id="reservation_time" name="reservation_time" value="{{ $reservation->capacitySlot ? substr($reservation->capacitySlot->start_time, 0, 5) : '' }}" class="rounded-[5px] border border-line bg-white px-3 py-2 text-sm text-ink">
-                </div>
-                <button type="submit" data-loading-text="Menyimpan..." class="rounded-[5px] border border-primary bg-transparent px-4 py-2 text-[13px] font-bold text-primary hover:bg-primary/5">Jadwal Ulang</button>
             </form>
+            <script>
+                document.getElementById('reschedule-slot-preset')?.addEventListener('change', function (e) {
+                    const val = e.target.value;
+                    if (!val) return;
+                    const [dateVal, timeVal] = val.split('|');
+                    const d = document.getElementById('reservation_date');
+                    const t = document.getElementById('reservation_time');
+                    if (d && dateVal) d.value = dateVal;
+                    if (t && timeVal) t.value = timeVal;
+                });
+            </script>
             <p class="mt-2 text-[13px] text-muted">Jadwal ulang memindahkan reservasi ke slot kuota yang tersedia pada tanggal dan jam tersebut di cabang ini.</p>
         @endif
 
         @if (! $reservation->status->canTransitionTo(\App\Enums\ReservationStatus::Confirmed) && ! $reservation->status->canTransitionTo(\App\Enums\ReservationStatus::Completed) && ! $reservation->status->canTransitionTo(\App\Enums\ReservationStatus::Canceled) && ! $reservation->status->canTransitionTo(\App\Enums\ReservationStatus::Rescheduled))
             <p class="text-muted">Reservasi ini sudah {{ $reservation->status->label() }} dan tidak bisa diubah lagi.</p>
+        @endif
+    </div>
+
+    <div class="mt-4 rounded-[5px] border border-line bg-white p-5">
+        <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <h2 class="text-xl font-bold">Riwayat Notifikasi &amp; Fallback WhatsApp</h2>
+            <a href="{{ route('admin.notifications.index', ['search' => $reservation->reservation_code]) }}" class="text-[13px] font-bold text-primary underline hover:text-primary-dark">Lihat semua log &nearr;</a>
+        </div>
+
+        @if ($reservation->notificationLogs->isEmpty())
+            <p class="text-[13px] text-muted">Belum ada catatan pengiriman notifikasi untuk reservasi ini.</p>
+        @else
+            <div class="overflow-x-auto">
+                <table class="w-full text-left text-[13px]">
+                    <thead>
+                        <tr class="border-b border-line text-[11px] uppercase tracking-wider text-muted">
+                            <th class="py-2 pr-3">Waktu</th>
+                            <th class="py-2 pr-3">Kanal / Jenis</th>
+                            <th class="py-2 pr-3">Tujuan</th>
+                            <th class="py-2 pr-3">Status</th>
+                            <th class="py-2">Aksi</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach ($reservation->notificationLogs as $log)
+                            @php
+                                $logVariant = match ($log->status) {
+                                    \App\Enums\NotificationStatus::Sent => 'sage',
+                                    \App\Enums\NotificationStatus::Failed => 'gagal',
+                                    default => 'gold',
+                                };
+                            @endphp
+                            <tr class="border-b border-line/60 last:border-b-0">
+                                <td class="whitespace-nowrap py-2.5 pr-3 text-muted">{{ $log->created_at?->translatedFormat('d M Y H:i') ?? '-' }}</td>
+                                <td class="whitespace-nowrap py-2.5 pr-3">
+                                    <span class="font-bold uppercase">{{ $log->channel }}</span> · {{ $log->kind }}
+                                </td>
+                                <td class="py-2.5 pr-3 text-muted">{{ $log->recipient !== '' ? $log->recipient : '—' }}</td>
+                                <td class="py-2.5 pr-3">
+                                    <x-badge :variant="$logVariant">{{ $log->status->label() }}</x-badge>
+                                    @if ($log->last_error)
+                                        <p class="mt-1 text-[11px] text-red">{{ $log->last_error }}</p>
+                                    @endif
+                                </td>
+                                <td class="whitespace-nowrap py-2.5">
+                                    <div class="flex flex-wrap gap-2">
+                                        @if ($log->fallback_url)
+                                            <a href="{{ $log->fallback_url }}" target="_blank" rel="noopener noreferrer"
+                                               class="rounded-[5px] border border-primary bg-white px-2.5 py-1 text-[12px] font-bold text-primary hover:bg-primary hover:text-white">
+                                                Kirim manual WA &nearr;
+                                            </a>
+                                        @endif
+                                        @if ($log->isFailed())
+                                            <form method="POST" action="{{ route('admin.notifications.retry', $log) }}" class="inline" data-submit-guard>
+                                                @csrf
+                                                <button type="submit" data-loading-text="Menjadwalkan..." class="rounded-[5px] bg-primary px-2.5 py-1 text-[12px] font-bold text-white hover:brightness-95">
+                                                    Coba kirim ulang
+                                                </button>
+                                            </form>
+                                        @endif
+                                    </div>
+                                </td>
+                            </tr>
+                        @endforeach
+                    </tbody>
+                </table>
+            </div>
         @endif
     </div>
 @endsection

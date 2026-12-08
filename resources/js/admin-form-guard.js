@@ -48,6 +48,12 @@ document.addEventListener('submit', (event) => {
         return;
     }
 
+    const confirmMessage = form.getAttribute('data-confirm');
+    if (confirmMessage && !window.confirm(confirmMessage)) {
+        event.preventDefault();
+        return;
+    }
+
     if (form.dataset.submitting === 'true') {
         event.preventDefault();
         return;

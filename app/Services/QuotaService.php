@@ -6,6 +6,8 @@ use App\Enums\ReservationStatus;
 use App\Models\CapacitySlot;
 use App\Models\Reservation;
 use Carbon\Carbon;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 
 class QuotaService
 {
@@ -58,6 +60,56 @@ class QuotaService
                 ? round($used / $slot->max_quota, 2)
                 : 0, // 0.00–1.00, estimasi kepadatan slot
         ];
+    }
+
+    /**
+     * Cek ketersediaan banyak slot dalam 1 query agregat (menghilangkan N+1
+     * di daftar kuota, heatmap analitik, dan penanda kuota penuh reservasi).
+     *
+     * @param  Collection<int, CapacitySlot>  $slots
+     * @return array<int, array<string, mixed>>
+     */
+    public function checkAvailabilityBatch(Collection $slots): array
+    {
+        if ($slots->isEmpty()) {
+            return [];
+        }
+
+        $slotIds = $slots->pluck('id')->all();
+
+        $bookedMap = Reservation::query()
+            ->whereIn('capacity_slot_id', $slotIds)
+            ->whereIn('status', [
+                ReservationStatus::Pending->value,
+                ReservationStatus::Confirmed->value,
+                ReservationStatus::Rescheduled->value,
+            ])
+            ->select(['capacity_slot_id', DB::raw('SUM(guest_count) as total_guests')])
+            ->groupBy('capacity_slot_id')
+            ->pluck('total_guests', 'capacity_slot_id');
+
+        $results = [];
+        foreach ($slots as $slot) {
+            $bookedGuests = (int) ($bookedMap[$slot->id] ?? 0);
+            $remaining = max(0, $slot->max_quota - $bookedGuests - $slot->estimated_walk_in);
+            $used = $slot->max_quota - $remaining;
+
+            $results[$slot->id] = [
+                'slot_id' => $slot->id,
+                'branch_id' => $slot->branch_id,
+                'date' => Carbon::parse($slot->date)->format('Y-m-d'),
+                'start_time' => $slot->start_time,
+                'end_time' => $slot->end_time,
+                'max_quota' => $slot->max_quota,
+                'booked_guests' => $bookedGuests,
+                'estimated_walk_in' => $slot->estimated_walk_in,
+                'remaining_quota' => $remaining,
+                'is_available' => $remaining > 0,
+                'density' => $slot->max_quota > 0 ? round($used / $slot->max_quota, 2) : 0,
+            ];
+        }
+
+        return $results;
     }
 
     /**

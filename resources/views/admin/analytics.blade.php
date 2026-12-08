@@ -59,12 +59,12 @@
                 :detail="$summary['total_guests_today'] . ' tamu terjadwal hari ini'"
             />
             <x-stat-card
-                label="Reservasi Minggu Ini"
+                label="7 Hari Terakhir"
                 :value="$summary['weekly']"
                 detail="Status pending, terkonfirmasi, ubah jadwal, & selesai"
             />
             <x-stat-card
-                label="Reservasi Bulan Ini"
+                label="30 Hari Terakhir"
                 :value="$summary['monthly']"
                 :detail="$branchName"
             />
@@ -217,13 +217,13 @@
 
                 <div class="flex flex-wrap items-center gap-2 text-[11px] font-bold">
                     <span class="inline-flex items-center gap-1.5 rounded-[4px] bg-sage px-2.5 py-1 text-sage-ink">
-                        Sepi (&lt;50%)
+                        Sepi (&le;40%)
                     </span>
                     <span class="inline-flex items-center gap-1.5 rounded-[4px] bg-gold px-2.5 py-1 text-gold-ink">
-                        Sedang (50–84%)
+                        Sedang (41–70%)
                     </span>
                     <span class="inline-flex items-center gap-1.5 rounded-[4px] bg-blush px-2.5 py-1 text-blush-ink">
-                        Ramai (≥85%)
+                        Ramai (&gt;70%)
                     </span>
                 </div>
             </div>
@@ -361,8 +361,8 @@
                                 <tr class="border-b border-line bg-cream">
                                     <th class="px-3 py-2 text-xs font-bold uppercase text-muted">Cabang</th>
                                     <th class="px-3 py-2 text-right text-xs font-bold uppercase text-muted">Hari Ini</th>
-                                    <th class="px-3 py-2 text-right text-xs font-bold uppercase text-muted">Minggu Ini</th>
-                                    <th class="px-3 py-2 text-right text-xs font-bold uppercase text-muted">Bulan Ini</th>
+                                    <th class="px-3 py-2 text-right text-xs font-bold uppercase text-muted">7 Hari</th>
+                                    <th class="px-3 py-2 text-right text-xs font-bold uppercase text-muted">30 Hari</th>
                                     <th class="px-3 py-2 text-right text-xs font-bold uppercase text-muted">Tamu Hari Ini</th>
                                 </tr>
                             </thead>

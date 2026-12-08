@@ -61,6 +61,7 @@
                             <th scope="col" class="px-4 py-3">Peran</th>
                             <th scope="col" class="px-4 py-3">Cabang</th>
                             <th scope="col" class="px-4 py-3">2FA</th>
+                            <th scope="col" class="px-4 py-3">Aksi</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -75,6 +76,18 @@
                                         <x-badge variant="sage">Aktif</x-badge>
                                     @else
                                         <x-badge variant="grey">Belum aktif</x-badge>
+                                    @endif
+                                </td>
+                                <td class="whitespace-nowrap px-4 py-3">
+                                    @if ($user->isBranchAdmin() && $user->two_factor_confirmed_at)
+                                        <form method="POST" action="{{ route('admin.users.reset-two-factor', $user) }}" class="inline" data-submit-guard data-confirm="Reset 2FA untuk {{ $user->name }}? Pengguna wajib memindai QR baru saat login berikutnya.">
+                                            @csrf
+                                            <button type="submit" data-loading-text="Mereset..." class="rounded-[5px] border border-red/40 bg-blush px-3 py-1.5 text-[12px] font-bold text-blush-ink hover:bg-red hover:text-white">
+                                                Reset 2FA
+                                            </button>
+                                        </form>
+                                    @else
+                                        <span class="text-muted">—</span>
                                     @endif
                                 </td>
                             </tr>

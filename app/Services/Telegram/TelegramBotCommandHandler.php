@@ -7,6 +7,7 @@ use App\Jobs\SendReservationEticket;
 use App\Models\Branch;
 use App\Models\Reservation;
 use App\Notifications\BranchNotificationDispatcher;
+use App\Services\Payment\PaymentService;
 use Throwable;
 
 class TelegramBotCommandHandler
@@ -139,6 +140,7 @@ class TelegramBotCommandHandler
 
         $previousStatus = $reservation->status->label();
         $reservation->update(['status' => ReservationStatus::Canceled]);
+        app(PaymentService::class)->cancelForReservation($reservation);
         $this->notifyCanceled($reservation, $previousStatus);
 
         return 'Reservasi '.$reservation->reservation_code.' berhasil dibatalkan untuk '.$branch->name.'.';

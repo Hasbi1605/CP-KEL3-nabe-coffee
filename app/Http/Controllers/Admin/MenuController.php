@@ -9,6 +9,7 @@ use App\Models\Menu;
 use App\Services\DeletionGuard;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\View\View;
 
@@ -154,23 +155,29 @@ class MenuController extends Controller
 
     public function destroy(Menu $menu): RedirectResponse
     {
-        // Tolak dulu bila menu masih dipakai item reservasi; foto
-        // tidak boleh ikut terhapus saat penghapusan ditolak.
-        $blockers = DeletionGuard::menuBlockers($menu);
+        $result = DB::transaction(function () use ($menu): array {
+            $locked = Menu::query()->lockForUpdate()->findOrFail($menu->id);
+            $blockers = DeletionGuard::menuBlockers($locked);
 
-        if ($blockers !== []) {
-            return redirect()->back()->with('error', DeletionGuard::menuMessage($blockers));
+            if ($blockers !== []) {
+                return ['error' => DeletionGuard::menuMessage($blockers), 'photo' => null];
+            }
+
+            $photo = $locked->photo;
+            $locked->delete();
+
+            return ['error' => null, 'photo' => $photo];
+        });
+
+        if ($result['error'] !== null) {
+            return redirect()->back()->with('error', $result['error']);
         }
 
-        // Simpan path dulu, hapus record dulu, baru hapus file: kalau
-        // penghapusan record gagal, foto tetap utuh dan path di
-        // database masih menunjuk ke file yang ada.
-        $photo = $menu->photo;
-
-        $menu->delete();
-
-        if ($photo !== null && ! str_starts_with(ltrim($photo, '/'), 'images/')) {
-            Storage::disk('public')->delete($photo);
+        // Foto seed resmi (images/...) adalah aset repo bersama dan tidak
+        // boleh dihapus dari disk saat satu menu dihapus; hanya unggahan
+        // admin yang berkasnya dimiliki record ini yang dibersihkan.
+        if ($result['photo'] !== null && ! str_starts_with(ltrim($result['photo'], '/'), 'images/')) {
+            Storage::disk('public')->delete($result['photo']);
         }
 
         return redirect()
