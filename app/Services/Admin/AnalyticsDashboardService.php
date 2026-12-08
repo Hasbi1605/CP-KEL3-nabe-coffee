@@ -447,7 +447,7 @@ class AnalyticsDashboardService
     private function buildNoShowRisks(?int $branchId): array
     {
         $candidates = Reservation::query()
-            ->with(['customer', 'branch', 'capacitySlot'])
+            ->with(['customer', 'branch', 'capacitySlot', 'payment'])
             ->whereIn('status', [
                 ReservationStatus::Pending->value,
                 ReservationStatus::Confirmed->value,
@@ -464,11 +464,14 @@ class AnalyticsDashboardService
             return ['available' => true, 'items' => []];
         }
 
+        $training = $this->noShowScoreService->trainingRowsForBranch($branchId);
+        $historyMap = $this->noShowScoreService->buildCustomerHistoryMap($candidates->pluck('customer_id'));
+
         $items = [];
         $available = true;
 
         foreach ($candidates as $index => $reservation) {
-            $result = $this->noShowScoreService->scoreForReservation($reservation);
+            $result = $this->noShowScoreService->scoreForReservation($reservation, $training, $historyMap);
 
             // Bila panggilan pertama ke FastAPI mengembalikan null (service mati/timeout),
             // hentikan pemanggilan berulang agar halaman tetap responsif.
@@ -482,7 +485,7 @@ class AnalyticsDashboardService
             $riskLabel = strtolower((string) ($result['risk_label'] ?? 'rendah'));
             $score = (float) ($result['score'] ?? 0.0);
 
-            if ($riskLabel !== 'tinggi' && $score < 0.65) {
+            if ($riskLabel !== 'tinggi' && $score <= 0.60) {
                 continue;
             }
 

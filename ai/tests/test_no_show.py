@@ -42,16 +42,17 @@ def test_risk_label_thresholds() -> None:
 
 def test_prior_score_base_and_clamp() -> None:
     assert prior_score(base_features()) == pytest.approx(0.15)
-    # Semua penambah: 0.15 + 0.10 + 0.05 + 0.10 = 0.40 (masih di bawah batas atas).
+    # Semua penambah risiko: 0.15 + 0.20 + 0.10 + 0.25 = 0.70 (kategori tinggi > 0.60).
     assert prior_score(
         base_features(
             is_large_group=True,
             lead_days=20,
             customer_canceled_count=3,
         )
-    ) == pytest.approx(0.40)
-    # Bonus loyal mengurangi skor.
+    ) == pytest.approx(0.70)
+    # Bonus loyal dan DP mengurangi skor risiko.
     assert prior_score(base_features(customer_completed_count=5)) == pytest.approx(0.10)
+    assert prior_score(base_features(has_down_payment=True)) == pytest.approx(0.05)
 
 
 def test_prior_score_never_leaves_valid_range() -> None:
@@ -146,8 +147,8 @@ def test_no_show_endpoint_prior_when_no_training(client: TestClient) -> None:
     assert response.status_code == 200
     data = response.json()
     assert data["model"] == "prior"
-    assert data["score"] == pytest.approx(0.40)
-    assert data["risk_label"] == "sedang"
+    assert data["score"] == pytest.approx(0.70)
+    assert data["risk_label"] == "tinggi"
     assert data["trained_rows"] == 0
 
 

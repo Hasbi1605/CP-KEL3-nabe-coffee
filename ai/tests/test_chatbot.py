@@ -89,12 +89,22 @@ def test_extract_branch(text: str, expected_branch: str | None) -> None:
         ("20/12/2026", "2026-12-20"),
         ("2026-12-25", "2026-12-25"),
         ("hari rabu", "2026-12-02"),
+        ("sabtu depan", "2026-12-12"),
+        ("tanggal 15.12", "2026-12-15"),
         ("tanpa tanggal", None),
     ],
 )
 def test_extract_date(text: str, expected_date: str | None) -> None:
     ref = date(2026, 11, 30)  # Senin
     assert extract_date(text, today=ref) == expected_date
+
+
+def test_extract_date_cross_year_rollover_and_dot_date_not_time() -> None:
+    ref = date(2026, 12, 28)
+    assert extract_date("reservasi 5 januari", today=ref) == "2027-01-05"
+    assert extract_date("tanggal 15.12 jam 19.00", today=date(2026, 11, 30)) == "2026-12-15"
+    assert extract_time("tanggal 15.12") is None
+    assert extract_time("tanggal 15.12 jam 19.00") == "19:00"
 
 
 @pytest.mark.parametrize(

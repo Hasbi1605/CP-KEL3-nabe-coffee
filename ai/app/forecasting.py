@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass
+from datetime import date, timedelta
 
 MA_WINDOW = 7
 ES_ALPHA = 0.3
@@ -86,9 +87,25 @@ def forecast_branch(
     Mengembalikan (ranking, cold_start). `cold_start` True bila tidak ada
     satu pun menu yang punya histori cukup untuk diberi skor.
     """
+    # Batasi histori ke jendela HISTORY_LOOKBACK_DAYS (30 hari terakhir dari titik terbaru)
+    # agar data lama yang sudah tidak relevan tidak mendistorsi skor MA+ES.
+    cutoff_iso: str | None = None
+    valid_dates: list[date] = []
+    for point in history:
+        try:
+            valid_dates.append(date.fromisoformat(point.date))
+        except ValueError:
+            continue
+
+    if valid_dates:
+        latest_date = max(valid_dates)
+        cutoff_iso = (latest_date - timedelta(days=HISTORY_LOOKBACK_DAYS)).isoformat()
+
     # Deret harian per menu, diurutkan tanggal (tanggal sudah ISO).
     series: dict[int, list[float]] = {}
     for point in sorted(history, key=lambda p: (p.menu_id, p.date)):
+        if cutoff_iso is not None and point.date < cutoff_iso:
+            continue
         series.setdefault(point.menu_id, []).append(float(point.quantity))
 
     scored: list[tuple[MenuInput, float]] = []

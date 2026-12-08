@@ -2,42 +2,42 @@
 
 namespace App\Services\Ai;
 
+use App\Enums\ReservationStatus;
 use App\Models\Branch;
 use App\Models\Menu;
+use App\Models\ReservationItem;
+use Carbon\Carbon;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Ranking menu terbaik per cabang lewat service AI FastAPI (tugas 6.3).
  *
- * Laravel mengirim menu cabang + histori agregat (anonim) ke POST /forecast
- * dan menormalisasi hasilnya untuk dashboard 6.4 / chatbot 6.2. Bila service
- * tidak tersedia, dipakai fallback cold start lokal: label Terlaris dari
- * input admin (menus.is_best_seller, PRD §6).
- *
- * @return array{
- *     branch_id: int,
- *     cold_start: bool,
- *     method: string,
- *     horizon_days: int,
- *     source: string,
- *     ranking: array<int, array{
- *         rank: int,
- *         menu_id: int,
- *         score: float|null,
- *         forecast_next_period: float|null,
- *         is_best_seller: bool,
- *         label: string|null,
- *         suggested_stock: int|null,
- *     }>
- * }
+ * Laravel mengirim menu cabang + histori agregat anonim dari `reservation_items`
+ * ke POST /forecast dan menormalisasi hasilnya untuk dashboard 6.4 / chatbot 6.2.
+ * Hasil disinkronkan ke flag `menus.is_best_seller` (non-cold-start) dan di-cache
+ * singkat agar hemat CPU/HTTP pada EC2 1 GiB RAM.
  */
 class MenuForecastService
 {
+    public const HISTORY_LOOKBACK_DAYS = 30;
+
+    public const CACHE_TTL_SECONDS = 300;
+
     public function __construct(private readonly AiServiceClient $client) {}
 
-    public function rankingForBranch(Branch $branch, int $horizonDays = 7): array
+    public function rankingForBranch(Branch $branch, int $horizonDays = 7, bool $fresh = false): array
     {
         $horizonDays = max(1, min(30, $horizonDays));
+        $cacheKey = $this->cacheKey($branch->id, $horizonDays);
+
+        if (! $fresh && ! app()->runningUnitTests()) {
+            $cached = Cache::get($cacheKey);
+            if (is_array($cached)) {
+                return $cached;
+            }
+        }
 
         $menus = Menu::query()
             ->where('branch_id', $branch->id)
@@ -59,31 +59,89 @@ class MenuForecastService
         $response = $this->client->post('/forecast', $payload);
 
         if (is_array($response) && isset($response['ranking']) && is_array($response['ranking'])) {
-            return $this->normalize($branch, $horizonDays, $response, 'ai_service');
+            $normalized = $this->normalize($branch, $horizonDays, $response, 'ai_service');
+            $this->syncBestSellerFlag($branch, $normalized);
+            Cache::put($cacheKey, $normalized, self::CACHE_TTL_SECONDS);
+
+            return $normalized;
         }
 
         return $this->coldStartFallback($branch, $horizonDays, $menus);
     }
 
     /**
-     * Histori order harian per menu (untuk POST /forecast).
-     *
-     * Hari ini selalu kosong: tabel `reservation_items` (pre-order, tugas 5.1)
-     * belum ada di `main`, jadi tidak ada histori order per menu yang bisa
-     * diagregasi. Saat 5.1 mendarat, isi method ini dengan agregasi
-     * SUM(quantity) per menu per tanggal dari reservation_items yang
-     * terhubung ke reservasi cabang ini.
+     * Histori order harian per menu (30 hari terakhir, anonim) dari `reservation_items`.
+     * Reservasi berstatus `canceled` dikecualikan agar permintaan tidak bias.
      *
      * @return array<int, array{menu_id: int, date: string, quantity: int}>
      */
     public function historyForBranch(Branch $branch): array
     {
-        return [];
+        $since = today()->subDays(self::HISTORY_LOOKBACK_DAYS)->toDateString();
+
+        $rows = ReservationItem::query()
+            ->join('reservations', 'reservation_items.reservation_id', '=', 'reservations.id')
+            ->where('reservations.branch_id', $branch->id)
+            ->where('reservations.status', '!=', ReservationStatus::Canceled->value)
+            ->whereDate('reservations.reservation_date', '>=', $since)
+            ->select([
+                'reservation_items.menu_id',
+                'reservations.reservation_date',
+                DB::raw('SUM(reservation_items.quantity) as total_quantity'),
+            ])
+            ->groupBy('reservation_items.menu_id', 'reservations.reservation_date')
+            ->orderBy('reservations.reservation_date')
+            ->orderBy('reservation_items.menu_id')
+            ->get();
+
+        $history = [];
+        foreach ($rows as $row) {
+            $quantity = (int) $row->total_quantity;
+            if ($quantity <= 0) {
+                continue;
+            }
+
+            $history[] = [
+                'menu_id' => (int) $row->menu_id,
+                'date' => Carbon::parse($row->reservation_date)->toDateString(),
+                'quantity' => $quantity,
+            ];
+        }
+
+        return $history;
+    }
+
+    /**
+     * Perbarui flag `is_best_seller` menu peringkat #1 cabang bila hasil forecasting
+     * berasal dari histori nyata (bukan cold start).
+     *
+     * @param  array<string, mixed>  $result
+     */
+    private function syncBestSellerFlag(Branch $branch, array $result): void
+    {
+        if (($result['cold_start'] ?? true) === true) {
+            return;
+        }
+
+        $topItem = $result['ranking'][0] ?? null;
+        if (! is_array($topItem) || ! isset($topItem['menu_id'])) {
+            return;
+        }
+
+        Menu::query()
+            ->where('branch_id', $branch->id)
+            ->where('id', (int) $topItem['menu_id'])
+            ->where('is_best_seller', false)
+            ->update(['is_best_seller' => true]);
+    }
+
+    private function cacheKey(int $branchId, int $horizonDays): string
+    {
+        return "ai:menu_forecast:{$branchId}:{$horizonDays}";
     }
 
     /**
      * @param  array<string, mixed>  $response
-     * @param  Collection<int, Menu>  $menus
      * @return array<string, mixed>
      */
     private function normalize(Branch $branch, int $horizonDays, array $response, string $source): array

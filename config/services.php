@@ -37,6 +37,7 @@ return [
 
     'ai' => [
         'url' => env('PYTHON_AI_SERVICE_URL'),
+        'secret' => env('PYTHON_AI_SERVICE_SECRET'),
         'connect_timeout' => (float) env('PYTHON_AI_CONNECT_TIMEOUT', 2.0),
         'timeout' => (float) env('PYTHON_AI_TIMEOUT', 4.0),
     ],

@@ -23,13 +23,14 @@ MIN_TRAINING_ROWS = 30
 MIN_CLASS_COUNT = 5
 
 PRIOR_BASE = 0.15
-PRIOR_LARGE_GROUP = 0.10
-PRIOR_LONG_LEAD = 0.05
+PRIOR_LARGE_GROUP = 0.20
+PRIOR_LONG_LEAD = 0.10
 PRIOR_LONG_LEAD_DAYS = 14
-PRIOR_REPEAT_CANCEL = 0.10
+PRIOR_REPEAT_CANCEL = 0.25
 PRIOR_REPEAT_CANCEL_COUNT = 2
 PRIOR_LOYAL_BONUS = -0.05
 PRIOR_LOYAL_COMPLETED_COUNT = 3
+PRIOR_DP_BONUS = -0.10
 PRIOR_MIN = 0.02
 PRIOR_MAX = 0.85
 
@@ -91,6 +92,8 @@ def prior_score(features: NoShowFeatures) -> float:
         score += PRIOR_REPEAT_CANCEL
     if features.customer_completed_count >= PRIOR_LOYAL_COMPLETED_COUNT:
         score += PRIOR_LOYAL_BONUS
+    if features.has_down_payment:
+        score += PRIOR_DP_BONUS
     return _clamp(max(PRIOR_MIN, min(PRIOR_MAX, score)))
 
 

@@ -113,10 +113,12 @@ class ForecastRequest(BaseModel):
     )
     menus: list[ForecastMenuItem] = Field(
         default_factory=list,
+        max_length=500,
         description="Daftar menu cabang; boleh kosong (ranking kosong, cold start).",
     )
     history: list[ForecastHistoryPoint] = Field(
         default_factory=list,
+        max_length=10000,
         description="Histori harian per menu; boleh kosong (cold start).",
     )
 
@@ -220,6 +222,7 @@ class NoShowScoreRequest(BaseModel):
     features: NoShowFeaturesSchema
     training: list[NoShowTrainingRow] = Field(
         default_factory=list,
+        max_length=2000,
         description="Baris latih berlabel; boleh kosong (pakai skor prior).",
     )
 

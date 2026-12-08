@@ -104,6 +104,22 @@ if (widget instanceof HTMLElement) {
         scrollMessagesToBottom();
     }
 
+    function sanitizeUrl(rawUrl) {
+        if (typeof rawUrl !== 'string' || rawUrl.trim() === '') return null;
+        try {
+            const parsed = new URL(rawUrl, window.location.origin);
+            if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+                return null;
+            }
+            return {
+                href: parsed.href,
+                external: parsed.origin !== window.location.origin,
+            };
+        } catch {
+            return null;
+        }
+    }
+
     function appendBotMessage(payload) {
         if (!messagesBox) return;
 
@@ -118,7 +134,7 @@ if (widget instanceof HTMLElement) {
             const list = document.createElement('div');
             list.className = 'space-y-2';
 
-            payload.items.slice(0, 3).forEach((item) => {
+            payload.items.slice(0, 6).forEach((item) => {
                 const card = document.createElement('div');
                 card.className = 'rounded-[5px] border border-line bg-white p-2.5 space-y-1';
 
@@ -154,12 +170,13 @@ if (widget instanceof HTMLElement) {
                     card.appendChild(meta);
                 }
 
-                if (item.url) {
+                const safeItemUrl = sanitizeUrl(item.url);
+                if (safeItemUrl) {
                     const link = document.createElement('a');
-                    link.href = item.url;
+                    link.href = safeItemUrl.href;
                     link.className = 'inline-block text-[11px] font-bold text-primary hover:underline';
                     link.textContent = 'Lihat detail ↗';
-                    if (String(item.url).startsWith('http')) {
+                    if (safeItemUrl.external) {
                         link.target = '_blank';
                         link.rel = 'noopener noreferrer';
                     }
@@ -177,12 +194,13 @@ if (widget instanceof HTMLElement) {
             actionWrap.className = 'flex flex-wrap gap-2 pt-1';
 
             payload.actions.forEach((action) => {
-                if (!action.url || !action.label) return;
+                const safeActionUrl = sanitizeUrl(action.url);
+                if (!safeActionUrl || !action.label) return;
                 const actionLink = document.createElement('a');
-                actionLink.href = action.url;
+                actionLink.href = safeActionUrl.href;
                 actionLink.className = 'inline-flex items-center gap-1 rounded-[5px] border border-primary/40 bg-white px-2.5 py-1 text-[11px] font-bold text-primary hover:bg-primary hover:text-white transition-colors';
                 actionLink.textContent = `${action.label} ↗`;
-                if (String(action.url).startsWith('http') && !String(action.url).startsWith(window.location.origin)) {
+                if (safeActionUrl.external) {
                     actionLink.target = '_blank';
                     actionLink.rel = 'noopener noreferrer';
                 }

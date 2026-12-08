@@ -2,10 +2,12 @@
 
 namespace Tests\Feature;
 
+use App\Enums\PaymentStatus;
 use App\Enums\ReservationStatus;
 use App\Models\Branch;
 use App\Models\CapacitySlot;
 use App\Models\Customer;
+use App\Models\Payment;
 use App\Models\Reservation;
 use App\Services\Ai\NoShowScoreService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -162,5 +164,38 @@ class AiNoShowScoreTest extends TestCase
         $this->assertSame(12, $features['guest_count']);
         $this->assertTrue($features['is_large_group']);
         $this->assertSame(23, $features['lead_days']);
+    }
+
+    public function test_has_down_payment_and_training_rows_read_from_payments_and_history(): void
+    {
+        $reservation = $this->makeReservation();
+        Payment::create([
+            'reservation_id' => $reservation->id,
+            'scheme' => 'dp',
+            'status' => PaymentStatus::DownPaymentReceived,
+            'total_amount' => 100000,
+            'down_payment_amount' => 30000,
+            'paid_amount' => 30000,
+        ]);
+
+        $completed = $this->makeReservation([
+            'branch_id' => $reservation->branch_id,
+            'status' => ReservationStatus::Completed,
+        ]);
+        $canceled = $this->makeReservation([
+            'branch_id' => $reservation->branch_id,
+            'status' => ReservationStatus::Canceled,
+        ]);
+
+        $service = app(NoShowScoreService::class);
+        $features = $service->featuresForReservation($reservation->fresh());
+        $this->assertTrue($features['has_down_payment']);
+
+        $training = $service->trainingRowsForBranch($reservation->branch_id);
+        $this->assertCount(2, $training);
+        $labels = array_column($training, 'label');
+        $this->assertContains(0, $labels);
+        $this->assertContains(1, $labels);
+        $this->assertNotSame($completed->id, $canceled->id);
     }
 }

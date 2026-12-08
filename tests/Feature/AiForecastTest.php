@@ -2,8 +2,12 @@
 
 namespace Tests\Feature;
 
+use App\Enums\ReservationStatus;
 use App\Models\Branch;
+use App\Models\CapacitySlot;
 use App\Models\Menu;
+use App\Models\Reservation;
+use App\Models\ReservationItem;
 use App\Services\Ai\MenuForecastService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Artisan;
@@ -151,5 +155,73 @@ class AiForecastTest extends TestCase
         $this->artisan('ai:forecast', ['--branch' => 999])
             ->assertFailed()
             ->expectsOutputToContain('Cabang tidak ditemukan.');
+    }
+
+    public function test_history_for_branch_aggregates_reservation_items_and_syncs_best_seller(): void
+    {
+        $branch = Branch::factory()->create();
+        $slot = CapacitySlot::factory()->create(['branch_id' => $branch->id]);
+        $menu = Menu::factory()->create([
+            'branch_id' => $branch->id,
+            'is_best_seller' => false,
+            'is_available' => true,
+        ]);
+
+        $confirmed = Reservation::factory()->forStatus(ReservationStatus::Confirmed)->create([
+            'branch_id' => $branch->id,
+            'capacity_slot_id' => $slot->id,
+            'reservation_date' => today()->subDays(2)->toDateString(),
+        ]);
+        ReservationItem::create([
+            'reservation_id' => $confirmed->id,
+            'menu_id' => $menu->id,
+            'quantity' => 4,
+            'unit_price' => 25000,
+            'subtotal' => 100000,
+        ]);
+
+        // Reservasi batal tidak boleh masuk histori permintaan.
+        $canceled = Reservation::factory()->forStatus(ReservationStatus::Canceled)->create([
+            'branch_id' => $branch->id,
+            'capacity_slot_id' => $slot->id,
+            'reservation_date' => today()->subDay()->toDateString(),
+        ]);
+        ReservationItem::create([
+            'reservation_id' => $canceled->id,
+            'menu_id' => $menu->id,
+            'quantity' => 9,
+            'unit_price' => 25000,
+            'subtotal' => 225000,
+        ]);
+
+        config([
+            'services.ai.url' => 'http://127.0.0.1:5000',
+            'services.ai.secret' => 'ai-shared-secret',
+        ]);
+        Http::fake([
+            'http://127.0.0.1:5000/forecast' => Http::response($this->forecastResponse([
+                [
+                    'rank' => 1,
+                    'menu_id' => $menu->id,
+                    'score' => 10.0,
+                    'forecast_next_period' => 70.0,
+                    'is_best_seller' => true,
+                    'label' => 'Terlaris',
+                    'suggested_stock' => 77,
+                ],
+            ], false), 200),
+        ]);
+
+        $service = app(MenuForecastService::class);
+        $history = $service->historyForBranch($branch);
+        $this->assertCount(1, $history);
+        $this->assertSame($menu->id, $history[0]['menu_id']);
+        $this->assertSame(4, $history[0]['quantity']);
+
+        $service->rankingForBranch($branch, 7, fresh: true);
+
+        Http::assertSent(fn ($request) => $request->header('X-AI-Secret') === ['ai-shared-secret']
+            && count($request->data()['history'] ?? []) === 1);
+        $this->assertTrue($menu->fresh()->is_best_seller);
     }
 }

@@ -297,4 +297,54 @@ class ChatbotWidgetTest extends TestCase
             ->assertJsonPath('intent', 'cek_reservasi')
             ->assertJsonPath('actions.0.url', route('reservation.status'));
     }
+
+    public function test_chatbot_fixes_reschedule_intent_dedupes_menus_uses_branch_param_and_formats_midnight(): void
+    {
+        $b1 = Branch::factory()->create(['name' => 'Nabe Coffee Kusumanegara', 'opens_at' => '07:00:00', 'closes_at' => '23:59:59']);
+        $b2 = Branch::factory()->create(['name' => 'Nabe Coffee Demangan', 'opens_at' => '07:00:00', 'closes_at' => '23:59:59']);
+        $b3 = Branch::factory()->create(['name' => 'Nabe Coffee Batikan', 'opens_at' => '09:00:00', 'closes_at' => '22:00:00']);
+        $b4 = Branch::factory()->create(['name' => 'Nabe Coffee Soragan', 'opens_at' => '07:00:00', 'closes_at' => '23:59:59']);
+
+        // Nama menu sama di 4 cabang -> rekomendasi tidak boleh menduplikasi nama menu sama 3x.
+        foreach ([$b1, $b2, $b3, $b4] as $branch) {
+            Menu::factory()->create(['branch_id' => $branch->id, 'name' => 'Aci Agemono', 'category' => 'snack', 'is_best_seller' => true]);
+            Menu::factory()->create(['branch_id' => $branch->id, 'name' => 'Matcha Latte', 'category' => 'non_coffee', 'is_best_seller' => false]);
+            Menu::factory()->create(['branch_id' => $branch->id, 'name' => 'Ramu', 'category' => 'coffee', 'is_best_seller' => false]);
+        }
+
+        // 1. Rekomendasi semua cabang -> 3 menu unik, tidak duplikat.
+        $rec = $this->postJson('/chatbot/message', ['message' => 'Rekomendasi menu'])->assertOk();
+        $titles = collect($rec->json('items'))->pluck('title')->all();
+        $this->assertCount(3, array_unique($titles));
+
+        // 2. Jam & lokasi mengembalikan semua 4 cabang termasuk Soragan & format 00.00 WIB.
+        $loc = $this->postJson('/chatbot/message', ['message' => 'Jam & lokasi'])->assertOk();
+        $loc->assertJsonCount(4, 'items');
+        $this->assertStringContainsString('Soragan', json_encode($loc->json('items')));
+        $this->assertStringContainsString('00.00 WIB', json_encode($loc->json('items')));
+        $this->assertStringNotContainsString('23.59', json_encode($loc->json('items')));
+
+        // 3. Intent ubah jadwal / batal / kode NABE- diarahkan ke cek status, bukan reservasi_baru.
+        $this->postJson('/chatbot/message', ['message' => 'Mau ubah jadwal reservasi saya'])
+            ->assertOk()
+            ->assertJsonPath('intent', 'cek_reservasi');
+        $this->postJson('/chatbot/message', ['message' => 'Tolong batalkan reservasi saya'])
+            ->assertOk()
+            ->assertJsonPath('intent', 'cek_reservasi');
+        $this->postJson('/chatbot/message', ['message' => 'NABE-20261208-0001'])
+            ->assertOk()
+            ->assertJsonPath('intent', 'cek_reservasi');
+
+        // 4. Reservasi baru memakai parameter ?branch= bukan ?branch_id=.
+        $res = $this->postJson('/chatbot/message', [
+            'message' => 'Mau booking meja',
+            'branch_id' => $b2->id,
+        ])->assertOk();
+        $this->assertStringContainsString('branch='.$b2->id, (string) $res->json('actions.0.url'));
+        $this->assertStringNotContainsString('branch_id=', (string) $res->json('actions.0.url'));
+
+        // 5. Tanya menu menghitung jumlah menu unik (3, bukan 12).
+        $overview = $this->postJson('/chatbot/message', ['message' => 'Ada menu apa saja?'])->assertOk();
+        $this->assertStringContainsString('3 menu aktif unik', (string) $overview->json('reply'));
+    }
 }

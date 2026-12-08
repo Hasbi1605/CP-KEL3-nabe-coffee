@@ -1,6 +1,8 @@
 from contextlib import asynccontextmanager
+import hmac
+import os
 
-from fastapi import FastAPI
+from fastapi import Depends, FastAPI, Header, HTTPException, status
 
 from app.forecasting import (
     HistoryPoint,
@@ -31,11 +33,32 @@ async def lifespan(_: FastAPI):
     yield
 
 
+_DOCS_ENABLED = os.getenv("AI_DOCS_ENABLED", "false").lower() == "true"
+
+
+def verify_ai_secret(x_ai_secret: str | None = Header(default=None, alias="X-AI-Secret")) -> None:
+    """Verifikasi shared secret bila AI_SERVICE_SECRET diatur di environment."""
+    configured = os.getenv("AI_SERVICE_SECRET", "").strip()
+    if not configured:
+        return
+
+    provided = (x_ai_secret or "").encode("utf-8")
+    expected = configured.encode("utf-8")
+    if not hmac.compare_digest(provided, expected):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Unauthorized AI service request.",
+        )
+
+
 app = FastAPI(
     title="Nabe Coffee AI Service",
     description="Service AI Nabe Coffee: NLP chatbot (6.1), forecasting menu & skor no-show (6.3).",
     version="0.2.0",
     lifespan=lifespan,
+    docs_url="/docs" if _DOCS_ENABLED else None,
+    redoc_url="/redoc" if _DOCS_ENABLED else None,
+    openapi_url="/openapi.json" if _DOCS_ENABLED else None,
 )
 
 
@@ -50,7 +73,12 @@ def health() -> HealthResponse:
     )
 
 
-@app.post("/infer", response_model=InferResponse, tags=["Chatbot NLP"])
+@app.post(
+    "/infer",
+    response_model=InferResponse,
+    tags=["Chatbot NLP"],
+    dependencies=[Depends(verify_ai_secret)],
+)
 def infer(payload: InferRequest) -> InferResponse:
     """Classify Indonesian customer intent and extract basic entities."""
     prediction = classifier.predict(payload.text)
@@ -69,7 +97,12 @@ def infer(payload: InferRequest) -> InferResponse:
     )
 
 
-@app.post("/forecast", response_model=ForecastResponse, tags=["Forecasting"])
+@app.post(
+    "/forecast",
+    response_model=ForecastResponse,
+    tags=["Forecasting"],
+    dependencies=[Depends(verify_ai_secret)],
+)
 def forecast(payload: ForecastRequest) -> ForecastResponse:
     """Ranking menu terbaik per cabang (tugas 6.3, PRD §6).
 
@@ -106,7 +139,12 @@ def forecast(payload: ForecastRequest) -> ForecastResponse:
     )
 
 
-@app.post("/no-show-score", response_model=NoShowScoreResponse, tags=["No-Show"])
+@app.post(
+    "/no-show-score",
+    response_model=NoShowScoreResponse,
+    tags=["No-Show"],
+    dependencies=[Depends(verify_ai_secret)],
+)
 def no_show_score(payload: NoShowScoreRequest) -> NoShowScoreResponse:
     """Skor risiko no-show 0-1 + label risiko (tugas 6.3, PRD §6).
 

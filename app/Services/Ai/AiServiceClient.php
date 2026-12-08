@@ -22,12 +22,18 @@ class AiServiceClient
 
         $connectTimeout = max(0.5, (float) config('services.ai.connect_timeout', 2.0));
         $timeout = max($connectTimeout, (float) config('services.ai.timeout', 4.0));
+        $secret = trim((string) config('services.ai.secret', ''));
 
         try {
-            $response = Http::connectTimeout($connectTimeout)
+            $request = Http::connectTimeout($connectTimeout)
                 ->timeout($timeout)
-                ->acceptJson()
-                ->post(rtrim($baseUrl, '/').$path, $payload);
+                ->acceptJson();
+
+            if ($secret !== '') {
+                $request = $request->withHeaders(['X-AI-Secret' => $secret]);
+            }
+
+            $response = $request->post(rtrim($baseUrl, '/').$path, $payload);
 
             if (! $response->successful()) {
                 return null;
