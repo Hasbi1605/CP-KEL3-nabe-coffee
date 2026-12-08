@@ -6,6 +6,7 @@ use App\Enums\ReservationStatus;
 use App\Models\CapacitySlot;
 use App\Models\Reservation;
 use App\Notifications\BranchNotificationDispatcher;
+use App\Services\Payment\PaymentService;
 use App\Services\QuotaService;
 use App\Services\SlotAlternativeService;
 use App\Services\WhatsApp\WaMeLink;
@@ -191,6 +192,7 @@ class ReservationStatusService
 
         $previousStatus = $reservation->status->label();
         $reservation->update(['status' => ReservationStatus::Canceled]);
+        app(PaymentService::class)->cancelForReservation($reservation);
 
         try {
             app(BranchNotificationDispatcher::class)->dispatchCanceled($reservation, [

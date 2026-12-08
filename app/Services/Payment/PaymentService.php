@@ -59,10 +59,22 @@ class PaymentService
             ?? $this->createForReservation($reservation, $this->schemeFor($reservation), $reservation->preorderTotal());
         $total = max(0, (int) $payment->total_amount);
 
-        if (! $payment->status->canTransitionTo($target)) {
+        if ($target !== $payment->status && ! $payment->status->canTransitionTo($target)) {
             throw ValidationException::withMessages([
                 'payment_status' => 'Status pembayaran tidak dapat diubah dari '.$payment->status->label().' ke '.$target->label().'.',
             ]);
+        }
+
+        // Memperbarui catatan verifikasi tanpa mengubah status (termasuk saat
+        // status belum berubah) tetap diperbolehkan selama bukan perubahan ilegal.
+        if ($target === $payment->status) {
+            $payment->update([
+                'notes' => $notes !== null && trim($notes) !== '' ? trim($notes) : $payment->notes,
+                'marked_by' => $admin->id,
+                'marked_at' => now(),
+            ]);
+
+            return $payment->refresh();
         }
 
         $paidAmount = match ($target) {
@@ -99,6 +111,25 @@ class PaymentService
         ]);
 
         return $payment->refresh();
+    }
+
+    /**
+     * Sinkronkan status pembayaran menjadi `canceled` saat reservasi dibatalkan
+     * (oleh admin, bot Telegram, maupun pelanggan) agar catatan pembayaran tidak menggantung.
+     */
+    public function cancelForReservation(Reservation $reservation, ?User $actor = null): void
+    {
+        $payment = $reservation->payment()->first();
+
+        if ($payment === null || ! $payment->status->canTransitionTo(PaymentStatus::Canceled)) {
+            return;
+        }
+
+        $payment->update([
+            'status' => PaymentStatus::Canceled,
+            'marked_by' => $actor?->id ?? $payment->marked_by,
+            'marked_at' => now(),
+        ]);
     }
 
     /**

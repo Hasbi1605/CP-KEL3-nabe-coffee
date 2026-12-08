@@ -21,6 +21,7 @@
         'reservasi' => '<rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/>',
         'pembayaran' => '<rect x="1" y="4" width="22" height="16" rx="2" ry="2"/><line x1="1" y1="10" x2="23" y2="10"/>',
         'pengguna' => '<path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>',
+        'notifikasi' => '<path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/>',
         'logout' => '<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/>',
     ];
 
@@ -33,11 +34,13 @@
         ['label' => 'CMS', 'icon' => 'cms', 'route' => 'admin.promotions.index', 'active' => ['admin.promotions.*', 'admin.homepage-content.*']],
         ['label' => 'Analitik', 'icon' => 'analitik', 'route' => 'admin.analytics', 'active' => ['admin.analytics']],
         ['label' => 'Pembayaran', 'icon' => 'pembayaran', 'route' => 'admin.payment-settings.edit', 'active' => ['admin.payment-settings.*']],
+        ['label' => 'Log Notifikasi', 'icon' => 'notifikasi', 'route' => 'admin.notifications.index', 'active' => ['admin.notifications.*']],
         ['label' => 'Pengguna', 'icon' => 'pengguna', 'route' => 'admin.users.index', 'active' => ['admin.users.*']],
     ];
     $menuBranch = [
         ['label' => 'Dashboard', 'icon' => 'dashboard', 'route' => 'admin.dashboard', 'active' => ['admin.dashboard']],
         ['label' => 'Reservasi Hari Ini', 'icon' => 'reservasi', 'route' => 'admin.reservations.index', 'active' => ['admin.reservations.*']],
+        ['label' => 'Log Notifikasi', 'icon' => 'notifikasi', 'route' => 'admin.notifications.index', 'active' => ['admin.notifications.*']],
     ];
     $menuItems = $role === 'owner' ? $menuOwner : $menuBranch;
 @endphp
@@ -135,6 +138,9 @@
             {{-- Pesan sukses/error dari CRUD (PR #61) dan ringkasan error validasi --}}
             @if (session('success'))
                 <p class="mb-4 rounded-[5px] border border-sage-ink/20 bg-sage px-4 py-3 text-sm text-sage-ink" role="status">{{ session('success') }}</p>
+            @endif
+            @if (session('status'))
+                <p class="mb-4 rounded-[5px] border border-sage-ink/20 bg-sage px-4 py-3 text-sm text-sage-ink" role="status">{{ session('status') }}</p>
             @endif
             @if (session('error'))
                 <p class="mb-4 rounded-[5px] border border-red/30 bg-blush px-4 py-3 text-sm text-blush-ink" role="alert">{{ session('error') }}</p>

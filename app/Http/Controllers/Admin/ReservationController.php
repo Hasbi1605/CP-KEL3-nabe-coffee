@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Enums\PaymentStatus;
 use App\Enums\ReservationStatus;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\PaymentMarkRequest;
@@ -42,11 +43,23 @@ class ReservationController extends Controller
         $branchId = $user->isOwner()
             ? $this->parseBranchFilter($request->query('branch_id'))
             : $user->branch_id;
+        $statusFilter = $this->parseStatusFilter($request->query('status'));
+        $search = is_string($request->query('search')) ? trim($request->query('search')) : '';
 
         $reservations = Reservation::query()
             ->with(['branch', 'customer', 'capacitySlot'])
             ->whereDate('reservation_date', $date)
             ->when($branchId !== null, fn ($query) => $query->where('reservations.branch_id', $branchId))
+            ->when($statusFilter !== null, fn ($query) => $query->where('reservations.status', $statusFilter))
+            ->when($search !== '', function ($query) use ($search): void {
+                $query->where(function ($inner) use ($search): void {
+                    $inner->where('reservations.reservation_code', 'like', '%'.$search.'%')
+                        ->orWhereHas('customer', function ($cust) use ($search): void {
+                            $cust->where('name', 'like', '%'.$search.'%')
+                                ->orWhere('phone', 'like', '%'.$search.'%');
+                        });
+                });
+            })
             ->leftJoin('capacity_slots', 'reservations.capacity_slot_id', '=', 'capacity_slots.id')
             ->orderBy('capacity_slots.start_time')
             ->orderBy('reservations.id')
@@ -58,9 +71,11 @@ class ReservationController extends Controller
             ? Branch::query()->orderBy('name')->get()
             : collect();
 
+        $hasFilter = $statusFilter !== null || $search !== '' || ($user->isOwner() && $branchId !== null);
+
         return view('admin.reservations.index', array_merge(
             $this->layoutData($user),
-            compact('reservations', 'branches', 'date', 'branchId'),
+            compact('reservations', 'branches', 'date', 'branchId', 'statusFilter', 'search', 'hasFilter'),
             ['quotaFullSlots' => $this->quotaFullSlots($date, $branchId)]
         ));
     }
@@ -69,14 +84,40 @@ class ReservationController extends Controller
     {
         Gate::authorize('view', $reservation);
 
-        $reservation->load(['branch', 'customer', 'capacitySlot', 'items.menu', 'payment.markedBy']);
+        $reservation->load([
+            'branch',
+            'customer',
+            'capacitySlot',
+            'items.menu',
+            'payment.markedBy',
+            'notificationLogs' => fn ($query) => $query->latest('id'),
+        ]);
         $user = request()->user();
+
+        $upcomingSlots = CapacitySlot::query()
+            ->where('branch_id', $reservation->branch_id)
+            ->whereDate('date', '>=', today()->format('Y-m-d'))
+            ->orderBy('date')
+            ->orderBy('start_time')
+            ->limit(30)
+            ->get();
+
+        $slotAvailability = (new QuotaService)->checkAvailabilityBatch($upcomingSlots);
+
+        $currentPaymentStatus = $reservation->payment?->status ?? PaymentStatus::AwaitingConfirmation;
+        $allowedPaymentStatuses = array_values(array_unique(
+            array_merge([$currentPaymentStatus], $currentPaymentStatus->allowedTransitions()),
+            SORT_REGULAR
+        ));
 
         return view('admin.reservations.show', array_merge(
             $this->layoutData($user),
             [
                 'reservation' => $reservation,
                 'quotaFull' => $this->slotIsFull($reservation->capacitySlot),
+                'upcomingSlots' => $upcomingSlots,
+                'slotAvailability' => $slotAvailability,
+                'allowedPaymentStatuses' => $allowedPaymentStatuses,
             ]
         ));
     }
@@ -119,12 +160,13 @@ class ReservationController extends Controller
         return redirect()->back()->with('success', 'Reservasi berhasil dikonfirmasi.');
     }
 
-    public function reject(ReservationStatusRequest $request, Reservation $reservation): RedirectResponse
+    public function reject(ReservationStatusRequest $request, Reservation $reservation, PaymentService $payments): RedirectResponse
     {
         Gate::authorize('update', $reservation);
 
         $previousStatus = $reservation->status->label();
         $reservation->update(['status' => ReservationStatus::Canceled]);
+        $payments->cancelForReservation($reservation, $request->user());
         $this->notifyBranch($reservation, $previousStatus, isCanceled: true);
 
         return redirect()->back()->with('success', 'Reservasi berhasil dibatalkan.');
@@ -245,11 +287,16 @@ class ReservationController extends Controller
         return null;
     }
 
+    private function parseStatusFilter(mixed $input): ?string
+    {
+        $valid = array_map(fn (ReservationStatus $s) => $s->value, ReservationStatus::cases());
+
+        return is_string($input) && in_array($input, $valid, true) ? $input : null;
+    }
+
     /**
      * Penanda kuota penuh per slot untuk satu tanggal, memakai sisa
-     * kuota per slot dari QuotaService (skema 4.1) — bukan total
-     * tanggal — supaya satu slot yang masih tersedia tidak ikut
-     * tertandai penuh.
+     * kuota batch dari QuotaService (1 query, tanpa N+1).
      *
      * @return array<int, bool> slot_id => penuh
      */
@@ -260,11 +307,11 @@ class ReservationController extends Controller
             ->whereDate('date', $date)
             ->get();
 
-        $service = new QuotaService;
+        $availability = (new QuotaService)->checkAvailabilityBatch($slots);
         $map = [];
 
-        foreach ($slots as $slot) {
-            $map[$slot->id] = ! $service->checkAvailability($slot)['is_available'];
+        foreach ($availability as $slotId => $info) {
+            $map[$slotId] = ! $info['is_available'];
         }
 
         return $map;

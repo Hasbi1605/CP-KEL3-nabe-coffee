@@ -51,10 +51,12 @@ class AnalyticsDashboardService
         $selectedBranch = $branchId !== null ? $branches->firstWhere('id', $branchId) : null;
 
         $today = today();
-        $weekStart = $today->copy()->startOfWeek();
-        $weekEnd = $today->copy()->endOfWeek();
-        $monthStart = $today->copy()->startOfMonth();
-        $monthEnd = $today->copy()->endOfMonth();
+        // Samakan definisi 7 hari & 30 hari terakhir dengan Dashboard operasional
+        // dan grafik tren agar angka antar halaman admin konsisten.
+        $weekStart = $today->copy()->subDays(6);
+        $weekEnd = $today->copy();
+        $monthStart = $today->copy()->subDays(29);
+        $monthEnd = $today->copy();
 
         $daily = $this->activeReservationsQuery($branchId)
             ->whereDate('reservation_date', $today)
@@ -288,6 +290,7 @@ class AnalyticsDashboardService
             ->values()
             ->all();
 
+        $availabilityBySlot = $this->quotaService->checkAvailabilityBatch($slots);
         $slotsByBranch = $slots->groupBy('branch_id');
         $targetBranches = $selectedBranch !== null ? collect([$selectedBranch]) : $branches;
 
@@ -308,7 +311,7 @@ class AnalyticsDashboardService
                     continue;
                 }
 
-                $availability = $this->quotaService->checkAvailability($slot);
+                $availability = $availabilityBySlot[$slot->id] ?? $this->quotaService->checkAvailability($slot);
                 $occupancyPct = min(100, max(0, (int) round(((float) $availability['density']) * 100)));
                 $classification = $this->classifyOccupancy($occupancyPct);
 

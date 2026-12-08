@@ -8,6 +8,7 @@ use App\Models\Branch;
 use App\Services\DeletionGuard;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
 
 class BranchController extends Controller
@@ -62,16 +63,22 @@ class BranchController extends Controller
 
     public function destroy(Branch $branch): RedirectResponse
     {
-        // Tolak dari server bila cabang masih memiliki data turunan:
-        // tanpa penjaga ini, foreign key cascadeOnDelete akan ikut
-        // menghapus menu, kuota, promo, reservasi, dan akun pengguna.
-        $blockers = DeletionGuard::branchBlockers($branch);
+        $blockerMessage = DB::transaction(function () use ($branch): ?string {
+            $locked = Branch::query()->lockForUpdate()->findOrFail($branch->id);
+            $blockers = DeletionGuard::branchBlockers($locked);
 
-        if ($blockers !== []) {
-            return redirect()->back()->with('error', DeletionGuard::branchMessage($blockers));
+            if ($blockers !== []) {
+                return DeletionGuard::branchMessage($blockers);
+            }
+
+            $locked->delete();
+
+            return null;
+        });
+
+        if ($blockerMessage !== null) {
+            return redirect()->back()->with('error', $blockerMessage);
         }
-
-        $branch->delete();
 
         return redirect()
             ->route('admin.branches.index')
