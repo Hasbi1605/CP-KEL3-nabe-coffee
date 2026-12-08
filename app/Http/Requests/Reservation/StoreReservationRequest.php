@@ -2,8 +2,11 @@
 
 namespace App\Http\Requests\Reservation;
 
+use App\Models\Menu;
+use App\Services\Payment\PaymentSettingsService;
 use App\Services\Reservation\Contracts\SlotAvailabilityServiceInterface;
 use App\Services\Reservation\PreorderService;
+use Carbon\Carbon;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\ValidationException;
 use Illuminate\Validation\Validator;
@@ -13,6 +16,15 @@ class StoreReservationRequest extends FormRequest
     public function authorize(): bool
     {
         return true;
+    }
+
+    protected function prepareForValidation(): void
+    {
+        if (is_string($this->input('customer_phone'))) {
+            // Terima nomor dengan spasi/strip/tanda kurung (mis. 0812-3456-7890).
+            $cleaned = preg_replace('/[\s\-\(\)\.]+/', '', trim((string) $this->input('customer_phone')));
+            $this->merge(['customer_phone' => $cleaned ?? $this->input('customer_phone')]);
+        }
     }
 
     /**
@@ -84,6 +96,18 @@ class StoreReservationRequest extends FormRequest
             $time = (string) $this->input('reservation_time');
             $guests = (int) $this->input('guests');
 
+            $normalizedTime = str_replace('.', ':', trim($time));
+            if ($date === today()->toDateString() && preg_match('/^\d{2}:\d{2}(?::\d{2})?$/', $normalizedTime) === 1) {
+                if (Carbon::parse($date.' '.$normalizedTime)->lt(now())) {
+                    $validator->errors()->add(
+                        'reservation_time',
+                        'Jam kunjungan yang dipilih sudah lewat untuk hari ini. Silakan pilih jam berikutnya.'
+                    );
+
+                    return;
+                }
+            }
+
             $availability = app(SlotAvailabilityServiceInterface::class)
                 ->checkSlotAvailability($branchId, $date, $time, $guests);
 
@@ -94,6 +118,7 @@ class StoreReservationRequest extends FormRequest
                 );
             }
 
+            $preorderTotal = 0;
             if ($this->input('preorder_pathway') === 'preorder') {
                 $rawItems = $this->input('preorder_items', []);
                 if (! is_array($rawItems)) {
@@ -103,7 +128,20 @@ class StoreReservationRequest extends FormRequest
                 }
 
                 try {
-                    app(PreorderService::class)->resolveAndValidateItems($branchId, $rawItems);
+                    $resolved = app(PreorderService::class)->resolveAndValidateItems($branchId, $rawItems);
+                    $preorderTotal = (int) $resolved['total'];
+
+                    $branchHasMenus = Menu::query()
+                        ->where('branch_id', $branchId)
+                        ->where('is_available', true)
+                        ->exists();
+
+                    if ($branchHasMenus && $resolved['items'] === []) {
+                        $validator->errors()->add(
+                            'preorder_items',
+                            'Pilih minimal 1 menu untuk pre-order, atau pilih opsi Order Langsung di Outlet.'
+                        );
+                    }
                 } catch (ValidationException $exception) {
                     foreach ($exception->errors() as $field => $messages) {
                         foreach ($messages as $message) {
@@ -111,6 +149,14 @@ class StoreReservationRequest extends FormRequest
                         }
                     }
                 }
+            }
+
+            $dpRequired = (bool) app(PaymentSettingsService::class)->get('dp_required');
+            if ($dpRequired && $preorderTotal > 0 && $this->input('payment_scheme') === 'outlet') {
+                $validator->errors()->add(
+                    'payment_scheme',
+                    'Reservasi dengan pre-order saat ini mewajibkan DP atau pelunasan melalui WhatsApp admin.'
+                );
             }
         });
     }

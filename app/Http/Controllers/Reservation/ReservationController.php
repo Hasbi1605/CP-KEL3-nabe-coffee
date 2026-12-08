@@ -106,8 +106,10 @@ class ReservationController extends Controller
         $slots = $this->slotAvailability->getSlotsForDate($branchId, $date, $guests);
 
         $selectedSlot = null;
-        if ($selectedTime !== null) {
-            $selectedSlot = $this->slotAvailability->checkSlotAvailability($branchId, $date, $selectedTime, $guests);
+        if ($selectedTime !== null && trim($selectedTime) !== '') {
+            $normalized = substr(str_replace('.', ':', trim($selectedTime)), 0, 5);
+            $selectedSlot = collect($slots)->firstWhere('time', $normalized)
+                ?? $this->slotAvailability->checkSlotAvailability($branchId, $date, $selectedTime, $guests);
         } else {
             $selectedSlot = $slots[0] ?? null;
         }

@@ -12,6 +12,7 @@ use App\Notifications\BranchNotificationDispatcher;
 use App\Services\Payment\PaymentService;
 use App\Services\QuotaService;
 use App\Services\Reservation\Contracts\ReservationCreatorInterface;
+use App\Services\WhatsApp\WaMeLink;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use Throwable;
@@ -72,14 +73,31 @@ class DatabaseReservationCreator implements ReservationCreatorInterface
             }
 
             // Reservasi, item pre-order, dan catatan status pembayaran dibuat
-            // atomik. Website hanya mencatat status; pembayaran tetap di WhatsApp.
-            $customer = Customer::query()->firstOrCreate(
-                ['phone' => $data['customer_phone']],
-                [
+            // atomik. Pencocokan lintas format (08.. / 628.. / +628..) mencegah
+            // duplikasi baris Customer sambil mempertahankan format lokal bersih.
+            $rawPhone = (string) $data['customer_phone'];
+            $normalizedPhone = WaMeLink::normalizePhone($rawPhone);
+            $localPhone = str_starts_with($normalizedPhone, '62')
+                ? '0'.substr($normalizedPhone, 2)
+                : $rawPhone;
+            $phoneCandidates = array_values(array_unique(array_filter([
+                $rawPhone,
+                $normalizedPhone,
+                $localPhone,
+                $normalizedPhone !== '' ? '+'.$normalizedPhone : null,
+            ])));
+
+            $customer = Customer::query()
+                ->whereIn('phone', $phoneCandidates)
+                ->first();
+
+            if ($customer === null) {
+                $customer = Customer::create([
+                    'phone' => $localPhone !== '' ? $localPhone : $rawPhone,
                     'name' => $data['customer_name'],
                     'email' => $data['customer_email'],
-                ]
-            );
+                ]);
+            }
 
             $reservation = Reservation::create([
                 'customer_id' => $customer->id,

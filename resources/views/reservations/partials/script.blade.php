@@ -147,6 +147,7 @@ document.addEventListener('DOMContentLoaded', function () {
             row.setAttribute('data-preorder-item-row', String(menu.id));
             row.setAttribute('data-menu-price', String(menu.price));
             row.setAttribute('data-menu-name', String(menu.name));
+            row.setAttribute('data-menu-category', String(menu.category || ''));
             row.className = 'flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-[5px] border border-line bg-white p-3.5';
 
             const left = document.createElement('div');
@@ -372,7 +373,8 @@ document.addEventListener('DOMContentLoaded', function () {
             title.textContent = alt.title || 'Alternatif tersedia';
             const meta = document.createElement('small');
             meta.className = 'block text-[11px] text-muted';
-            meta.textContent = (alt.branch_name || '') + ' · ' + (alt.label || alt.time || '') + ' · tersisa ' + (alt.remaining ?? 0) + ' kursi';
+            const datePart = alt.date ? alt.date + ' · ' : '';
+            meta.textContent = (alt.branch_name || '') + ' · ' + datePart + (alt.label || alt.time || '') + ' · tersisa ' + (alt.remaining ?? 0) + ' kursi';
             info.appendChild(title);
             info.appendChild(meta);
 
@@ -384,6 +386,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 if (alt.branch_id) {
                     selectBranch(alt.branch_id, alt.branch_name);
                 }
+                if (alt.date && dateInput) dateInput.value = alt.date;
                 if (alt.time && timeInput) timeInput.value = alt.time;
                 showError('');
                 updateSummary();
@@ -529,6 +532,25 @@ document.addEventListener('DOMContentLoaded', function () {
         });
     }
 
+    const preorderSearchInput = document.getElementById('preorder-menu-search');
+    const preorderCategorySelect = document.getElementById('preorder-category-filter');
+
+    function filterPreorderRows() {
+        if (!preorderMenuList) return;
+        const term = (preorderSearchInput ? preorderSearchInput.value : '').toLowerCase().trim();
+        const cat = preorderCategorySelect ? preorderCategorySelect.value : '';
+
+        preorderMenuList.querySelectorAll('[data-preorder-item-row]').forEach(function (row) {
+            const name = (row.getAttribute('data-menu-name') || '').toLowerCase();
+            const rowCat = row.getAttribute('data-menu-category') || '';
+            const visible = (!term || name.includes(term)) && (!cat || rowCat === cat);
+            row.classList.toggle('hidden', !visible);
+        });
+    }
+
+    if (preorderSearchInput) preorderSearchInput.addEventListener('input', filterPreorderRows);
+    if (preorderCategorySelect) preorderCategorySelect.addEventListener('change', filterPreorderRows);
+
     document.querySelectorAll('input[name="preorder_pathway"]').forEach(function (radio) {
         radio.addEventListener('change', function () {
             const isPreorder = radio.value === 'preorder';
@@ -536,6 +558,16 @@ document.addEventListener('DOMContentLoaded', function () {
             if (summaryPathway) {
                 summaryPathway.textContent = isPreorder ? 'Pre-Order Menu' : 'Order Langsung di Outlet';
             }
+
+            // Sinkronkan default skema pembayaran agar pilihan outlet/preorder konsisten.
+            const targetScheme = isPreorder ? 'dp' : 'outlet';
+            const checkedPayment = document.querySelector('input[name="payment_scheme"]:checked');
+            if ((isPreorder && (!checkedPayment || checkedPayment.value === 'outlet'))
+                || (!isPreorder && (!checkedPayment || checkedPayment.value === 'dp'))) {
+                const targetRadio = document.querySelector('input[name="payment_scheme"][value="' + targetScheme + '"]');
+                if (targetRadio) targetRadio.checked = true;
+            }
+
             recalculatePreorderSummary();
 
             document.querySelectorAll('[data-pathway-card]').forEach(function (card) {
@@ -601,7 +633,12 @@ document.addEventListener('DOMContentLoaded', function () {
         btn.addEventListener('click', function () {
             const targetStep = Number(btn.getAttribute('data-progress-step'));
             if (targetStep >= 1 && targetStep <= 5) {
-                if (targetStep > currentStep && !validateStep(currentStep)) return;
+                // Validasi semua langkah antara currentStep dan targetStep agar step tengah tidak dilewati.
+                if (targetStep > currentStep) {
+                    for (let step = currentStep; step < targetStep; step++) {
+                        if (!validateStep(step)) return;
+                    }
+                }
                 updateStepView(targetStep);
             }
         });

@@ -37,13 +37,23 @@ class SlotAlternativeServiceAdapter implements SlotAlternativeServiceInterface
 
         if ($selectedSlot !== null) {
             $payload = $this->alternativeService->alternativesForFullSlot($selectedSlot, $guests);
+            $candidateIds = collect($payload['alternatives'] ?? [])
+                ->filter(fn (array $item): bool => ($item['remaining_quota'] ?? 0) >= $guests)
+                ->pluck('slot_id')
+                ->filter()
+                ->values()
+                ->all();
+
+            $candidatesById = $candidateIds !== []
+                ? CapacitySlot::query()->with('branch')->whereIn('id', $candidateIds)->get()->keyBy('id')
+                : collect();
 
             foreach ($payload['alternatives'] ?? [] as $item) {
                 if (($item['remaining_quota'] ?? 0) < $guests) {
                     continue;
                 }
 
-                $candidate = CapacitySlot::query()->find($item['slot_id'] ?? null);
+                $candidate = $candidatesById->get($item['slot_id'] ?? null);
 
                 if ($candidate === null) {
                     continue;
@@ -67,6 +77,7 @@ class SlotAlternativeServiceAdapter implements SlotAlternativeServiceInterface
             $nextDate = Carbon::parse($date)->addDays($offset)->toDateString();
 
             $slots = CapacitySlot::query()
+                ->with('branch')
                 ->where('branch_id', $branchId)
                 ->whereDate('date', $nextDate)
                 ->orderBy('start_time')

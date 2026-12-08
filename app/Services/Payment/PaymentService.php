@@ -214,7 +214,7 @@ class PaymentService
 
     private function schemeFor(Reservation $reservation): string
     {
-        return $reservation->payment?->status === PaymentStatus::NotRequired ? 'outlet' : 'dp';
+        return $reservation->preorderTotal() > 0 ? 'dp' : 'outlet';
     }
 
     private function formatRupiah(int $amount): string

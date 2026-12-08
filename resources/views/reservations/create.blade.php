@@ -33,7 +33,7 @@
         $selectedTime = old('reservation_time', $initialSlots[0]['time'] ?? '');
         $selectedPathway = old('preorder_pathway', 'outlet');
         $selectedFacilities = old('facilities', []);
-        $selectedPayment = old('payment_scheme', 'dp');
+        $selectedPayment = old('payment_scheme', $selectedPathway === 'outlet' ? 'outlet' : 'dp');
         $selectedBranch = $branches->firstWhere('id', $selectedBranchId);
         $selectedBranchMenus = $selectedBranchId ? ($menusByBranch[$selectedBranchId] ?? []) : [];
         $oldPreorderItems = collect(old('preorder_items', []))
@@ -456,6 +456,30 @@
                                     </a>
                                 </div>
 
+                                <div class="grid gap-3 sm:grid-cols-[1fr_200px]">
+                                    <label class="block">
+                                        <span class="sr-only">Cari menu pre-order</span>
+                                        <input
+                                            type="search"
+                                            id="preorder-menu-search"
+                                            placeholder="Cari nama menu di cabang ini..."
+                                            class="w-full rounded-[5px] border border-line bg-white px-3.5 py-2.5 text-[13px] text-ink placeholder:text-muted"
+                                        />
+                                    </label>
+                                    <label class="block">
+                                        <span class="sr-only">Filter kategori menu pre-order</span>
+                                        <select
+                                            id="preorder-category-filter"
+                                            class="w-full rounded-[5px] border border-line bg-white px-3.5 py-2.5 text-[13px] text-ink"
+                                        >
+                                            <option value="">Semua kategori</option>
+                                            @foreach (\App\Enums\MenuCategory::options() as $catValue => $catLabel)
+                                                <option value="{{ $catLabel }}">{{ $catLabel }}</option>
+                                            @endforeach
+                                        </select>
+                                    </label>
+                                </div>
+
                                 <div id="preorder-menu-list" class="space-y-3">
                                     @foreach ($selectedBranchMenus as $menu)
                                         @php
@@ -466,6 +490,7 @@
                                             data-preorder-item-row="{{ $menu['id'] }}"
                                             data-menu-price="{{ $menu['price'] }}"
                                             data-menu-name="{{ $menu['name'] }}"
+                                            data-menu-category="{{ $menu['category'] }}"
                                             class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-[5px] border border-line bg-white p-3.5"
                                         >
                                             <div class="flex items-center gap-3 min-w-0">
