@@ -22,7 +22,7 @@ class MenuSeeder extends Seeder
             foreach ($officialMenus as $item) {
                 // Memakai firstOrCreate agar perubahan harga/ketersediaan/foto
                 // oleh Owner tidak tertimpa saat seeder dijalankan ulang.
-                Menu::firstOrCreate(
+                $menu = Menu::firstOrCreate(
                     [
                         'branch_id' => $branch->id,
                         'name' => $item['name'],
@@ -36,6 +36,29 @@ class MenuSeeder extends Seeder
                         'is_available' => true,
                     ],
                 );
+
+                // Foto resmi Batch 2 (issue #110) dan keterangan varian baru
+                // harus sampai ke record lama yang fotonya masih kosong,
+                // tanpa menimpa unggahan manual Owner (mis. `menus/...`)
+                // maupun tag kustom yang sudah ditambahkan admin.
+                $updates = [];
+
+                if ($menu->photo === null && $item['photo'] !== null) {
+                    $updates['photo'] = $item['photo'];
+                }
+
+                $mergedTags = array_values(array_unique([
+                    ...($menu->tags ?? []),
+                    ...$item['tags'],
+                ]));
+
+                if ($mergedTags !== ($menu->tags ?? [])) {
+                    $updates['tags'] = $mergedTags;
+                }
+
+                if ($updates !== []) {
+                    $menu->update($updates);
+                }
             }
         }
     }

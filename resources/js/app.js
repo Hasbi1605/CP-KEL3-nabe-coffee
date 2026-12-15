@@ -55,7 +55,10 @@ document.querySelectorAll('[data-menu-detail]').forEach((button) => {
         }
         document.querySelector('#menu-modal-category').textContent = button.dataset.category || '';
         document.querySelector('#menu-modal-name').textContent = button.dataset.name || '';
-        document.querySelector('#menu-modal-description').textContent = button.dataset.description || '';
+        const variant = button.dataset.variant || '';
+        document.querySelector('#menu-modal-description').textContent = variant
+            ? `${button.dataset.description || ''} Pilihan varian: ${variant}.`
+            : (button.dataset.description || '');
         document.querySelector('#menu-modal-price').textContent = button.dataset.price || '';
 
         const reserveLink = document.querySelector('#menu-modal-reserve-link');

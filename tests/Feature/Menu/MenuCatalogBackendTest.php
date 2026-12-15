@@ -180,4 +180,78 @@ class MenuCatalogBackendTest extends TestCase
             ->assertSee('/storage/menus/custom-upload.jpg', false)
             ->assertDontSee('/storage/images/menu-drive/', false);
     }
+
+    public function test_catalog_price_filter_options_are_relevant_and_filter_accurately(): void
+    {
+        $branch = Branch::factory()->create();
+        Menu::factory()->create(['branch_id' => $branch->id, 'name' => 'Menu Dua Puluh Lima Ribu', 'price' => 25000]);
+        Menu::factory()->create(['branch_id' => $branch->id, 'name' => 'Menu Dua Puluh Enam Ribu', 'price' => 26000]);
+
+        $this->get('/menu')
+            ->assertOk()
+            ->assertSee('Sampai Rp20.000')
+            ->assertSee('Sampai Rp25.000')
+            ->assertSee('Sampai Rp30.000')
+            ->assertSee('Sampai Rp40.000')
+            ->assertSee('Sampai Rp50.000')
+            ->assertDontSee('Sampai Rp15.000')
+            ->assertSee('Badge Promo hanya tampil pada menu dengan promo aktif.');
+
+        $this->get('/menu?max_price=25000')
+            ->assertOk()
+            ->assertSee('Menu Dua Puluh Lima Ribu')
+            ->assertDontSee('Menu Dua Puluh Enam Ribu');
+    }
+
+    public function test_catalog_variant_label_is_formatted_for_size_temperature_and_protein(): void
+    {
+        $branch = Branch::factory()->create();
+
+        $cases = [
+            'Menu Ukuran Uji' => ['Varian: R 27000 / L 32000', 'R Rp27.000 / L Rp32.000'],
+            'Menu Suhu Uji' => ['Varian: Hot/Ice R 22000 / 24000; Ice L 28000', 'Hot/Ice R Rp22.000 / Rp24.000; Ice L Rp28.000'],
+            'Menu Protein Uji' => ['Varian: Chicken 32000 / Beef 35000', 'Chicken Rp32.000 / Beef Rp35.000'],
+        ];
+
+        foreach ($cases as $name => [$tag, $expectedVariant]) {
+            $menu = Menu::factory()->create([
+                'branch_id' => $branch->id,
+                'name' => $name,
+                'tags' => ['Kategori Uji', $tag],
+            ]);
+
+            $catalog = $menu->toCatalogArray();
+            $this->assertSame($expectedVariant, $catalog['variant']);
+            $this->assertStringNotContainsString($expectedVariant, $catalog['description']);
+        }
+
+        $this->get('/menu?branch_id='.$branch->id)
+            ->assertOk()
+            ->assertSee('Pilihan varian: R Rp27.000 / L Rp32.000')
+            ->assertSee('Pilihan varian: Hot/Ice R Rp22.000 / Rp24.000; Ice L Rp28.000')
+            ->assertSee('Pilihan varian: Chicken Rp32.000 / Beef Rp35.000');
+    }
+
+    public function test_catalog_shows_best_seller_and_promo_badges_together_when_both_active(): void
+    {
+        $branch = Branch::factory()->create();
+        Menu::factory()->create([
+            'branch_id' => $branch->id,
+            'name' => 'Menu Badge Lengkap',
+            'is_best_seller' => true,
+        ]);
+        Promotion::factory()->create([
+            'branch_id' => $branch->id,
+            'starts_at' => now()->subDay(),
+            'ends_at' => now()->addDay(),
+        ]);
+
+        $this->get('/menu?branch_id='.$branch->id)
+            ->assertOk()
+            ->assertSee('Menu Badge Lengkap')
+            ->assertSee('bg-gold', false)
+            ->assertSee('Terlaris')
+            ->assertSee('bg-blush', false)
+            ->assertSee('>Promo<', false);
+    }
 }
