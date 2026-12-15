@@ -217,8 +217,10 @@ class VisualPolishAndA11yTest extends TestCase
             }
         }
 
-        // Placeholder stok lama di public/images/branches & public/images/menu sudah dibersihkan.
-        $this->assertFileDoesNotExist(public_path('images/branches/kusumanegara.jpg'));
+        // Placeholder stok lama di public/images/menu tetap dibersihkan; 4 foto resmi tampak luar cabang tersedia.
+        foreach (['kusumanegara.jpg', 'demangan.jpg', 'soragan.jpg', 'batikan.jpg'] as $branchPhoto) {
+            $this->assertFileExists(public_path('images/branches/'.$branchPhoto));
+        }
         $this->assertFileDoesNotExist(public_path('images/menu/1484723091739-30a097e8f929.jpg'));
     }
 }
