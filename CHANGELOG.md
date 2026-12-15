@@ -23,6 +23,7 @@ Di akhir setiap sprint, PM memindahkan isi `[Unreleased]` ke versi baru dengan t
 ---
 
 ## [Unreleased]
+- Hero beranda dirapikan: teks noise `01 — 04 CABANG AKTIF`, `· YOGYAKARTA`, dan badge `FOTO SUASANA · NABE COFFEE` dihapus, foto hero `vy6_7517-1.jpg` tampil lebih terang/hangat dengan gradien gelap fokus kiri dan crop vertikal ke bawah, serta `SCROLL TO EXPLORE ↓` dipindahkan ke tengah bawah hero sebagai tautan yang bisa diklik ke `#about` (118)
 - Tautan `Panel Admin` dihapus dari footer publik (`resources/views/layouts/app.blade.php`) agar area publik tidak mengekspos akses login admin di footer (3.1, #115)
 - Perbaikan path SVG ikon peta rusak pada kartu cabang (`resources/views/components/branch-card.blade.php`) diganti ikon peta lipat Heroicons 24/outline `map` yang valid (3.2)
 - Katalog menu menautkan 36 foto resmi Batch 2 ke data menu resmi sehingga 75/80 menu berfoto (5 menu tanpa foto tetap memakai wadah netral logo Nabe), `MenuSeeder` mengisi foto/keterangan varian yang masih kosong tanpa menimpa unggahan Owner, framing foto studio kartu menu/modal/pre-order memakai `object-contain` agar foto potret tidak terpotong, label varian R/L, Hot/Ice, dan Chicken/Beef tampil terformat, serta opsi filter harga disesuaikan menjadi Rp20.000–Rp50.000 (110)

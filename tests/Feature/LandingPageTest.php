@@ -21,7 +21,8 @@ class LandingPageTest extends TestCase
         // 1. Hero Section
         $response->assertSee('LIGHT UP YOUR DAY', false);
         $response->assertSee('with Nabe.', false);
-        $response->assertSee('YOUR EVERYDAY HAPPY PLACE &middot; YOGYAKARTA', false);
+        $response->assertSee('YOUR EVERYDAY HAPPY PLACE', false);
+        $response->assertDontSee('YOUR EVERYDAY HAPPY PLACE &middot; YOGYAKARTA', false);
         $response->assertSee('Reservasi Sekarang', false);
         $response->assertSee(route('reservation.create'), false);
         $response->assertSee('hidden lg:flex flex-col items-center justify-center hero-sticker', false);
