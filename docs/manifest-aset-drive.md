@@ -56,13 +56,13 @@ File mentah hasil unduhan disimpan di staging lokal dan **tidak** dimasukkan sel
 | CHEESECAKE.jpg | `1x5pq7QpKfIQ5VjvNh_6qIK2JMx9te21w` | Menu cadangan |  | 1080×1080 | 51 KB | Cadangan — belum ada padanan menu resmi |  |
 | ESPRESSO.jpg | `1suvdpzHn_LRrHdHY-x_VrVj-H9Cw5pT-` | Foto menu | Espresso | 1080×1080 | 119 KB | Dipakai — foto menu resmi | public/images/menu-drive/espresso.jpg |
 | pastry-susulan.jpg | `1ZbaLMrO7WflrRYnA8HOsySOP8Ocw5rRY` | Menu cadangan |  | 1080×1080 | 159 KB | Cadangan — belum ada padanan menu resmi |  |
-| SNACK-PLATTER.jpg | `1yicRWQgkMnSiMURuD20XQ_WqjFRyg9kr` | Foto menu | Snack Platter | 1080×1080 | 247 KB | Dipakai — foto menu resmi | public/images/menu-drive/snack-platter.jpg |
+| SNACK-PLATTER.jpg | `1yicRWQgkMnSiMURuD20XQ_WqjFRyg9kr` | Foto menu | Snack Platter | 1080×1080 | 247 KB | Dipakai sementara — menunggu foto susulan dari pihak Nabe Coffee (issue #116) | public/images/menu-drive/snack-platter.jpg |
 | YAKIMESHI.jpg | `13nwQUUguHSizcBmN5LWZQhn4ZAGyD8vz` | Foto menu | Yakimeshi | 1080×1080 | 265 KB | Dipakai — foto menu resmi | public/images/menu-drive/yakimeshi.jpg |
 | ACI-AGEMONO-2.jpg | `1KT5YK9eKp7yDrjrPXkhZneOmJc142CgT` | Belum dipetakan |  | 3508×4961 | 271 KB | Cadangan — belum dipetakan |  |
 | ACI-AGEMONO.jpg | `1lJgtLVgHt2IbqGRZQNRXXDTExaQnZj1i` | Foto menu | Aci Agemono | 3508×4961 | 393 KB | Dipakai — foto menu resmi | public/images/menu-drive/aci-agemono.jpg |
 | AMERICANO.jpg | `16jMCRhSNd0valHHp4wb-vXbf2-P7EpL6` | Foto menu | Americano / Long Black | 1080×1080 | 39 KB | Dipakai — foto menu resmi | public/images/menu-drive/americano.jpg |
 | BLACK-TEA.jpg | `1g4Cggn81deo_08uSGcZUQHbCV8h-EYGY` | Foto menu | Black Tea | 2832×4240 | 277 KB | Dipakai — foto menu resmi | public/images/menu-drive/black-tea.jpg |
-| BRIGHT-n-BITTER.jpg | `1dFeFpu2UX1ddSwuTvjupMVTwz4VFcUX4` | Foto menu | Bright & Bitter | 3508×4961 | 188 KB | Dipakai — foto menu resmi | public/images/menu-drive/bright-n-bitter.jpg |
+| BRIGHT-n-BITTER.jpg | `1dFeFpu2UX1ddSwuTvjupMVTwz4VFcUX4` | Foto menu | Bright & Bitter | 3508×4961 | 188 KB | Arsip — menu dihapus 15 Des 2026 (issue #116), file dipertahankan di repo | public/images/menu-drive/bright-n-bitter.jpg |
 | BTE.jpg | `1HewFS3G3J_sOZMLWnPO4lCEyDfDk_srL` | Belum dipetakan |  | - | - | Tidak diunduh — belum dipetakan |  |
 | BURGUNDY-RED.jpg | `1X5ODr8IDwo-ATsk4Nd0c5WKBjRnYlOdo` | Foto menu | Burgundy Red | 1080×1080 | 63 KB | Dipakai — foto menu resmi | public/images/menu-drive/burgundy-red.jpg |
 | CAFE-MOCA.jpg | `1-BTX1fMNubhgNFL99hxYaZVq7RUyAsFR` | Foto menu | Cafe Mocha | 2832×4240 | 183 KB | Dipakai — foto menu resmi | public/images/menu-drive/cafe-moca.jpg |
@@ -94,22 +94,22 @@ File mentah hasil unduhan disimpan di staging lokal dan **tidak** dimasukkan sel
 | CHICKEN-BITES.jpg | `1LqghCQbOh2dFv7i9Dug00RU4b1XPDZto` | Foto menu | Chicken Bites | 1080×1080 | 64 KB | Dipakai — foto menu resmi | public/images/menu-drive/chicken-bites.jpg |
 | COFFEE-LATTEE.jpg | `1XkNFNJLyIwEAUEuGGRa7vgyyk017f5uv` | Foto menu | Coffee Latte | 1080×1080 | 40 KB | Dipakai — foto menu resmi | public/images/menu-drive/coffee-lattee.jpg |
 | CORN-RIBS.jpg | `1EE_yyYDP4OqJqnNRiaRSpAhNDDHC9rXd` | Foto menu | Ribcorn | 1080×1080 | 137 KB | Dipakai — foto menu resmi | public/images/menu-drive/corn-ribs.jpg |
-| GYOZA.jpg | `1ym1yifOg0GRaxrOFn4aWqf4nfDNeKMFW` | Foto menu | Gyoza | 1080×1080 | 64 KB | Dipakai — foto menu resmi | public/images/menu-drive/gyoza.jpg |
+| GYOZA.jpg | `1ym1yifOg0GRaxrOFn4aWqf4nfDNeKMFW` | Foto menu | Gyoza | 1080×1080 | 64 KB | Arsip — menu dihapus 15 Des 2026 (issue #116), file dipertahankan di repo | public/images/menu-drive/gyoza.jpg |
 | KATSU-CURRY-1.jpg | `1Qfh3cpzz3-wH7DcBMXjSEXJXProOZJby` | Foto menu | Chicken Katsu Curry Rice | 1080×1080 | 78 KB | Dipakai — foto menu resmi | public/images/menu-drive/katsu-curry-1.jpg |
 | KATSU-CURRY.jpg | `1ri25ogMb2pMB6uJzxjR6-dSmVxlDYOcH` | Foto menu | Chicken Katsu Curry Rice | 1080×1080 | 97 KB | Dipakai — foto menu resmi | public/images/menu-drive/katsu-curry.jpg |
-| KUMO-LATTE.jpg | `1PCJjD9oFDSRWn1z76Hv7JaZQFUrCzbLB` | Foto menu | Kumo Latte | 1080×1080 | 36 KB | Dipakai — foto menu resmi | public/images/menu-drive/kumo-latte.jpg |
+| KUMO-LATTE.jpg | `1PCJjD9oFDSRWn1z76Hv7JaZQFUrCzbLB` | Foto menu | Kumo Latte | 1080×1080 | 36 KB | Arsip — menu dihapus 15 Des 2026 (issue #116), file dipertahankan di repo | public/images/menu-drive/kumo-latte.jpg |
 | MATCHA-LATTE-HOT.jpg | `1yT8ZXcdjQIPVptCFbcIYAMsqoOtpekGh` | Foto menu | Matcha (Flavored Latte) | 1080×1080 | 39 KB | Dipakai — foto menu resmi | public/images/menu-drive/matcha-latte-hot.jpg |
 | MENTAI.jpg | `1d3kjisG9I9EO4pHApE0IN3YS8-aa6ReN` | Foto menu | Rice Bowl Mentai (Chicken/Beef) | 1080×1080 | 72 KB | Dipakai — foto menu resmi | public/images/menu-drive/mentai.jpg |
 | RED-VELVET-FRAPE.jpg | `1KkJbKLINW-R1x8R78PD_1lE_n1wb8LID` | Foto menu | Red Velvet | 1080×1080 | 112 KB | Dipakai — foto menu resmi | public/images/menu-drive/red-velvet-frape.jpg |
 | SALAD.jpg | `1e2WmKIpYa8yMDKVfvkG3ZTez5X503_QO` | Foto menu | Chicken Salad | 1080×1080 | 72 KB | Dipakai — foto menu resmi | public/images/menu-drive/salad.jpg |
-| SNAKC-PLATTER-KUSUMA.jpg | `1sQyJGRw5vyujQ9AIErTUsFZh82WWHcQO` | Foto menu | Snack Platter | 1080×1080 | 117 KB | Dipakai — foto menu resmi | public/images/menu-drive/snakc-platter-kusuma.jpg |
+| SNAKC-PLATTER-KUSUMA.jpg | `1sQyJGRw5vyujQ9AIErTUsFZh82WWHcQO` | Foto menu | Snack Platter | 1080×1080 | 117 KB | Dipakai sementara — menunggu foto susulan dari pihak Nabe Coffee (issue #116) | public/images/menu-drive/snakc-platter-kusuma.jpg |
 | TAICHAN.jpg | `1cs7pQN7RTBWEg069lkGo2wbK93VWKrZS` | Foto menu | Taichan Nabe | 1080×1080 | 112 KB | Dipakai — foto menu resmi | public/images/menu-drive/taichan.jpg |
 | THAI-BASIL.jpg | `14fZoNhaaY7MqdRC0I2dh9PLpH47vECs-` | Foto menu | Rice Bowl Chicken Thai Basil | 1080×1080 | 149 KB | Dipakai — foto menu resmi | public/images/menu-drive/thai-basil.jpg |
 | WRAP.jpg | `1D0KJbTzuP_nq8Be6gYv9iEz-DkvryZxy` | Foto menu | Vegetable Chicken Wrap | 1080×1080 | 130 KB | Dipakai — foto menu resmi | public/images/menu-drive/wrap.jpg |
 | YAKINIKU.jpg | `14fir_KEaE4qjrnlfXQMRn1a2OEmDNvAd` | Foto menu | Yakiniku | 1080×1080 | 69 KB | Dipakai — foto menu resmi | public/images/menu-drive/yakiniku.jpg |
 | AGLIO-E-OLIO.jpg | `1xxA7sMi6MGMyXmVOSzVhymkOhp9y1vy8` | Foto menu | Aglio e Olio | 3508×3508 | 1201 KB | Dipakai — foto menu resmi | public/images/menu-drive/aglio-e-olio.jpg |
 | BEEF-MATAH.png | `1LpMzoz81xOWY0AZYKOl9pk82P7MuwkKY` | Belum dipetakan |  | - | - | Tidak diunduh — belum dipetakan |  |
-| BERRY-MARRY.jpg | `1Uoj4gDhImLFrNzGee1fc-g8mHMEL1Qmu` | Foto menu | Mixed Berry Smoothies | 3024×3024 | 941 KB | Dipakai — foto menu resmi | public/images/menu-drive/berry-marry.jpg |
+| BERRY-MARRY.jpg | `1Uoj4gDhImLFrNzGee1fc-g8mHMEL1Qmu` | Foto menu | Mixed Berry Smoothies | 3024×3024 | 941 KB | Dipakai sementara — menunggu foto susulan dari pihak Nabe Coffee (issue #116) | public/images/menu-drive/berry-marry.jpg |
 | BLACKPEPPER.png | `10NqsnLUlPSuVnU4j5F28cM1HRMgu9cWa` | Foto menu duplikat | Rice Bowl Blackpepper (Chicken/Beef) | 1080×1080 | 668 KB | Cadangan duplikat visual JPG/PNG — tidak dimasukkan repo |  |
 | BURGUNDY-RED.jpg | `166V83ANB0l0WHhCFSvUkVtE1_6NDgDWG` | Foto menu | Burgundy Red | 1080×1080 | 63 KB | Dipakai — foto menu resmi | public/images/menu-drive/burgundy-red.jpg |
 | CHICKEN-BITES.png | `1ERnalwl8SwOX27raEycO3WnoBKHgwDEx` | Foto menu duplikat | Chicken Bites | 1080×1080 | 560 KB | Cadangan duplikat visual JPG/PNG — tidak dimasukkan repo |  |
@@ -120,10 +120,10 @@ File mentah hasil unduhan disimpan di staging lokal dan **tidak** dimasukkan sel
 | Croffle-Caramel.jpg | `1m-ahVg8z2BvQDANf3isH_4I34MhPRGma` | Foto menu | Croffle | 3508×3508 | 646 KB | Dipakai — foto menu resmi | public/images/menu-drive/croffle-caramel.jpg |
 | Croffle-Coklat.jpg | `1VtgxxFTvZLze_-F_mVr4oFpbWsdd9hA-` | Foto menu | Croffle | 3508×3508 | 754 KB | Dipakai — foto menu resmi | public/images/menu-drive/croffle-coklat.jpg |
 | Croffle-Honey.jpg | `1LsJko-NRF3DchBfqGJ_7AVg36hBjqAA3` | Foto menu | Croffle | 3508×3508 | 733 KB | Dipakai — foto menu resmi | public/images/menu-drive/croffle-honey.jpg |
-| DANCING-QUEEN.jpg | `1faf8hg2uVDssrP-8c5xlxjMFCdCBgO22` | Foto menu | Dancing Queen | 3024×3024 | 864 KB | Dipakai — foto menu resmi | public/images/menu-drive/dancing-queen.jpg |
+| DANCING-QUEEN.jpg | `1faf8hg2uVDssrP-8c5xlxjMFCdCBgO22` | Foto menu | Dancing Queen | 3024×3024 | 864 KB | Arsip — menu dihapus 15 Des 2026 (issue #116), file dipertahankan di repo | public/images/menu-drive/dancing-queen.jpg |
 | GYOZA.png | `1Dx-wc1GARvHEFQ7XRelJ-EUnhn3kT2SW` | Foto menu duplikat | Gyoza | 1080×1080 | 557 KB | Cadangan duplikat visual JPG/PNG — tidak dimasukkan repo |  |
 | IMG_7096.jpg | `1mI0iGFGJzaO_Q-p46l2jBNj6HufUUDhu` | Belum dipetakan |  | - | - | Tidak diunduh — belum dipetakan |  |
-| IN-BLOOM.jpg | `1x9KKiDGwK8aQRPfTo_5p97-RHN9NMg6p` | Foto menu | In Bloom | 3024×3024 | 800 KB | Dipakai — foto menu resmi | public/images/menu-drive/in-bloom.jpg |
+| IN-BLOOM.jpg | `1x9KKiDGwK8aQRPfTo_5p97-RHN9NMg6p` | Foto menu | In Bloom | 3024×3024 | 800 KB | Arsip — menu dihapus 15 Des 2026 (issue #116), file dipertahankan di repo | public/images/menu-drive/in-bloom.jpg |
 | KATSU-CURRY-1.png | `1paV20ATmFMs_4Ee_xK_4u_E6QXfvLQ08` | Foto menu duplikat | Chicken Katsu Curry Rice | 1080×1080 | 741 KB | Cadangan duplikat visual JPG/PNG — tidak dimasukkan repo |  |
 | KATSU-CURRY-RICE.jpg | `11ojLeMAerMW6lrYhLkb7e09iZmQfEX7E` | Foto menu | Chicken Katsu Curry Rice | 3508×3508 | 723 KB | Dipakai — foto menu resmi | public/images/menu-drive/katsu-curry-rice.jpg |
 | KATSU-CURRY.png | `11TRv_oqUokcqbgeWAScMw_Z0kbXU86Kx` | Foto menu duplikat | Chicken Katsu Curry Rice | 1080×1080 | 809 KB | Cadangan duplikat visual JPG/PNG — tidak dimasukkan repo |  |
@@ -135,7 +135,7 @@ File mentah hasil unduhan disimpan di staging lokal dan **tidak** dimasukkan sel
 | MATCHA-LATTE-HOT.png | `1Zeo9VDVZQEFkrFieZdcPMj16g1vLVQWu` | Foto menu duplikat | Matcha (Flavored Latte) | 1080×1080 | 451 KB | Cadangan duplikat visual JPG/PNG — tidak dimasukkan repo |  |
 | MENTAI.png | `19YK55zmT1B25DVf5ll1smR0NabYP5rcO` | Foto menu duplikat | Rice Bowl Mentai (Chicken/Beef) | 1080×1080 | 683 KB | Cadangan duplikat visual JPG/PNG — tidak dimasukkan repo |  |
 | MENU-TAHU-WALIK-ONLINE.jpg | `1geSysAjNzObEscF4uXch6sYNU_WtMYSA` | Belum dipetakan |  | - | - | Tidak diunduh — belum dipetakan |  |
-| PEACH-POP.jpg | `1MAfc66GNlymLTSf_IJWdFA-g0UXuSV8q` | Foto menu | Peachpop | 3024×3024 | 920 KB | Dipakai — foto menu resmi | public/images/menu-drive/peach-pop.jpg |
+| PEACH-POP.jpg | `1MAfc66GNlymLTSf_IJWdFA-g0UXuSV8q` | Foto menu | Peachpop | 3024×3024 | 920 KB | Arsip — menu dihapus 15 Des 2026 (issue #116), file dipertahankan di repo | public/images/menu-drive/peach-pop.jpg |
 | PURPLE-HERBS.jpg | `1kItha-KecfCi1JOXZe3kf_OHLkGjd8D6` | Belum dipetakan |  | - | - | Tidak diunduh — belum dipetakan |  |
 | SALAD.png | `1caVPYcfcze_x7ASjo7H3Dy-Njva44oJy` | Foto menu duplikat | Chicken Salad | 1080×1080 | 661 KB | Cadangan duplikat visual JPG/PNG — tidak dimasukkan repo |  |
 | SNAKC-PLATTER-KUSUMA.png | `1_fFmk2VXZjb1dfcrSH3rzRr79Fn4avGP` | Foto menu duplikat | Snack Platter | 1080×1080 | 1455 KB | Cadangan duplikat visual JPG/PNG — tidak dimasukkan repo |  |
@@ -192,7 +192,17 @@ Hasil pemindaian penuh `KEBUTUHAN OSCAR` (termasuk subfolder `ESKOPSU/`, seluruh
 Catatan verifikasi visual kandidat lain di Drive:
 - `MENU UPDATE/1.jpg`–`12.jpg` seluruhnya adalah foto pastry/croissant/danish/quiche (tidak termasuk dalam 80 menu resmi).
 - `SUSULAN/PURPLE-HERBS.jpg` adalah kaleng *Kombucha Purple Herbs* (bukan menu teh `Indigo`).
-- Menu resmi yang benar-benar belum memiliki foto di Google Drive `KEBUTUHAN OSCAR` tersisa **5 item**: `Additional Syrup`, `Indigo`, `Lemongrass Tea`, `Chick'n Shrimp Rolls`, dan `Yakitori` (total cakupan foto resmi: **75/80 menu**).
+- Menu resmi yang benar-benar belum memiliki foto di Google Drive `KEBUTUHAN OSCAR` saat itu tersisa **5 item**: `Additional Syrup`, `Indigo`, `Lemongrass Tea`, `Chick'n Shrimp Rolls`, dan `Yakitori` (total cakupan foto resmi: **75/80 menu**). Setelah revisi issue #116 (lihat seksi di bawah), menu aktif berjumlah 61 dan yang belum berfoto tersisa **2 item**: `Lemongrass Tea` dan `Yakitori` (cakupan foto resmi: **59/61 menu**).
+
+## Revisi 15 Des 2026 (issue #116)
+
+Review daftar menu resmi bersama pihak Nabe Coffee menghapus 19 menu yang sudah tidak dijual dari katalog aktif (daftar lengkap di `docs/daftar-menu-resmi.md`). Terhadap aset foto:
+
+- **File foto menu yang dihapus dipertahankan sebagai arsip** di `public/images/menu-drive/` (tidak dihapus dari repo) dan statusnya pada tabel di atas diubah menjadi `Arsip — menu dihapus 15 Des 2026 (issue #116)`. File yang dimaksud: `bright-n-bitter.jpg`, `dancing-queen.jpg`, `gyoza.jpg`, `in-bloom.jpg`, `javantee.jpg`, `kumo-latte.jpg`, `laguna.jpg`, `little-joy.jpg`, `mango-juice.jpg`, `midnight-berry.jpg`, `ocean-pineapple.jpg`, `pandan-fumi.jpg`, `peach-pop.jpg`, `sakuberry.jpg`, `soursop-juice.jpg`, dan `tofu-crispy.jpg`. Additional Syrup, Chick'n Shrimp Rolls, dan Indigo memang tidak pernah memiliki foto.
+- **Menunggu foto susulan dari pihak Nabe Coffee** (jangan diganti foto stok/placeholder buatan):
+  - `Yakitori` — belum ada foto di Drive `KEBUTUHAN OSCAR`; tampil dengan wadah netral logo Nabe. **Status: menunggu foto susulan dari pihak Nabe Coffee.**
+  - `Mixed Berry Smoothies` — foto saat ini (`public/images/menu-drive/berry-marry.jpg`) perlu diganti. **Status: menunggu foto susulan dari pihak Nabe Coffee**; foto lama dipertahankan sementara.
+  - `Snack Platter` — foto saat ini (`public/images/menu-drive/snack-platter.jpg`) perlu diganti. **Status: menunggu foto susulan dari pihak Nabe Coffee**; foto lama dipertahankan sementara.
 
 ## Aturan penggunaan
 
