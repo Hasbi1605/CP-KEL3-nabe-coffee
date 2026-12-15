@@ -35,7 +35,8 @@ class DatabaseSeederTest extends TestCase
             $this->assertNotNull($admin->branch_id);
         }
 
-        $this->assertEquals(320, Menu::count());
+        // 61 menu resmi: 57 semua cabang x 4 + 3 khusus Soragan + Yakimeshi x 2 (issue #116).
+        $this->assertEquals(233, Menu::count());
         $this->assertEquals(96, CapacitySlot::count());
         $this->assertEquals(0, Promotion::count());
     }
@@ -207,19 +208,19 @@ class DatabaseSeederTest extends TestCase
         $view->assertDontSee('23.59');
     }
 
-    public function test_daftar_menu_resmi_berjumlah_80_dengan_kategori_sistem_valid(): void
+    public function test_daftar_menu_resmi_berjumlah_61_dengan_kategori_sistem_valid(): void
     {
         $items = MenuSeeder::officialMenus();
 
-        $this->assertCount(80, $items);
-        $this->assertCount(80, array_unique(array_column($items, 'name')));
+        $this->assertCount(61, $items);
+        $this->assertCount(61, array_unique(array_column($items, 'name')));
 
         $counts = array_count_values(array_column($items, 'category'));
         $this->assertSame([
-            'coffee' => 26,
-            'non_coffee' => 28,
+            'coffee' => 17,
+            'non_coffee' => 21,
             'heavy_meal' => 15,
-            'snack' => 11,
+            'snack' => 8,
         ], $counts);
 
         foreach ($items as $item) {
@@ -228,7 +229,7 @@ class DatabaseSeederTest extends TestCase
         }
     }
 
-    public function test_menu_seeder_mengisi_80_menu_resmi_per_cabang_tanpa_dummy_factory(): void
+    public function test_menu_seeder_mengisi_61_menu_resmi_sesuai_cakupan_cabang_tanpa_dummy_factory(): void
     {
         $this->seed(BranchSeeder::class);
         $this->seed(MenuSeeder::class);
@@ -236,8 +237,16 @@ class DatabaseSeederTest extends TestCase
         $branches = Branch::all();
         $this->assertCount(4, $branches);
 
+        // Cakupan cabang revisi issue #116: Soragan 61, Demangan 58,
+        // Kusumanegara dan Batikan masing-masing 57.
+        $expectedPerBranch = [
+            'Nabe Coffee Soragan' => 61,
+            'Nabe Coffee Demangan' => 58,
+            'Nabe Coffee Kusumanegara' => 57,
+            'Nabe Coffee Batikan' => 57,
+        ];
         foreach ($branches as $branch) {
-            $this->assertSame(80, Menu::where('branch_id', $branch->id)->count());
+            $this->assertSame($expectedPerBranch[$branch->name], Menu::where('branch_id', $branch->id)->count());
         }
 
         // Harga basis dan keterangan varian dipertahankan dari dokumen sumber.
@@ -255,8 +264,8 @@ class DatabaseSeederTest extends TestCase
         $this->assertSame(32000, (int) $sambalMatah->price);
         $this->assertContains('Varian: Chicken 32000 / Beef 35000', $sambalMatah->tags);
 
-        $syrup = Menu::where('name', 'Additional Syrup')->firstOrFail();
-        $this->assertSame(4000, (int) $syrup->price);
+        // Menu yang dihapus pada revisi issue #116 tidak lagi disemai.
+        $this->assertDatabaseMissing('menus', ['name' => 'Additional Syrup']);
 
         // Tidak ada menu dummy acak dari MenuFactory pada seed utama.
         foreach (['Es Kopi Nabe', 'V60 Arabika', 'Nasi Goreng Nabe', 'Roti Bakar Coklat'] as $dummyName) {
@@ -265,7 +274,7 @@ class DatabaseSeederTest extends TestCase
 
         // Re-running seeder tetap idempoten.
         $this->seed(MenuSeeder::class);
-        $this->assertSame(320, Menu::count());
+        $this->assertSame(233, Menu::count());
     }
 
     public function test_foto_menu_resmi_yang_dirujuk_merupakan_aset_menu_drive_yang_ada(): void
@@ -279,8 +288,10 @@ class DatabaseSeederTest extends TestCase
         $withPhoto = $menus->filter(fn (Menu $menu) => $menu->photo !== null);
         $withoutPhoto = $menus->filter(fn (Menu $menu) => $menu->photo === null);
 
-        $this->assertCount(75, $withPhoto);
-        $this->assertCount(5, $withoutPhoto);
+        // Cabang pertama (Kusumanegara) memuat 57 menu; hanya Yakitori
+        // yang belum berfoto (menunggu foto susulan Nabe, issue #116).
+        $this->assertCount(56, $withPhoto);
+        $this->assertCount(1, $withoutPhoto);
 
         foreach ($withPhoto as $menu) {
             $this->assertStringStartsWith('images/menu-drive/', $menu->photo);
@@ -294,9 +305,8 @@ class DatabaseSeederTest extends TestCase
         $ramu = $menus->firstWhere('name', 'Ramu');
         $this->assertSame('images/menu-drive/ramu.jpg', $ramu?->photo);
 
-        // Hanya lima menu ini yang benar-benar belum berfoto di Drive (issue #110).
         $this->assertSame(
-            ['Additional Syrup', 'Chick\'n Shrimp Rolls', 'Indigo', 'Lemongrass Tea', 'Yakitori'],
+            ['Yakitori'],
             $withoutPhoto->pluck('name')->sort()->values()->all(),
         );
     }
