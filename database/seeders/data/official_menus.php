@@ -1,8 +1,16 @@
 <?php
 
 /**
- * Data 80 menu resmi Nabe Coffee dari docs/daftar-menu-resmi.md dan
+ * Data 60 menu resmi Nabe Coffee dari docs/daftar-menu-resmi.md dan
  * pemetaan foto berstatus "Dipakai" pada docs/manifest-aset-drive.md.
+ *
+ * Revisi 15 Des 2026 (issue #116): 20 menu yang sudah tidak dijual
+ * dihapus dari daftar (termasuk Red Velvet (Flavored Latte) sesuai
+ * keputusan PM poin 22; Red Velvet dipertahankan dengan foto
+ * red-velvet-latte.jpg), dan 4 menu dibatasi cakupan cabangnya lewat
+ * field opsional `branches` (tanpa field ini = tersedia di semua
+ * cabang). Nomor `no` dipertahankan sesuai penomoran dokumen sumber
+ * agar mudah ditelusuri ke docs/daftar-menu-resmi.md.
  *
  * @return list<array{
  *     no: int,
@@ -14,6 +22,7 @@
  *     price: int,
  *     photo: ?string,
  *     tags: list<string>,
+ *     branches?: list<string>,
  * }>
  */
 return [
@@ -71,39 +80,6 @@ return [
         'price' => 26000,
         'photo' => 'images/menu-drive/nabe-spiced-latte.jpg',
         'tags' => ['Signature Coffee', 'Milk, Ground Cinnamon, Nutmeg', 'Varian: R 26000 / L 32000'],
-    ],
-    [
-        'no' => 6,
-        'source_category' => 'Signature Coffee',
-        'category' => 'coffee',
-        'name' => 'Pandan Fumi',
-        'source_description' => 'Pandan Coffee w/ Coffee Jelly',
-        'price_label' => 'R 26000 / L 32000',
-        'price' => 26000,
-        'photo' => 'images/menu-drive/pandan-fumi.jpg',
-        'tags' => ['Signature Coffee', 'Pandan Coffee w/ Coffee Jelly', 'Varian: R 26000 / L 32000'],
-    ],
-    [
-        'no' => 7,
-        'source_category' => 'Signature Coffee',
-        'category' => 'coffee',
-        'name' => 'Sakuberry',
-        'source_description' => 'Raspberry, Sakura, Housemade Soda',
-        'price_label' => 'R 26000',
-        'price' => 26000,
-        'photo' => 'images/menu-drive/sakuberry.jpg',
-        'tags' => ['Signature Coffee', 'Raspberry, Sakura, Housemade Soda', 'Varian: R 26000'],
-    ],
-    [
-        'no' => 8,
-        'source_category' => 'Signature Coffee',
-        'category' => 'coffee',
-        'name' => 'Midnight Berry',
-        'source_description' => 'Americano, Berry Burst',
-        'price_label' => 'R 26000',
-        'price' => 26000,
-        'photo' => 'images/menu-drive/midnight-berry.jpg',
-        'tags' => ['Signature Coffee', 'Americano, Berry Burst', 'Varian: R 26000'],
     ],
     [
         'no' => 9,
@@ -216,50 +192,6 @@ return [
         'tags' => ['Coffee Mocktail (Cold Brew Based)', 'Mocktail kopi berbasis cold brew'],
     ],
     [
-        'no' => 19,
-        'source_category' => 'Coffee Mocktail (Cold Brew Based)',
-        'category' => 'coffee',
-        'name' => 'Little Joy',
-        'source_description' => null,
-        'price_label' => '30000',
-        'price' => 30000,
-        'photo' => 'images/menu-drive/little-joy.jpg',
-        'tags' => ['Coffee Mocktail (Cold Brew Based)', 'Mocktail kopi berbasis cold brew'],
-    ],
-    [
-        'no' => 20,
-        'source_category' => 'Coffee Mocktail (Cold Brew Based)',
-        'category' => 'coffee',
-        'name' => 'In Bloom',
-        'source_description' => null,
-        'price_label' => '30000',
-        'price' => 30000,
-        'photo' => 'images/menu-drive/in-bloom.jpg',
-        'tags' => ['Coffee Mocktail (Cold Brew Based)', 'Mocktail kopi berbasis cold brew'],
-    ],
-    [
-        'no' => 21,
-        'source_category' => 'Coffee Mocktail (Cold Brew Based)',
-        'category' => 'coffee',
-        'name' => 'Dancing Queen',
-        'source_description' => 'Cold Brew, Pineapple, Puree, Tonic Water',
-        'price_label' => '30000',
-        'price' => 30000,
-        'photo' => 'images/menu-drive/dancing-queen.jpg',
-        'tags' => ['Coffee Mocktail (Cold Brew Based)', 'Cold Brew, Pineapple, Puree, Tonic Water'],
-    ],
-    [
-        'no' => 22,
-        'source_category' => 'Coffee Mocktail (Cold Brew Based)',
-        'category' => 'coffee',
-        'name' => 'Peachpop',
-        'source_description' => 'Cold brew, Peach, Sparkling Soda',
-        'price_label' => '30000',
-        'price' => 30000,
-        'photo' => 'images/menu-drive/peach-pop.jpg',
-        'tags' => ['Coffee Mocktail (Cold Brew Based)', 'Cold brew, Peach, Sparkling Soda'],
-    ],
-    [
         'no' => 23,
         'source_category' => 'Espresso Based (100% Arabica)',
         'category' => 'coffee',
@@ -280,17 +212,6 @@ return [
         'price' => 22000,
         'photo' => 'images/menu-drive/coffee-lattee.jpg',
         'tags' => ['Espresso Based (100% Arabica)', 'Varian: Hot/Ice R 22000 / 24000; Ice L 28000'],
-    ],
-    [
-        'no' => 25,
-        'source_category' => 'Espresso Based (100% Arabica)',
-        'category' => 'coffee',
-        'name' => 'Kumo Latte',
-        'source_description' => 'Smooth and Airy as The Clouds',
-        'price_label' => 'Ice L 20000',
-        'price' => 20000,
-        'photo' => 'images/menu-drive/kumo-latte.jpg',
-        'tags' => ['Espresso Based (100% Arabica)', 'Smooth and Airy as The Clouds', 'Varian: Ice L 20000'],
     ],
     [
         'no' => 26,
@@ -335,50 +256,6 @@ return [
         'price' => 18000,
         'photo' => 'images/menu-drive/espresso.jpg',
         'tags' => ['Espresso Based (100% Arabica)', 'Espresso 100% Arabica'],
-    ],
-    [
-        'no' => 30,
-        'source_category' => 'Espresso Based (100% Arabica)',
-        'category' => 'coffee',
-        'name' => 'Additional Syrup',
-        'source_description' => 'Vanilla / Rose / Sakura',
-        'price_label' => '4000',
-        'price' => 4000,
-        'photo' => null,
-        'tags' => ['Espresso Based (100% Arabica)', 'Vanilla / Rose / Sakura'],
-    ],
-    [
-        'no' => 31,
-        'source_category' => 'Sparkling',
-        'category' => 'non_coffee',
-        'name' => 'Bright & Bitter',
-        'source_description' => 'Housemade Soda, Raspberry and Lemon Slice',
-        'price_label' => '26000',
-        'price' => 26000,
-        'photo' => 'images/menu-drive/bright-n-bitter.jpg',
-        'tags' => ['Sparkling', 'Housemade Soda, Raspberry and Lemon Slice'],
-    ],
-    [
-        'no' => 32,
-        'source_category' => 'Sparkling',
-        'category' => 'non_coffee',
-        'name' => 'Ocean Pineapple',
-        'source_description' => 'Housemade Soda, Pineapple Extract, Citrus Flavor',
-        'price_label' => '26000',
-        'price' => 26000,
-        'photo' => 'images/menu-drive/ocean-pineapple.jpg',
-        'tags' => ['Sparkling', 'Housemade Soda, Pineapple Extract, Citrus Flavor'],
-    ],
-    [
-        'no' => 33,
-        'source_category' => 'Sparkling',
-        'category' => 'non_coffee',
-        'name' => 'Laguna',
-        'source_description' => 'Housemade Soda, Citrus, Yakult',
-        'price_label' => '26000',
-        'price' => 26000,
-        'photo' => 'images/menu-drive/laguna.jpg',
-        'tags' => ['Sparkling', 'Housemade Soda, Citrus, Yakult'],
     ],
     [
         'no' => 34,
@@ -432,7 +309,7 @@ return [
         'source_description' => null,
         'price_label' => '28000',
         'price' => 28000,
-        'photo' => 'images/menu-drive/red-velvet-frape.jpg',
+        'photo' => 'images/menu-drive/red-velvet-latte.jpg',
         'tags' => ['Frappe (Ice Blended)', 'Frappe ice blended'],
     ],
     [
@@ -445,28 +322,6 @@ return [
         'price' => 24000,
         'photo' => 'images/menu-drive/matcha-latte-hot.jpg',
         'tags' => ['Flavored Latte (Non Coffee)', 'Varian: Hot/Ice R 24000 / 26000; Ice L 31000'],
-    ],
-    [
-        'no' => 40,
-        'source_category' => 'Flavored Latte (Non Coffee)',
-        'category' => 'non_coffee',
-        'name' => 'Red Velvet (Flavored Latte)',
-        'source_description' => null,
-        'price_label' => 'Hot/Ice R 24000 / 26000; Ice L 31000',
-        'price' => 24000,
-        'photo' => 'images/menu-drive/red-velvet-latte.jpg',
-        'tags' => ['Flavored Latte (Non Coffee)', 'Varian: Hot/Ice R 24000 / 26000; Ice L 31000'],
-    ],
-    [
-        'no' => 41,
-        'source_category' => 'Tea',
-        'category' => 'non_coffee',
-        'name' => 'Indigo',
-        'source_description' => 'Black Tea, Blueberry, Mint',
-        'price_label' => 'R 28000',
-        'price' => 28000,
-        'photo' => null,
-        'tags' => ['Tea', 'Black Tea, Blueberry, Mint', 'Varian: R 28000'],
     ],
     [
         'no' => 42,
@@ -500,6 +355,7 @@ return [
         'price' => 21000,
         'photo' => null,
         'tags' => ['Tea', 'Varian: R 21000 / L 25000'],
+        'branches' => ['Nabe Coffee Soragan'],
     ],
     [
         'no' => 45,
@@ -557,17 +413,6 @@ return [
         'tags' => ['Tea', 'Varian: R 22000 / L 26000'],
     ],
     [
-        'no' => 50,
-        'source_category' => 'Tea',
-        'category' => 'non_coffee',
-        'name' => 'Javantee',
-        'source_description' => null,
-        'price_label' => 'R 22000 / L 26000',
-        'price' => 22000,
-        'photo' => 'images/menu-drive/javantee.jpg',
-        'tags' => ['Tea', 'Varian: R 22000 / L 26000'],
-    ],
-    [
         'no' => 51,
         'source_category' => 'Juice',
         'category' => 'non_coffee',
@@ -590,28 +435,6 @@ return [
         'tags' => ['Juice', 'Minuman jus'],
     ],
     [
-        'no' => 53,
-        'source_category' => 'Juice',
-        'category' => 'non_coffee',
-        'name' => 'Mango Juice',
-        'source_description' => null,
-        'price_label' => '26000',
-        'price' => 26000,
-        'photo' => 'images/menu-drive/mango-juice.jpg',
-        'tags' => ['Juice', 'Minuman jus'],
-    ],
-    [
-        'no' => 54,
-        'source_category' => 'Juice',
-        'category' => 'non_coffee',
-        'name' => 'Soursop Juice',
-        'source_description' => null,
-        'price_label' => '26000',
-        'price' => 26000,
-        'photo' => 'images/menu-drive/soursop-juice.jpg',
-        'tags' => ['Juice', 'Minuman jus'],
-    ],
-    [
         'no' => 55,
         'source_category' => 'Main Course',
         'category' => 'heavy_meal',
@@ -621,6 +444,7 @@ return [
         'price' => 29000,
         'photo' => 'images/menu-drive/yakimeshi.jpg',
         'tags' => ['Main Course', 'Japanese-style Fried Rice, Vegetables, and Beef Slice'],
+        'branches' => ['Nabe Coffee Soragan', 'Nabe Coffee Demangan'],
     ],
     [
         'no' => 56,
@@ -687,6 +511,7 @@ return [
         'price' => 34000,
         'photo' => 'images/menu-drive/katsudon.jpg',
         'tags' => ['Main Course', 'Chicken Katsu, Beaten Egg, and Savory Sauce'],
+        'branches' => ['Nabe Coffee Soragan'],
     ],
     [
         'no' => 62,
@@ -786,6 +611,7 @@ return [
         'price' => 25000,
         'photo' => 'images/menu-drive/croffle-caramel.jpg',
         'tags' => ['Light Bites', 'Caramel / Honey / Choco'],
+        'branches' => ['Nabe Coffee Soragan'],
     ],
     [
         'no' => 71,
@@ -797,28 +623,6 @@ return [
         'price' => 22000,
         'photo' => 'images/menu-drive/aci-agemono.jpg',
         'tags' => ['Light Bites', 'Crispy and Chewy Tapioca Balls with Sweet and Spicy Sauce'],
-    ],
-    [
-        'no' => 72,
-        'source_category' => 'Light Bites',
-        'category' => 'snack',
-        'name' => 'Gyoza',
-        'source_description' => 'Japanese-Style Gyoza with Savory Filling',
-        'price_label' => '27000',
-        'price' => 27000,
-        'photo' => 'images/menu-drive/gyoza.jpg',
-        'tags' => ['Light Bites', 'Japanese-Style Gyoza with Savory Filling'],
-    ],
-    [
-        'no' => 73,
-        'source_category' => 'Light Bites',
-        'category' => 'snack',
-        'name' => 'Tofu Crispy',
-        'source_description' => 'Crispy Tofu with Chili Soy Sauce',
-        'price_label' => '20000',
-        'price' => 20000,
-        'photo' => 'images/menu-drive/tofu-crispy.jpg',
-        'tags' => ['Light Bites', 'Crispy Tofu with Chili Soy Sauce'],
     ],
     [
         'no' => 74,
@@ -885,16 +689,5 @@ return [
         'price' => 22000,
         'photo' => 'images/menu-drive/corn-ribs.jpg',
         'tags' => ['Light Bites', 'Grilled Corn Ribs and Secret Sauce'],
-    ],
-    [
-        'no' => 80,
-        'source_category' => 'Light Bites',
-        'category' => 'snack',
-        'name' => 'Chick\'n Shrimp Rolls',
-        'source_description' => 'Crispy Rolls With Minced Chicken & Shrimp, Full of Flavor',
-        'price_label' => '26000',
-        'price' => 26000,
-        'photo' => null,
-        'tags' => ['Light Bites', 'Crispy Rolls With Minced Chicken & Shrimp, Full of Flavor'],
     ],
 ];
