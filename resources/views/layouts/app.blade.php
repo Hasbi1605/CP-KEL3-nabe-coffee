@@ -194,12 +194,6 @@
                     <li>
                         <a href="{{ url('/status') }}" class="text-ink hover:text-primary transition-colors">Cek Status Reservasi</a>
                     </li>
-                    <li class="pt-2 border-t border-line/60">
-                        <a href="{{ route('login') }}" class="text-primary font-bold hover:underline flex items-center gap-1">
-                            <span>Panel Admin</span>
-                            <span class="text-[10px]">↗</span>
-                        </a>
-                    </li>
                 </ul>
             </div>
         </div>

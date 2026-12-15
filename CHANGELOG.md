@@ -23,6 +23,7 @@ Di akhir setiap sprint, PM memindahkan isi `[Unreleased]` ke versi baru dengan t
 ---
 
 ## [Unreleased]
+- Tautan `Panel Admin` dihapus dari footer publik (`resources/views/layouts/app.blade.php`) agar area publik tidak mengekspos akses login admin di footer (3.1, #115)
 - Perbaikan path SVG ikon peta rusak pada kartu cabang (`resources/views/components/branch-card.blade.php`) diganti ikon peta lipat Heroicons 24/outline `map` yang valid (3.2)
 - Katalog menu menautkan 36 foto resmi Batch 2 ke data menu resmi sehingga 75/80 menu berfoto (5 menu tanpa foto tetap memakai wadah netral logo Nabe), `MenuSeeder` mengisi foto/keterangan varian yang masih kosong tanpa menimpa unggahan Owner, framing foto studio kartu menu/modal/pre-order memakai `object-contain` agar foto potret tidak terpotong, label varian R/L, Hot/Ice, dan Chicken/Beef tampil terformat, serta opsi filter harga disesuaikan menjadi Rp20.000–Rp50.000 (110)
 - Penambahan 36 foto menu resmi Nabe Coffee Batch 2 terverifikasi visual & teroptimasi (`1080×1080` JPEG) dari Google Drive `KEBUTUHAN OSCAR` beserta pembaruan `docs/manifest-aset-drive.md` sehingga cakupan aset foto menu mencapai 75/80 item (3.3)
