@@ -23,6 +23,7 @@ Di akhir setiap sprint, PM memindahkan isi `[Unreleased]` ke versi baru dengan t
 ---
 
 ## [Unreleased]
+- Penambahan 4 foto resmi tampak luar cabang Nabe Coffee terkurasi & teroptimasi (`public/images/branches/{kusumanegara,demangan,soragan,batikan}.jpg`) untuk kebutuhan tampilan kartu cabang di beranda (3.2)
 - Perbaikan rollback MySQL pada migrasi indeks performa: indeks pengganti satu kolom dibuat sebelum indeks komposit yang menopang foreign key dihapus agar `migrate:rollback` tidak gagal dengan error 1553, dibuktikan lewat smoke test MySQL lokal (migrate:fresh --seed, db:seed, rollback, migrate)
 
 - Filter data master (Cabang/Menu/Kuota/Promo), tampil sisa kuota di daftar Kuota (QuotaService PR #46), ringkasan relasi di detail Cabang (UX, #68)
