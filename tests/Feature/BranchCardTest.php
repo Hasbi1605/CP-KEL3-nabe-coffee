@@ -178,4 +178,15 @@ class BranchCardTest extends TestCase
             unlink($path);
         }
     }
+
+    public function test_branch_card_renders_valid_folded_map_svg_icon(): void
+    {
+        $branch = Branch::factory()->create(['name' => 'Nabe Coffee Kusumanegara']);
+
+        $view = $this->blade('<x-branch-card :branch="$branch" />', ['branch' => $branch]);
+
+        $view->assertSee('Peta Lokasi Google Maps');
+        $view->assertDontSee('M9 6.75V15m6-6v8.25m.53 3.28', false);
+        $view->assertSee('M9 6.75V15m6-6v8.25m.503 3.498', false);
+    }
 }
