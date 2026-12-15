@@ -191,6 +191,25 @@
     display: block;
 }
 
+/* Panah dropdown kustom untuk seluruh <select> publik & admin (issue #124).
+   Sengaja unlayered (seperti .eyebrow/.grid-pattern) agar padding-inline-end
+   tidak tertimpa utility px-* Tailwind di @layer utilities. Chevron berjarak
+   12px dari border kanan dan teks opsi punya ruang aman 40px di sisi kanan. */
+select:not([multiple]):not([size]) {
+    -webkit-appearance: none;
+    appearance: none;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 24 24' stroke='%235c6f6f' stroke-width='1.75'%3E%3Cpath stroke-linecap='round' stroke-linejoin='round' d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 0.75rem center;
+    background-size: 1rem 1rem;
+    padding-inline-end: 2.5rem;
+}
+
+select:not([multiple]):not([size]):disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
 /* Komponen visual tambahan dari prototipe (di dalam @layer components agar utility class Tailwind tetap prioritas) */
 @layer components {
     .asset-photo {
