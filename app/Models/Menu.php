@@ -66,13 +66,24 @@ class Menu extends Model
     }
 
     /**
-     * @return array{id: int, branch_id: int, branch_name: string|null, name: string, category: string, description: string, price: int, image: string|null, image_url: string|null, best_seller: bool, promo: bool}
+     * @return array{id: int, branch_id: int, branch_name: string|null, name: string, category: string, description: string, variant: string|null, price: int, image: string|null, image_url: string|null, best_seller: bool, promo: bool}
      */
     public function toCatalogArray(bool $hasActivePromotion = false): array
     {
-        $tags = collect($this->tags ?? []);
-        $description = $tags->isNotEmpty()
-            ? $tags->map(fn (string $tag) => ucfirst($tag))->join(', ').'.'
+        $tags = collect($this->tags ?? [])
+            ->filter(fn (mixed $tag) => is_string($tag) && trim($tag) !== '')
+            ->values();
+        $variantTag = $tags->first(
+            fn (string $tag) => str_starts_with($tag, 'Varian: ')
+        );
+        $variant = $variantTag !== null
+            ? self::formatVariantLabel(substr($variantTag, strlen('Varian: ')))
+            : null;
+        $descriptionTags = $tags->reject(
+            fn (string $tag) => $tag === $variantTag || $tag === 'Varian Chicken/Beef'
+        );
+        $description = $descriptionTags->isNotEmpty()
+            ? $descriptionTags->map(fn (string $tag) => ucfirst($tag))->join(', ').'.'
             : 'Menu pilihan Nabe Coffee, disiapkan segar setiap hari.';
 
         return [
@@ -82,11 +93,26 @@ class Menu extends Model
             'name' => $this->name,
             'category' => MenuCategory::from($this->category)->label(),
             'description' => $description,
+            'variant' => $variant,
             'price' => (int) $this->price,
             'image' => $this->photo ?: null,
             'image_url' => $this->photoUrl(),
             'best_seller' => (bool) $this->is_best_seller,
             'promo' => $hasActivePromotion,
         ];
+    }
+
+    /**
+     * Format label varian resmi (mis. "R 27000 / L 32000" atau
+     * "Hot/Ice R 22000 / 24000; Ice L 28000") menjadi teks harga yang
+     * mudah dibaca tanpa mengubah makna ukuran/suhu/proteinnya.
+     */
+    private static function formatVariantLabel(string $variant): string
+    {
+        return preg_replace_callback(
+            '/\b(\d{4,})\b/',
+            fn (array $matches) => 'Rp'.number_format((int) $matches[1], 0, ',', '.'),
+            trim($variant),
+        ) ?? trim($variant);
     }
 }

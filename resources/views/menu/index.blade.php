@@ -46,7 +46,7 @@
                 Rentang harga
                 <select id="menu-price-filter" name="max_price" class="rounded-[5px] border border-line bg-white px-3 py-3 text-sm font-normal text-ink">
                     <option value="">Semua harga</option>
-                    @foreach ([15000 => 'Sampai Rp15.000', 20000 => 'Sampai Rp20.000', 30000 => 'Sampai Rp30.000', 40000 => 'Sampai Rp40.000', 50000 => 'Sampai Rp50.000'] as $price => $label)
+                    @foreach ([20000 => 'Sampai Rp20.000', 25000 => 'Sampai Rp25.000', 30000 => 'Sampai Rp30.000', 40000 => 'Sampai Rp40.000', 50000 => 'Sampai Rp50.000'] as $price => $label)
                         <option value="{{ $price }}" @selected(($filters['max_price'] ?? null) == $price)>{{ $label }}</option>
                     @endforeach
                 </select>
@@ -63,7 +63,7 @@
             @endforeach
         </nav>
 
-        <p class="mt-4 text-[13px] leading-6 text-muted">Harga, foto, ketersediaan, label Terlaris, dan penanda promo dibaca dari data cabang terpilih. Ketersediaan menu dapat berbeda di tiap cabang.</p>
+        <p class="mt-4 text-[13px] leading-6 text-muted">Harga, foto, ketersediaan, label Terlaris, dan penanda promo dibaca dari data cabang terpilih. Badge Promo hanya tampil pada menu dengan promo aktif. Ketersediaan menu dapat berbeda di tiap cabang.</p>
 
         <div id="menu-grid" class="mt-9 grid gap-5 sm:grid-cols-2 xl:grid-cols-4">
             @foreach ($menus as $menu)
@@ -80,7 +80,7 @@
     <dialog id="menu-detail-modal" class="w-[min(92vw,760px)] border-0 bg-transparent p-0 backdrop:bg-ink/60">
         <div class="relative grid overflow-hidden rounded-[5px] bg-white sm:grid-cols-2">
             <button type="button" class="absolute right-3 top-3 z-10 grid size-10 place-items-center rounded-full bg-white text-xl text-ink hover:bg-soft" data-modal-close aria-label="Tutup detail menu">×</button>
-            <img id="menu-modal-image" alt="" class="hidden aspect-4/3 size-full object-cover sm:aspect-auto sm:h-full">
+            <img id="menu-modal-image" alt="" class="hidden aspect-4/3 size-full bg-white object-contain p-2 sm:aspect-auto sm:h-full">
             <div id="menu-modal-image-fallback" class="grid aspect-4/3 size-full place-items-center bg-soft sm:aspect-auto sm:h-full" aria-hidden="true">
                 <img src="{{ asset('images/brand/logo-nabe-480.png') }}" alt="" class="h-16 w-auto opacity-70">
             </div>

@@ -6,12 +6,14 @@
 @endphp
 
 <article class="menu-card" data-menu-card data-category="{{ $menu['category'] }}" data-price="{{ $menu['price'] }}">
-    <div class="relative aspect-4/3 overflow-hidden bg-soft">
+    <div class="relative aspect-4/3 overflow-hidden bg-white">
         @if ($imageUrl)
+            {{-- Foto menu resmi adalah foto studio latar putih; object-contain
+                 mencegah foto potret (mis. Cassava, Cheese Tea) terpotong. --}}
             <img
                 src="{{ $imageUrl }}"
                 alt="{{ $menu['name'] }}"
-                class="size-full object-cover"
+                class="size-full bg-white object-contain p-2"
                 loading="lazy"
             >
         @else
@@ -45,6 +47,9 @@
         </div>
         <h3 class="mt-2 text-xl font-bold text-ink">{{ $menu['name'] }}</h3>
         <p class="mt-2 text-sm leading-6 text-muted">{{ $menu['description'] }}</p>
+        @if (! empty($menu['variant']))
+            <p class="mt-2 text-[13px] font-medium leading-6 text-ink">Pilihan varian: {{ $menu['variant'] }}</p>
+        @endif
         <strong class="mt-5 text-base text-ink">Rp{{ number_format($menu['price'], 0, ',', '.') }}</strong>
 
         <button
@@ -54,6 +59,7 @@
             data-name="{{ $menu['name'] }}"
             data-category="{{ $menu['category'] }}"
             data-description="{{ $menu['description'] }}"
+            data-variant="{{ $menu['variant'] ?? '' }}"
             data-price="Rp{{ number_format($menu['price'], 0, ',', '.') }}"
             data-image="{{ $imageUrl ?? '' }}"
             data-branch-id="{{ $menu['branch_id'] ?? '' }}"

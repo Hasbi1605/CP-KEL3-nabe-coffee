@@ -513,7 +513,7 @@
                                                     <img
                                                         src="{{ $preorderImageUrl }}"
                                                         alt="{{ $menu['name'] }}"
-                                                        class="w-14 h-14 rounded-[5px] object-cover bg-soft shrink-0"
+                                                        class="w-14 h-14 rounded-[5px] bg-white object-contain p-1 shrink-0"
                                                         loading="lazy"
                                                     />
                                                 @else
@@ -539,6 +539,9 @@
                                                     <strong class="block text-[14px] text-ink truncate">{{ $menu['name'] }}</strong>
                                                     <small class="block text-[12px] text-muted">
                                                         Rp{{ number_format($menu['price'], 0, ',', '.') }}
+                                                        @if (! empty($menu['variant']))
+                                                            · Pilihan varian: {{ $menu['variant'] }}
+                                                        @endif
                                                     </small>
                                                 </div>
                                             </div>
