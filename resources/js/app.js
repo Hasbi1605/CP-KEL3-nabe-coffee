@@ -1,6 +1,7 @@
 import './bootstrap';
 import './chatbot';
 import './admin-form-guard';
+import './public-nav-active';
 
 const menuCards = document.querySelectorAll('[data-menu-card]');
 const searchInput = document.querySelector('#menu-search');

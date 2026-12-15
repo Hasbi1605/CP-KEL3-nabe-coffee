@@ -8,7 +8,8 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
 /**
- * Layout header publik 3 zona: logo kiri, navigasi tengah, CTA kanan (#103).
+ * Layout header publik 3 zona: logo kiri, navigasi tengah, CTA kanan (#103),
+ * serta penanda aktif client-side untuk Tentang Kami / Cabang / Kontak (#112).
  */
 class PublicHeaderLayoutTest extends TestCase
 {
@@ -85,6 +86,74 @@ class PublicHeaderLayoutTest extends TestCase
         $response->assertSee('Cek Status Reservasi', false);
         $response->assertSee('Login Admin', false);
         $response->assertSee('Reservasi ↗', false);
+    }
+
+    public function test_enam_tautan_desktop_dan_drawer_memiliki_data_nav_key_untuk_skrip_aktif(): void
+    {
+        $html = $this->get('/')->assertOk()->getContent();
+        $expected = ['home', 'about', 'outlet', 'menu', 'status', 'contact'];
+
+        preg_match('/<nav aria-label="Navigasi utama"[^>]*>(.*?)<\/nav>/s', $html, $nav);
+        preg_match_all('/data-nav-key="([a-z]+)"/', $nav[1], $desktopKeys);
+        $this->assertSame($expected, $desktopKeys[1]);
+
+        preg_match('/<div id="mobile-nav-drawer"[^>]*>(.*?)<\/div>/s', $html, $drawer);
+        preg_match_all('/data-nav-key="([a-z]+)"/', $drawer[1], $drawerKeys);
+        $this->assertSame($expected, $drawerKeys[1]);
+
+        // Login Admin tetap di luar penanda aktif.
+        $this->assertStringNotContainsString('data-nav-key="login"', $html);
+    }
+
+    public function test_grup_navigasi_membawa_kelas_aktif_dari_token_desain(): void
+    {
+        $response = $this->get('/');
+
+        $response->assertOk();
+        $response->assertSee('data-nav-group="desktop" data-nav-active-class="text-primary underline decoration-2 underline-offset-[6px]" data-nav-inactive-class="text-ink"', false);
+        $response->assertSee('data-nav-group="drawer" data-nav-active-class="text-primary" data-nav-inactive-class="text-ink"', false);
+    }
+
+    public function test_header_menandai_route_awal_untuk_skrip_navigasi(): void
+    {
+        $this->get('/')->assertOk()->assertSee('data-nav-route="home"', false);
+        $this->get(route('reservation.status'))->assertOk()->assertSee('data-nav-route="status"', false);
+
+        $branch = Branch::factory()->create();
+        Menu::factory()->create(['branch_id' => $branch->id, 'is_available' => true]);
+        $this->get(route('menu.index'))->assertOk()->assertSee('data-nav-route="menu"', false);
+    }
+
+    public function test_tautan_anchor_tidak_aktif_dari_server_agar_hanya_satu_yang_aktif(): void
+    {
+        $html = $this->get('/')->assertOk()->getContent();
+
+        preg_match('/<nav aria-label="Navigasi utama"[^>]*>(.*?)<\/nav>/s', $html, $nav);
+        preg_match_all('/<a\b[^>]*data-nav-key="(about|outlet|contact)"[^>]*>/', $nav[1], $anchors);
+
+        $this->assertCount(3, $anchors[0]);
+        foreach ($anchors[0] as $anchor) {
+            $this->assertStringNotContainsString('aria-current', $anchor);
+            $this->assertStringNotContainsString('underline', $anchor);
+        }
+    }
+
+    public function test_skrip_penanda_aktif_terdaftar_tanpa_library_tambahan(): void
+    {
+        $script = resource_path('js/public-nav-active.js');
+
+        $this->assertFileExists($script);
+        $this->assertStringContainsString("import './public-nav-active';", file_get_contents(resource_path('js/app.js')));
+
+        $source = file_get_contents($script);
+
+        $this->assertDoesNotMatchRegularExpression('/^\s*import\s/m', $source);
+        // Tidak ada kode warna hex (nomor issue seperti #112 tetap boleh di komentar).
+        $this->assertDoesNotMatchRegularExpression('/#(?=[0-9a-fA-F]*[a-fA-F])[0-9a-fA-F]{3,8}\b/', $source);
+
+        foreach (['hashchange', 'scroll', 'aria-current', 'data-nav-group', 'data-public-header'] as $needle) {
+            $this->assertStringContainsString($needle, $source);
+        }
     }
 
     /**
