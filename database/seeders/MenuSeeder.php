@@ -36,6 +36,23 @@ class MenuSeeder extends Seeder
         'Sakuberry',
         'Soursop Juice',
         'Tofu Crispy',
+        // Keputusan PM poin 22 (issue #116): Red Velvet (Flavored Latte)
+        // dihapus; Red Velvet (Frappe) dipertahankan.
+        'Red Velvet (Flavored Latte)',
+    ];
+
+    /**
+     * Foto resmi lama yang diganti foto resmi baru (ralat PM poin 22,
+     * issue #116): foto Red Velvet yang benar adalah
+     * `red-velvet-latte.jpg`, bukan `red-velvet-frape.jpg`. Record lama
+     * yang masih memakai foto lama diperbarui saat re-seed; unggahan
+     * manual Owner (`menus/...`) tidak pernah cocok dengan kunci peta
+     * ini sehingga tidak tertimpa.
+     *
+     * @var array<string, string>
+     */
+    private const REPLACED_OFFICIAL_PHOTOS = [
+        'images/menu-drive/red-velvet-frape.jpg' => 'images/menu-drive/red-velvet-latte.jpg',
     ];
 
     /**
@@ -46,8 +63,8 @@ class MenuSeeder extends Seeder
      * field `branches` tersedia di semua cabang; menu dengan field
      * `branches` hanya disemai di cabang yang terdaftar (mis. Croffle,
      * Katsudon, dan Lemongrass Tea hanya di Soragan; Yakimeshi hanya di
-     * Soragan & Demangan). Total record awal: 57 menu semua cabang × 4
-     * + 3 menu khusus Soragan + Yakimeshi × 2 = 233.
+     * Soragan & Demangan). Total record awal: 56 menu semua cabang × 4
+     * + 3 menu khusus Soragan + Yakimeshi × 2 = 229.
      */
     public function run(): void
     {
@@ -84,6 +101,13 @@ class MenuSeeder extends Seeder
                 $updates = [];
 
                 if ($menu->photo === null && $item['photo'] !== null) {
+                    $updates['photo'] = $item['photo'];
+                } elseif ($menu->photo !== null
+                    && (self::REPLACED_OFFICIAL_PHOTOS[$menu->photo] ?? null) === $item['photo']) {
+                    // Foto resmi lama yang sudah diganti (ralat PM poin 22):
+                    // perbarui ke foto resmi baru. Unggahan manual Owner
+                    // (`menus/...`) tidak cocok dengan peta penggantian
+                    // sehingga tetap dipertahankan.
                     $updates['photo'] = $item['photo'];
                 }
 

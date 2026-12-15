@@ -1,11 +1,13 @@
 <?php
 
 /**
- * Data 61 menu resmi Nabe Coffee dari docs/daftar-menu-resmi.md dan
+ * Data 60 menu resmi Nabe Coffee dari docs/daftar-menu-resmi.md dan
  * pemetaan foto berstatus "Dipakai" pada docs/manifest-aset-drive.md.
  *
- * Revisi 15 Des 2026 (issue #116): 19 menu yang sudah tidak dijual
- * dihapus dari daftar, dan 4 menu dibatasi cakupan cabangnya lewat
+ * Revisi 15 Des 2026 (issue #116): 20 menu yang sudah tidak dijual
+ * dihapus dari daftar (termasuk Red Velvet (Flavored Latte) sesuai
+ * keputusan PM poin 22; Red Velvet dipertahankan dengan foto
+ * red-velvet-latte.jpg), dan 4 menu dibatasi cakupan cabangnya lewat
  * field opsional `branches` (tanpa field ini = tersedia di semua
  * cabang). Nomor `no` dipertahankan sesuai penomoran dokumen sumber
  * agar mudah ditelusuri ke docs/daftar-menu-resmi.md.
@@ -307,7 +309,7 @@ return [
         'source_description' => null,
         'price_label' => '28000',
         'price' => 28000,
-        'photo' => 'images/menu-drive/red-velvet-frape.jpg',
+        'photo' => 'images/menu-drive/red-velvet-latte.jpg',
         'tags' => ['Frappe (Ice Blended)', 'Frappe ice blended'],
     ],
     [
@@ -319,17 +321,6 @@ return [
         'price_label' => 'Hot/Ice R 24000 / 26000; Ice L 31000',
         'price' => 24000,
         'photo' => 'images/menu-drive/matcha-latte-hot.jpg',
-        'tags' => ['Flavored Latte (Non Coffee)', 'Varian: Hot/Ice R 24000 / 26000; Ice L 31000'],
-    ],
-    [
-        'no' => 40,
-        'source_category' => 'Flavored Latte (Non Coffee)',
-        'category' => 'non_coffee',
-        'name' => 'Red Velvet (Flavored Latte)',
-        'source_description' => null,
-        'price_label' => 'Hot/Ice R 24000 / 26000; Ice L 31000',
-        'price' => 24000,
-        'photo' => 'images/menu-drive/red-velvet-latte.jpg',
         'tags' => ['Flavored Latte (Non Coffee)', 'Varian: Hot/Ice R 24000 / 26000; Ice L 31000'],
     ],
     [
