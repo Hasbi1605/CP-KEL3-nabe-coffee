@@ -25,10 +25,27 @@ class VisualPolishAndA11yTest extends TestCase
         $response->assertDontSee('&starf;', false);
         $response->assertDontSee('23.59');
 
-        // Kapitalisasi hero "with Nabe." tetap normal-case dan caption berada di atas overlay.
+        // Kapitalisasi hero "with Nabe." tetap normal-case.
         $response->assertSee('font-sans font-medium normal-case', false);
-        $response->assertSee('FOTO SUASANA &middot; NABE COFFEE', false);
-        $response->assertSee('z-20 pointer-events-none', false);
+
+        // Hero bersih dari teks noise (issue #118); eyebrow tetap tampil tanpa kota.
+        // Catatan: caption foto section #about ("FOTO SUASANA NABE · JOGJA") di luar scope hero dan tetap ada,
+        // jadi yang di-assert tidak muncul adalah badge hero persisnya.
+        $response->assertDontSee('FOTO SUASANA &middot; NABE COFFEE', false);
+        $response->assertDontSee('04 CABANG AKTIF', false);
+        $response->assertDontSee('YOUR EVERYDAY HAPPY PLACE &middot; YOGYAKARTA', false);
+        $response->assertSee('YOUR EVERYDAY HAPPY PLACE', false);
+
+        // Foto hero yang sama tampil lebih terang dengan gradien fokus kiri dan crop vertikal ke bawah.
+        $response->assertSee('images/gallery/vy6_7517-1.jpg', false);
+        $response->assertSee('object-[center_65%] brightness-95', false);
+        $response->assertSee('from-primary-dark/90 via-primary-dark/55 to-primary-dark/10', false);
+        $response->assertDontSee('brightness-75', false);
+
+        // SCROLL TO EXPLORE adalah tautan yang bisa diklik ke #about di tengah bawah hero.
+        $response->assertSee('<a href="#about" class="px-2 py-1 hover:text-white focus-visible:text-white transition-colors">SCROLL TO EXPLORE &darr;</a>', false);
+        $response->assertSee('justify-center items-center text-[11px] tracking-wider text-white/80 font-mono', false);
+        $response->assertSee('<section id="about" class="scroll-mt-24', false);
 
         // Section #outlet mengintegrasikan <x-branch-card> dengan embed Google Maps.
         $response->assertSee('Peta Lokasi Google Maps', false);
