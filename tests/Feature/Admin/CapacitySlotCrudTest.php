@@ -157,4 +157,40 @@ class CapacitySlotCrudTest extends TestCase
             session('errors')->getBag('default')->first('branch_id')
         );
     }
+
+    public function test_validasi_menolak_estimasi_walk_in_melebihi_kapasitas_maksimal(): void
+    {
+        $branch = Branch::factory()->create();
+
+        $createResponse = $this->actingAs($this->owner())
+            ->post(route('admin.capacity-slots.store'), array_merge($this->validData($branch->id), [
+                'max_quota' => 20,
+                'estimated_walk_in' => 25,
+            ]));
+
+        $createResponse->assertSessionHasErrors('estimated_walk_in');
+        $this->assertSame(
+            'Estimasi walk-in tidak boleh melebihi kapasitas maksimal.',
+            session('errors')->getBag('default')->first('estimated_walk_in')
+        );
+        $this->assertDatabaseCount('capacity_slots', 0);
+
+        $slot = CapacitySlot::factory()->create([
+            'branch_id' => $branch->id,
+            'max_quota' => 20,
+            'estimated_walk_in' => 5,
+        ]);
+
+        $updateResponse = $this->actingAs($this->owner())
+            ->put(route('admin.capacity-slots.update', $slot), array_merge($this->validData($branch->id), [
+                'date' => $slot->date->format('Y-m-d'),
+                'start_time' => substr((string) $slot->start_time, 0, 5),
+                'end_time' => substr((string) $slot->end_time, 0, 5),
+                'max_quota' => 20,
+                'estimated_walk_in' => 30,
+            ]));
+
+        $updateResponse->assertSessionHasErrors('estimated_walk_in');
+        $this->assertSame(5, $slot->refresh()->estimated_walk_in);
+    }
 }

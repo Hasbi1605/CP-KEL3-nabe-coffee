@@ -1,6 +1,6 @@
 @extends('layouts.admin')
 
-@section('title', 'Tambah Promo — Nabe Coffee')
+@section('title', 'Tambah Promo')
 @section('page_title', 'Tambah Promo')
 
 @section('content')

@@ -1,23 +1,25 @@
 @extends('layouts.admin')
 
-@section('title', 'CMS Promo — Nabe Coffee')
+@section('title', 'CMS Promo')
 @section('page_title', 'CMS Promo')
 
 @section('content')
-    <div class="w-full py-8">
-        <span class="eyebrow text-muted mb-2">CMS PROMO</span>
-        <h2 class="text-ink text-4xl font-display font-bold uppercase leading-none mb-3">DAFTAR PROMO.</h2>
-        <p class="text-muted text-[13px] leading-relaxed mb-6">Kelola promo yang tampil di katalog dan halaman utama. Promo tanpa cabang berlaku untuk semua cabang.</p>
+    <div class="w-full">
+        <div class="mb-6 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+            <div>
+                <p class="eyebrow mb-1 text-muted">CMS Promo</p>
+                <h2 class="text-2xl font-bold text-ink">Daftar Promo</h2>
+                <p class="mt-1 max-w-prose text-[13px] leading-relaxed text-muted">Kelola promo yang tampil di katalog dan halaman utama. Promo tanpa cabang berlaku untuk semua cabang.</p>
+            </div>
+            <div class="flex flex-wrap items-center gap-3">
+                <x-button variant="outline" :href="route('admin.homepage-content.edit')" class="min-h-11 w-full sm:w-auto">Teks Halaman Utama</x-button>
+                <x-button variant="primary" :href="route('admin.promotions.create')" class="min-h-11 w-full sm:w-auto">+ Tambah Promo</x-button>
+            </div>
+        </div>
 
         @if (session('status'))
             <div class="mb-6 p-4 rounded-[5px] bg-sage border border-sage-ink/20 text-sage-ink text-[13px]" role="status">{{ session('status') }}</div>
         @endif
-
-        <p class="mb-6">
-            <a href="{{ route('admin.promotions.create') }}" class="font-bold text-primary underline">+ Tambah promo</a>
-            <span class="text-muted mx-2">·</span>
-            <a href="{{ route('admin.homepage-content.edit') }}" class="font-bold text-primary underline">Teks info outlet &amp; promo</a>
-        </p>
 
         <form method="GET" action="{{ route('admin.promotions.index') }}" class="mb-6 flex flex-wrap items-end gap-3 rounded-[5px] border border-line bg-white p-4">
             <div>

@@ -19,6 +19,7 @@ use App\Services\QuotaService;
 use DateTimeImmutable;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
@@ -32,7 +33,7 @@ class ReservationController extends Controller
         Gate::authorize('viewAny', Reservation::class);
 
         $user = $request->user();
-        $date = $this->parseDate($request->query('date'));
+        $date = $this->parseDate($request->query('date'), $request->query->has('date'));
 
         // Admin Cabang selalu ter-scope ke cabangnya; Owner boleh
         // memfilter per cabang atau melihat semua cabang.
@@ -48,7 +49,7 @@ class ReservationController extends Controller
 
         $reservations = Reservation::query()
             ->with(['branch', 'customer', 'capacitySlot'])
-            ->whereDate('reservation_date', $date)
+            ->when($date !== null, fn ($query) => $query->whereDate('reservations.reservation_date', $date))
             ->when($branchId !== null, fn ($query) => $query->where('reservations.branch_id', $branchId))
             ->when($statusFilter !== null, fn ($query) => $query->where('reservations.status', $statusFilter))
             ->when($search !== '', function ($query) use ($search): void {
@@ -61,6 +62,7 @@ class ReservationController extends Controller
                 });
             })
             ->leftJoin('capacity_slots', 'reservations.capacity_slot_id', '=', 'capacity_slots.id')
+            ->when($date === null, fn ($query) => $query->orderByDesc('reservations.reservation_date'))
             ->orderBy('capacity_slots.start_time')
             ->orderBy('reservations.id')
             ->select('reservations.*')
@@ -71,12 +73,12 @@ class ReservationController extends Controller
             ? Branch::query()->orderBy('name')->get()
             : collect();
 
-        $hasFilter = $statusFilter !== null || $search !== '' || ($user->isOwner() && $branchId !== null);
+        $hasFilter = $date === null || $statusFilter !== null || $search !== '' || ($user->isOwner() && $branchId !== null);
 
         return view('admin.reservations.index', array_merge(
             $this->layoutData($user),
             compact('reservations', 'branches', 'date', 'branchId', 'statusFilter', 'search', 'hasFilter'),
-            ['quotaFullSlots' => $this->quotaFullSlots($date, $branchId)]
+            ['quotaFullSlots' => $this->quotaFullSlots($date, $branchId, $reservations->getCollection())]
         ));
     }
 
@@ -265,8 +267,12 @@ class ReservationController extends Controller
      * Tanggal filter harus format Y-m-d yang valid; selain itu
      * dipakai tanggal hari ini.
      */
-    private function parseDate(mixed $input): string
+    private function parseDate(mixed $input, bool $hasDateQuery): ?string
     {
+        if ($hasDateQuery && ($input === null || $input === '' || $input === 'all')) {
+            return null;
+        }
+
         if (is_string($input)) {
             $parsed = DateTimeImmutable::createFromFormat('Y-m-d', $input);
 
@@ -295,17 +301,24 @@ class ReservationController extends Controller
     }
 
     /**
-     * Penanda kuota penuh per slot untuk satu tanggal, memakai sisa
-     * kuota batch dari QuotaService (1 query, tanpa N+1).
+     * Penanda kuota penuh per slot untuk tanggal terpilih atau slot pada halaman
+     * saat mode semua tanggal aktif, memakai batch QuotaService (1 query, tanpa N+1).
      *
+     * @param  Collection<int, Reservation>  $reservations
      * @return array<int, bool> slot_id => penuh
      */
-    private function quotaFullSlots(string $date, ?int $branchId): array
+    private function quotaFullSlots(?string $date, ?int $branchId, Collection $reservations): array
     {
-        $slots = CapacitySlot::query()
-            ->when($branchId !== null, fn ($query) => $query->where('branch_id', $branchId))
-            ->whereDate('date', $date)
-            ->get();
+        $slots = $date !== null
+            ? CapacitySlot::query()
+                ->when($branchId !== null, fn ($query) => $query->where('branch_id', $branchId))
+                ->whereDate('date', $date)
+                ->get()
+            : $reservations->pluck('capacitySlot')->filter()->unique('id')->values();
+
+        if ($slots->isEmpty()) {
+            return [];
+        }
 
         $availability = (new QuotaService)->checkAvailabilityBatch($slots);
         $map = [];

@@ -67,31 +67,34 @@
                     <caption class="sr-only">Daftar menu Nabe Coffee</caption>
                     <thead>
                         <tr class="border-b border-line text-[11px] uppercase tracking-wider text-muted">
-                            <th scope="col" class="px-4 py-3">Menu</th>
-                            <th scope="col" class="px-4 py-3">Cabang</th>
-                            <th scope="col" class="px-4 py-3">Kategori</th>
-                            <th scope="col" class="px-4 py-3 text-right">Harga</th>
-                            <th scope="col" class="px-4 py-3">Status</th>
-                            <th scope="col" class="px-4 py-3">Aksi</th>
+                            <th scope="col" class="px-3 py-2.5 lg:px-4 lg:py-3">Menu</th>
+                            <th scope="col" class="hidden px-4 py-3 lg:table-cell">Cabang</th>
+                            <th scope="col" class="px-3 py-2.5 lg:px-4 lg:py-3">Kategori</th>
+                            <th scope="col" class="px-3 py-2.5 text-right lg:px-4 lg:py-3">Harga</th>
+                            <th scope="col" class="px-3 py-2.5 lg:px-4 lg:py-3">Status</th>
+                            <th scope="col" class="px-3 py-2.5 lg:px-4 lg:py-3">Aksi</th>
                         </tr>
                     </thead>
                     <tbody>
                         @foreach ($menus as $menu)
                             <tr class="border-b border-line/60 last:border-b-0 hover:bg-cream">
-                                <th scope="row" class="px-4 py-3 text-left font-normal">
-                                    <div class="flex min-w-48 items-center gap-3">
+                                <th scope="row" class="px-3 py-2.5 text-left font-normal lg:px-4 lg:py-3">
+                                    <div class="flex min-w-36 items-center gap-3 lg:min-w-48">
                                         @if ($menu->photoUrl())
-                                            <img src="{{ $menu->photoUrl() }}" alt="" class="h-11 w-11 flex-shrink-0 rounded-[5px] border border-line object-cover" loading="lazy">
+                                            <img src="{{ $menu->photoUrl() }}" alt="" width="44" height="44" decoding="async" class="h-11 w-11 flex-shrink-0 rounded-[5px] border border-line bg-white object-contain p-0.5">
                                         @else
                                             <span class="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-[5px] border border-line bg-cream text-[15px] font-bold uppercase text-muted" aria-hidden="true">{{ mb_substr($menu->name, 0, 1) }}</span>
                                         @endif
-                                        <span class="font-bold text-ink">{{ $menu->name }}</span>
+                                        <div>
+                                            <span class="font-bold text-ink">{{ $menu->name }}</span>
+                                            <span class="mt-0.5 block text-[11px] text-muted lg:hidden">{{ $menu->branch->name }}</span>
+                                        </div>
                                     </div>
                                 </th>
-                                <td class="whitespace-nowrap px-4 py-3">{{ $menu->branch->name }}</td>
-                                <td class="whitespace-nowrap px-4 py-3">{{ \App\Models\Menu::CATEGORY_LABELS[$menu->category] ?? $menu->category }}</td>
-                                <td class="whitespace-nowrap px-4 py-3 text-right tabular-nums">Rp{{ number_format($menu->price, 0, ',', '.') }}</td>
-                                <td class="px-4 py-3">
+                                <td class="hidden whitespace-nowrap px-4 py-3 lg:table-cell">{{ $menu->branch->name }}</td>
+                                <td class="whitespace-nowrap px-3 py-2.5 lg:px-4 lg:py-3">{{ \App\Models\Menu::CATEGORY_LABELS[$menu->category] ?? $menu->category }}</td>
+                                <td class="whitespace-nowrap px-3 py-2.5 text-right tabular-nums lg:px-4 lg:py-3">Rp{{ number_format($menu->price, 0, ',', '.') }}</td>
+                                <td class="px-3 py-2.5 lg:px-4 lg:py-3">
                                     <div class="flex flex-wrap gap-1.5">
                                         @if ($menu->is_available)
                                             <x-badge variant="sage">Tersedia</x-badge>

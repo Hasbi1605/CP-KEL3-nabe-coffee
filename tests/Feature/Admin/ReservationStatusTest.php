@@ -71,6 +71,46 @@ class ReservationStatusTest extends TestCase
             ->assertSee($today->branch->name);
     }
 
+    public function test_owner_dapat_memfilter_semua_tanggal_reservasi(): void
+    {
+        Reservation::factory()->create([
+            'customer_id' => $this->customerNamed('Tamu Kemarin')->id,
+            'reservation_date' => today()->subDay()->format('Y-m-d'),
+        ]);
+        Reservation::factory()->create([
+            'customer_id' => $this->customerNamed('Tamu Hari Ini')->id,
+            'reservation_date' => today()->format('Y-m-d'),
+        ]);
+        Reservation::factory()->create([
+            'customer_id' => $this->customerNamed('Tamu Besok')->id,
+            'reservation_date' => today()->addDay()->format('Y-m-d'),
+        ]);
+
+        $this->actingAs($this->owner());
+
+        foreach (['all', ''] as $dateParam) {
+            $response = $this->get(route('admin.reservations.index', ['date' => $dateParam]));
+            $response->assertOk()
+                ->assertSee('Semua Tanggal Reservasi')
+                ->assertSee('Tamu Kemarin')
+                ->assertSee('Tamu Hari Ini')
+                ->assertSee('Tamu Besok')
+                ->assertSee('Hari ini')
+                ->assertSee('<th class="px-3 py-2">Tanggal</th>', false);
+
+            $dates = $response->viewData('reservations')
+                ->getCollection()
+                ->map(fn (Reservation $r) => $r->reservation_date->format('Y-m-d'))
+                ->all();
+
+            $this->assertSame([
+                today()->addDay()->format('Y-m-d'),
+                today()->format('Y-m-d'),
+                today()->subDay()->format('Y-m-d'),
+            ], $dates);
+        }
+    }
+
     public function test_daftar_reservasi_punya_wadah_scroll_horizontal(): void
     {
         Reservation::factory()->create(['reservation_date' => today()->format('Y-m-d')]);

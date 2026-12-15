@@ -6,6 +6,7 @@ use App\Enums\ReservationStatus;
 use App\Models\Branch;
 use App\Models\CapacitySlot;
 use App\Models\Customer;
+use App\Models\Menu;
 use App\Models\Promotion;
 use App\Models\Reservation;
 use App\Models\User;
@@ -196,5 +197,60 @@ class AdminUxPolishTest extends TestCase
                 'promo_text' => 'Penawaran spesial.',
             ],
         ])->assertRedirect(route('admin.homepage-content.edit'));
+    }
+
+    public function test_paginasi_indonesia_judul_cms_tanpa_duplikasi_dan_daftar_pengguna_jelas(): void
+    {
+        $owner = $this->actingAsVerifiedOwner();
+        $branch = Branch::factory()->create(['name' => 'Cabang Malioboro']);
+        Menu::factory()->count(16)->create(['branch_id' => $branch->id]);
+
+        $menuHtml = (string) $this->get(route('admin.menus.index'))
+            ->assertOk()
+            ->assertSee('Menampilkan')
+            ->assertSee('sampai')
+            ->assertSee('dari')
+            ->assertSee('hasil')
+            ->assertSee('Berikutnya')
+            ->assertDontSee('Showing')
+            ->assertDontSee('results')
+            ->getContent();
+
+        $this->assertStringContainsString('Navigasi halaman', $menuHtml);
+
+        $promotion = Promotion::factory()->create(['branch_id' => $branch->id]);
+
+        foreach ([
+            route('admin.promotions.index'),
+            route('admin.promotions.create'),
+            route('admin.promotions.edit', $promotion),
+            route('admin.promotions.show', $promotion),
+            route('admin.homepage-content.edit'),
+        ] as $url) {
+            $this->get($url)
+                ->assertOk()
+                ->assertDontSee('— Nabe Coffee');
+        }
+
+        $this->get(route('admin.promotions.index'))
+            ->assertOk()
+            ->assertSee('+ Tambah Promo')
+            ->assertSee('Teks Halaman Utama');
+
+        User::factory()->branchAdmin()->create([
+            'branch_id' => $branch->id,
+            'name' => 'Admin Tanpa Dua FA',
+            'email' => 'admin.malioboro.panjang@nabe-coffee.test',
+            'two_factor_confirmed_at' => null,
+        ]);
+
+        $usersHtml = (string) $this->get(route('admin.users.index'))
+            ->assertOk()
+            ->assertSee('Pantau daftar akun owner dan admin tiap cabang serta reset 2FA admin cabang bila diperlukan.')
+            ->assertSee('Akun Owner')
+            ->assertSee('2FA belum aktif')
+            ->getContent();
+
+        $this->assertStringNotContainsString('break-all', $usersHtml);
     }
 }

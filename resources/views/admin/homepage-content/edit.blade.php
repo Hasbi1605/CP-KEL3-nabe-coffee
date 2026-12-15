@@ -1,6 +1,6 @@
 @extends('layouts.admin')
 
-@section('title', 'Teks Halaman Utama — Nabe Coffee')
+@section('title', 'Teks Halaman Utama')
 @section('page_title', 'Teks Halaman Utama')
 
 @section('content')

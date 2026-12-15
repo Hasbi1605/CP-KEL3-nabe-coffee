@@ -34,7 +34,7 @@ class BranchRequest extends FormRequest
             'admin_whatsapp' => ['nullable', 'string', 'max:20', 'regex:/^(?:\+62|62|0)[0-9](?:[\s\-\(\)]*[0-9]){6,14}$/'],
             'telegram_chat_id' => ['nullable', 'string', 'max:255'],
             'pic_email' => ['nullable', 'email', 'max:255'],
-            'maps_url' => ['nullable', 'url:http,https', 'max:1000'],
+            'maps_url' => ['nullable', 'url:https', 'max:1000'],
         ];
     }
 
@@ -94,10 +94,11 @@ class BranchRequest extends FormRequest
             'closes_at.required' => 'Jam tutup wajib diisi.',
             'closes_at.date_format' => 'Jam tutup harus dalam format jam:menit, contoh 22:00.',
             'admin_whatsapp.max' => 'Nomor WhatsApp admin maksimal 20 karakter.',
+            'admin_whatsapp.regex' => 'Format nomor WhatsApp admin tidak valid. Gunakan awalan +62, 62, atau 0 (contoh: 081234567890).',
             'telegram_chat_id.max' => 'ID chat Telegram maksimal 255 karakter.',
             'pic_email.email' => 'Email penanggung jawab harus berupa alamat email yang valid.',
             'pic_email.max' => 'Email penanggung jawab maksimal 255 karakter.',
-            'maps_url.url' => 'Tautan Google Maps harus berupa URL yang valid.',
+            'maps_url.url' => 'Tautan Google Maps harus berupa URL HTTPS yang valid.',
             'maps_url.max' => 'Tautan Google Maps maksimal 1000 karakter.',
         ];
     }
