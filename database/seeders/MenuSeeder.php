@@ -9,17 +9,57 @@ use Illuminate\Database\Seeder;
 class MenuSeeder extends Seeder
 {
     /**
-     * Keputusan cakupan cabang (Issue #82):
+     * Menu yang dihapus dari daftar resmi pada revisi 15 Des 2026
+     * (issue #116) karena sudah tidak dijual. Nama-namanya dipertahankan
+     * di sini agar seeder dapat membersihkan record lama di database yang
+     * sudah terisi, tanpa menyentuh menu kustom buatan admin.
+     *
+     * @var list<string>
+     */
+    private const RETIRED_MENU_NAMES = [
+        'Additional Syrup',
+        "Chick'n Shrimp Rolls",
+        'Gyoza',
+        'Bright & Bitter',
+        'Dancing Queen',
+        'In Bloom',
+        'Indigo',
+        'Javantee',
+        'Laguna',
+        'Kumo Latte',
+        'Little Joy',
+        'Mango Juice',
+        'Midnight Berry',
+        'Ocean Pineapple',
+        'Pandan Fumi',
+        'Peachpop',
+        'Sakuberry',
+        'Soursop Juice',
+        'Tofu Crispy',
+    ];
+
+    /**
+     * Keputusan cakupan cabang (Issue #82, diperbarui Issue #116):
      * Karena kolom `menus.branch_id` wajib terisi dan katalog `/menu` serta
-     * pre-order `/reservasi` memfilter menu per `branch_id`, seluruh 80 menu
-     * resmi disemai untuk setiap cabang yang terdaftar (4 cabang × 80 = 320).
+     * pre-order `/reservasi` memfilter menu per `branch_id`, menu resmi
+     * disemai untuk setiap cabang yang termasuk cakupannya. Menu tanpa
+     * field `branches` tersedia di semua cabang; menu dengan field
+     * `branches` hanya disemai di cabang yang terdaftar (mis. Croffle,
+     * Katsudon, dan Lemongrass Tea hanya di Soragan; Yakimeshi hanya di
+     * Soragan & Demangan). Total record awal: 57 menu semua cabang × 4
+     * + 3 menu khusus Soragan + Yakimeshi × 2 = 233.
      */
     public function run(): void
     {
         $officialMenus = self::officialMenus();
+        $branches = Branch::all();
 
-        foreach (Branch::all() as $branch) {
+        foreach ($branches as $branch) {
             foreach ($officialMenus as $item) {
+                if (! $this->isAvailableAtBranch($item, $branch)) {
+                    continue;
+                }
+
                 // Memakai firstOrCreate agar perubahan harga/ketersediaan/foto
                 // oleh Owner tidak tertimpa saat seeder dijalankan ulang.
                 $menu = Menu::firstOrCreate(
@@ -61,6 +101,64 @@ class MenuSeeder extends Seeder
                 }
             }
         }
+
+        $this->retireOutOfScopeMenus($officialMenus, $branches);
+    }
+
+    /**
+     * @param  array{branches?: list<string>}  $item
+     */
+    private function isAvailableAtBranch(array $item, Branch $branch): bool
+    {
+        return ! isset($item['branches']) || in_array($branch->name, $item['branches'], true);
+    }
+
+    /**
+     * Bersihkan record menu resmi yang tidak lagi berlaku: menu yang
+     * dihapus dari daftar resmi (issue #116) dan menu khusus cabang yang
+     * berada di cabang di luar cakupan barunya.
+     *
+     * `reservation_items.menu_id` memakai cascadeOnDelete, jadi record
+     * yang sudah pernah dipakai pre-order tidak boleh dihapus — cukup
+     * dinonaktifkan (`is_available = false`) agar hilang dari katalog
+     * publik dan pre-order tanpa merusak histori reservasi. Record yang
+     * belum pernah dipakai aman dihapus.
+     *
+     * @param  list<array{name: string, branches?: list<string>}>  $officialMenus
+     * @param  iterable<int, Branch>  $branches
+     */
+    private function retireOutOfScopeMenus(array $officialMenus, iterable $branches): void
+    {
+        $branchNamesById = collect($branches)->pluck('name', 'id');
+
+        $restrictedScopes = collect($officialMenus)
+            ->filter(fn (array $item): bool => isset($item['branches']))
+            ->mapWithKeys(fn (array $item): array => [$item['name'] => $item['branches']]);
+
+        Menu::query()
+            ->where(function ($query) use ($restrictedScopes): void {
+                $query->whereIn('name', self::RETIRED_MENU_NAMES)
+                    ->orWhereIn('name', $restrictedScopes->keys()->all());
+            })
+            ->each(function (Menu $menu) use ($branchNamesById, $restrictedScopes): void {
+                $scope = $restrictedScopes->get($menu->name);
+                $branchName = $branchNamesById->get($menu->branch_id);
+
+                // Menu khusus cabang yang masih berada di cabang cakupannya
+                // tetap berlaku; yang di luar cakupan dan menu pensiun
+                // dibersihkan.
+                if ($scope !== null && $branchName !== null && in_array($branchName, $scope, true)) {
+                    return;
+                }
+
+                if ($menu->reservationItems()->exists()) {
+                    if ($menu->is_available) {
+                        $menu->update(['is_available' => false]);
+                    }
+                } else {
+                    $menu->delete();
+                }
+            });
     }
 
     /**
@@ -74,6 +172,7 @@ class MenuSeeder extends Seeder
      *     price: int,
      *     photo: ?string,
      *     tags: list<string>,
+     *     branches?: list<string>,
      * }>
      */
     public static function officialMenus(): array
