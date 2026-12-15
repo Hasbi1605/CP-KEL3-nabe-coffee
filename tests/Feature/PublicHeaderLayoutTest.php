@@ -85,6 +85,7 @@ class PublicHeaderLayoutTest extends TestCase
         $response->assertSee('Cek Status Reservasi', false);
         $response->assertSee('Login Admin', false);
         $response->assertSee('Reservasi ↗', false);
+        $response->assertDontSee('Panel Admin', false);
     }
 
     /**
