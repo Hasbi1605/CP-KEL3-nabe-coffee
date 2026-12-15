@@ -365,7 +365,10 @@ class ReservationFormUxTest extends TestCase
             $response->assertSee('min="'.$today.'"', false);
             $response->assertSee('value="'.$tomorrow.'"', false);
             $response->assertSee('data-slot-time="13:00"', false);
-            $response->assertSee('name="reservation_time" id="input-reservation-time" value="13:00"', false);
+            // Issue #104: jam kunjungan tidak lagi terpilih otomatis meski
+            // cabang datang dari deep-link ?branch=; pembeli wajib mengklik
+            // salah satu tombol jam secara sadar.
+            $response->assertSee('name="reservation_time" id="input-reservation-time" value=""', false);
             $response->assertSee('renderAlternatives(false, upcomingAlternatives, true)', false);
 
             // Bila besok penuh semua, tanggal awal meloncat ke H+2 yang memiliki slot tersedia.
@@ -571,5 +574,95 @@ class ReservationFormUxTest extends TestCase
         } finally {
             Carbon::setTestNow();
         }
+    }
+
+    public function test_form_reservasi_tanpa_branch_tidak_memilih_cabang_jam_dan_jalur_secara_otomatis(): void
+    {
+        $branchA = Branch::factory()->create(['name' => 'Nabe Coffee Kusumanegara']);
+        $branchB = Branch::factory()->create(['name' => 'Nabe Coffee Demangan']);
+        $tomorrow = today()->addDay()->toDateString();
+
+        foreach ([$branchA, $branchB] as $branch) {
+            CapacitySlot::factory()->create([
+                'branch_id' => $branch->id,
+                'date' => $tomorrow,
+                'start_time' => '11:00:00',
+                'end_time' => '14:00:00',
+                'max_quota' => 30,
+                'estimated_walk_in' => 0,
+            ]);
+        }
+
+        $response = $this->get(route('reservation.create'))->assertOk();
+        $html = (string) $response->getContent();
+
+        // Issue #104: membuka /reservasi langsung tidak memilih cabang pertama,
+        // jam slot pertama, atau jalur "Order Langsung di Outlet" secara otomatis;
+        // ringkasan kanan menampilkan placeholder netral.
+        $response->assertSee('name="branch_id" id="input-branch-id" value=""', false)
+            ->assertSee('name="reservation_time" id="input-reservation-time" value=""', false)
+            ->assertSee('Belum dipilih cabang')
+            ->assertSee('Belum dipilih')
+            ->assertDontSee('aria-pressed="true"', false);
+        // \schecked membedakan atribut HTML dari teks :checked di script.
+        $this->assertSame(0, preg_match_all('/<input[^>]*name="preorder_pathway"[^>]*\schecked\b/s', $html));
+
+        // Progressive stepper locking: Step 2-6 terkunci sejak awal.
+        $this->assertSame([2, 3, 4, 5, 6], $this->lockedProgressSteps($html));
+    }
+
+    public function test_form_reservasi_dengan_branch_valid_memilih_cabang_tetapi_jam_dan_jalur_tetap_kosong(): void
+    {
+        Branch::factory()->create(['name' => 'Nabe Coffee Kusumanegara']);
+        $branchB = Branch::factory()->create(['name' => 'Nabe Coffee Demangan']);
+        $tomorrow = today()->addDay()->toDateString();
+
+        CapacitySlot::factory()->create([
+            'branch_id' => $branchB->id,
+            'date' => $tomorrow,
+            'start_time' => '11:00:00',
+            'end_time' => '14:00:00',
+            'max_quota' => 30,
+            'estimated_walk_in' => 0,
+        ]);
+
+        $response = $this->get(route('reservation.create', ['branch' => $branchB->id]))->assertOk();
+        $html = (string) $response->getContent();
+
+        // Deep-link ?branch= yang valid tetap mem-preselect cabang dan memuat
+        // daftar slotnya, tetapi jam dan jalur menu tetap kosong dan stepper
+        // tetap terkunci sampai pembeli melanjutkan bertahap.
+        $response->assertSee('name="branch_id" id="input-branch-id" value="'.$branchB->id.'"', false)
+            ->assertSee('name="reservation_time" id="input-reservation-time" value=""', false)
+            ->assertSee('data-slot-time="11:00"', false)
+            ->assertSee('aria-pressed="true"', false)
+            ->assertSee('Belum dipilih');
+        $this->assertSame(0, preg_match_all('/<input[^>]*name="preorder_pathway"[^>]*\schecked\b/s', $html));
+        $this->assertSame([2, 3, 4, 5, 6], $this->lockedProgressSteps($html));
+
+        // ?branch= yang tidak valid tidak jatuh ke cabang pertama.
+        $this->get(route('reservation.create', ['branch' => 99999]))
+            ->assertOk()
+            ->assertSee('name="branch_id" id="input-branch-id" value=""', false)
+            ->assertSee('Belum dipilih cabang');
+    }
+
+    /**
+     * Nomor langkah stepper yang dirender dalam keadaan terkunci (disabled).
+     *
+     * @return array<int, int>
+     */
+    private function lockedProgressSteps(string $html): array
+    {
+        preg_match_all('/data-progress-step="(\d)"([^>]*)>/s', $html, $matches, PREG_SET_ORDER);
+
+        $locked = [];
+        foreach ($matches as $match) {
+            if (str_contains($match[2], 'disabled')) {
+                $locked[] = (int) $match[1];
+            }
+        }
+
+        return $locked;
     }
 }
