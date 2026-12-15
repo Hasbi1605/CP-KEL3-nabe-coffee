@@ -10,22 +10,18 @@
             <img
                 src="{{ asset('images/gallery/vy6_7517-1.jpg') }}"
                 alt="Eksterior malam gerai Nabe Coffee dengan pencahayaan hangat"
-                class="w-full h-full object-cover object-center brightness-75 scale-105 transition-transform duration-1000 ease-out"
+                class="w-full h-full object-cover object-[center_65%] brightness-95 scale-105 transition-transform duration-1000 ease-out"
             />
         </div>
 
-        <!-- Gradient Shade Overlay -->
-        <div class="absolute inset-0 z-0 bg-gradient-to-r from-primary-dark/95 via-primary-dark/75 to-primary-dark/25 pointer-events-none"></div>
-
-        <small class="absolute bottom-2 left-2 text-[9px] font-semibold bg-ink/85 text-white px-2 py-0.5 rounded-[2px] tracking-wider uppercase z-20 pointer-events-none">
-            FOTO SUASANA &middot; NABE COFFEE
-        </small>
+        <!-- Gradient Shade Overlay: gelap difokuskan di kiri untuk kontras teks, kanan dibuka agar fasad hangat terlihat -->
+        <div class="absolute inset-0 z-0 bg-gradient-to-r from-primary-dark/90 via-primary-dark/55 to-primary-dark/10 pointer-events-none"></div>
 
         <!-- Hero Content Container -->
         <div class="relative z-10 max-w-[1600px] mx-auto px-6 lg:px-[7.1%] py-20 lg:py-28 w-full">
             <div class="max-w-[820px]">
                 <span class="eyebrow text-lime mb-4 tracking-[2px]">
-                    YOUR EVERYDAY HAPPY PLACE &middot; YOGYAKARTA
+                    YOUR EVERYDAY HAPPY PLACE
                 </span>
 
                 <h1 class="text-white text-5xl sm:text-7xl lg:text-[96px] font-display font-bold uppercase leading-[0.93] tracking-tight mb-6">
@@ -59,16 +55,9 @@
                 <span class="text-[9px] font-semibold tracking-wide uppercase">EVERY DAY, EVERY CUP</span>
             </div>
 
-            <!-- Hero Bottom Bar -->
-            <div class="hidden sm:flex absolute bottom-6 left-6 lg:left-[7.1%] right-6 lg:right-[7.1%] justify-between items-center text-[11px] tracking-wider text-white/70 font-mono">
-                <div class="flex items-center gap-3">
-                    <span class="font-bold text-white">01</span>
-                    <span class="w-12 h-px bg-white/40"></span>
-                    <span>04 CABANG AKTIF</span>
-                </div>
-                <div>
-                    <span>SCROLL TO EXPLORE &darr;</span>
-                </div>
+            <!-- Hero Bottom Bar: tautan gulir di tengah bawah, jauh dari widget chatbot kanan bawah -->
+            <div class="flex absolute bottom-6 left-6 lg:left-[7.1%] right-6 lg:right-[7.1%] justify-center items-center text-[11px] tracking-wider text-white/80 font-mono">
+                <a href="#about" class="px-2 py-1 hover:text-white focus-visible:text-white transition-colors">SCROLL TO EXPLORE &darr;</a>
             </div>
         </div>
     </section>
@@ -100,7 +89,7 @@
     </section>
 
     <!-- 3. Cerita Brand & Visi Misi Section -->
-    <section id="about" class="py-20 lg:py-28 px-6 lg:px-[7.1%] max-w-[1600px] mx-auto">
+    <section id="about" class="scroll-mt-24 py-20 lg:py-28 px-6 lg:px-[7.1%] max-w-[1600px] mx-auto">
         <!-- Brand Story Split -->
         <div class="grid grid-cols-1 lg:grid-cols-2 gap-12 lg:gap-20 items-center mb-20">
             <!-- Left: Visual Story Photo -->
