@@ -11,8 +11,48 @@ class Branch extends Model
 
     protected $fillable = [
         'name', 'address', 'opens_at', 'closes_at',
-        'admin_whatsapp', 'telegram_chat_id', 'pic_email', 'maps_url',
+        'admin_whatsapp', 'telegram_chat_id', 'pic_email', 'maps_url', 'image',
     ];
+
+    /**
+     * URL foto cabang yang aman ditampilkan, atau null bila cabang tidak
+     * memiliki foto lokal yang benar-benar ada. Mengikuti pola
+     * Menu::photoUrl() untuk path aset repo (images/...) dan unggahan
+     * (storage/...), tetapi URL eksternal ditolak agar kartu cabang tidak
+     * pernah jatuh ke foto stok/Unsplash atau foto cabang lain.
+     */
+    public static function resolveImageUrl(?string $image): ?string
+    {
+        if ($image === null || trim($image) === '') {
+            return null;
+        }
+
+        $trimmed = ltrim(trim($image), '/');
+
+        if (str_contains($trimmed, '..')
+            || str_starts_with($trimmed, 'http://')
+            || str_starts_with($trimmed, 'https://')) {
+            return null;
+        }
+
+        if (str_starts_with($trimmed, 'images/')) {
+            return file_exists(public_path($trimmed)) ? asset($trimmed) : null;
+        }
+
+        $storagePath = str_starts_with($trimmed, 'storage/')
+            ? substr($trimmed, strlen('storage/'))
+            : $trimmed;
+
+        $exists = file_exists(storage_path('app/public/'.$storagePath))
+            || file_exists(public_path('storage/'.$storagePath));
+
+        return $exists ? asset('storage/'.$storagePath) : null;
+    }
+
+    public function imageUrl(): ?string
+    {
+        return self::resolveImageUrl($this->image);
+    }
 
     public static function formatOperatingHours(?string $opensAt, ?string $closesAt): ?string
     {

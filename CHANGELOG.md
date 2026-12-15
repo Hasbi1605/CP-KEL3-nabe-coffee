@@ -24,6 +24,7 @@ Di akhir setiap sprint, PM memindahkan isi `[Unreleased]` ke versi baru dengan t
 
 ## [Unreleased]
 - Penambahan 36 foto menu resmi Nabe Coffee Batch 2 terverifikasi visual & teroptimasi (`1080×1080` JPEG) dari Google Drive `KEBUTUHAN OSCAR` beserta pembaruan `docs/manifest-aset-drive.md` sehingga cakupan aset foto menu mencapai 75/80 item (3.3)
+- Kartu cabang beranda kini menampilkan foto tampak luar resmi masing-masing cabang: kolom `branches.image` ditambah lewat migrasi baru, `BranchSeeder` menautkan 4 foto resmi (`images/branches/{kusumanegara,demangan,soragan,batikan}.jpg`) hanya bila kolom masih kosong tanpa menimpa perubahan admin, `Branch::imageUrl()` menolak URL eksternal/file yang tidak ada sehingga cabang tanpa foto tetap memakai wadah netral berlogo Nabe, dan detail cabang admin menampilkan pratinjau foto (106)
 - Penambahan 4 foto resmi tampak luar cabang Nabe Coffee terkurasi & teroptimasi (`public/images/branches/{kusumanegara,demangan,soragan,batikan}.jpg`) untuk kebutuhan tampilan kartu cabang di beranda (3.2)
 - Perbaikan rollback MySQL pada migrasi indeks performa: indeks pengganti satu kolom dibuat sebelum indeks komposit yang menopang foreign key dihapus agar `migrate:rollback` tidak gagal dengan error 1553, dibuktikan lewat smoke test MySQL lokal (migrate:fresh --seed, db:seed, rollback, migrate)
 

@@ -105,4 +105,77 @@ class BranchCardTest extends TestCase
         $response->assertDontSee('WhatsApp Belum Dikonfigurasi');
         $response->assertDontSee('· konfirmasi');
     }
+
+    public function test_official_branch_seeder_assigns_exterior_photos_and_homepage_renders_them(): void
+    {
+        $this->seed(BranchSeeder::class);
+
+        $expected = [
+            'Nabe Coffee Kusumanegara' => 'images/branches/kusumanegara.jpg',
+            'Nabe Coffee Demangan' => 'images/branches/demangan.jpg',
+            'Nabe Coffee Soragan' => 'images/branches/soragan.jpg',
+            'Nabe Coffee Batikan' => 'images/branches/batikan.jpg',
+        ];
+
+        $byName = Branch::all()->keyBy('name');
+        foreach ($expected as $name => $image) {
+            $this->assertSame($image, $byName[$name]->image);
+            $this->assertFileExists(public_path($image));
+            $this->assertStringEndsWith($image, (string) $byName[$name]->imageUrl());
+        }
+
+        $response = $this->get('/');
+
+        $response->assertOk();
+        foreach ($expected as $image) {
+            $response->assertSee($image, false);
+        }
+        $response->assertSee('object-cover', false);
+        $response->assertSee('loading="lazy"', false);
+        $response->assertDontSee('unsplash');
+    }
+
+    public function test_branch_card_falls_back_to_neutral_logo_when_image_missing_or_external(): void
+    {
+        foreach ([null, 'images/branches/tidak-ada.jpg', 'https://images.unsplash.com/photo-contoh'] as $image) {
+            $branch = Branch::factory()->create([
+                'name' => 'Nabe Coffee Tanpa Foto Valid',
+                'image' => $image,
+            ]);
+
+            $this->assertNull($branch->imageUrl());
+
+            $view = $this->blade('<x-branch-card :branch="$branch" />', ['branch' => $branch]);
+
+            $view->assertSee('images/brand/logo-nabe-480.png', false);
+            $view->assertDontSee('unsplash');
+            $view->assertDontSee('images/branches/kusumanegara.jpg');
+            $view->assertDontSee('images/branches/tidak-ada.jpg');
+        }
+    }
+
+    public function test_branch_image_url_resolves_storage_upload_only_when_file_exists(): void
+    {
+        $this->assertNull(Branch::resolveImageUrl('storage/branches/belum-ada.jpg'));
+        $this->assertNull(Branch::resolveImageUrl('branches/belum-ada.jpg'));
+
+        $path = storage_path('app/public/branches/foto-uji-106.jpg');
+        if (! is_dir(dirname($path))) {
+            mkdir(dirname($path), 0777, true);
+        }
+        file_put_contents($path, 'dummy');
+
+        try {
+            $this->assertStringEndsWith(
+                'storage/branches/foto-uji-106.jpg',
+                (string) Branch::resolveImageUrl('storage/branches/foto-uji-106.jpg')
+            );
+            $this->assertStringEndsWith(
+                'storage/branches/foto-uji-106.jpg',
+                (string) Branch::resolveImageUrl('branches/foto-uji-106.jpg')
+            );
+        } finally {
+            unlink($path);
+        }
+    }
 }

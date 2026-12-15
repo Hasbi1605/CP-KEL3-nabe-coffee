@@ -15,6 +15,7 @@ use Database\Seeders\MenuSeeder;
 use Database\Seeders\PromotionSeeder;
 use Database\Seeders\UserSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Schema;
 use Tests\TestCase;
 
 class DatabaseSeederTest extends TestCase
@@ -74,6 +75,18 @@ class DatabaseSeederTest extends TestCase
         $this->artisan('migrate')->assertSuccessful();
     }
 
+    public function test_migrasi_kolom_foto_cabang_rollback_dan_migrate_ulang_bersih(): void
+    {
+        $this->assertTrue(Schema::hasColumn('branches', 'image'));
+
+        // Migrasi terakhir adalah penambah kolom foto cabang (106).
+        $this->artisan('migrate:rollback', ['--step' => 1])->assertSuccessful();
+        $this->assertFalse(Schema::hasColumn('branches', 'image'));
+
+        $this->artisan('migrate')->assertSuccessful();
+        $this->assertTrue(Schema::hasColumn('branches', 'image'));
+    }
+
     public function test_capacity_slot_seeder_idempoten_menyediakan_slot_hari_ini_dan_tidak_menimpa_edit_admin(): void
     {
         $this->seed(BranchSeeder::class);
@@ -101,10 +114,13 @@ class DatabaseSeederTest extends TestCase
         $this->seed(MenuSeeder::class);
 
         $branch = Branch::where('name', 'Nabe Coffee Kusumanegara')->firstOrFail();
+        $this->assertSame('images/branches/kusumanegara.jpg', $branch->image);
         $branch->update([
             'telegram_chat_id' => '-1001234567890',
             'pic_email' => 'pic-kusumanegara@nabe.coffee',
             'maps_url' => 'https://maps.google.com/?q=nabe-kusumanegara',
+            // Foto yang sudah diganti admin tidak boleh ditimpa seeder.
+            'image' => 'images/branches/demangan.jpg',
         ]);
 
         $menu = Menu::where('branch_id', $branch->id)->where('name', 'Affogato')->firstOrFail();
@@ -121,6 +137,13 @@ class DatabaseSeederTest extends TestCase
         $this->assertSame('-1001234567890', $branch->telegram_chat_id);
         $this->assertSame('pic-kusumanegara@nabe.coffee', $branch->pic_email);
         $this->assertSame('https://maps.google.com/?q=nabe-kusumanegara', $branch->maps_url);
+        $this->assertSame('images/branches/demangan.jpg', $branch->image);
+
+        // Kolom foto yang masih kosong diisi foto resmi saat seeder diulang.
+        $branch->update(['image' => null]);
+        $this->seed(BranchSeeder::class);
+        $this->assertSame('images/branches/kusumanegara.jpg', $branch->fresh()->image);
+        $this->assertSame(4, Branch::count());
 
         $menu->refresh();
         $this->assertSame(31000, (int) $menu->price);

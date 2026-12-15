@@ -26,6 +26,7 @@ class BranchFactory extends Factory
             'telegram_chat_id' => fake()->numerify('-##########'),
             'pic_email' => fake()->unique()->safeEmail(),
             'maps_url' => fake()->url(),
+            'image' => null,
         ];
     }
 }
