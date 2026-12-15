@@ -29,10 +29,12 @@
         $navLink = 'text-[11px] font-bold tracking-wider uppercase whitespace-nowrap transition-colors hover:text-primary';
         $navLinkActive = 'text-primary underline decoration-2 underline-offset-[6px]';
         $drawerLink = 'text-[12px] font-bold tracking-wider uppercase hover:text-primary py-2 border-b border-line/40 flex items-center justify-between';
+        // Route awal untuk skrip penanda aktif client-side (#112): home | menu | status | '' (tidak ada).
+        $navRouteKey = (string) collect($navActive)->filter()->keys()->first();
     @endphp
 
     <!-- Header / Navbar: logo kiri · navigasi tengah · CTA kanan (#103) -->
-    <header class="sticky top-0 z-30 bg-cream/95 backdrop-blur-sm border-b border-line transition-all">
+    <header data-public-header data-nav-route="{{ $navRouteKey }}" class="sticky top-0 z-30 bg-cream/95 backdrop-blur-sm border-b border-line transition-all">
         <div class="max-w-[1440px] mx-auto w-full px-6 lg:px-10 h-[76px] lg:h-[84px] flex items-center justify-between gap-4 lg:grid lg:grid-cols-[1fr_auto_1fr] lg:gap-8">
             <!-- Zona kiri: logo resmi -->
             <a href="{{ url('/') }}" aria-label="Nabe Coffee Beranda" class="inline-flex shrink-0 items-center justify-self-start transition-transform duration-200 hover:scale-105">
@@ -40,13 +42,13 @@
             </a>
 
             <!-- Zona tengah: navigasi utama (desktop) -->
-            <nav aria-label="Navigasi utama" class="hidden lg:flex items-center justify-center gap-6 xl:gap-8">
-                <a href="{{ url('/') }}" @class([$navLink, $navActive['home'] ? $navLinkActive : 'text-ink']) @if ($navActive['home']) aria-current="page" @endif>Beranda</a>
-                <a href="{{ url('/#about') }}" @class([$navLink, 'text-ink'])>Tentang Kami</a>
-                <a href="{{ url('/#outlet') }}" @class([$navLink, 'text-ink'])>Cabang</a>
-                <a href="{{ route('menu.index') }}" @class([$navLink, $navActive['menu'] ? $navLinkActive : 'text-ink']) @if ($navActive['menu']) aria-current="page" @endif>Menu</a>
-                <a href="{{ route('reservation.status') }}" @class([$navLink, $navActive['status'] ? $navLinkActive : 'text-ink']) @if ($navActive['status']) aria-current="page" @endif>Cek Status</a>
-                <a href="#contact" @class([$navLink, 'text-ink'])>Kontak</a>
+            <nav aria-label="Navigasi utama" data-nav-group="desktop" data-nav-active-class="{{ $navLinkActive }}" data-nav-inactive-class="text-ink" class="hidden lg:flex items-center justify-center gap-6 xl:gap-8">
+                <a href="{{ url('/') }}" data-nav-key="home" @class([$navLink, $navActive['home'] ? $navLinkActive : 'text-ink']) @if ($navActive['home']) aria-current="page" @endif>Beranda</a>
+                <a href="{{ url('/#about') }}" data-nav-key="about" @class([$navLink, 'text-ink'])>Tentang Kami</a>
+                <a href="{{ url('/#outlet') }}" data-nav-key="outlet" @class([$navLink, 'text-ink'])>Cabang</a>
+                <a href="{{ route('menu.index') }}" data-nav-key="menu" @class([$navLink, $navActive['menu'] ? $navLinkActive : 'text-ink']) @if ($navActive['menu']) aria-current="page" @endif>Menu</a>
+                <a href="{{ route('reservation.status') }}" data-nav-key="status" @class([$navLink, $navActive['status'] ? $navLinkActive : 'text-ink']) @if ($navActive['status']) aria-current="page" @endif>Cek Status</a>
+                <a href="#contact" data-nav-key="contact" @class([$navLink, 'text-ink'])>Kontak</a>
             </nav>
 
             <!-- Zona kanan: CTA (desktop) -->
@@ -81,28 +83,28 @@
     </header>
 
     <!-- Mobile Navigation Drawer -->
-    <div id="mobile-nav-drawer" class="hidden lg:hidden border-b border-line bg-cream px-6 py-5 flex-col gap-4 shadow-lg animate-fadeIn">
-        <a href="{{ url('/') }}" @class([$drawerLink, $navActive['home'] ? 'text-primary' : 'text-ink']) @if ($navActive['home']) aria-current="page" @endif>
+    <div id="mobile-nav-drawer" data-nav-group="drawer" data-nav-active-class="text-primary" data-nav-inactive-class="text-ink" class="hidden lg:hidden border-b border-line bg-cream px-6 py-5 flex-col gap-4 shadow-lg animate-fadeIn">
+        <a href="{{ url('/') }}" data-nav-key="home" @class([$drawerLink, $navActive['home'] ? 'text-primary' : 'text-ink']) @if ($navActive['home']) aria-current="page" @endif>
             <span>Beranda</span>
             <span class="text-muted text-[10px]">↗</span>
         </a>
-        <a href="{{ url('/#about') }}" @class([$drawerLink, 'text-ink'])>
+        <a href="{{ url('/#about') }}" data-nav-key="about" @class([$drawerLink, 'text-ink'])>
             <span>Tentang Kami</span>
             <span class="text-muted text-[10px]">↗</span>
         </a>
-        <a href="{{ url('/#outlet') }}" @class([$drawerLink, 'text-ink'])>
+        <a href="{{ url('/#outlet') }}" data-nav-key="outlet" @class([$drawerLink, 'text-ink'])>
             <span>Cabang</span>
             <span class="text-muted text-[10px]">↗</span>
         </a>
-        <a href="{{ route('menu.index') }}" @class([$drawerLink, $navActive['menu'] ? 'text-primary' : 'text-ink']) @if ($navActive['menu']) aria-current="page" @endif>
+        <a href="{{ route('menu.index') }}" data-nav-key="menu" @class([$drawerLink, $navActive['menu'] ? 'text-primary' : 'text-ink']) @if ($navActive['menu']) aria-current="page" @endif>
             <span>Menu</span>
             <span class="text-muted text-[10px]">↗</span>
         </a>
-        <a href="{{ route('reservation.status') }}" @class([$drawerLink, $navActive['status'] ? 'text-primary' : 'text-ink']) @if ($navActive['status']) aria-current="page" @endif>
+        <a href="{{ route('reservation.status') }}" data-nav-key="status" @class([$drawerLink, $navActive['status'] ? 'text-primary' : 'text-ink']) @if ($navActive['status']) aria-current="page" @endif>
             <span>Cek Status Reservasi</span>
             <span class="text-muted text-[10px]">↗</span>
         </a>
-        <a href="#contact" @class([$drawerLink, 'text-ink'])>
+        <a href="#contact" data-nav-key="contact" @class([$drawerLink, 'text-ink'])>
             <span>Kontak</span>
             <span class="text-muted text-[10px]">↗</span>
         </a>
