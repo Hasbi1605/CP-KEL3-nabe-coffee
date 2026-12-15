@@ -100,7 +100,7 @@ File mentah hasil unduhan disimpan di staging lokal dan **tidak** dimasukkan sel
 | KUMO-LATTE.jpg | `1PCJjD9oFDSRWn1z76Hv7JaZQFUrCzbLB` | Foto menu | Kumo Latte | 1080×1080 | 36 KB | Arsip — menu dihapus 15 Des 2026 (issue #116), file dipertahankan di repo | public/images/menu-drive/kumo-latte.jpg |
 | MATCHA-LATTE-HOT.jpg | `1yT8ZXcdjQIPVptCFbcIYAMsqoOtpekGh` | Foto menu | Matcha (Flavored Latte) | 1080×1080 | 39 KB | Dipakai — foto menu resmi | public/images/menu-drive/matcha-latte-hot.jpg |
 | MENTAI.jpg | `1d3kjisG9I9EO4pHApE0IN3YS8-aa6ReN` | Foto menu | Rice Bowl Mentai (Chicken/Beef) | 1080×1080 | 72 KB | Dipakai — foto menu resmi | public/images/menu-drive/mentai.jpg |
-| RED-VELVET-FRAPE.jpg | `1KkJbKLINW-R1x8R78PD_1lE_n1wb8LID` | Foto menu | Red Velvet | 1080×1080 | 112 KB | Dipakai — foto menu resmi | public/images/menu-drive/red-velvet-frape.jpg |
+| RED-VELVET-FRAPE.jpg | `1KkJbKLINW-R1x8R78PD_1lE_n1wb8LID` | Foto menu | Red Velvet | 1080×1080 | 112 KB | Arsip — foto lama Red Velvet diganti `red-velvet-latte.jpg` per ralat PM poin 22 (issue #116), file dipertahankan di repo | public/images/menu-drive/red-velvet-frape.jpg |
 | SALAD.jpg | `1e2WmKIpYa8yMDKVfvkG3ZTez5X503_QO` | Foto menu | Chicken Salad | 1080×1080 | 72 KB | Dipakai — foto menu resmi | public/images/menu-drive/salad.jpg |
 | SNAKC-PLATTER-KUSUMA.jpg | `1sQyJGRw5vyujQ9AIErTUsFZh82WWHcQO` | Foto menu | Snack Platter | 1080×1080 | 117 KB | Dipakai sementara — menunggu foto susulan dari pihak Nabe Coffee (issue #116) | public/images/menu-drive/snakc-platter-kusuma.jpg |
 | TAICHAN.jpg | `1cs7pQN7RTBWEg069lkGo2wbK93VWKrZS` | Foto menu | Taichan Nabe | 1080×1080 | 112 KB | Dipakai — foto menu resmi | public/images/menu-drive/taichan.jpg |
@@ -179,7 +179,7 @@ Hasil pemindaian penuh `KEBUTUHAN OSCAR` (termasuk subfolder `ESKOPSU/`, seluruh
 | `MINUMAN BARU/JPG/PINK-POWER.jpg` | `1P5kDrr7P8-uo-CHPEST8yCszoQsYTG0A` | Pink Power | public/images/menu-drive/pink-power.jpg |
 | `MINUMAN BARU/JPG/Copy of PINK-SUNSETTTT.jpg` | `188hQcKRl0C-ZSeYgaLdtLVMU4FsxMIi0` | Pink Sunset | public/images/menu-drive/pink-sunset.jpg |
 | `MINUMAN BARU/JPG/RAMU.jpg` | `1Qo0j-_3KekShRu9fJOVrvmGU582yjSGt` | Ramu | public/images/menu-drive/ramu.jpg |
-| `MINUMAN BARU/JPG/RED-VELVET.jpg` | `1a46uPyhiE9fyEicA4iBtzMe4SdMmiVuX` | Red Velvet (Flavored Latte) | public/images/menu-drive/red-velvet-latte.jpg |
+| `MINUMAN BARU/JPG/RED-VELVET.jpg` | `1a46uPyhiE9fyEicA4iBtzMe4SdMmiVuX` | Red Velvet | public/images/menu-drive/red-velvet-latte.jpg |
 | `SUSULAN/CHICKEN-SAMBAL-MATAH.jpg` | `1EPLnJw9E_0JtyHeflYESxIUyLZqqzQSw` | Rice Bowl Sambal Matah (Chicken/Beef) | public/images/menu-drive/rice-bowl-sambal-matah.jpg |
 | `MINUMAN BARU/JPG/SAKUBERRY.jpg` | `1oNp7YsEcDUJvNUWKd9IxiF4eUZSlKMq2` | Sakuberry | public/images/menu-drive/sakuberry.jpg |
 | `MINUMAN BARU/JPG/JUS-SIRSAK.jpg` | `17YthImeviXj1C-ap2cYy8QiWfsy7mkiv` | Soursop Juice | public/images/menu-drive/soursop-juice.jpg |
@@ -192,13 +192,14 @@ Hasil pemindaian penuh `KEBUTUHAN OSCAR` (termasuk subfolder `ESKOPSU/`, seluruh
 Catatan verifikasi visual kandidat lain di Drive:
 - `MENU UPDATE/1.jpg`–`12.jpg` seluruhnya adalah foto pastry/croissant/danish/quiche (tidak termasuk dalam 80 menu resmi).
 - `SUSULAN/PURPLE-HERBS.jpg` adalah kaleng *Kombucha Purple Herbs* (bukan menu teh `Indigo`).
-- Menu resmi yang benar-benar belum memiliki foto di Google Drive `KEBUTUHAN OSCAR` saat itu tersisa **5 item**: `Additional Syrup`, `Indigo`, `Lemongrass Tea`, `Chick'n Shrimp Rolls`, dan `Yakitori` (total cakupan foto resmi: **75/80 menu**). Setelah revisi issue #116 (lihat seksi di bawah), menu aktif berjumlah 61 dan yang belum berfoto tersisa **2 item**: `Lemongrass Tea` dan `Yakitori` (cakupan foto resmi: **59/61 menu**).
+- Menu resmi yang benar-benar belum memiliki foto di Google Drive `KEBUTUHAN OSCAR` saat itu tersisa **5 item**: `Additional Syrup`, `Indigo`, `Lemongrass Tea`, `Chick'n Shrimp Rolls`, dan `Yakitori` (total cakupan foto resmi: **75/80 menu**). Setelah revisi issue #116 (lihat seksi di bawah), menu aktif berjumlah 60 dan yang belum berfoto tersisa **2 item**: `Lemongrass Tea` dan `Yakitori` (cakupan foto resmi: **58/60 menu**).
 
 ## Revisi 15 Des 2026 (issue #116)
 
-Review daftar menu resmi bersama pihak Nabe Coffee menghapus 19 menu yang sudah tidak dijual dari katalog aktif (daftar lengkap di `docs/daftar-menu-resmi.md`). Terhadap aset foto:
+Review daftar menu resmi bersama pihak Nabe Coffee menghapus 20 menu yang sudah tidak dijual dari katalog aktif (daftar lengkap di `docs/daftar-menu-resmi.md`). Terhadap aset foto:
 
 - **File foto menu yang dihapus dipertahankan sebagai arsip** di `public/images/menu-drive/` (tidak dihapus dari repo) dan statusnya pada tabel di atas diubah menjadi `Arsip — menu dihapus 15 Des 2026 (issue #116)`. File yang dimaksud: `bright-n-bitter.jpg`, `dancing-queen.jpg`, `gyoza.jpg`, `in-bloom.jpg`, `javantee.jpg`, `kumo-latte.jpg`, `laguna.jpg`, `little-joy.jpg`, `mango-juice.jpg`, `midnight-berry.jpg`, `ocean-pineapple.jpg`, `pandan-fumi.jpg`, `peach-pop.jpg`, `sakuberry.jpg`, `soursop-juice.jpg`, dan `tofu-crispy.jpg`. Additional Syrup, Chick'n Shrimp Rolls, dan Indigo memang tidak pernah memiliki foto.
+- **Poin 22 (Red Velvet)**: `red-velvet-latte.jpg` kini terpakai oleh menu `Red Velvet` (sebelumnya terpasang di `Red Velvet (Flavored Latte)` yang dihapus), dan `red-velvet-frape.jpg` menjadi arsip (file dipertahankan di repo). `MenuSeeder` memperbarui record lama `Red Velvet` yang masih memakai foto lama tersebut tanpa menimpa unggahan manual Owner (`menus/...`).
 - **Menunggu foto susulan dari pihak Nabe Coffee** (jangan diganti foto stok/placeholder buatan):
   - `Yakitori` — belum ada foto di Drive `KEBUTUHAN OSCAR`; tampil dengan wadah netral logo Nabe. **Status: menunggu foto susulan dari pihak Nabe Coffee.**
   - `Mixed Berry Smoothies` — foto saat ini (`public/images/menu-drive/berry-marry.jpg`) perlu diganti. **Status: menunggu foto susulan dari pihak Nabe Coffee**; foto lama dipertahankan sementara.

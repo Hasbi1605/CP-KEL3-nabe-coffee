@@ -8,12 +8,12 @@ Kolom `Harga sistem (Rp)` adalah harga basis untuk kolom `price` pada tabel `men
 
 ## Revisi 15 Des 2026 (issue #116)
 
-Berdasarkan review daftar menu resmi bersama pihak Nabe Coffee, daftar aktif kini berjumlah **61 menu** (data seeder: `database/seeders/data/official_menus.php`). Tabel di bawah tetap memuat 80 baris sumber agar penomoran `No` mudah ditelusuri; kolom terakhir menunjukkan status tiap menu setelah revisi.
+Berdasarkan review daftar menu resmi bersama pihak Nabe Coffee, daftar aktif kini berjumlah **60 menu** (data seeder: `database/seeders/data/official_menus.php`). Tabel di bawah tetap memuat 80 baris sumber agar penomoran `No` mudah ditelusuri; kolom terakhir menunjukkan status tiap menu setelah revisi.
 
-- **19 menu dihapus** karena sudah tidak dijual: Pandan Fumi (6), Sakuberry (7), Midnight Berry (8), Little Joy (19), In Bloom (20), Dancing Queen (21), Peachpop (22), Kumo Latte (25), Additional Syrup (30), Bright & Bitter (31), Ocean Pineapple (32), Laguna (33), Indigo (41), Javantee (50), Mango Juice (53), Soursop Juice (54), Gyoza (72), Tofu Crispy (73), dan Chick'n Shrimp Rolls (80).
+- **20 menu dihapus** karena sudah tidak dijual: Pandan Fumi (6), Sakuberry (7), Midnight Berry (8), Little Joy (19), In Bloom (20), Dancing Queen (21), Peachpop (22), Kumo Latte (25), Additional Syrup (30), Bright & Bitter (31), Ocean Pineapple (32), Laguna (33), Red Velvet (Flavored Latte) (40), Indigo (41), Javantee (50), Mango Juice (53), Soursop Juice (54), Gyoza (72), Tofu Crispy (73), dan Chick'n Shrimp Rolls (80).
 - **4 menu dibatasi cakupan cabangnya**: Croffle (70), Katsudon (61), dan Lemongrass Tea (44) hanya tersedia di Nabe Coffee Soragan; Yakimeshi (55) hanya di Nabe Coffee Soragan & Nabe Coffee Demangan. Menu aktif lainnya tersedia di semua cabang.
 - **3 item menunggu foto susulan dari pihak Nabe Coffee** (tidak diganti foto stok/placeholder): Yakitori (58, belum ada foto, tampil dengan wadah netral logo Nabe), Mixed Berry Smoothies (51, foto saat ini perlu diganti), dan Snack Platter (75, foto saat ini perlu diganti). Foto Mixed Berry Smoothies dan Snack Platter yang ada dipertahankan sementara sampai foto susulan diterima.
-- **Poin 22 (Red Velvet / Flavored Latte) menunggu konfirmasi PM**: entri Red Velvet (38) dan Red Velvet (Flavored Latte) (40) untuk sementara dipertahankan apa adanya sampai ada keputusan apakah salah satu dihapus, digabung/diganti nama, atau keduanya dihapus.
+- **Poin 22 (Red Velvet / Flavored Latte) selesai sesuai keputusan PM**: Red Velvet (Flavored Latte) (40) dihapus dari daftar resmi, sedangkan Red Velvet (38, Frappe / Ice Blended, Rp28.000) dipertahankan dengan foto `images/menu-drive/red-velvet-latte.jpg` (ralat PM: foto yang benar adalah yang sebelumnya terpasang di Flavored Latte, bukan `red-velvet-frape.jpg`).
 
 | No | Kategori gambar | Kategori sistem | Nama menu | Deskripsi pada gambar | Harga pada gambar | Harga sistem (Rp) | Nama file foto Drive terdekat | Status revisi 15 Des 2026 (issue #116) |
 |---:|---|---|---|---|---|---:|---|---|
@@ -54,9 +54,9 @@ Berdasarkan review daftar menu resmi bersama pihak Nabe Coffee, daftar aktif kin
 | 35 | Frappe (Ice Blended) | non_coffee | Matcha Frappe |  | 28000 | 28000 | MATCHA | Aktif — semua cabang |
 | 36 | Frappe (Ice Blended) | non_coffee | Choconut Frappe |  | 28000 | 28000 | CHOCONUT-FRAPEE | Aktif — semua cabang |
 | 37 | Frappe (Ice Blended) | non_coffee | Vanilla Creme |  | 28000 | 28000 | Vanilla-Creme | Aktif — semua cabang |
-| 38 | Frappe (Ice Blended) | non_coffee | Red Velvet |  | 28000 | 28000 | RED-VELVET-FRAPE | Aktif — semua cabang |
+| 38 | Frappe (Ice Blended) | non_coffee | Red Velvet |  | 28000 | 28000 | RED-VELVET | Aktif — semua cabang (foto `red-velvet-latte.jpg`, ralat PM poin 22) |
 | 39 | Flavored Latte (Non Coffee) | non_coffee | Matcha (Flavored Latte) |  | Hot/Ice R 24000 / 26000; Ice L 31000 | 24000 | MATCHA | Aktif — semua cabang |
-| 40 | Flavored Latte (Non Coffee) | non_coffee | Red Velvet (Flavored Latte) |  | Hot/Ice R 24000 / 26000; Ice L 31000 | 24000 | RED-VELVET | Aktif — semua cabang |
+| 40 | Flavored Latte (Non Coffee) | non_coffee | Red Velvet (Flavored Latte) |  | Hot/Ice R 24000 / 26000; Ice L 31000 | 24000 | RED-VELVET | Dihapus — keputusan PM poin 22 (issue #116); fotonya dipakai Red Velvet (38) |
 | 41 | Tea | non_coffee | Indigo | Black Tea, Blueberry, Mint | R 28000 | 28000 |  | Dihapus — tidak lagi dijual |
 | 42 | Tea | non_coffee | Black Tea |  | R 18000 / L 22000 | 18000 | BLACK-TEA | Aktif — semua cabang |
 | 43 | Tea | non_coffee | Lemon Tea |  | R 21000 / L 25000 | 21000 | LEMON-TEA | Aktif — semua cabang |
