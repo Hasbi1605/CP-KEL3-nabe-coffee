@@ -26,7 +26,7 @@ export function bindChoices(group, select) {
             if (target === undefined) return;
             event.preventDefault();
             const next = (target + buttons.length) % buttons.length;
-            select(next);
+            select(next, Math.sign(target - index));
             buttons[next].focus();
         });
     });
@@ -138,12 +138,9 @@ if (tabs) {
 }
 
 document.querySelectorAll('[data-day-switch]').forEach(group => {
-    const day = group.parentElement.querySelector('.day-photo');
-    const night = group.parentElement.querySelector('img:first-child');
+    const photos = group.parentElement.querySelectorAll('img');
     bindChoices(group, index => {
-        day.classList.toggle('opacity-0', index !== 0);
-        day.setAttribute('aria-hidden', String(index !== 0));
-        night.setAttribute('aria-hidden', String(index === 0));
+        photos.forEach((photo, offset) => photo.setAttribute('aria-hidden', String(index !== offset)));
         group.querySelectorAll('button').forEach((button, offset) => {
             button.setAttribute('aria-pressed', String(index === offset));
         });

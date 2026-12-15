@@ -71,9 +71,12 @@
             <div class="signature-list" aria-live="polite">
                 @foreach ($signatureDrinks as $drink)
                     <article id="drink-{{ $loop->index }}" class="signature-drink">
-                        <div class="drink-stage relative isolate overflow-hidden rounded-[5px] bg-white">
-                            <img src="{{ asset('images/signature/'.Str::slug($drink['name']).'.webp') }}"
-                                 alt="{{ $drink['name'] }}" width="900" height="900" loading="lazy" class="relative mx-auto size-full object-contain mix-blend-multiply">
+                        @php $flavor = Str::slug($drink['name']); @endphp
+                        <div class="drink-stage relative isolate" data-flavor="{{ $flavor }}">
+                            <div class="drink-product relative size-full">
+                                <img src="{{ asset('images/signature/'.$flavor.'.webp') }}"
+                                     alt="{{ $drink['name'] }}" width="900" height="900" loading="lazy" class="size-full object-contain">
+                            </div>
                         </div>
                         <div class="drink-info">
                             <h3 class="text-xl font-bold">{{ $drink['name'] }}</h3>

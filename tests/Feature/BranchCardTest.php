@@ -189,4 +189,31 @@ class BranchCardTest extends TestCase
         $view->assertDontSee('M9 6.75V15m6-6v8.25m.53 3.28', false);
         $view->assertSee('M9 6.75V15m6-6v8.25m.503 3.498', false);
     }
+
+    public function test_every_official_branch_renders_a_day_and_night_pair_with_an_always_visible_map(): void
+    {
+        $this->seed(BranchSeeder::class);
+        foreach ([
+            'Kusumanegara' => ['kusumanegara.jpg', 'kusumanegara-night.jpg'],
+            'Demangan' => ['demangan-day.jpg', 'demangan.jpg'],
+            'Soragan' => ['soragan-day.jpg', 'soragan.jpg'],
+            'Batikan' => ['batikan.jpg', 'batikan-night.jpg'],
+        ] as $name => [$day, $night]) {
+            $branch = Branch::where('name', 'Nabe Coffee '.$name)->firstOrFail();
+            $view = $this->blade('<x-branch-card :branch="$branch" />', ['branch' => $branch]);
+
+            $view->assertSeeInOrder([
+                'images/branches/'.$day, $name.' pada siang hari',
+                'images/branches/'.$night, $name.' pada malam hari',
+                'data-day-switch', 'aria-pressed="true">Siang', 'aria-pressed="false">Malam',
+                '<iframe', 'title="Peta Google Maps '.$branch->name.'"', 'output=embed', 'loading="lazy"', '</iframe>',
+            ], false);
+            $view->assertDontSee('<details', false);
+            $view->assertDontSee('<summary', false);
+
+            $size = getimagesize(public_path('images/branches/'.$day));
+            $this->assertSame($size[3], getimagesize(public_path('images/branches/'.$night))[3]);
+            $this->assertSame(2, substr_count((string) $view, $size[3]));
+        }
+    }
 }

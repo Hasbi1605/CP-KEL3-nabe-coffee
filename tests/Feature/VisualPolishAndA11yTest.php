@@ -276,4 +276,26 @@ class VisualPolishAndA11yTest extends TestCase
         }
         $this->assertFileDoesNotExist(public_path('images/menu/1484723091739-30a097e8f929.jpg'));
     }
+
+    public function test_signature_cutouts_have_transparent_corners_and_a_visible_center(): void
+    {
+        foreach (['nabe', 'honey', 'aren', 'salted-caramel'] as $flavor) {
+            $path = public_path("images/signature/eskopsu-{$flavor}.webp");
+            $this->assertFileExists($path);
+            $this->assertSame([900, 900, IMAGETYPE_WEBP], array_slice(getimagesize($path), 0, 3));
+
+            // VP8X feature flags include alpha, even on PHP installations without GD.
+            $header = file_get_contents($path, false, null, 12, 9);
+            $this->assertStringStartsWith('VP8X', $header);
+            $this->assertSame(0x10, ord($header[8]) & 0x10, $flavor);
+            if (function_exists('imagecreatefromwebp')) {
+                $image = imagecreatefromwebp($path);
+                $this->assertNotFalse($image);
+                foreach ([[0, 0], [899, 0], [0, 899], [899, 899]] as [$x, $y]) {
+                    $this->assertSame(127, imagecolorat($image, $x, $y) >> 24, $flavor);
+                }
+                $this->assertSame(0, imagecolorat($image, 450, 450) >> 24, $flavor);
+            }
+        }
+    }
 }

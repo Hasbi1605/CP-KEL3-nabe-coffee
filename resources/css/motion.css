@@ -54,10 +54,33 @@
     [data-flavors] button, [data-branch-tabs] button, [data-day-switch] button, .menu-category-tab {
         transition: color 180ms, background-color 180ms, border-color 180ms;
     }
-    .day-photo { transition: opacity 520ms ease-in-out; }
+    .night-photo { transition: opacity 520ms ease-in-out; }
     [role="tabpanel"] > div:first-child { animation: fade 400ms ease-out; }
-    [role="tabpanel"] > div:last-child,
-    .interactive .drink-info { --distance: 8px; animation: enter 260ms ease-out; }
+    [role="tabpanel"] > div:last-child { --distance: 8px; animation: enter 260ms ease-out; }
+
+    @keyframes drink-float {
+        0%, 100% { transform: translateY(4px) rotate(-.6deg); }
+        50% { transform: translateY(-4px) rotate(.6deg); }
+    }
+    @keyframes aura-pulse {
+        from { opacity: 0; transform: scale(.94); }
+        55% { opacity: 1; transform: scale(1.05); }
+        to { transform: scale(1); }
+    }
+    .interactive .drink-product img {
+        animation: drink-float 5.6s ease-in-out infinite paused;
+    }
+    .interactive.is-floating .drink-product img { animation-play-state: running; }
+    .interactive .drink-stage::before {
+        animation: aura-pulse 540ms ease-out;
+    }
+    .interactive .drink-info > :is(h3, p, strong) {
+        --distance: 8px;
+        --start-opacity: 0;
+        animation: enter 300ms cubic-bezier(.22, 1, .36, 1) backwards;
+    }
+    .interactive .drink-info p { animation-delay: 45ms; }
+    .interactive .drink-info strong { animation-delay: 90ms; }
     @keyframes modal { from { opacity: .4; transform: scale(.98); } }
     dialog[open] { animation: modal 240ms ease-out; }
     #menu-results[aria-busy] { opacity: .7; }
@@ -73,6 +96,11 @@
         #menu-detail-modal[open] { --distance: 24px; animation-name: enter; }
     }
     @media (hover: hover) and (pointer: fine) {
+        .drink-product img {
+            translate: var(--shift-x, 0px) var(--shift-y, 0px);
+            rotate: var(--tilt, 0deg);
+            transition: translate 240ms ease-out, rotate 240ms ease-out;
+        }
         .gallery-grid img, .menu-card img[alt]:not([alt=""]) { transition: transform 350ms ease-out; }
         .gallery-grid a:is(:hover, :focus-visible) img { transform: scale(1.03); }
         .menu-card:hover img:not([alt=""]) { transform: translateY(-4px); }

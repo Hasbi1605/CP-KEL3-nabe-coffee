@@ -31,6 +31,12 @@ class LandingPageTest extends TestCase
         $response->assertSee('4 Cabang di Jogja', false);
         $response->assertSee('07.00–00.00 WIB', false);
 
+        foreach (['nabe', 'honey', 'aren', 'salted-caramel'] as $flavor) {
+            $response->assertSee('images/signature/eskopsu-'.$flavor.'.webp', false);
+        }
+        $this->assertSame(4, substr_count($response->getContent(), 'data-day-switch'));
+        $this->assertSame(4, substr_count($response->getContent(), 'title="Peta Google Maps'));
+
         // 3. Cerita Brand & Visi Misi
         $response->assertSee('BUKAN CUMA KOPI.<br />', false);
         $response->assertSee('INI TEMPAT KITA.', false);

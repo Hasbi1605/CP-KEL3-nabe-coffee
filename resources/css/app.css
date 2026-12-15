@@ -114,8 +114,7 @@
         outline-offset: 4px;
     }
 
-    /* Tombol stepper reservasi: outline fokus merah hanya untuk navigasi
-       keyboard (:focus-visible, DESIGN.md §4), tidak muncul saat klik mouse. */
+    [data-flavors] button:focus:not(:focus-visible),
     .progress-step-btn:focus:not(:focus-visible) {
         outline: none;
     }
@@ -270,15 +269,26 @@ select:not([multiple]):not([size]):disabled {
 
     .drink-stage {
         aspect-ratio: 1;
+        --tint: color-mix(in srgb, var(--color-primary) 60%, var(--color-lime));
+    }
+
+    [data-flavor="eskopsu-honey"] {
+        --tint: var(--color-gold);
+    }
+
+    [data-flavor="eskopsu-aren"] {
+        --tint: var(--color-orange);
+    }
+
+    [data-flavor="eskopsu-salted-caramel"] {
+        --tint: color-mix(in srgb, var(--color-orange) 65%, var(--color-gold-ink));
     }
 
     .drink-stage::before {
         content: '';
         position: absolute;
-        inset: 5% 7% 0;
-        border: clamp(10px, 1.4vw, 24px) solid var(--color-lime);
-        border-bottom: 0;
-        border-radius: 50% 50% 0 0;
+        inset: 0;
+        background: radial-gradient(ellipse, color-mix(in srgb, var(--tint) 30%, transparent) 16%, transparent 71%);
     }
 
     .drink-info {
@@ -288,6 +298,7 @@ select:not([multiple]):not([size]):disabled {
 
     #signature.interactive {
         display: grid;
+        overflow-x: clip;
         gap: 1.25rem;
         grid-template-areas: 'heading' 'photo' 'choices' 'details';
     }
@@ -302,8 +313,7 @@ select:not([multiple]):not([size]):disabled {
     .interactive .drink-stage { grid-area: photo; }
     .interactive .drink-info { grid-area: details; padding: 0; min-height: 11rem; }
     .leaving .drink-info { display: none; }
-    .leaving .drink-stage { z-index: 1; pointer-events: none; background: transparent; }
-    .leaving .drink-stage::before { display: none; }
+    .leaving .drink-stage { z-index: 1; pointer-events: none; }
 
     .gallery-grid {
         display: grid;
@@ -334,13 +344,7 @@ select:not([multiple]):not([size]):disabled {
         scroll-snap-type: x mandatory;
     }
 
-    .outlet-detail > div:first-child > img {
-        position: absolute;
-        inset: 0;
-    }
-
-    .outlet-detail summary::-webkit-details-marker { display: none; }
-    .outlet-detail details[open] summary > span:last-child { rotate: 180deg; }
+    .night-photo[aria-hidden="true"] { opacity: 0; }
 
     @media (min-width: 48rem) {
         #signature.interactive {
@@ -370,7 +374,6 @@ select:not([multiple]):not([size]):disabled {
             height: clamp(230px, 32svh, 340px);
             aspect-ratio: auto;
         }
-        .interactive .drink-stage::before { inset: 4% 2% 0; }
         .interactive .drink-info { min-height: 11.5rem; }
         .menu-card .card-extra { display: none; }
         .menu-card { overflow-wrap: anywhere; }
