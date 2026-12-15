@@ -146,6 +146,54 @@ File mentah hasil unduhan disimpan di staging lokal dan **tidak** dimasukkan sel
 | WRAP.png | `1xAkhPm-Ycx2Olz_6ojv04QNM0fqFc87H` | Foto menu duplikat | Vegetable Chicken Wrap | 1080×1080 | 1688 KB | Cadangan duplikat visual JPG/PNG — tidak dimasukkan repo |  |
 | YAKINIKU.png | `1W8GHw-aXxFhanlNhJUnA4OxsM2FIqcuN` | Foto menu duplikat | Yakiniku | 1080×1080 | 624 KB | Cadangan duplikat visual JPG/PNG — tidak dimasukkan repo |  |
 
+## Pembaruan Batch 2 — 36 Foto Menu Resmi Terkurasi (15 Des 2026)
+
+Hasil pemindaian penuh `KEBUTUHAN OSCAR` (termasuk subfolder `ESKOPSU/`, seluruh 100+ file `MINUMAN BARU/JPG/`, dan `SUSULAN/`) serta verifikasi visual satu per satu menemukan **36 foto menu resmi tambahan** yang sebelumnya terlewat. Seluruh 36 foto dioptimalkan menjadi kanvas studio `1080×1080` JPEG (total 2,00 MB) di folder `public/images/menu-drive`:
+
+| File Drive | ID Drive | Menu resmi terkait | File repo |
+|---|---|---|---|
+| `ESKOPSU/AREN.png` | `1M4Axn5sl9c9Rq7RxSJOUfvUpTXf__F2K` | Eskopsu Aren | public/images/menu-drive/eskopsu-aren.jpg |
+| `ESKOPSU/HONEY.png` | `1mjrR1VUDFEq3E29JhtYKBJb3ETpwlj22` | Eskopsu Honey | public/images/menu-drive/eskopsu-honey.jpg |
+| `ESKOPSU/NABE.png` | `1ZcFDy4L0-3W9peMqNoyyVddo1Ndma4sv` | Eskopsu Nabe | public/images/menu-drive/eskopsu-nabe.jpg |
+| `ESKOPSU/SALTED CARAMEL.png` | `1gYTYHdxqnQBo-TYaGlajh-qCEd8eQav2` | Eskopsu Salted Caramel | public/images/menu-drive/eskopsu-salted-caramel.jpg |
+| `MINUMAN BARU/JPG/BTE.jpg` | `1HewFS3G3J_sOZMLWnPO4lCEyDfDk_srL` | Better Than Ever | public/images/menu-drive/better-than-ever.jpg |
+| `MINUMAN BARU/JPG/MACHIATO.jpg` | `1LL6a3BtOW9NnpUcawMZIPaRGv_BQSvZj` | Caramel Macchiato | public/images/menu-drive/caramel-macchiato.jpg |
+| `MINUMAN BARU/JPG/COCONUT.jpg` | `1GhoNbZ8CcTtClCbX-UH9snz2PQD52kN2` | Choconut *(terverifikasi visual: iced chocolate Nabe)* | public/images/menu-drive/choconut.jpg |
+| `MINUMAN BARU/JPG/FRENCH-FRIES.jpg` | `1NwtghG0YCQSz8QpMzFXhNEZygjLJZAKj` | Batter Coated French Fries | public/images/menu-drive/french-fries.jpg |
+| `MINUMAN BARU/JPG/GREEN-MIDORI.jpg` | `10cef8j3Vt0ohlGFuDOBbJIGTv3aIjepa` | Green Midori | public/images/menu-drive/green-midori.jpg |
+| `MINUMAN BARU/JPG/JAVANTEE.jpg` | `1FI57ivHiE7E9kcShJHrlBqMe8G421l_N` | Javantee | public/images/menu-drive/javantee.jpg |
+| `MINUMAN BARU/JPG/LAGUNA.jpg` | `1NbMDkPMOx2JhmH0SiStcoPPYnFvtxFeo` | Laguna | public/images/menu-drive/laguna.jpg |
+| `MINUMAN BARU/JPG/LEMON-TEA.jpg` | `1sEq_KptF1DikaSLYEGlGbs7OKrHYPbgt` | Lemon Tea | public/images/menu-drive/lemon-tea.jpg |
+| `MINUMAN BARU/JPG/LITTLE-JOY.jpg` | `1hQRsQDXr5q9R7-mxUiviclI1vDO6s4Sb` | Little Joy | public/images/menu-drive/little-joy.jpg |
+| `MINUMAN BARU/JPG/LCYEE-TEA.jpg` | `1ENUgbelZL_-m8kb8Ec1Wfess5nthUuwj` | Lychee Tea | public/images/menu-drive/lychee-tea.jpg |
+| `MINUMAN BARU/JPG/JUS-MANGGA.jpg` | `1myzd2BNg3lYsNqCKPYrN5S5eRMuCDJN7` | Mango Juice | public/images/menu-drive/mango-juice.jpg |
+| `MINUMAN BARU/JPG/MATCHA.jpg` | `1AthnY2J2cjl1moeoDzvam-r_WPotzb6q` | Matcha Frappe *(terverifikasi visual: frappe + whipped cream)* | public/images/menu-drive/matcha-frappe.jpg |
+| `MINUMAN BARU/JPG/MIDNIGHT-BERRY.jpg` | `1nuGCz-t0OIp366Y_XxEZLwCJTBeEmESU` | Midnight Berry | public/images/menu-drive/midnight-berry.jpg |
+| `MINUMAN BARU/JPG/MORGANO.jpg` | `1LVCl-MB6Jsg8Mom2mSpROJv_5kRLLWvB` | Morgano | public/images/menu-drive/morgano.jpg |
+| `MINUMAN BARU/JPG/NSL.jpg` | `1eWiwRxJDwYS3tyZ9FC5NKJvZzsrm8E_F` | Nabe Spiced Latte | public/images/menu-drive/nabe-spiced-latte.jpg |
+| `MINUMAN BARU/ocean-pineapples.jpg` | `1TtWDsAZneQkj3sgX5QxpZlO5Vl9KHg-e` | Ocean Pineapple | public/images/menu-drive/ocean-pineapple.jpg |
+| `MINUMAN BARU/JPG/ONION-RINGS.jpg` | `1DHpBg0rDatA7baDiSSFB5T4eTIS2lSlw` | Onion Ring | public/images/menu-drive/onion-ring.jpg |
+| `MINUMAN BARU/JPG/PANDAN-FUMI.jpg` | `1DdvX8p5zUZ_dvrYkRPvnU7tH_7Dx4URW` | Pandan Fumi | public/images/menu-drive/pandan-fumi.jpg |
+| `MINUMAN BARU/JPG/PEACH-TEA.jpg` | `1j_NnRaGITPoygjaDcYrWDREVXHkAKlYX` | Peach Tea | public/images/menu-drive/peach-tea.jpg |
+| `MINUMAN BARU/JPG/Copy of PESCANO.jpg` | `1vQlHCTrb3wzyZgoyznNXyaxbl1IvBRFJ` | Pescano | public/images/menu-drive/pescano.jpg |
+| `MINUMAN BARU/JPG/PINK-POWER.jpg` | `1P5kDrr7P8-uo-CHPEST8yCszoQsYTG0A` | Pink Power | public/images/menu-drive/pink-power.jpg |
+| `MINUMAN BARU/JPG/Copy of PINK-SUNSETTTT.jpg` | `188hQcKRl0C-ZSeYgaLdtLVMU4FsxMIi0` | Pink Sunset | public/images/menu-drive/pink-sunset.jpg |
+| `MINUMAN BARU/JPG/RAMU.jpg` | `1Qo0j-_3KekShRu9fJOVrvmGU582yjSGt` | Ramu | public/images/menu-drive/ramu.jpg |
+| `MINUMAN BARU/JPG/RED-VELVET.jpg` | `1a46uPyhiE9fyEicA4iBtzMe4SdMmiVuX` | Red Velvet (Flavored Latte) | public/images/menu-drive/red-velvet-latte.jpg |
+| `SUSULAN/CHICKEN-SAMBAL-MATAH.jpg` | `1EPLnJw9E_0JtyHeflYESxIUyLZqqzQSw` | Rice Bowl Sambal Matah (Chicken/Beef) | public/images/menu-drive/rice-bowl-sambal-matah.jpg |
+| `MINUMAN BARU/JPG/SAKUBERRY.jpg` | `1oNp7YsEcDUJvNUWKd9IxiF4eUZSlKMq2` | Sakuberry | public/images/menu-drive/sakuberry.jpg |
+| `MINUMAN BARU/JPG/JUS-SIRSAK.jpg` | `17YthImeviXj1C-ap2cYy8QiWfsy7mkiv` | Soursop Juice | public/images/menu-drive/soursop-juice.jpg |
+| `MINUMAN BARU/JPG/STRAWBERRY-TEA.jpg` | `1J-gJuB2lLzRPK9yObfZGP6PmiOmDX-vI` | Strawberry Tea | public/images/menu-drive/strawberry-tea.jpg |
+| `MINUMAN BARU/JPG/THAITEA.jpg` | `1_3uB2bXHLah4JR3V-mg6IJ2MogbFnUp8` | Thai Tea | public/images/menu-drive/thai-tea.jpg |
+| `MINUMAN BARU/JPG/TOFU-CRISPY.jpg` | `1MuMc5dR1bhSWhKJAqIiN0gecTcmnx76o` | Tofu Crispy | public/images/menu-drive/tofu-crispy.jpg |
+| `MINUMAN BARU/JPG/Vanilla-Creme.jpg` | `1XWgfz2AgzgosIRxN9UKGVPtyIWD0raRu` | Vanilla Creme | public/images/menu-drive/vanilla-creme.jpg |
+| `MINUMAN BARU/JPG/VOCALATTEe.jpg` | `1NV-fL1YDe2UOnfKbM8Wj5yjU-fGo3lcZ` | Vocalatte | public/images/menu-drive/vocalatte.jpg |
+
+Catatan verifikasi visual kandidat lain di Drive:
+- `MENU UPDATE/1.jpg`–`12.jpg` seluruhnya adalah foto pastry/croissant/danish/quiche (tidak termasuk dalam 80 menu resmi).
+- `SUSULAN/PURPLE-HERBS.jpg` adalah kaleng *Kombucha Purple Herbs* (bukan menu teh `Indigo`).
+- Menu resmi yang benar-benar belum memiliki foto di Google Drive `KEBUTUHAN OSCAR` tersisa **5 item**: `Additional Syrup`, `Indigo`, `Lemongrass Tea`, `Chick'n Shrimp Rolls`, dan `Yakitori` (total cakupan foto resmi: **75/80 menu**).
+
 ## Aturan penggunaan
 
 - Satu menu hanya memakai satu file foto. Versi PNG yang visualnya sama dengan JPG adalah cadangan dan tidak dimasukkan repo.
