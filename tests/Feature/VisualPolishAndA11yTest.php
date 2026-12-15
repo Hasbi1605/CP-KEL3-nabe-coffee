@@ -223,6 +223,27 @@ class VisualPolishAndA11yTest extends TestCase
             ->assertDontSee('<textarea id="address" name="address" rows="3" required', false);
     }
 
+    public function test_panah_dropdown_select_global_berjarak_dari_border_dan_tombol_filter_menu_sejajar(): void
+    {
+        $css = (string) file_get_contents(resource_path('css/app.css'));
+
+        // Rule global <select> (issue #124): panah native dimatikan, chevron
+        // kustom berjarak 12px dari border kanan, ruang teks kanan 40px.
+        $this->assertStringContainsString('select:not([multiple]):not([size])', $css);
+        $this->assertStringContainsString('-webkit-appearance: none;', $css);
+        $this->assertStringContainsString('appearance: none;', $css);
+        $this->assertStringContainsString('background-position: right 0.75rem center;', $css);
+        $this->assertStringContainsString('background-size: 1rem 1rem;', $css);
+        $this->assertStringContainsString('padding-inline-end: 2.5rem;', $css);
+        $this->assertStringContainsString('select:not([multiple]):not([size]):disabled', $css);
+
+        // Tombol Terapkan Filter setinggi input/dropdown di sebelahnya (46px).
+        $response = $this->get(route('menu.index'));
+        $response->assertOk();
+        $response->assertSee('inline-flex h-[46px] items-center justify-center rounded-[5px] bg-primary px-5', false);
+        $response->assertDontSee('min-h-11 rounded-[5px] bg-primary px-5', false);
+    }
+
     public function test_css_tidak_menduplikasi_font_face_fokus_keyboard_tidak_dimatikan_dan_aset_usang_bersih(): void
     {
         $css = (string) file_get_contents(resource_path('css/app.css'));
