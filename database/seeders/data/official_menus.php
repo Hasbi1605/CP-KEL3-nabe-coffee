@@ -25,7 +25,7 @@ return [
         'source_description' => null,
         'price_label' => 'R 27000 / L 32000',
         'price' => 27000,
-        'photo' => null,
+        'photo' => 'images/menu-drive/ramu.jpg',
         'tags' => ['Signature Coffee', 'Varian: R 27000 / L 32000'],
     ],
     [
@@ -36,7 +36,7 @@ return [
         'source_description' => null,
         'price_label' => 'R 27000 / L 32000',
         'price' => 27000,
-        'photo' => null,
+        'photo' => 'images/menu-drive/better-than-ever.jpg',
         'tags' => ['Signature Coffee', 'Varian: R 27000 / L 32000'],
     ],
     [
@@ -47,8 +47,8 @@ return [
         'source_description' => null,
         'price_label' => '26000',
         'price' => 26000,
-        'photo' => null,
-        'tags' => ['Signature Coffee'],
+        'photo' => 'images/menu-drive/pescano.jpg',
+        'tags' => ['Signature Coffee', 'Kopi signature'],
     ],
     [
         'no' => 4,
@@ -58,7 +58,7 @@ return [
         'source_description' => null,
         'price_label' => 'R 26000 / L 32000',
         'price' => 26000,
-        'photo' => null,
+        'photo' => 'images/menu-drive/caramel-macchiato.jpg',
         'tags' => ['Signature Coffee', 'Varian: R 26000 / L 32000'],
     ],
     [
@@ -69,7 +69,7 @@ return [
         'source_description' => 'Milk, Ground Cinnamon, Nutmeg',
         'price_label' => 'R 26000 / L 32000',
         'price' => 26000,
-        'photo' => null,
+        'photo' => 'images/menu-drive/nabe-spiced-latte.jpg',
         'tags' => ['Signature Coffee', 'Milk, Ground Cinnamon, Nutmeg', 'Varian: R 26000 / L 32000'],
     ],
     [
@@ -80,7 +80,7 @@ return [
         'source_description' => 'Pandan Coffee w/ Coffee Jelly',
         'price_label' => 'R 26000 / L 32000',
         'price' => 26000,
-        'photo' => null,
+        'photo' => 'images/menu-drive/pandan-fumi.jpg',
         'tags' => ['Signature Coffee', 'Pandan Coffee w/ Coffee Jelly', 'Varian: R 26000 / L 32000'],
     ],
     [
@@ -91,7 +91,7 @@ return [
         'source_description' => 'Raspberry, Sakura, Housemade Soda',
         'price_label' => 'R 26000',
         'price' => 26000,
-        'photo' => null,
+        'photo' => 'images/menu-drive/sakuberry.jpg',
         'tags' => ['Signature Coffee', 'Raspberry, Sakura, Housemade Soda', 'Varian: R 26000'],
     ],
     [
@@ -102,7 +102,7 @@ return [
         'source_description' => 'Americano, Berry Burst',
         'price_label' => 'R 26000',
         'price' => 26000,
-        'photo' => null,
+        'photo' => 'images/menu-drive/midnight-berry.jpg',
         'tags' => ['Signature Coffee', 'Americano, Berry Burst', 'Varian: R 26000'],
     ],
     [
@@ -113,7 +113,7 @@ return [
         'source_description' => 'Creamy Avocado Coffee',
         'price_label' => 'R 27000',
         'price' => 27000,
-        'photo' => null,
+        'photo' => 'images/menu-drive/vocalatte.jpg',
         'tags' => ['Signature Coffee', 'Creamy Avocado Coffee', 'Varian: R 27000'],
     ],
     [
@@ -124,8 +124,8 @@ return [
         'source_description' => null,
         'price_label' => '26000',
         'price' => 26000,
-        'photo' => null,
-        'tags' => ['Signature Non Coffee'],
+        'photo' => 'images/menu-drive/green-midori.jpg',
+        'tags' => ['Signature Non Coffee', 'Non-kopi signature'],
     ],
     [
         'no' => 11,
@@ -135,8 +135,8 @@ return [
         'source_description' => null,
         'price_label' => '26000',
         'price' => 26000,
-        'photo' => null,
-        'tags' => ['Signature Non Coffee'],
+        'photo' => 'images/menu-drive/choconut.jpg',
+        'tags' => ['Signature Non Coffee', 'Non-kopi signature'],
     ],
     [
         'no' => 12,
@@ -146,8 +146,8 @@ return [
         'source_description' => null,
         'price_label' => '26000',
         'price' => 26000,
-        'photo' => null,
-        'tags' => ['Signature Non Coffee'],
+        'photo' => 'images/menu-drive/pink-sunset.jpg',
+        'tags' => ['Signature Non Coffee', 'Non-kopi signature'],
     ],
     [
         'no' => 13,
@@ -157,7 +157,7 @@ return [
         'source_description' => 'Fruity Yakult Drink',
         'price_label' => '26000',
         'price' => 26000,
-        'photo' => null,
+        'photo' => 'images/menu-drive/morgano.jpg',
         'tags' => ['Signature Non Coffee', 'Fruity Yakult Drink'],
     ],
     [
@@ -168,7 +168,7 @@ return [
         'source_description' => null,
         'price_label' => 'R 20000 / L 24000',
         'price' => 20000,
-        'photo' => null,
+        'photo' => 'images/menu-drive/eskopsu-nabe.jpg',
         'tags' => ['Eskopsu', 'Varian: R 20000 / L 24000'],
     ],
     [
@@ -179,7 +179,7 @@ return [
         'source_description' => null,
         'price_label' => 'R 20000 / L 24000',
         'price' => 20000,
-        'photo' => null,
+        'photo' => 'images/menu-drive/eskopsu-honey.jpg',
         'tags' => ['Eskopsu', 'Varian: R 20000 / L 24000'],
     ],
     [
@@ -190,7 +190,7 @@ return [
         'source_description' => null,
         'price_label' => 'R 20000 / L 24000',
         'price' => 20000,
-        'photo' => null,
+        'photo' => 'images/menu-drive/eskopsu-aren.jpg',
         'tags' => ['Eskopsu', 'Varian: R 20000 / L 24000'],
     ],
     [
@@ -201,7 +201,7 @@ return [
         'source_description' => null,
         'price_label' => 'R 20000 / L 24000',
         'price' => 20000,
-        'photo' => null,
+        'photo' => 'images/menu-drive/eskopsu-salted-caramel.jpg',
         'tags' => ['Eskopsu', 'Varian: R 20000 / L 24000'],
     ],
     [
@@ -213,7 +213,7 @@ return [
         'price_label' => '30000',
         'price' => 30000,
         'photo' => 'images/menu-drive/burgundy-red.jpg',
-        'tags' => ['Coffee Mocktail (Cold Brew Based)'],
+        'tags' => ['Coffee Mocktail (Cold Brew Based)', 'Mocktail kopi berbasis cold brew'],
     ],
     [
         'no' => 19,
@@ -223,8 +223,8 @@ return [
         'source_description' => null,
         'price_label' => '30000',
         'price' => 30000,
-        'photo' => null,
-        'tags' => ['Coffee Mocktail (Cold Brew Based)'],
+        'photo' => 'images/menu-drive/little-joy.jpg',
+        'tags' => ['Coffee Mocktail (Cold Brew Based)', 'Mocktail kopi berbasis cold brew'],
     ],
     [
         'no' => 20,
@@ -235,7 +235,7 @@ return [
         'price_label' => '30000',
         'price' => 30000,
         'photo' => 'images/menu-drive/in-bloom.jpg',
-        'tags' => ['Coffee Mocktail (Cold Brew Based)'],
+        'tags' => ['Coffee Mocktail (Cold Brew Based)', 'Mocktail kopi berbasis cold brew'],
     ],
     [
         'no' => 21,
@@ -334,7 +334,7 @@ return [
         'price_label' => '18000',
         'price' => 18000,
         'photo' => 'images/menu-drive/espresso.jpg',
-        'tags' => ['Espresso Based (100% Arabica)'],
+        'tags' => ['Espresso Based (100% Arabica)', 'Espresso 100% Arabica'],
     ],
     [
         'no' => 30,
@@ -366,7 +366,7 @@ return [
         'source_description' => 'Housemade Soda, Pineapple Extract, Citrus Flavor',
         'price_label' => '26000',
         'price' => 26000,
-        'photo' => null,
+        'photo' => 'images/menu-drive/ocean-pineapple.jpg',
         'tags' => ['Sparkling', 'Housemade Soda, Pineapple Extract, Citrus Flavor'],
     ],
     [
@@ -377,7 +377,7 @@ return [
         'source_description' => 'Housemade Soda, Citrus, Yakult',
         'price_label' => '26000',
         'price' => 26000,
-        'photo' => null,
+        'photo' => 'images/menu-drive/laguna.jpg',
         'tags' => ['Sparkling', 'Housemade Soda, Citrus, Yakult'],
     ],
     [
@@ -389,7 +389,7 @@ return [
         'price_label' => '28000',
         'price' => 28000,
         'photo' => 'images/menu-drive/caramel-frapee.jpg',
-        'tags' => ['Frappe (Ice Blended)'],
+        'tags' => ['Frappe (Ice Blended)', 'Frappe ice blended'],
     ],
     [
         'no' => 35,
@@ -399,8 +399,8 @@ return [
         'source_description' => null,
         'price_label' => '28000',
         'price' => 28000,
-        'photo' => null,
-        'tags' => ['Frappe (Ice Blended)'],
+        'photo' => 'images/menu-drive/matcha-frappe.jpg',
+        'tags' => ['Frappe (Ice Blended)', 'Frappe ice blended'],
     ],
     [
         'no' => 36,
@@ -411,7 +411,7 @@ return [
         'price_label' => '28000',
         'price' => 28000,
         'photo' => 'images/menu-drive/choconut-frapee.jpg',
-        'tags' => ['Frappe (Ice Blended)'],
+        'tags' => ['Frappe (Ice Blended)', 'Frappe ice blended'],
     ],
     [
         'no' => 37,
@@ -421,8 +421,8 @@ return [
         'source_description' => null,
         'price_label' => '28000',
         'price' => 28000,
-        'photo' => null,
-        'tags' => ['Frappe (Ice Blended)'],
+        'photo' => 'images/menu-drive/vanilla-creme.jpg',
+        'tags' => ['Frappe (Ice Blended)', 'Frappe ice blended'],
     ],
     [
         'no' => 38,
@@ -433,7 +433,7 @@ return [
         'price_label' => '28000',
         'price' => 28000,
         'photo' => 'images/menu-drive/red-velvet-frape.jpg',
-        'tags' => ['Frappe (Ice Blended)'],
+        'tags' => ['Frappe (Ice Blended)', 'Frappe ice blended'],
     ],
     [
         'no' => 39,
@@ -454,7 +454,7 @@ return [
         'source_description' => null,
         'price_label' => 'Hot/Ice R 24000 / 26000; Ice L 31000',
         'price' => 24000,
-        'photo' => null,
+        'photo' => 'images/menu-drive/red-velvet-latte.jpg',
         'tags' => ['Flavored Latte (Non Coffee)', 'Varian: Hot/Ice R 24000 / 26000; Ice L 31000'],
     ],
     [
@@ -487,7 +487,7 @@ return [
         'source_description' => null,
         'price_label' => 'R 21000 / L 25000',
         'price' => 21000,
-        'photo' => null,
+        'photo' => 'images/menu-drive/lemon-tea.jpg',
         'tags' => ['Tea', 'Varian: R 21000 / L 25000'],
     ],
     [
@@ -509,7 +509,7 @@ return [
         'source_description' => null,
         'price_label' => 'R 22000 / L 26000',
         'price' => 22000,
-        'photo' => null,
+        'photo' => 'images/menu-drive/lychee-tea.jpg',
         'tags' => ['Tea', 'Varian: R 22000 / L 26000'],
     ],
     [
@@ -531,7 +531,7 @@ return [
         'source_description' => null,
         'price_label' => 'R 22000 / L 26000',
         'price' => 22000,
-        'photo' => null,
+        'photo' => 'images/menu-drive/thai-tea.jpg',
         'tags' => ['Tea', 'Varian: R 22000 / L 26000'],
     ],
     [
@@ -542,7 +542,7 @@ return [
         'source_description' => null,
         'price_label' => 'R 22000 / L 26000',
         'price' => 22000,
-        'photo' => null,
+        'photo' => 'images/menu-drive/peach-tea.jpg',
         'tags' => ['Tea', 'Varian: R 22000 / L 26000'],
     ],
     [
@@ -553,7 +553,7 @@ return [
         'source_description' => null,
         'price_label' => 'R 22000 / L 26000',
         'price' => 22000,
-        'photo' => null,
+        'photo' => 'images/menu-drive/strawberry-tea.jpg',
         'tags' => ['Tea', 'Varian: R 22000 / L 26000'],
     ],
     [
@@ -564,7 +564,7 @@ return [
         'source_description' => null,
         'price_label' => 'R 22000 / L 26000',
         'price' => 22000,
-        'photo' => null,
+        'photo' => 'images/menu-drive/javantee.jpg',
         'tags' => ['Tea', 'Varian: R 22000 / L 26000'],
     ],
     [
@@ -576,7 +576,7 @@ return [
         'price_label' => '28000',
         'price' => 28000,
         'photo' => 'images/menu-drive/berry-marry.jpg',
-        'tags' => ['Juice'],
+        'tags' => ['Juice', 'Minuman jus'],
     ],
     [
         'no' => 52,
@@ -586,8 +586,8 @@ return [
         'source_description' => null,
         'price_label' => '28000',
         'price' => 28000,
-        'photo' => null,
-        'tags' => ['Juice'],
+        'photo' => 'images/menu-drive/pink-power.jpg',
+        'tags' => ['Juice', 'Minuman jus'],
     ],
     [
         'no' => 53,
@@ -597,8 +597,8 @@ return [
         'source_description' => null,
         'price_label' => '26000',
         'price' => 26000,
-        'photo' => null,
-        'tags' => ['Juice'],
+        'photo' => 'images/menu-drive/mango-juice.jpg',
+        'tags' => ['Juice', 'Minuman jus'],
     ],
     [
         'no' => 54,
@@ -608,8 +608,8 @@ return [
         'source_description' => null,
         'price_label' => '26000',
         'price' => 26000,
-        'photo' => null,
-        'tags' => ['Juice'],
+        'photo' => 'images/menu-drive/soursop-juice.jpg',
+        'tags' => ['Juice', 'Minuman jus'],
     ],
     [
         'no' => 55,
@@ -674,7 +674,7 @@ return [
         'source_description' => 'Varian Chicken/Beef',
         'price_label' => 'Chicken 32000 / Beef 35000',
         'price' => 32000,
-        'photo' => null,
+        'photo' => 'images/menu-drive/rice-bowl-sambal-matah.jpg',
         'tags' => ['Main Course', 'Varian Chicken/Beef', 'Varian: Chicken 32000 / Beef 35000'],
     ],
     [
@@ -817,7 +817,7 @@ return [
         'source_description' => 'Crispy Tofu with Chili Soy Sauce',
         'price_label' => '20000',
         'price' => 20000,
-        'photo' => null,
+        'photo' => 'images/menu-drive/tofu-crispy.jpg',
         'tags' => ['Light Bites', 'Crispy Tofu with Chili Soy Sauce'],
     ],
     [
@@ -828,7 +828,7 @@ return [
         'source_description' => 'Crispy Onion Rings and Savory Seasoning',
         'price_label' => '22000',
         'price' => 22000,
-        'photo' => null,
+        'photo' => 'images/menu-drive/onion-ring.jpg',
         'tags' => ['Light Bites', 'Crispy Onion Rings and Savory Seasoning'],
     ],
     [
@@ -872,7 +872,7 @@ return [
         'source_description' => 'Crispy French Fries and Salty Flavor',
         'price_label' => '20000',
         'price' => 20000,
-        'photo' => null,
+        'photo' => 'images/menu-drive/french-fries.jpg',
         'tags' => ['Light Bites', 'Crispy French Fries and Salty Flavor'],
     ],
     [
