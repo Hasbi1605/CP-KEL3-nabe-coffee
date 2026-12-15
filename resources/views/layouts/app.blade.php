@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="id" class="scroll-smooth">
+<html lang="id" class="scroll-smooth scroll-pt-[76px] lg:scroll-pt-[84px]">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -19,89 +19,90 @@
         <span class="text-lime tracking-normal font-semibold lowercase first-letter:uppercase">See you at Nabe ↗</span>
     </div>
 
-    <!-- Header / Navbar -->
-    <header class="sticky top-0 z-30 bg-cream/95 backdrop-blur-sm border-b border-line px-6 lg:px-12 h-[84px] lg:h-[99px] flex items-center justify-between transition-all">
-        <!-- Navigation Left (Desktop) -->
-        <nav class="hidden lg:flex items-center gap-8 flex-1">
-            <a href="{{ url('/') }}" class="text-[11px] font-bold tracking-wider uppercase text-ink hover:text-primary transition-colors">
-                Beranda
-            </a>
-            <a href="{{ url('/#about') }}" class="text-[11px] font-bold tracking-wider uppercase text-ink hover:text-primary transition-colors">
-                Tentang Kami
-            </a>
-            <a href="{{ url('/#outlet') }}" class="text-[11px] font-bold tracking-wider uppercase text-ink hover:text-primary transition-colors">
-                Cabang
-            </a>
-        </nav>
+    @php
+        // Penanda halaman aktif untuk navigasi publik (#103)
+        $navActive = [
+            'home' => request()->routeIs('home'),
+            'menu' => request()->routeIs('menu.index'),
+            'status' => request()->routeIs('reservation.status*'),
+        ];
+        $navLink = 'text-[11px] font-bold tracking-wider uppercase whitespace-nowrap transition-colors hover:text-primary';
+        $navLinkActive = 'text-primary underline decoration-2 underline-offset-[6px]';
+        $drawerLink = 'text-[12px] font-bold tracking-wider uppercase hover:text-primary py-2 border-b border-line/40 flex items-center justify-between';
+    @endphp
 
-        <!-- Brand Logo Center -->
-        <div class="flex-shrink-0 px-2 lg:px-6">
-            <a href="{{ url('/') }}" aria-label="Nabe Coffee Beranda" class="inline-block transition-transform duration-200 hover:scale-105">
-                <img src="{{ asset('images/brand/logo-nabe-480.png') }}" alt="Nabe Coffee" class="h-10 lg:h-12 w-auto object-contain" />
+    <!-- Header / Navbar: logo kiri · navigasi tengah · CTA kanan (#103) -->
+    <header class="sticky top-0 z-30 bg-cream/95 backdrop-blur-sm border-b border-line transition-all">
+        <div class="max-w-[1440px] mx-auto w-full px-6 lg:px-10 h-[76px] lg:h-[84px] flex items-center justify-between gap-4 lg:grid lg:grid-cols-[1fr_auto_1fr] lg:gap-8">
+            <!-- Zona kiri: logo resmi -->
+            <a href="{{ url('/') }}" aria-label="Nabe Coffee Beranda" class="inline-flex shrink-0 items-center justify-self-start transition-transform duration-200 hover:scale-105">
+                <img src="{{ asset('images/brand/logo-nabe-480.png') }}" alt="Nabe Coffee" width="480" height="432" class="h-11 lg:h-[56px] w-auto object-contain" />
             </a>
-        </div>
 
-        <!-- Navigation Right (Desktop) -->
-        <nav class="hidden lg:flex items-center justify-end gap-7 flex-1">
-            <a href="{{ route('menu.index') }}" class="text-[11px] font-bold tracking-wider uppercase text-ink hover:text-primary transition-colors">
-                Menu
-            </a>
-            <a href="{{ route('reservation.status') }}" class="text-[11px] font-bold tracking-wider uppercase text-ink hover:text-primary transition-colors whitespace-nowrap">
-                Cek Status
-            </a>
-            <a href="#contact" class="text-[11px] font-bold tracking-wider uppercase text-ink hover:text-primary transition-colors">
-                Kontak
-            </a>
-            <x-button variant="primary" href="{{ route('reservation.create') }}" class="text-[11px] py-3 px-5 uppercase whitespace-nowrap tracking-wider">
-                Reservasi Sekarang <span>↗</span>
-            </x-button>
-        </nav>
+            <!-- Zona tengah: navigasi utama (desktop) -->
+            <nav aria-label="Navigasi utama" class="hidden lg:flex items-center justify-center gap-6 xl:gap-8">
+                <a href="{{ url('/') }}" @class([$navLink, $navActive['home'] ? $navLinkActive : 'text-ink']) @if ($navActive['home']) aria-current="page" @endif>Beranda</a>
+                <a href="{{ url('/#about') }}" @class([$navLink, 'text-ink'])>Tentang Kami</a>
+                <a href="{{ url('/#outlet') }}" @class([$navLink, 'text-ink'])>Cabang</a>
+                <a href="{{ route('menu.index') }}" @class([$navLink, $navActive['menu'] ? $navLinkActive : 'text-ink']) @if ($navActive['menu']) aria-current="page" @endif>Menu</a>
+                <a href="{{ route('reservation.status') }}" @class([$navLink, $navActive['status'] ? $navLinkActive : 'text-ink']) @if ($navActive['status']) aria-current="page" @endif>Cek Status</a>
+                <a href="#contact" @class([$navLink, 'text-ink'])>Kontak</a>
+            </nav>
 
-        <!-- Mobile Menu Toggle Button -->
-        <div class="flex items-center gap-3 lg:hidden">
-            <x-button variant="primary" href="{{ route('reservation.create') }}" class="text-[10px] py-2 px-3 uppercase tracking-wider">
-                Reservasi ↗
-            </x-button>
-            <button
-                type="button"
-                id="mobile-nav-toggle"
-                aria-label="Buka menu navigasi"
-                aria-expanded="false"
-                class="w-10 h-10 flex items-center justify-center rounded-[5px] border border-line bg-white text-ink hover:bg-soft focus:ring-2 focus:ring-primary cursor-pointer"
-            >
-                <svg id="hamburger-icon" class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16" />
-                </svg>
-                <svg id="close-icon" class="w-5 h-5 hidden" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
-                </svg>
-            </button>
+            <!-- Zona kanan: CTA (desktop) -->
+            <div class="hidden lg:flex items-center justify-self-end">
+                <x-button variant="primary" href="{{ route('reservation.create') }}" class="text-[11px]! py-2.5! px-5! uppercase whitespace-nowrap tracking-wider">
+                    Reservasi Sekarang <span aria-hidden="true">↗</span>
+                </x-button>
+            </div>
+
+            <!-- Mobile: CTA ringkas + tombol menu -->
+            <div class="flex items-center gap-3 lg:hidden">
+                <x-button variant="primary" href="{{ route('reservation.create') }}" class="text-[10px] py-2 px-3 uppercase tracking-wider">
+                    Reservasi ↗
+                </x-button>
+                <button
+                    type="button"
+                    id="mobile-nav-toggle"
+                    aria-label="Buka menu navigasi"
+                    aria-controls="mobile-nav-drawer"
+                    aria-expanded="false"
+                    class="w-10 h-10 flex items-center justify-center rounded-[5px] border border-line bg-white text-ink hover:bg-soft focus:ring-2 focus:ring-primary cursor-pointer"
+                >
+                    <svg id="hamburger-icon" class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16" />
+                    </svg>
+                    <svg id="close-icon" class="w-5 h-5 hidden" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+                    </svg>
+                </button>
+            </div>
         </div>
     </header>
 
     <!-- Mobile Navigation Drawer -->
     <div id="mobile-nav-drawer" class="hidden lg:hidden border-b border-line bg-cream px-6 py-5 flex-col gap-4 shadow-lg animate-fadeIn">
-        <a href="{{ url('/') }}" class="text-[12px] font-bold tracking-wider uppercase text-ink hover:text-primary py-2 border-b border-line/40 flex items-center justify-between">
+        <a href="{{ url('/') }}" @class([$drawerLink, $navActive['home'] ? 'text-primary' : 'text-ink']) @if ($navActive['home']) aria-current="page" @endif>
             <span>Beranda</span>
             <span class="text-muted text-[10px]">↗</span>
         </a>
-        <a href="{{ url('/#about') }}" class="text-[12px] font-bold tracking-wider uppercase text-ink hover:text-primary py-2 border-b border-line/40 flex items-center justify-between">
+        <a href="{{ url('/#about') }}" @class([$drawerLink, 'text-ink'])>
             <span>Tentang Kami</span>
             <span class="text-muted text-[10px]">↗</span>
         </a>
-        <a href="{{ url('/#outlet') }}" class="text-[12px] font-bold tracking-wider uppercase text-ink hover:text-primary py-2 border-b border-line/40 flex items-center justify-between">
+        <a href="{{ url('/#outlet') }}" @class([$drawerLink, 'text-ink'])>
             <span>Cabang</span>
             <span class="text-muted text-[10px]">↗</span>
         </a>
-        <a href="{{ route('menu.index') }}" class="text-[12px] font-bold tracking-wider uppercase text-ink hover:text-primary py-2 border-b border-line/40 flex items-center justify-between">
+        <a href="{{ route('menu.index') }}" @class([$drawerLink, $navActive['menu'] ? 'text-primary' : 'text-ink']) @if ($navActive['menu']) aria-current="page" @endif>
             <span>Menu</span>
             <span class="text-muted text-[10px]">↗</span>
         </a>
-        <a href="{{ route('reservation.status') }}" class="text-[12px] font-bold tracking-wider uppercase text-ink hover:text-primary py-2 border-b border-line/40 flex items-center justify-between">
+        <a href="{{ route('reservation.status') }}" @class([$drawerLink, $navActive['status'] ? 'text-primary' : 'text-ink']) @if ($navActive['status']) aria-current="page" @endif>
             <span>Cek Status Reservasi</span>
             <span class="text-muted text-[10px]">↗</span>
         </a>
-        <a href="#contact" class="text-[12px] font-bold tracking-wider uppercase text-ink hover:text-primary py-2 border-b border-line/40 flex items-center justify-between">
+        <a href="#contact" @class([$drawerLink, 'text-ink'])>
             <span>Kontak</span>
             <span class="text-muted text-[10px]">↗</span>
         </a>
