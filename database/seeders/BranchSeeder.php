@@ -22,6 +22,7 @@ class BranchSeeder extends Seeder
                 'telegram_chat_id' => null,
                 'pic_email' => null,
                 'maps_url' => null,
+                'image' => 'images/branches/kusumanegara.jpg',
             ],
             [
                 'name' => 'Nabe Coffee Demangan',
@@ -32,6 +33,7 @@ class BranchSeeder extends Seeder
                 'telegram_chat_id' => null,
                 'pic_email' => null,
                 'maps_url' => null,
+                'image' => 'images/branches/demangan.jpg',
             ],
             [
                 'name' => 'Nabe Coffee Soragan',
@@ -42,6 +44,7 @@ class BranchSeeder extends Seeder
                 'telegram_chat_id' => null,
                 'pic_email' => null,
                 'maps_url' => null,
+                'image' => 'images/branches/soragan.jpg',
             ],
             [
                 'name' => 'Nabe Coffee Batikan',
@@ -53,6 +56,7 @@ class BranchSeeder extends Seeder
                 'telegram_chat_id' => null,
                 'pic_email' => null,
                 'maps_url' => null,
+                'image' => 'images/branches/batikan.jpg',
             ],
         ];
 
@@ -61,8 +65,17 @@ class BranchSeeder extends Seeder
             // (telegram_chat_id, pic_email, maps_url, jam, alamat, dll.).
             $record = Branch::firstOrCreate(['name' => $branch['name']], $branch);
 
+            // Isi kolom yang masih kosong dari data resmi (nomor WA, foto
+            // tampak luar) tanpa menimpa konfigurasi yang sudah diubah admin.
+            $fill = [];
             if ($record->admin_whatsapp === null && $branch['admin_whatsapp'] !== null) {
-                $record->update(['admin_whatsapp' => $branch['admin_whatsapp']]);
+                $fill['admin_whatsapp'] = $branch['admin_whatsapp'];
+            }
+            if ($record->image === null && $branch['image'] !== null) {
+                $fill['image'] = $branch['image'];
+            }
+            if ($fill !== []) {
+                $record->update($fill);
             }
         }
     }

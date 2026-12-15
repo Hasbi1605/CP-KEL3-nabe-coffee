@@ -70,18 +70,12 @@
 
         $directMapsUrl = $mapsUrl ?: "https://www.google.com/maps/search/?api=1&query={$encodedQuery}";
 
-        // Gambar cabang: hanya foto lokal yang ada di repo atau URL yang
-        // diberikan data cabang. Tanpa foto, kartu memakai wadah netral
-        // berlogo Nabe — tidak ada lagi fallback Unsplash atau foto cabang lain.
+        // Gambar cabang: hanya foto lokal (aset repo images/... atau
+        // unggahan storage/...) yang benar-benar ada, diresolusi lewat
+        // Branch::resolveImageUrl(). Tanpa foto, kartu memakai wadah netral
+        // berlogo Nabe — tidak ada fallback Unsplash atau foto cabang lain.
         $image = is_array($item) ? ($item['image'] ?? null) : ($item->image ?? null);
-
-        if ($image && file_exists(public_path($image))) {
-            $imageUrl = asset($image);
-        } elseif ($image && (str_starts_with($image, 'http://') || str_starts_with($image, 'https://'))) {
-            $imageUrl = $image;
-        } else {
-            $imageUrl = null;
-        }
+        $imageUrl = \App\Models\Branch::resolveImageUrl(is_string($image) ? $image : null);
 
         // Label Cabang Utama murni dari data eksplisit (tidak mengikuti posisi kartu)
         $isMain = is_array($item) ? (bool)($item['is_main'] ?? false) : (bool)($item->is_main ?? false);

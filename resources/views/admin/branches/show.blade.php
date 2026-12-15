@@ -18,6 +18,21 @@
         <div class="rounded-[5px] border border-line bg-white p-5">
             <dl class="grid gap-4 sm:grid-cols-2">
                 <div class="sm:col-span-2">
+                    <dt class="text-[11px] font-bold uppercase tracking-wider text-muted">Foto Cabang</dt>
+                    <dd class="mt-1">
+                        @if ($branch->imageUrl())
+                            <img
+                                src="{{ $branch->imageUrl() }}"
+                                alt="Foto tampak luar {{ $branch->name }}"
+                                class="h-48 w-full rounded-[5px] border border-line object-cover"
+                                loading="lazy"
+                            >
+                        @else
+                            <x-badge variant="grey">Belum ada foto</x-badge>
+                        @endif
+                    </dd>
+                </div>
+                <div class="sm:col-span-2">
                     <dt class="text-[11px] font-bold uppercase tracking-wider text-muted">Alamat</dt>
                     <dd class="mt-1 text-ink">{{ $branch->address ?: '-' }}</dd>
                 </div>
