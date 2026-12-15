@@ -35,8 +35,8 @@ class DatabaseSeederTest extends TestCase
             $this->assertNotNull($admin->branch_id);
         }
 
-        // 61 menu resmi: 57 semua cabang x 4 + 3 khusus Soragan + Yakimeshi x 2 (issue #116).
-        $this->assertEquals(233, Menu::count());
+        // 60 menu resmi: 56 semua cabang x 4 + 3 khusus Soragan + Yakimeshi x 2 (issue #116).
+        $this->assertEquals(229, Menu::count());
         $this->assertEquals(96, CapacitySlot::count());
         $this->assertEquals(0, Promotion::count());
     }
@@ -208,17 +208,17 @@ class DatabaseSeederTest extends TestCase
         $view->assertDontSee('23.59');
     }
 
-    public function test_daftar_menu_resmi_berjumlah_61_dengan_kategori_sistem_valid(): void
+    public function test_daftar_menu_resmi_berjumlah_60_dengan_kategori_sistem_valid(): void
     {
         $items = MenuSeeder::officialMenus();
 
-        $this->assertCount(61, $items);
-        $this->assertCount(61, array_unique(array_column($items, 'name')));
+        $this->assertCount(60, $items);
+        $this->assertCount(60, array_unique(array_column($items, 'name')));
 
         $counts = array_count_values(array_column($items, 'category'));
         $this->assertSame([
             'coffee' => 17,
-            'non_coffee' => 21,
+            'non_coffee' => 20,
             'heavy_meal' => 15,
             'snack' => 8,
         ], $counts);
@@ -229,7 +229,7 @@ class DatabaseSeederTest extends TestCase
         }
     }
 
-    public function test_menu_seeder_mengisi_61_menu_resmi_sesuai_cakupan_cabang_tanpa_dummy_factory(): void
+    public function test_menu_seeder_mengisi_60_menu_resmi_sesuai_cakupan_cabang_tanpa_dummy_factory(): void
     {
         $this->seed(BranchSeeder::class);
         $this->seed(MenuSeeder::class);
@@ -237,13 +237,13 @@ class DatabaseSeederTest extends TestCase
         $branches = Branch::all();
         $this->assertCount(4, $branches);
 
-        // Cakupan cabang revisi issue #116: Soragan 61, Demangan 58,
-        // Kusumanegara dan Batikan masing-masing 57.
+        // Cakupan cabang revisi issue #116: Soragan 60, Demangan 57,
+        // Kusumanegara dan Batikan masing-masing 56.
         $expectedPerBranch = [
-            'Nabe Coffee Soragan' => 61,
-            'Nabe Coffee Demangan' => 58,
-            'Nabe Coffee Kusumanegara' => 57,
-            'Nabe Coffee Batikan' => 57,
+            'Nabe Coffee Soragan' => 60,
+            'Nabe Coffee Demangan' => 57,
+            'Nabe Coffee Kusumanegara' => 56,
+            'Nabe Coffee Batikan' => 56,
         ];
         foreach ($branches as $branch) {
             $this->assertSame($expectedPerBranch[$branch->name], Menu::where('branch_id', $branch->id)->count());
@@ -274,7 +274,7 @@ class DatabaseSeederTest extends TestCase
 
         // Re-running seeder tetap idempoten.
         $this->seed(MenuSeeder::class);
-        $this->assertSame(233, Menu::count());
+        $this->assertSame(229, Menu::count());
     }
 
     public function test_foto_menu_resmi_yang_dirujuk_merupakan_aset_menu_drive_yang_ada(): void
@@ -288,9 +288,9 @@ class DatabaseSeederTest extends TestCase
         $withPhoto = $menus->filter(fn (Menu $menu) => $menu->photo !== null);
         $withoutPhoto = $menus->filter(fn (Menu $menu) => $menu->photo === null);
 
-        // Cabang pertama (Kusumanegara) memuat 57 menu; hanya Yakitori
+        // Cabang pertama (Kusumanegara) memuat 56 menu; hanya Yakitori
         // yang belum berfoto (menunggu foto susulan Nabe, issue #116).
-        $this->assertCount(56, $withPhoto);
+        $this->assertCount(55, $withPhoto);
         $this->assertCount(1, $withoutPhoto);
 
         foreach ($withPhoto as $menu) {

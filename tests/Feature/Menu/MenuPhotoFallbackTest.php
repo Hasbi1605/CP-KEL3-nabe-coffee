@@ -133,17 +133,17 @@ class MenuPhotoFallbackTest extends TestCase
         $view->assertDontSee('unsplash');
     }
 
-    public function test_official_menus_have_59_valid_photos_and_two_neutral_fallbacks(): void
+    public function test_official_menus_have_58_valid_photos_and_two_neutral_fallbacks(): void
     {
         $items = MenuSeeder::officialMenus();
         $withPhoto = collect($items)->filter(fn (array $item) => $item['photo'] !== null);
         $withoutPhoto = collect($items)->filter(fn (array $item) => $item['photo'] === null);
 
-        // Setelah revisi issue #116: 61 menu aktif, 59 berfoto; Lemongrass
+        // Setelah revisi issue #116: 60 menu aktif, 58 berfoto; Lemongrass
         // Tea dan Yakitori belum berfoto (Yakitori menunggu foto susulan
         // dari pihak Nabe Coffee).
-        $this->assertCount(61, $items);
-        $this->assertCount(59, $withPhoto);
+        $this->assertCount(60, $items);
+        $this->assertCount(58, $withPhoto);
         $this->assertSame(
             ['Lemongrass Tea', 'Yakitori'],
             $withoutPhoto->pluck('name')->sort()->values()->all(),

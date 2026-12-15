@@ -13,7 +13,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
 /**
- * Revisi daftar menu resmi 15 Des 2026 (issue #116): 19 menu dihapus,
+ * Revisi daftar menu resmi 15 Des 2026 (issue #116): 20 menu dihapus,
  * 4 menu dibatasi cakupan cabangnya, dan re-seed aman terhadap histori
  * `reservation_items` (FK cascadeOnDelete).
  */
@@ -42,6 +42,7 @@ class OfficialMenuRevisionTest extends TestCase
         'Sakuberry',
         'Soursop Juice',
         'Tofu Crispy',
+        'Red Velvet (Flavored Latte)',
     ];
 
     protected function setUp(): void
@@ -57,7 +58,7 @@ class OfficialMenuRevisionTest extends TestCase
         return Branch::where('name', $name)->firstOrFail();
     }
 
-    public function test_19_menu_yang_dihapus_tidak_muncul_di_katalog_publik(): void
+    public function test_20_menu_yang_dihapus_tidak_muncul_di_katalog_publik(): void
     {
         $catalogNames = app(MenuCatalogService::class)
             ->catalog([], deduplicateAcrossBranches: true)
@@ -69,7 +70,7 @@ class OfficialMenuRevisionTest extends TestCase
             $this->assertDatabaseMissing('menus', ['name' => $name]);
         }
 
-        $this->assertCount(61, $catalogNames);
+        $this->assertCount(60, $catalogNames);
     }
 
     public function test_menu_khusus_soragan_hanya_tersedia_di_soragan(): void
@@ -126,22 +127,82 @@ class OfficialMenuRevisionTest extends TestCase
         foreach (['Croffle', 'Katsudon', 'Lemongrass Tea', 'Yakimeshi'] as $name) {
             $this->assertNotContains($name, $kusumanegaraNames);
         }
-        $this->assertCount(57, $kusumanegaraNames);
+        $this->assertCount(56, $kusumanegaraNames);
 
         $soraganNames = $catalog->catalog(['branch_id' => $soragan->id])->pluck('name')->all();
         foreach (['Croffle', 'Katsudon', 'Lemongrass Tea', 'Yakimeshi'] as $name) {
             $this->assertContains($name, $soraganNames);
         }
-        $this->assertCount(61, $soraganNames);
+        $this->assertCount(60, $soraganNames);
     }
 
     public function test_jumlah_record_menu_per_cabang_sesuai_cakupan_baru(): void
     {
-        $this->assertSame(233, Menu::count());
-        $this->assertSame(61, Menu::where('branch_id', $this->branch('Nabe Coffee Soragan')->id)->count());
-        $this->assertSame(58, Menu::where('branch_id', $this->branch('Nabe Coffee Demangan')->id)->count());
-        $this->assertSame(57, Menu::where('branch_id', $this->branch('Nabe Coffee Kusumanegara')->id)->count());
-        $this->assertSame(57, Menu::where('branch_id', $this->branch('Nabe Coffee Batikan')->id)->count());
+        $this->assertSame(229, Menu::count());
+        $this->assertSame(60, Menu::where('branch_id', $this->branch('Nabe Coffee Soragan')->id)->count());
+        $this->assertSame(57, Menu::where('branch_id', $this->branch('Nabe Coffee Demangan')->id)->count());
+        $this->assertSame(56, Menu::where('branch_id', $this->branch('Nabe Coffee Kusumanegara')->id)->count());
+        $this->assertSame(56, Menu::where('branch_id', $this->branch('Nabe Coffee Batikan')->id)->count());
+    }
+
+    public function test_red_velvet_dipertahankan_dengan_foto_latte_dan_flavored_latte_dihapus(): void
+    {
+        // Keputusan PM poin 22 (issue #116): Red Velvet (Flavored Latte)
+        // dihapus, Red Velvet (Frappe, Rp28.000) dipertahankan di semua
+        // cabang dengan foto red-velvet-latte.jpg (ralat PM).
+        $this->assertDatabaseMissing('menus', ['name' => 'Red Velvet (Flavored Latte)']);
+
+        $records = Menu::where('name', 'Red Velvet')->get();
+        $this->assertCount(4, $records);
+        foreach ($records as $record) {
+            $this->assertSame('images/menu-drive/red-velvet-latte.jpg', $record->photo);
+            $this->assertSame(28000, (int) $record->price);
+            $this->assertTrue($record->is_available);
+        }
+
+        $catalogNames = app(MenuCatalogService::class)
+            ->catalog([], deduplicateAcrossBranches: true)
+            ->pluck('name')
+            ->all();
+        $this->assertContains('Red Velvet', $catalogNames);
+        $this->assertNotContains('Red Velvet (Flavored Latte)', $catalogNames);
+    }
+
+    public function test_reseed_memperbarui_foto_lama_red_velvet_tanpa_menimpa_unggahan_owner(): void
+    {
+        $kusumanegara = $this->branch('Nabe Coffee Kusumanegara');
+        $batikan = $this->branch('Nabe Coffee Batikan');
+
+        // Simulasikan database lama: Red Velvet masih memakai foto lama
+        // red-velvet-frape.jpg (dengan harga/tag kustom admin), dan satu
+        // cabang sudah memakai unggahan manual Owner.
+        Menu::where('branch_id', $kusumanegara->id)
+            ->where('name', 'Red Velvet')
+            ->firstOrFail()
+            ->update([
+                'photo' => 'images/menu-drive/red-velvet-frape.jpg',
+                'price' => 30000,
+                'tags' => ['Tag kustom admin'],
+            ]);
+        Menu::where('branch_id', $batikan->id)
+            ->where('name', 'Red Velvet')
+            ->firstOrFail()
+            ->update(['photo' => 'menus/unggahan-owner-red-velvet.jpg']);
+
+        $this->seed(MenuSeeder::class);
+
+        $updated = Menu::where('branch_id', $kusumanegara->id)
+            ->where('name', 'Red Velvet')
+            ->firstOrFail();
+        $this->assertSame('images/menu-drive/red-velvet-latte.jpg', $updated->photo);
+        // Harga dan tag kustom admin tidak tertimpa seeder.
+        $this->assertSame(30000, (int) $updated->price);
+        $this->assertContains('Tag kustom admin', $updated->tags);
+
+        $ownerUpload = Menu::where('branch_id', $batikan->id)
+            ->where('name', 'Red Velvet')
+            ->firstOrFail();
+        $this->assertSame('menus/unggahan-owner-red-velvet.jpg', $ownerUpload->photo);
     }
 
     public function test_reseed_tidak_menghapus_histori_reservasi_menu_pensiun_dan_luar_cakupan(): void
