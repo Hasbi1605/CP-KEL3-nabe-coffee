@@ -23,6 +23,20 @@ class AnalyticsFilterRequest extends FormRequest
         ];
     }
 
+    /**
+     * @return array<string, string>
+     */
+    public function messages(): array
+    {
+        return [
+            'branch_id.integer' => 'Cabang tidak valid.',
+            'branch_id.exists' => 'Cabang yang dipilih tidak ditemukan.',
+            'period.integer' => 'Periode harus berupa angka hari.',
+            'period.in' => 'Periode analitik harus 7 atau 30 hari.',
+            'date.date_format' => 'Format tanggal harus YYYY-MM-DD.',
+        ];
+    }
+
     public function branchId(): ?int
     {
         $branchId = $this->validated('branch_id');

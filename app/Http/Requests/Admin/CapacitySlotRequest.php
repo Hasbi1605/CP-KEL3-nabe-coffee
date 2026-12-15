@@ -33,7 +33,7 @@ class CapacitySlotRequest extends FormRequest
             'start_time' => ['required', 'date_format:H:i', 'before:end_time'],
             'end_time' => ['required', 'date_format:H:i', 'after:start_time'],
             'max_quota' => ['required', 'integer', 'min:1', 'max:1000'],
-            'estimated_walk_in' => ['sometimes', 'integer', 'min:0', 'max:1000'],
+            'estimated_walk_in' => ['sometimes', 'integer', 'min:0', 'max:1000', 'lte:max_quota'],
         ];
     }
 
@@ -122,8 +122,11 @@ class CapacitySlotRequest extends FormRequest
             'max_quota.required' => 'Kapasitas maksimal wajib diisi.',
             'max_quota.integer' => 'Kapasitas maksimal harus berupa angka.',
             'max_quota.min' => 'Kapasitas maksimal minimal 1.',
+            'max_quota.max' => 'Kapasitas maksimal maksimal 1000.',
             'estimated_walk_in.integer' => 'Estimasi walk-in harus berupa angka.',
             'estimated_walk_in.min' => 'Estimasi walk-in tidak boleh kurang dari 0.',
+            'estimated_walk_in.max' => 'Estimasi walk-in maksimal 1000.',
+            'estimated_walk_in.lte' => 'Estimasi walk-in tidak boleh melebihi kapasitas maksimal.',
         ];
     }
 

@@ -34,6 +34,7 @@ class PaymentSettingsRequest extends FormRequest
     public function messages(): array
     {
         return [
+            'dp_required.boolean' => 'Status wajib DP harus berupa ya atau tidak.',
             'dp_type.required' => 'Jenis acuan DP wajib dipilih.',
             'dp_type.in' => 'Jenis acuan DP harus berupa persen atau nominal.',
             'dp_percent.required' => 'Persentase DP wajib diisi.',

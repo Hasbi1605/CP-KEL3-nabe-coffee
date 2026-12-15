@@ -217,4 +217,20 @@ class BranchCrudTest extends TestCase
             'admin_whatsapp' => null,
         ]);
     }
+
+    public function test_validasi_menolak_maps_url_non_https_dan_whatsapp_tidak_valid_berbahasa_indonesia(): void
+    {
+        $response = $this->actingAs($this->owner())
+            ->post(route('admin.branches.store'), array_merge($this->validData(), [
+                'maps_url' => 'http://maps.google.com/?q=nabe+coffee',
+                'admin_whatsapp' => 'abc123',
+            ]));
+
+        $response->assertSessionHasErrors(['maps_url', 'admin_whatsapp']);
+        $errors = session('errors')->getBag('default');
+
+        $this->assertStringContainsString('HTTPS', $errors->first('maps_url'));
+        $this->assertStringContainsString('Format nomor WhatsApp admin tidak valid', $errors->first('admin_whatsapp'));
+        $this->assertDatabaseCount('branches', 0);
+    }
 }

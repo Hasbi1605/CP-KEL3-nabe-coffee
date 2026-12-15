@@ -65,12 +65,12 @@
                     <caption class="sr-only">Daftar log notifikasi Nabe Coffee</caption>
                     <thead>
                         <tr class="border-b border-line text-[11px] uppercase tracking-wider text-muted">
-                            <th scope="col" class="px-4 py-3">Waktu</th>
-                            <th scope="col" class="px-4 py-3">Reservasi</th>
-                            <th scope="col" class="px-4 py-3">Kanal / Jenis</th>
-                            <th scope="col" class="px-4 py-3">Tujuan</th>
-                            <th scope="col" class="px-4 py-3">Status</th>
-                            <th scope="col" class="px-4 py-3">Aksi &amp; Fallback</th>
+                            <th scope="col" class="hidden px-4 py-3 lg:table-cell">Waktu</th>
+                            <th scope="col" class="px-3 py-2.5 lg:px-4 lg:py-3">Reservasi</th>
+                            <th scope="col" class="px-3 py-2.5 lg:px-4 lg:py-3">Kanal / Jenis</th>
+                            <th scope="col" class="px-3 py-2.5 lg:px-4 lg:py-3">Tujuan</th>
+                            <th scope="col" class="px-3 py-2.5 lg:px-4 lg:py-3">Status</th>
+                            <th scope="col" class="px-3 py-2.5 lg:px-4 lg:py-3">Aksi &amp; Fallback</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -83,10 +83,10 @@
                                 };
                             @endphp
                             <tr class="border-b border-line/60 last:border-b-0 hover:bg-cream">
-                                <td class="whitespace-nowrap px-4 py-3 text-muted">
+                                <td class="hidden whitespace-nowrap px-4 py-3 text-muted lg:table-cell">
                                     {{ $log->created_at?->translatedFormat('d M Y H:i') ?? '-' }}
                                 </td>
-                                <td class="whitespace-nowrap px-4 py-3">
+                                <td class="whitespace-nowrap px-3 py-2.5 lg:px-4 lg:py-3">
                                     @if ($log->reservation)
                                         <a href="{{ route('admin.reservations.show', $log->reservation) }}" class="font-bold text-primary underline hover:text-primary-dark">
                                             {{ $log->reservation->reservation_code }}
@@ -95,19 +95,20 @@
                                     @else
                                         <span class="text-muted">—</span>
                                     @endif
+                                    <span class="mt-0.5 block text-[11px] text-muted lg:hidden">{{ $log->created_at?->translatedFormat('d M Y H:i') ?? '-' }}</span>
                                 </td>
-                                <td class="whitespace-nowrap px-4 py-3">
+                                <td class="whitespace-nowrap px-3 py-2.5 lg:px-4 lg:py-3">
                                     <span class="font-bold uppercase text-ink">{{ $log->channel }}</span>
                                     <span class="block text-[11px] text-muted">{{ $log->kind }} · percobaan {{ $log->attempts }}×</span>
                                 </td>
-                                <td class="px-4 py-3 break-all text-muted">{{ $log->recipient !== '' ? $log->recipient : '—' }}</td>
-                                <td class="px-4 py-3">
+                                <td class="px-3 py-2.5 text-muted lg:px-4 lg:py-3">{{ $log->recipient !== '' ? $log->recipient : '—' }}</td>
+                                <td class="px-3 py-2.5 lg:px-4 lg:py-3">
                                     <x-badge :variant="$badgeVariant">{{ $log->status->label() }}</x-badge>
                                     @if ($log->last_error)
                                         <p class="mt-1 max-w-xs text-[11px] text-red">{{ $log->last_error }}</p>
                                     @endif
                                 </td>
-                                <td class="whitespace-nowrap px-4 py-3">
+                                <td class="whitespace-nowrap px-3 py-2.5 lg:px-4 lg:py-3">
                                     <div class="flex flex-wrap items-center gap-2">
                                         @if ($log->fallback_url)
                                             <a href="{{ $log->fallback_url }}" target="_blank" rel="noopener noreferrer"

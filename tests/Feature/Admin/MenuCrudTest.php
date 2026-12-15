@@ -349,4 +349,31 @@ class MenuCrudTest extends TestCase
         $this->assertStringContainsString('wajib diisi', $errors->first('name'));
         $this->assertStringContainsString('tidak boleh kurang dari 0', $errors->first('price'));
     }
+
+    public function test_daftar_menu_mengurutkan_deterministik_dan_thumbnail_pakai_contain_tanpa_lazy(): void
+    {
+        $branchA = Branch::factory()->create(['name' => 'Cabang Pertama']);
+        $branchB = Branch::factory()->create(['name' => 'Cabang Kedua']);
+
+        $menuB = Menu::factory()->create([
+            'branch_id' => $branchB->id,
+            'name' => 'Kopi Kembar',
+            'photo' => 'images/menus/kopi-kembar.jpg',
+        ]);
+        $menuA = Menu::factory()->create([
+            'branch_id' => $branchA->id,
+            'name' => 'Kopi Kembar',
+        ]);
+
+        $response = $this->actingAs($this->owner())->get(route('admin.menus.index'));
+        $response->assertOk();
+
+        $ids = $response->viewData('menus')->pluck('id')->all();
+        $this->assertSame([$menuA->id, $menuB->id], $ids);
+
+        $html = $response->getContent();
+        $this->assertStringContainsString('bg-white object-contain p-0.5', $html);
+        $this->assertStringContainsString('width="44" height="44" decoding="async"', $html);
+        $this->assertStringNotContainsString('loading="lazy"', $html);
+    }
 }

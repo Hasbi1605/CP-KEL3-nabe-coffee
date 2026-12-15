@@ -32,6 +32,8 @@ class MenuController extends Controller
             ->when($available !== null, fn ($query) => $query->where('is_available', $available === '1'))
             ->when($search !== '', fn ($query) => $query->where('name', 'like', '%'.$search.'%'))
             ->orderBy('name')
+            ->orderBy('branch_id')
+            ->orderBy('id')
             ->paginate(15)
             ->withQueryString();
 

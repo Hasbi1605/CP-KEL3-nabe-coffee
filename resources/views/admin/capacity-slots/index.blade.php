@@ -54,28 +54,31 @@
                     <caption class="sr-only">Daftar kuota sesi reservasi</caption>
                     <thead>
                         <tr class="border-b border-line text-[11px] uppercase tracking-wider text-muted">
-                            <th scope="col" class="px-4 py-3">Cabang</th>
-                            <th scope="col" class="px-4 py-3">Tanggal</th>
-                            <th scope="col" class="px-4 py-3">Jam</th>
-                            <th scope="col" class="px-4 py-3 text-right">Kapasitas Maksimal</th>
-                            <th scope="col" class="px-4 py-3 text-right">Estimasi Walk-in</th>
-                            <th scope="col" class="px-4 py-3 text-right">Tamu Terbooked</th>
-                            <th scope="col" class="px-4 py-3 text-right">Sisa Kuota</th>
-                            <th scope="col" class="px-4 py-3">Aksi</th>
+                            <th scope="col" class="px-3 py-2.5 lg:px-4 lg:py-3">Cabang</th>
+                            <th scope="col" class="px-3 py-2.5 lg:px-4 lg:py-3">Tanggal</th>
+                            <th scope="col" class="hidden px-4 py-3 lg:table-cell">Jam</th>
+                            <th scope="col" class="hidden px-4 py-3 text-right lg:table-cell">Kapasitas Maksimal</th>
+                            <th scope="col" class="hidden px-4 py-3 text-right lg:table-cell">Estimasi Walk-in</th>
+                            <th scope="col" class="hidden px-4 py-3 text-right lg:table-cell">Tamu Terbooked</th>
+                            <th scope="col" class="px-3 py-2.5 text-right lg:px-4 lg:py-3">Sisa Kuota</th>
+                            <th scope="col" class="px-3 py-2.5 lg:px-4 lg:py-3">Aksi</th>
                         </tr>
                     </thead>
                     <tbody>
                         @foreach ($slots as $slot)
                             @php($slotLabel = $slot->branch->name.' '.$slot->date->format('d-m-Y').' '.substr((string) $slot->start_time, 0, 5))
                             <tr class="border-b border-line/60 last:border-b-0 hover:bg-cream">
-                                <th scope="row" class="whitespace-nowrap px-4 py-3 text-left font-bold text-ink">{{ $slot->branch->name }}</th>
-                                <td class="whitespace-nowrap px-4 py-3">{{ $slot->date->format('d-m-Y') }}</td>
-                                <td class="whitespace-nowrap px-4 py-3 tabular-nums">{{ substr((string) $slot->start_time, 0, 5) }}–{{ substr((string) $slot->end_time, 0, 5) }}</td>
-                                <td class="whitespace-nowrap px-4 py-3 text-right tabular-nums">{{ $slot->max_quota }}</td>
-                                <td class="whitespace-nowrap px-4 py-3 text-right tabular-nums">{{ $slot->estimated_walk_in }}</td>
+                                <th scope="row" class="whitespace-nowrap px-3 py-2.5 text-left font-bold text-ink lg:px-4 lg:py-3">{{ $slot->branch->name }}</th>
+                                <td class="whitespace-nowrap px-3 py-2.5 lg:px-4 lg:py-3">
+                                    <span>{{ $slot->date->format('d-m-Y') }}</span>
+                                    <span class="mt-0.5 block tabular-nums text-[11px] text-muted lg:hidden">{{ substr((string) $slot->start_time, 0, 5) }}–{{ substr((string) $slot->end_time, 0, 5) }}</span>
+                                </td>
+                                <td class="hidden whitespace-nowrap px-4 py-3 tabular-nums lg:table-cell">{{ substr((string) $slot->start_time, 0, 5) }}–{{ substr((string) $slot->end_time, 0, 5) }}</td>
+                                <td class="hidden whitespace-nowrap px-4 py-3 text-right tabular-nums lg:table-cell">{{ $slot->max_quota }}</td>
+                                <td class="hidden whitespace-nowrap px-4 py-3 text-right tabular-nums lg:table-cell">{{ $slot->estimated_walk_in }}</td>
                                 @php($quotaRow = $quota[$slot->id] ?? null)
-                                <td class="whitespace-nowrap px-4 py-3 text-right tabular-nums">{{ $quotaRow['booked_guests'] ?? '-' }}</td>
-                                <td class="whitespace-nowrap px-4 py-3 text-right tabular-nums">
+                                <td class="hidden whitespace-nowrap px-4 py-3 text-right tabular-nums lg:table-cell">{{ $quotaRow['booked_guests'] ?? '-' }}</td>
+                                <td class="whitespace-nowrap px-3 py-2.5 text-right tabular-nums lg:px-4 lg:py-3">
                                     @if ($quotaRow)
                                         <span class="font-bold">Sisa {{ $quotaRow['remaining_quota'] }} / {{ $slot->max_quota }}</span>
                                         @if ($quotaRow['is_available'])
@@ -83,6 +86,7 @@
                                         @else
                                             <x-badge variant="gagal">Penuh</x-badge>
                                         @endif
+                                        <span class="mt-0.5 block text-[11px] font-normal text-muted lg:hidden">Walk-in {{ $slot->estimated_walk_in }} · Terbooked {{ $quotaRow['booked_guests'] }}</span>
                                     @else
                                         -
                                     @endif
