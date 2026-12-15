@@ -37,13 +37,14 @@ class ReservationController extends Controller
             if ($oldBranchId && $branches->contains('id', (int) $oldBranchId)) {
                 $selectedBranchId = (int) $oldBranchId;
             } elseif ($requestedBranch !== null) {
+                // Pre-select hanya bila ?branch= valid (deep-link dari /menu atau chatbot).
+                // Tanpa old('branch_id') dan tanpa ?branch= yang cocok, cabang dibiarkan
+                // belum dipilih agar pembeli memilih sendiri (issue #104).
                 $matched = $branches->first(function (Branch $branch) use ($requestedBranch): bool {
                     return (string) $branch->id === (string) $requestedBranch
                         || str_contains(strtolower($branch->name), strtolower((string) $requestedBranch));
                 });
-                $selectedBranchId = $matched?->id ?? $branches->first()->id;
-            } else {
-                $selectedBranchId = $branches->first()->id;
+                $selectedBranchId = $matched?->id;
             }
         }
 
@@ -58,7 +59,7 @@ class ReservationController extends Controller
             $ticket = session('reservation_ticket');
         }
 
-        $initialStep = $this->resolveInitialStep($request, $ticket !== null);
+        $initialStep = $this->resolveInitialStep($ticket !== null);
 
         $branchPayload = $branches->map(fn (Branch $branch): array => [
             'id' => $branch->id,
@@ -228,7 +229,7 @@ class ReservationController extends Controller
         }
     }
 
-    private function resolveInitialStep(Request $request, bool $hasTicket): int
+    private function resolveInitialStep(bool $hasTicket): int
     {
         if ($hasTicket) {
             return 6;
@@ -253,9 +254,11 @@ class ReservationController extends Controller
             }
         }
 
-        $requestedStep = (int) $request->query('step', 1);
-
-        return max(1, min(5, $requestedStep));
+        // Tanpa tiket dan tanpa error validasi, form selalu mulai dari Step 1.
+        // Query ?step=2..6 tidak boleh dipakai melompat melewati langkah yang
+        // belum diisi (progressive stepper locking, issue #104); Step 6 hanya
+        // dicapai lewat tiket reservasi di session.
+        return 1;
     }
 
     private function formatHours(?string $opensAt, ?string $closesAt): string

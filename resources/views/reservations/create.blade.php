@@ -30,11 +30,14 @@
             'Lainnya',
         ];
 
-        $defaultSlot = collect($initialSlots)->firstWhere('is_available', true) ?? ($initialSlots[0] ?? null);
+        // Jam dan jalur pre-order tidak terpilih otomatis (issue #104): pembeli
+        // wajib mengklik jam dan memilih jalur secara sadar. Nilai lama hanya
+        // dipertahankan bila berasal dari old() pasca gagal validasi server.
         $oldTime = old('reservation_time');
         $hasValidOldTime = is_string($oldTime) && collect($initialSlots)->contains('time', $oldTime);
-        $selectedTime = $hasValidOldTime ? $oldTime : ($defaultSlot['time'] ?? '');
-        $selectedPathway = old('preorder_pathway', 'outlet');
+        $selectedTime = $hasValidOldTime ? $oldTime : '';
+        $oldPathway = old('preorder_pathway');
+        $selectedPathway = in_array($oldPathway, ['preorder', 'outlet'], true) ? $oldPathway : '';
         $selectedFacilities = old('facilities', []);
         $selectedPayment = old('payment_scheme', $selectedPathway === 'outlet' ? 'outlet' : 'dp');
         $selectedBranch = $branches->firstWhere('id', $selectedBranchId);
@@ -80,12 +83,16 @@
             @foreach ($steps as $stepNumber => $stepLabel)
                 @php
                     $isDoneOrActive = $initialStep >= $stepNumber;
+                    // Progressive stepper locking (issue #104): langkah yang belum
+                    // dicapai (di atas maxReachedStep awal = initialStep) dan Step 6
+                    // sebelum tiket terbentuk tidak bisa diklik untuk melompat.
+                    $isLocked = $ticket ? $stepNumber < 6 : $stepNumber > $initialStep;
                 @endphp
                 <button
                     type="button"
                     data-progress-step="{{ $stepNumber }}"
-                    @if ($ticket && $stepNumber < 6) disabled @endif
-                    class="progress-step-btn flex items-center gap-2 px-3 py-2.5 rounded-[5px] border text-left transition-colors {{ $isDoneOrActive ? 'border-primary bg-primary text-white' : 'border-line bg-white text-muted' }} {{ $ticket && $stepNumber < 6 ? 'opacity-60 cursor-not-allowed' : 'cursor-pointer' }}"
+                    @if ($isLocked) disabled aria-disabled="true" @endif
+                    class="progress-step-btn flex items-center gap-2 px-3 py-2.5 rounded-[5px] border text-left transition-colors {{ $isDoneOrActive ? 'border-primary bg-primary text-white' : 'border-line bg-white text-muted' }} {{ $isLocked ? 'opacity-60 cursor-not-allowed' : 'cursor-pointer' }}"
                 >
                     <span class="w-6 h-6 rounded-full flex items-center justify-center text-[11px] font-bold shrink-0 {{ $isDoneOrActive ? 'bg-lime text-primary-dark' : 'bg-soft text-ink' }}" data-progress-badge>
                         {{ $stepNumber }}
@@ -381,7 +388,7 @@
                                     id="slots-empty-message"
                                     class="rounded-[5px] border border-line bg-soft p-4 text-[13px] text-muted {{ empty($initialSlots) ? '' : 'hidden' }}"
                                 >
-                                    Belum ada slot tersedia untuk tanggal ini. Silakan pilih tanggal atau cabang lain.
+                                    {{ $selectedBranchId ? 'Belum ada slot tersedia untuk tanggal ini. Silakan pilih tanggal atau cabang lain.' : 'Pilih cabang terlebih dahulu untuk melihat jam yang tersedia.' }}
                                 </p>
 
                                 @error('reservation_time')
@@ -391,7 +398,12 @@
 
                             {{-- Dedicated 3-Alternative Container (Boundary untuk Modul 4.3) --}}
                             @php
-                                $currentSlot = collect($initialSlots)->firstWhere('time', $selectedTime) ?? ($initialSlots[0] ?? null);
+                                // Alternatif hanya ditampilkan untuk jam yang benar-benar
+                                // dipilih pembeli dan ternyata penuh (issue #104); daftar
+                                // alternatif malam hari dirender script saat halaman dimuat.
+                                $currentSlot = $selectedTime !== ''
+                                    ? collect($initialSlots)->firstWhere('time', $selectedTime)
+                                    : null;
                                 $isCurrentSlotFull = $currentSlot ? ! $currentSlot['is_available'] : false;
                             @endphp
                             <div
@@ -413,7 +425,7 @@
                         {{-- STEP 3: Pre-Order Pathway (Boundary untuk Modul 5.1) --}}
                         <div data-step-panel="3" class="step-panel space-y-4 {{ $initialStep === 3 ? '' : 'hidden' }}">
                             <p class="text-[13px] text-muted">
-                                Opsional — kamu dapat memilih jalur pre-order menu atau langsung memesan saat tiba di outlet.
+                                Pilih jalur menu: siapkan pre-order lebih awal, atau pesan langsung saat tiba di outlet.
                             </p>
 
                             <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -725,7 +737,7 @@
                                         variant="primary"
                                         id="btn-step-next"
                                     >
-                                        <span id="btn-step-next-label">{{ $initialStep === 3 ? 'Lanjut / lewati' : 'Lanjut' }}</span>
+                                        <span id="btn-step-next-label">Lanjut</span>
                                         <span>&rarr;</span>
                                     </x-button>
                                 </div>
@@ -751,7 +763,7 @@
                 <div>
                     <span class="eyebrow text-primary mb-1">YOUR LITTLE PLAN</span>
                     <h3 id="summary-branch-name" class="font-display font-bold text-2xl text-ink uppercase leading-tight">
-                        {{ $ticket['branch_name'] ?? $selectedBranch?->name ?? 'Pilih cabang' }}
+                        {{ $ticket['branch_name'] ?? $selectedBranch?->name ?? 'Belum dipilih cabang' }}
                     </h3>
                     <p id="summary-branch-address" class="text-[12px] text-muted mt-1">
                         {{ $ticket['branch_address'] ?? $selectedBranch?->address ?? 'Alamat cabang akan tampil di sini.' }}
@@ -764,7 +776,7 @@
                     <p class="flex items-center justify-between gap-2">
                         <span class="text-muted">Waktu</span>
                         <strong id="summary-datetime">
-                            {{ $ticket ? ($ticket['reservation_date'].' · '.$ticket['reservation_time_label']) : ($initialDate.' · '.($selectedTime !== '' ? str_replace(':', '.', $selectedTime) : 'Pilih jam')) }}
+                            {{ $ticket ? ($ticket['reservation_date'].' · '.$ticket['reservation_time_label']) : ($selectedTime !== '' ? $initialDate.' · '.str_replace(':', '.', $selectedTime) : 'Belum dipilih') }}
                         </strong>
                     </p>
                     <p class="flex items-center justify-between gap-2">
@@ -774,7 +786,7 @@
                     <p class="flex items-center justify-between gap-2">
                         <span class="text-muted">Menu</span>
                         <strong id="summary-pathway">
-                            {{ $ticket['preorder_pathway_label'] ?? ($selectedPathway === 'preorder' ? 'Pre-Order Menu' : 'Order Langsung di Outlet') }}
+                            {{ $ticket['preorder_pathway_label'] ?? ($selectedPathway === 'preorder' ? 'Pre-Order Menu' : ($selectedPathway === 'outlet' ? 'Order Langsung di Outlet' : 'Belum dipilih')) }}
                         </strong>
                     </p>
                     <div
