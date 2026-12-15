@@ -52,7 +52,7 @@
                 </select>
             </label>
             <div class="flex items-end">
-                <button type="submit" class="min-h-11 rounded-[5px] bg-primary px-5 text-[13px] font-bold text-white hover:brightness-95">Terapkan Filter</button>
+                <button type="submit" class="inline-flex h-[46px] items-center justify-center rounded-[5px] bg-primary px-5 text-[13px] font-bold text-white hover:brightness-95">Terapkan Filter</button>
             </div>
         </form>
 
