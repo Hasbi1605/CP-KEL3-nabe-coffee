@@ -39,13 +39,15 @@ class VisualPolishAndA11yTest extends TestCase
         // Foto hero yang sama tampil lebih terang dengan gradien fokus kiri dan crop vertikal ke bawah.
         $response->assertSee('images/gallery/vy6_7517-1.jpg', false);
         $response->assertSee('object-[center_65%] brightness-95', false);
-        $response->assertSee('from-primary-dark/90 via-primary-dark/55 to-primary-dark/10', false);
+        $response->assertSee('md:from-primary-dark/90 md:via-primary-dark/55 md:to-primary-dark/10', false);
         $response->assertDontSee('brightness-75', false);
 
-        // SCROLL TO EXPLORE adalah tautan yang bisa diklik ke #about di tengah bawah hero.
-        $response->assertSee('<a href="#about" class="px-2 py-1 hover:text-white focus-visible:text-white transition-colors">SCROLL TO EXPLORE &darr;</a>', false);
-        $response->assertSee('justify-center items-center text-[11px] tracking-wider text-white/80 font-mono', false);
-        $response->assertSee('<section id="about" class="scroll-mt-24', false);
+        // Tanpa produk aktif, tautan jelajah tetap menuju cerita Nabe.
+        $response->assertSee('href="#about"', false);
+        $response->assertSee('Jelajahi Nabe ↓');
+        $response->assertSee('<section id="about"', false);
+        $response->assertSee('href="'.route('menu.index').'"', false);
+        $response->assertSee('Lihat Menu');
 
         // Section #outlet mengintegrasikan <x-branch-card> dengan embed Google Maps.
         $response->assertSee('Peta Lokasi Google Maps', false);
@@ -105,7 +107,10 @@ class VisualPolishAndA11yTest extends TestCase
         $response = $this->get(route('reservation.create', ['branch' => $branch->id]));
 
         $response->assertOk();
-        $response->assertSee('grid-cols-2 sm:grid-cols-3 lg:grid-cols-6', false);
+        $response->assertSee('reservation-progress grid grid-cols-6', false);
+        $response->assertSee('aria-label="Langkah 1 dari 6, Cabang"', false);
+        $response->assertSee('id="step-heading" tabindex="-1"', false);
+        $response->assertSee('aria-current="step"', false);
         $response->assertDontSee('◉');
         $response->assertSee('data-branch-radio-dot', false);
         $response->assertSee('aria-pressed="true"', false);
@@ -163,7 +168,7 @@ class VisualPolishAndA11yTest extends TestCase
 
         $response->assertOk();
         $response->assertDontSee('role="tablist"', false);
-        $response->assertSee('<nav class="mt-7 flex gap-2 overflow-x-auto pb-2" aria-label="Kategori menu">', false);
+        $response->assertSee('<nav class="mt-3 flex gap-2 overflow-x-auto py-2" aria-label="Kategori menu">', false);
         $response->assertSee('aria-current="page"', false);
     }
 

@@ -4,7 +4,7 @@
 
 @section('content')
     {{-- Hero Header Halaman Cek Status --}}
-    <section class="menu-hero">
+    <section class="menu-hero status-hero">
         <img
             src="{{ asset('images/gallery/vy6_0547-1.jpg') }}"
             alt="Area duduk dalam ruangan Nabe Coffee"
@@ -13,14 +13,14 @@
         <div class="menu-hero-overlay"></div>
         <div class="menu-hero-content relative z-10">
             <p class="eyebrow text-lime">NABE COFFEE · CEK STATUS</p>
-            <h1 class="mt-4 max-w-4xl text-[clamp(48px,6vw,84px)] text-white">YOUR PLANS, AT A GLANCE.</h1>
-            <p class="mt-4 max-w-2xl text-sm leading-7 text-white/90">
-                Masukkan kode reservasi dan nomor WhatsApp Anda untuk memantau status terkini, mengubah jadwal, atau membatalkan reservasi tanpa perlu login.
+            <h1 class="mt-4 max-w-4xl text-balance text-[clamp(42px,12vw,48px)] md:text-[clamp(48px,6vw,84px)] text-white">YOUR PLANS, AT A GLANCE.</h1>
+            <p class="hidden md:block mt-4 max-w-2xl text-sm leading-7 text-white/90">
+                Pantau status, ubah jadwal, atau batalkan reservasi di sini.
             </p>
         </div>
     </section>
 
-    <section class="mx-auto max-w-[1600px] px-[22px] py-[50px] sm:px-[7.1%] sm:py-[75px]">
+    <section class="mx-auto max-w-[1600px] px-[22px] py-7 sm:px-[7.1%] sm:py-12">
         @php
             $hasRescheduleErrors = $errors->has('capacity_slot_id')
                 || $errors->has('reservation_date')
@@ -28,25 +28,25 @@
                 || $errors->has('reschedule')
                 || session()->has('slot_alternatives');
 
-            $timelineStates = [
-                \App\Enums\ReservationStatus::Pending->value => 0,
-                \App\Enums\ReservationStatus::Confirmed->value => 1,
-                \App\Enums\ReservationStatus::Completed->value => 2,
-            ];
-            $activeStep = $reservation ? ($timelineStates[$reservation->status->value] ?? -1) : -1;
+            $status = $reservation?->status;
+            $stages = match ($status) {
+                \App\Enums\ReservationStatus::Canceled => ['Menunggu', 'Dibatalkan'],
+                \App\Enums\ReservationStatus::Rescheduled => ['Dijadwal Ulang', 'Dikonfirmasi', 'Selesai'],
+                default => ['Menunggu', 'Dikonfirmasi', 'Selesai'],
+            };
+            $activeStep = array_search($status?->label(), $stages, true);
         @endphp
 
         <div class="{{ $reservation ? 'grid gap-8 lg:grid-cols-[420px_1fr] lg:items-start' : 'mx-auto max-w-xl' }}">
             {{-- Panel Pencarian Tiket --}}
             <div class="rounded-[5px] border border-line bg-white p-6 sm:p-8">
-                <span class="eyebrow text-primary mb-2">CHECK YOUR SPOT</span>
                 <h2 class="text-ink text-[clamp(30px,3.2vw,42px)] mb-2">LET'S FIND YOUR TICKET.</h2>
                 <p class="text-[13px] leading-relaxed text-muted mb-6">
-                    Demi menjaga kerahasiaan data tamu, rincian reservasi hanya ditampilkan apabila kode reservasi dan nomor WhatsApp cocok.
+                    Masukkan kode reservasi dan nomor WhatsApp yang kamu gunakan saat memesan.
                 </p>
 
                 @if (session('lookup_error'))
-                    <div class="mb-5 rounded-[5px] border border-red/30 bg-blush/70 p-3.5 text-[13px] text-blush-ink" role="alert">
+                    <div id="lookup-error" tabindex="-1" class="mb-5 rounded-[5px] border border-red/30 bg-blush/70 p-3.5 text-[13px] text-blush-ink" role="alert">
                         {{ session('lookup_error') }}
                     </div>
                 @endif
@@ -85,12 +85,13 @@
 
             {{-- Detail Tiket Terverifikasi --}}
             @if ($reservation !== null)
-                <div class="rounded-[5px] border border-line bg-white p-6 sm:p-8 space-y-6">
-                    <div class="flex flex-wrap items-start justify-between gap-4 border-b border-line pb-5">
+                <div id="reservation-result" tabindex="-1" role="region" aria-label="Hasil cek reservasi" class="scroll-mt-5 rounded-[5px] border border-line border-t-4 border-t-primary bg-white p-5 sm:p-8 space-y-6">
+                    <div class="flex flex-wrap items-start justify-between gap-4 border-b border-dashed border-line pb-5">
                         <div>
-                            <span class="font-mono text-[12px] font-bold tracking-wider text-primary uppercase">
-                                {{ $reservation->reservation_code }}
-                            </span>
+                            <div class="flex flex-wrap items-center gap-x-3">
+                                <strong id="ticket-code" class="font-mono text-base tracking-wide text-primary">{{ $reservation->reservation_code }}</strong>
+                                <button type="button" id="copy-code" class="hidden min-h-11 text-[13px] font-bold text-primary underline underline-offset-4" aria-live="polite">Salin kode</button>
+                            </div>
                             <h3 class="mt-1 font-sans text-2xl font-bold text-ink">
                                 Hai, {{ $reservation->customer->name }}.
                             </h3>
@@ -124,22 +125,15 @@
                     @endif
 
                     {{-- Timeline Progres Status --}}
-                    <div class="grid grid-cols-3 gap-2 sm:gap-4" aria-label="Tahap status reservasi">
-                        @foreach ([
-                            ['step' => 1, 'label' => 'Menunggu', 'active' => $activeStep >= 0],
-                            ['step' => 2, 'label' => 'Dikonfirmasi', 'active' => $activeStep >= 1],
-                            ['step' => 3, 'label' => 'Selesai', 'active' => $activeStep >= 2],
-                        ] as $stage)
-                            <div class="flex flex-col items-center rounded-[5px] border p-3 text-center {{ $stage['active'] ? 'border-primary bg-soft' : 'border-line bg-cream/60' }}">
-                                <span class="flex h-7 w-7 items-center justify-center rounded-full text-[12px] font-bold {{ $stage['active'] ? 'bg-primary text-white' : 'bg-line text-muted' }}">
-                                    {{ $stage['step'] }}
-                                </span>
-                                <span class="mt-2 text-[11px] font-bold uppercase tracking-wider {{ $stage['active'] ? 'text-ink' : 'text-muted' }}">
-                                    {{ $stage['label'] }}
-                                </span>
-                            </div>
+                    <ol class="flex gap-2 text-[12px] font-bold" aria-label="Tahap status reservasi" data-timeline="{{ $status->value }}">
+                        @foreach ($stages as $index => $label)
+                            <li class="flex-1 text-center {{ $index <= $activeStep ? 'text-primary' : 'text-muted' }}"
+                                @if ($index === $activeStep) aria-current="step" @endif>
+                                <span class="mb-2 block h-1.5 rounded-full {{ $index <= $activeStep ? 'bg-current' : 'bg-line' }}"></span>
+                                {{ $label }}
+                            </li>
                         @endforeach
-                    </div>
+                    </ol>
 
                     @if ($reservation->status === \App\Enums\ReservationStatus::Rescheduled)
                         <div class="rounded-[5px] border border-line bg-sky/60 p-4 text-[13px] leading-relaxed text-primary-dark" role="status">
@@ -401,6 +395,31 @@
 
     <script>
         document.addEventListener('DOMContentLoaded', function () {
+            const result = document.getElementById('lookup-error') || document.getElementById('reservation-result');
+            if (result) {
+                result.focus({ preventScroll: true });
+                result.scrollIntoView({ block: 'start' });
+            }
+            const copy = document.getElementById('copy-code');
+            if (copy) {
+                const code = document.getElementById('ticket-code');
+                let timer;
+                copy.classList.remove('hidden');
+                copy.addEventListener('click', async () => {
+                    try {
+                        await navigator.clipboard.writeText(code.textContent);
+                        copy.textContent = 'Kode tersalin';
+                    } catch {
+                        const range = document.createRange();
+                        range.selectNodeContents(code);
+                        window.getSelection().removeAllRanges();
+                        window.getSelection().addRange(range);
+                        copy.textContent = 'Salin teks yang dipilih';
+                    }
+                    clearTimeout(timer);
+                    timer = setTimeout(() => copy.textContent = 'Salin kode', 2500);
+                });
+            }
             const rescheduleToggle = document.querySelector('[data-status-toggle="reschedule"]');
             const cancelToggle = document.querySelector('[data-status-toggle="cancel"]');
             const cancelClose = document.querySelector('[data-status-close="cancel"]');

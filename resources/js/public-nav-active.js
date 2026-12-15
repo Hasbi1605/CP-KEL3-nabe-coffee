@@ -127,9 +127,6 @@ function initPublicNavActive() {
         return key;
     }
 
-    // Drawer mobile ada di alur halaman (di bawah header), jadi saat dibuka isi
-    // halaman terdorong ke bawah. Selama drawer terbuka, penanda dibekukan pada
-    // bagian yang sedang dibaca sebelum drawer dibuka.
     function isDrawerOpen() {
         return drawerToggle?.getAttribute('aria-expanded') === 'true';
     }

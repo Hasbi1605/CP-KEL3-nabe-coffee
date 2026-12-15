@@ -17,6 +17,25 @@ if (widget instanceof HTMLElement) {
     const submitButton = document.querySelector('#nabe-chatbot-submit');
     const quickPromptButtons = widget.querySelectorAll('[data-chatbot-prompt]');
 
+    const mobile = matchMedia('(max-width: 63.999rem)');
+    const toggle = document.querySelector('#mobile-nav-toggle');
+    function positionLauncher() {
+        if (mobile.matches && toggle) toggle.before(launcher);
+        else widget.append(launcher);
+    }
+    positionLauncher();
+    mobile.addEventListener('change', positionLauncher);
+
+    // Keep the composer above the software keyboard, including iOS viewport panning.
+    function fitPanel() {
+        const viewport = window.visualViewport;
+        if (!viewport || !isOpen) return;
+        widget.style.setProperty('--chat-height', viewport.height + 'px');
+        widget.style.setProperty('--keyboard', Math.max(0, innerHeight - viewport.height - viewport.offsetTop) + 'px');
+    }
+    window.visualViewport?.addEventListener('resize', fitPanel);
+    window.visualViewport?.addEventListener('scroll', fitPanel);
+
     let isOpen = false;
     let isLoading = false;
 
@@ -71,8 +90,8 @@ if (widget instanceof HTMLElement) {
         isOpen = open;
         if (!panel || !launcher) return;
 
-        panel.classList.toggle('hidden', !open);
-        panel.classList.toggle('flex', open);
+        panel.inert = !open;
+        if (!open) widget.style.removeProperty('--keyboard');
         panel.setAttribute('aria-hidden', String(!open));
         launcher.setAttribute('aria-expanded', String(open));
 
@@ -81,12 +100,15 @@ if (widget instanceof HTMLElement) {
         }
 
         if (open) {
+            fitPanel();
+            const branch = document.querySelector('#input-branch-id, #branch_id');
+            if (branch && !branchSelect.dataset.manual) branchSelect.value = branch.value;
             scrollMessagesToBottom();
             if (input instanceof HTMLElement) {
-                input.focus();
+                input.focus({ preventScroll: true });
             }
         } else if (restoreFocus && launcher instanceof HTMLElement) {
-            launcher.focus();
+            launcher.focus({ preventScroll: true });
         }
     }
 
@@ -94,7 +116,7 @@ if (widget instanceof HTMLElement) {
         if (!messagesBox) return;
 
         const bubble = document.createElement('div');
-        bubble.className = 'chat-bubble-user self-end ml-auto max-w-[85%] rounded-[5px] bg-primary p-3 text-[12px] leading-relaxed text-white';
+        bubble.className = 'chat-bubble-user self-end ml-auto max-w-[85%] rounded-[5px] bg-primary p-3 text-sm leading-relaxed text-white';
 
         const paragraph = document.createElement('p');
         paragraph.textContent = text;
@@ -124,7 +146,7 @@ if (widget instanceof HTMLElement) {
         if (!messagesBox) return;
 
         const bubble = document.createElement('div');
-        bubble.className = 'chat-bubble-bot self-start max-w-[92%] rounded-[5px] border border-line/70 bg-soft p-3 text-[12px] leading-relaxed text-ink space-y-2.5';
+        bubble.className = 'chat-bubble-bot self-start max-w-[92%] rounded-[5px] border border-line/70 bg-soft p-3 text-sm leading-relaxed text-ink space-y-2.5';
 
         const paragraph = document.createElement('p');
         paragraph.textContent = payload.reply || 'Maaf, belum ada jawaban yang dapat ditampilkan.';
@@ -221,7 +243,7 @@ if (widget instanceof HTMLElement) {
         if (!message) {
             showError('Tulis pertanyaan terlebih dahulu sebelum mengirim.');
             if (input instanceof HTMLElement) {
-                input.focus();
+                input.focus({ preventScroll: true });
             }
             return;
         }
@@ -272,6 +294,11 @@ if (widget instanceof HTMLElement) {
             setLoadingState(false);
         }
     }
+
+    branchSelect?.addEventListener('change', () => branchSelect.dataset.manual = 'true');
+    toggle?.addEventListener('click', () => {
+        if (isOpen) setOpenState(false);
+    });
 
     launcher?.addEventListener('click', () => {
         setOpenState(!isOpen, isOpen);

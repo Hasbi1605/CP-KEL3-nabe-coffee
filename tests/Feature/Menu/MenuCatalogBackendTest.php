@@ -195,7 +195,9 @@ class MenuCatalogBackendTest extends TestCase
             ->assertSee('Sampai Rp40.000')
             ->assertSee('Sampai Rp50.000')
             ->assertDontSee('Sampai Rp15.000')
-            ->assertSee('Badge Promo hanya tampil pada menu dengan promo aktif.');
+            ->assertSee('Reset filter')
+            ->assertSee('2 menu ditemukan')
+            ->assertDontSee('Badge Promo hanya tampil pada menu dengan promo aktif.');
 
         $this->get('/menu?max_price=25000')
             ->assertOk()

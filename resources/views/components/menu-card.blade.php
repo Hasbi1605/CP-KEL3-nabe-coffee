@@ -2,10 +2,10 @@
 
 @php
     $imageUrl = $menu['image_url'] ?? \App\Models\Menu::resolvePhotoUrl($menu['image'] ?? null);
-    $branchLabel = $menu['branch_label'] ?? null;
+    $branchLabel = $menu['branch_label'] ?? $menu['branch_name'] ?? null;
 @endphp
 
-<article class="menu-card" data-menu-card data-category="{{ $menu['category'] }}" data-price="{{ $menu['price'] }}">
+<article class="menu-card relative" data-menu-card data-category="{{ $menu['category'] }}" data-price="{{ $menu['price'] }}">
     <div class="relative aspect-4/3 overflow-hidden bg-white">
         @if ($imageUrl)
             {{-- Foto menu resmi adalah foto studio latar putih; object-contain
@@ -27,34 +27,40 @@
             </div>
         @endif
 
-        <div class="absolute left-3 top-3 flex flex-wrap gap-2">
+        <div class="absolute left-1 top-1 flex flex-wrap gap-0.5 md:left-3 md:top-3 md:gap-2">
             @if ($menu['best_seller'])
-                <span class="rounded bg-gold px-2.5 py-1 text-[10px] font-bold tracking-wider text-gold-ink">Terlaris</span>
+                <span class="rounded bg-gold px-1 py-0.5 md:px-2.5 md:py-1 text-[10px] font-bold tracking-wider text-gold-ink">Terlaris</span>
             @endif
 
             @if ($menu['promo'])
-                <span class="rounded bg-blush px-2.5 py-1 text-[10px] font-bold tracking-wider text-blush-ink">Promo</span>
+                <span class="rounded bg-blush px-1 py-0.5 md:px-2.5 md:py-1 text-[10px] font-bold tracking-wider text-blush-ink">Promo</span>
             @endif
         </div>
     </div>
 
-    <div class="flex flex-1 flex-col items-start p-5">
-        <div class="flex w-full items-center justify-between gap-2">
+    <div class="flex flex-1 flex-col items-start border-t border-soft p-3 sm:p-5">
+        <div class="card-heading flex w-full flex-wrap md:items-center justify-between gap-1">
             <p class="text-[10px] font-bold tracking-wider text-primary">{{ $menu['category'] }}</p>
             @if ($branchLabel)
-                <span class="text-[10px] font-medium text-muted">{{ $branchLabel }}</span>
+                <span class="text-[11px] font-medium text-muted">{{ $branchLabel }}</span>
             @endif
         </div>
-        <h3 class="mt-2 text-xl font-bold text-ink">{{ $menu['name'] }}</h3>
-        <p class="mt-2 text-sm leading-6 text-muted">{{ $menu['description'] }}</p>
+        <h3 class="mt-2 text-base leading-tight sm:text-xl font-bold text-ink">{{ $menu['name'] }}</h3>
+        <p class="mt-2 text-sm leading-6 text-muted card-extra">{{ $menu['description'] }}</p>
         @if (! empty($menu['variant']))
-            <p class="mt-2 text-[13px] font-medium leading-6 text-ink">Pilihan varian: {{ $menu['variant'] }}</p>
+            <p class="mt-2 text-[13px] font-medium leading-6 text-ink card-extra">Pilihan varian: {{ $menu['variant'] }}</p>
         @endif
-        <strong class="mt-5 text-base text-ink">Rp{{ number_format($menu['price'], 0, ',', '.') }}</strong>
+        <strong class="mt-auto pt-3 text-sm sm:text-base text-ink">Rp{{ number_format($menu['price'], 0, ',', '.') }}</strong>
 
+        <noscript>
+            <a class="py-3 text-sm font-bold text-primary" href="{{ route('reservation.create', array_filter(['branch' => $menu['branch_id'] ?? null])) }}">Pesan lewat Reservasi</a>
+        </noscript>
         <button
             type="button"
-            class="menu-detail-trigger mt-5 inline-flex min-h-11 items-center justify-center rounded-[5px] bg-primary px-5 text-[13px] font-bold text-white hover:brightness-95"
+            class="menu-detail-trigger mt-2 flex min-h-11 w-full items-center justify-between border-t border-line text-[13px] font-bold text-primary after:absolute after:inset-0 cursor-pointer"
+            aria-label="Lihat detail {{ $menu['name'] }}"
+            aria-haspopup="dialog"
+            data-branches="{{ implode(' · ', $menu['branch_names'] ?? [$branchLabel]) }}"
             data-menu-detail
             data-name="{{ $menu['name'] }}"
             data-category="{{ $menu['category'] }}"
@@ -66,7 +72,7 @@
             data-best-seller="{{ $menu['best_seller'] ? 'Terlaris' : '' }}"
             data-promo="{{ $menu['promo'] ? 'Promo' : '' }}"
         >
-            Lihat detail
+            Lihat detail <span aria-hidden="true">↗</span>
         </button>
     </div>
 </article>

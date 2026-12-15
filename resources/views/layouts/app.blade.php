@@ -34,10 +34,10 @@
     @endphp
 
     <!-- Header / Navbar: logo kiri · navigasi tengah · CTA kanan (#103) -->
-    <header data-public-header data-nav-route="{{ $navRouteKey }}" class="sticky top-0 z-30 bg-cream/95 backdrop-blur-sm border-b border-line transition-all">
+    <header data-public-header data-nav-route="{{ $navRouteKey }}" class="sticky top-0 z-50 bg-cream/95 backdrop-blur-sm border-b border-transparent">
         <div class="max-w-[1440px] mx-auto w-full px-6 lg:px-10 h-[76px] lg:h-[84px] flex items-center justify-between gap-4 lg:grid lg:grid-cols-[1fr_auto_1fr] lg:gap-8">
             <!-- Zona kiri: logo resmi -->
-            <a href="{{ url('/') }}" aria-label="Nabe Coffee Beranda" class="inline-flex shrink-0 items-center justify-self-start transition-transform duration-200 hover:scale-105">
+            <a href="{{ url('/') }}" aria-label="Nabe Coffee Beranda" class="inline-flex shrink-0 items-center justify-self-start">
                 <img src="{{ asset('images/brand/logo-nabe-480.png') }}" alt="Nabe Coffee" width="480" height="432" class="h-11 lg:h-[56px] w-auto object-contain" />
             </a>
 
@@ -59,8 +59,8 @@
             </div>
 
             <!-- Mobile: CTA ringkas + tombol menu -->
-            <div class="flex items-center gap-3 lg:hidden">
-                <x-button variant="primary" href="{{ route('reservation.create') }}" class="text-[10px] py-2 px-3 uppercase tracking-wider">
+            <div class="flex items-center gap-2 lg:hidden">
+                <x-button variant="primary" href="{{ route('reservation.create') }}" class="text-[11px]! min-h-11 px-3! uppercase tracking-wider">
                     Reservasi ↗
                 </x-button>
                 <button
@@ -69,7 +69,7 @@
                     aria-label="Buka menu navigasi"
                     aria-controls="mobile-nav-drawer"
                     aria-expanded="false"
-                    class="w-10 h-10 flex items-center justify-center rounded-[5px] border border-line bg-white text-ink hover:bg-soft focus:ring-2 focus:ring-primary cursor-pointer"
+                    class="size-11 flex items-center justify-center rounded-[5px] border border-line bg-white text-ink hover:bg-soft focus:ring-2 focus:ring-primary cursor-pointer"
                 >
                     <svg id="hamburger-icon" class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16" />
@@ -83,7 +83,8 @@
     </header>
 
     <!-- Mobile Navigation Drawer -->
-    <div id="mobile-nav-drawer" data-nav-group="drawer" data-nav-active-class="text-primary" data-nav-inactive-class="text-ink" class="hidden lg:hidden border-b border-line bg-cream px-6 py-5 flex-col gap-4 shadow-lg animate-fadeIn">
+    <div id="mobile-nav-backdrop" class="fixed inset-0 z-40 hidden bg-ink/30 lg:hidden"></div>
+    <div id="mobile-nav-drawer" role="navigation" aria-label="Navigasi seluler" data-nav-group="drawer" data-nav-active-class="text-primary" data-nav-inactive-class="text-ink" class="fixed inset-x-0 z-50 hidden lg:hidden overflow-y-auto overscroll-contain border-b border-line bg-cream px-6 py-3 flex-col shadow-lg">
         <a href="{{ url('/') }}" data-nav-key="home" @class([$drawerLink, $navActive['home'] ? 'text-primary' : 'text-ink']) @if ($navActive['home']) aria-current="page" @endif>
             <span>Beranda</span>
             <span class="text-muted text-[10px]">↗</span>
@@ -216,49 +217,5 @@
     <!-- Floating Chatbot Widget (Tugas 6.2) -->
     <x-chatbot-widget />
 
-    <!-- Mobile Menu Script -->
-    <script>
-        document.addEventListener('DOMContentLoaded', function () {
-            const toggleBtn = document.getElementById('mobile-nav-toggle');
-            const drawer = document.getElementById('mobile-nav-drawer');
-            const hamburgerIcon = document.getElementById('hamburger-icon');
-            const closeIcon = document.getElementById('close-icon');
-
-            function closeDrawer() {
-                if (!toggleBtn || !drawer) return;
-                toggleBtn.setAttribute('aria-expanded', 'false');
-                drawer.classList.add('hidden');
-                drawer.classList.remove('flex');
-                hamburgerIcon.classList.remove('hidden');
-                closeIcon.classList.add('hidden');
-            }
-
-            function openDrawer() {
-                if (!toggleBtn || !drawer) return;
-                toggleBtn.setAttribute('aria-expanded', 'true');
-                drawer.classList.remove('hidden');
-                drawer.classList.add('flex');
-                hamburgerIcon.classList.add('hidden');
-                closeIcon.classList.remove('hidden');
-            }
-
-            if (toggleBtn && drawer) {
-                toggleBtn.addEventListener('click', function () {
-                    const isExpanded = toggleBtn.getAttribute('aria-expanded') === 'true';
-                    if (isExpanded) {
-                        closeDrawer();
-                    } else {
-                        openDrawer();
-                    }
-                });
-
-                // Tutup drawer secara otomatis saat link navigasi di dalam drawer diklik
-                const drawerLinks = drawer.querySelectorAll('a');
-                drawerLinks.forEach(function (link) {
-                    link.addEventListener('click', closeDrawer);
-                });
-            }
-        });
-    </script>
 </body>
 </html>

@@ -1,4 +1,5 @@
 @import 'tailwindcss';
+@import './motion.css';
 
 @font-face {
     font-family: 'Barlow Condensed';
@@ -132,7 +133,7 @@
 
 @layer components {
     .menu-hero {
-        @apply relative h-[350px] overflow-hidden bg-primary-dark text-white sm:h-[400px];
+        @apply relative flex h-[220px] items-center overflow-hidden bg-primary-dark text-white md:h-[290px];
     }
 
     .menu-hero-overlay {
@@ -140,18 +141,18 @@
     }
 
     .menu-hero-content {
-        @apply relative mx-auto max-w-[1600px] px-[22px] pt-20 sm:px-[7.1%];
+        @apply relative mx-auto w-full max-w-[1600px] px-[22px] sm:px-[7.1%];
     }
 
     .menu-section {
-        @apply mx-auto max-w-[1600px] px-[22px] py-[50px] sm:px-[7.1%] sm:py-[75px];
+        @apply mx-auto max-w-[1600px] px-[22px] py-6 sm:px-[7.1%] sm:py-10;
     }
 
     .menu-category-tab {
         @apply bg-white text-ink hover:bg-soft;
     }
 
-    .menu-category-tab.is-active {
+    .menu-category-tab[aria-current] {
         @apply border-primary bg-primary text-white;
     }
 
@@ -164,7 +165,7 @@
         position: fixed;
         inset: 0;
         margin: auto;
-        max-height: calc(100vh - 48px);
+        max-height: calc(100dvh - 48px);
         overflow-y: auto;
         box-shadow: 0 10px 50px rgb(0 0 0 / 0.2);
         border-radius: 5px;
@@ -212,34 +213,12 @@ select:not([multiple]):not([size]):disabled {
 
 /* Komponen visual tambahan dari prototipe (di dalam @layer components agar utility class Tailwind tetap prioritas) */
 @layer components {
-    .asset-photo {
-        position: relative;
-        overflow: hidden;
-        background-color: var(--color-line);
-    }
-
-    .asset-photo small {
-        position: absolute;
-        bottom: 8px;
-        left: 10px;
-        color: white;
-        background: rgba(21, 62, 67, 0.75);
-        padding: 3px 7px;
-        border-radius: 3px;
-        font-size: 9px;
-        letter-spacing: 0.5px;
-        text-transform: uppercase;
-        font-weight: 600;
-        z-index: 2;
-        max-width: 90%;
-    }
-
     .hero-sticker {
         position: absolute;
         right: 8%;
-        top: 120px;
+        top: 12%;
         transform: rotate(12deg);
-        background: var(--color-lime);
+        background-color: var(--color-lime);
         color: var(--color-primary-dark);
         width: 154px;
         height: 154px;
@@ -269,5 +248,215 @@ select:not([multiple]):not([size]):disabled {
             animation: none;
             opacity: 1;
         }
+    }
+}
+
+@layer components {
+    .home-section {
+        @apply mx-auto max-w-[1600px] px-[22px] py-[50px] md:px-[7.1%] md:py-[75px];
+    }
+
+    .section-title {
+        font-size: clamp(36px, 3.7vw, 56px);
+    }
+
+    .home-hero {
+        min-height: clamp(600px, 72svh, 740px);
+    }
+
+    .signature-list {
+        @apply grid gap-6 sm:grid-cols-2 lg:grid-cols-4;
+    }
+
+    .drink-stage {
+        aspect-ratio: 1;
+    }
+
+    .drink-stage::before {
+        content: '';
+        position: absolute;
+        inset: 5% 7% 0;
+        border: clamp(10px, 1.4vw, 24px) solid var(--color-lime);
+        border-bottom: 0;
+        border-radius: 50% 50% 0 0;
+    }
+
+    .drink-info {
+        padding-block: 1.25rem;
+        overflow-wrap: anywhere;
+    }
+
+    #signature.interactive {
+        display: grid;
+        gap: 1.25rem;
+        grid-template-areas: 'heading' 'photo' 'choices' 'details';
+    }
+
+    .interactive .signature-list,
+    .interactive .signature-drink {
+        display: contents;
+    }
+
+    .signature-intro { grid-area: heading; }
+    [data-flavors] { grid-area: choices; }
+    .interactive .drink-stage { grid-area: photo; }
+    .interactive .drink-info { grid-area: details; padding: 0; min-height: 11rem; }
+    .leaving .drink-info { display: none; }
+    .leaving .drink-stage { z-index: 1; pointer-events: none; background: transparent; }
+    .leaving .drink-stage::before { display: none; }
+
+    .gallery-grid {
+        display: grid;
+        gap: 1rem;
+        grid-auto-flow: column;
+        grid-auto-columns: 87%;
+        grid-template-rows: min(98vw, 470px);
+        scroll-snap-type: x mandatory;
+        overflow-x: auto;
+        padding-bottom: .75rem;
+    }
+
+    #gallery-viewer button { outline-offset: -3px; }
+
+    .gallery-grid a {
+        scroll-snap-align: start;
+        outline-offset: -4px;
+    }
+
+    .gallery-grid a:nth-child(n+6) {
+        @apply min-h-20;
+    }
+
+    .promo-scroll {
+        grid-auto-flow: column;
+        grid-auto-columns: min(88%, 640px);
+        overflow-x: auto;
+        scroll-snap-type: x mandatory;
+    }
+
+    .outlet-detail > div:first-child > img {
+        position: absolute;
+        inset: 0;
+    }
+
+    .outlet-detail summary::-webkit-details-marker { display: none; }
+    .outlet-detail details[open] summary > span:last-child { rotate: 180deg; }
+
+    @media (min-width: 48rem) {
+        #signature.interactive {
+            grid-template-areas: 'heading photo' 'choices photo' 'details photo';
+            grid-template-columns: 44% minmax(0, 1fr);
+            grid-template-rows: 1fr auto 1fr;
+            column-gap: 9%;
+            row-gap: 2rem;
+        }
+
+        .signature-intro { align-self: end; }
+        .interactive .drink-stage { align-self: center; width: 100%; }
+        .gallery-grid {
+            grid-auto-flow: row;
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            grid-template-rows: min(28vw, 43vh, 490px) min(16vw, 22vh, 270px);
+            overflow: visible;
+        }
+        .gallery-grid a:first-child { grid-column: span 2; }
+    }
+
+    @media (max-width: 47.999rem) {
+        .status-hero { height: 195px; }
+        #signature.interactive { padding-block: 34px; gap: 1rem; }
+        .interactive .drink-stage {
+            width: 100%;
+            height: clamp(230px, 32svh, 340px);
+            aspect-ratio: auto;
+        }
+        .interactive .drink-stage::before { inset: 4% 2% 0; }
+        .interactive .drink-info { min-height: 11.5rem; }
+        .menu-card .card-extra { display: none; }
+        .menu-card { overflow-wrap: anywhere; }
+        .menu-card .card-heading { flex-direction: column; }
+        .menu-detail-trigger:focus-visible { outline-offset: -3px; }
+        .menu-category-tab { outline-offset: -4px; }
+        #menu-detail-modal {
+            width: 100%;
+            max-width: 100%;
+            margin: auto 0 0;
+            max-height: 94dvh;
+            border-radius: 5px 5px 0 0;
+        }
+        .home-hero .home-section { padding-top: clamp(36px, 6svh, 60px); }
+    }
+
+    #step-heading { scroll-margin-top: 7.5rem; }
+    #client-step-error, #reservation-errors { scroll-margin-top: 2rem; }
+    #slot-grid[aria-busy] { opacity: .65; }
+    [data-timeline="canceled"] [aria-current] { color: var(--color-blush-ink); }
+    [data-timeline="rescheduled"] [aria-current] {
+        background-color: var(--color-sky);
+        padding-bottom: .5rem;
+    }
+}
+
+html.drawer-open,
+html:has(dialog[open]) {
+    overflow: hidden;
+}
+
+#mobile-nav-drawer {
+    bottom: 0;
+    height: fit-content;
+    max-height: calc(100dvh - 108px);
+}
+#mobile-nav-drawer > a { min-height: 44px; }
+
+.chat-widget {
+    bottom: calc(max(16px, env(safe-area-inset-bottom)) + var(--keyboard, 0px));
+    pointer-events: none;
+}
+
+.chat-launcher, .chat-panel[aria-hidden="false"] { pointer-events: auto; }
+.chat-panel {
+    height: min(560px, calc(var(--chat-height, 100dvh) - 108px));
+    transform-origin: bottom right;
+}
+.chat-panel[aria-hidden="true"] { visibility: hidden; }
+.chat-panel > :not(.chat-messages), .chat-messages > * { flex-shrink: 0; }
+.chat-messages { overflow-wrap: anywhere; }
+.chat-prompts > * { display: flex; flex-shrink: 0; align-items: center; min-height: 40px; outline-offset: -3px; }
+.chat-loading-dot:nth-child(2) { animation-delay: 130ms; }
+.chat-loading-dot:nth-child(3) { animation-delay: 260ms; }
+
+@media (max-width: 63.999rem) {
+    .chat-widget { z-index: 60; }
+    .chat-panel { height: min(560px, calc(var(--chat-height, 100dvh) - 36px)); }
+    .chat-launcher { width: 44px; height: 44px; padding: 0; justify-content: center; }
+    .chat-launcher svg { width: 21px; height: 21px; }
+    .drawer-open .chat-launcher { visibility: hidden; }
+    .reservation-progress .progress-step-btn {
+        position: relative;
+        justify-content: center;
+        border: 0;
+        background: transparent;
+        padding: 0 0 8px;
+        min-height: 44px;
+    }
+    .progress-step-btn small { display: none; }
+    .progress-step-btn::after {
+        content: '';
+        position: absolute;
+        inset: auto 0 0;
+        height: 4px;
+        border-radius: 2px;
+        background: var(--color-line);
+    }
+    .progress-step-btn.bg-primary::after { background: var(--color-primary); }
+    .progress-step-btn[aria-current] span { background: var(--color-primary); color: white; }
+}
+
+@media (scripting: none) {
+    #mobile-nav-toggle, .chat-widget, .menu-detail-trigger { display: none; }
+    .menu-card .card-extra { display: block; }
+    @media (max-width: 63.999rem) {
+        #mobile-nav-drawer { display: flex; position: static; }
     }
 }

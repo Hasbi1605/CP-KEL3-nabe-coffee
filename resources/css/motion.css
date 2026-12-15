@@ -1,0 +1,80 @@
+[data-public-header] {
+    transition: border-color 180ms, box-shadow 180ms;
+}
+[data-public-header].is-scrolled {
+    border-color: var(--color-line);
+    box-shadow: 0 3px 12px rgb(21 62 67 / 6%);
+}
+[data-nav-group="desktop"] a {
+    position: relative;
+    text-decoration: none;
+}
+[data-nav-group="desktop"] a::after {
+    content: '';
+    position: absolute;
+    inset: auto 0 -5px;
+    height: 2px;
+    background: currentColor;
+    transform: scaleX(0);
+    transition: transform 180ms ease-out;
+}
+[data-nav-group="desktop"] [aria-current]::after { transform: scaleX(1); }
+
+@media (prefers-reduced-motion: no-preference) {
+    @keyframes settle { from { transform: scale(1.04); } }
+    @keyframes enter {
+        from { opacity: var(--start-opacity, .35); transform: translateY(var(--distance, 16px)); }
+    }
+    @keyframes fade { from { opacity: 0; } }
+    @keyframes step { from { opacity: .4; transform: translateX(var(--step-offset, 14px)); } }
+    @keyframes grow { from { transform: scaleX(.25); } }
+    @keyframes sticker { from { opacity: .4; transform: rotate(2deg) scale(.92); } }
+
+    .home-hero picture img { animation: settle 10s ease-out; }
+    .home-hero h1, .hero-actions {
+        --start-opacity: .75;
+        animation: enter 600ms cubic-bezier(.22, 1, .36, 1) backwards;
+    }
+    .hero-actions { animation-delay: 180ms; }
+    .home-hero h1 span { animation: enter 550ms 100ms ease-out backwards; }
+    .hero-sticker { animation: sticker 500ms 350ms ease-out backwards; }
+    #mobile-nav-drawer { --distance: -10px; animation: enter 200ms ease-out; }
+    #mobile-nav-backdrop, dialog::backdrop { animation: fade 180ms ease-out; }
+
+    .chat-panel {
+        transition: transform 240ms ease-out, opacity 200ms, visibility 0s;
+    }
+    .chat-panel[aria-hidden="true"] {
+        transform: translateY(12px) scale(.98);
+        opacity: 0;
+        transition: transform 160ms ease-out, opacity 160ms, visibility 0s 160ms;
+    }
+    .chat-messages > * { --distance: 6px; animation: enter 150ms ease-out; }
+
+    [data-flavors] button, [data-branch-tabs] button, [data-day-switch] button, .menu-category-tab {
+        transition: color 180ms, background-color 180ms, border-color 180ms;
+    }
+    .day-photo { transition: opacity 520ms ease-in-out; }
+    [role="tabpanel"] > div:first-child { animation: fade 400ms ease-out; }
+    [role="tabpanel"] > div:last-child,
+    .interactive .drink-info { --distance: 8px; animation: enter 260ms ease-out; }
+    @keyframes modal { from { opacity: .4; transform: scale(.98); } }
+    dialog[open] { animation: modal 240ms ease-out; }
+    #menu-results[aria-busy] { opacity: .7; }
+    #menu-results, #slot-grid { transition: opacity 150ms; }
+    #menu-grid { animation: fade 150ms ease-out; }
+    .step-panel[data-direction] { animation: step 250ms ease-out; }
+    .step-panel[data-direction="back"] { --step-offset: -14px; }
+    .progress-step-btn::after { transition: background-color 220ms; }
+    #customer-cancel-panel, #customer-reschedule-panel { --distance: 8px; animation: enter 200ms ease-out; }
+    [data-timeline] [aria-current] span { transform-origin: left; animation: grow 350ms ease-out; }
+
+    @media (max-width: 47.999rem) {
+        #menu-detail-modal[open] { --distance: 24px; animation-name: enter; }
+    }
+    @media (hover: hover) and (pointer: fine) {
+        .gallery-grid img, .menu-card img[alt]:not([alt=""]) { transition: transform 350ms ease-out; }
+        .gallery-grid a:is(:hover, :focus-visible) img { transform: scale(1.03); }
+        .menu-card:hover img:not([alt=""]) { transform: translateY(-4px); }
+    }
+}

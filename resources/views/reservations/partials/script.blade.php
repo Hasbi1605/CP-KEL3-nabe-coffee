@@ -3,6 +3,7 @@ document.addEventListener('DOMContentLoaded', function () {
     const form = document.getElementById('reservation-form');
     if (!form) return;
 
+    const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
     const slotsEndpoint = @json($slotsEndpoint);
     const stepHeadings = @json($stepHeadings);
     const menusByBranch = @json($menusByBranch ?? []);
@@ -100,7 +101,13 @@ document.addEventListener('DOMContentLoaded', function () {
             summaryPreorderBox.classList.toggle('hidden', !isPreorder || totalCount <= 0);
         }
         if (summaryPreorderCount) summaryPreorderCount.textContent = totalCount + ' item';
-        if (summaryPreorderTotal) summaryPreorderTotal.textContent = formatRupiah(totalAmount);
+        if (summaryPreorderTotal) {
+            const total = formatRupiah(totalAmount);
+            if (summaryPreorderTotal.textContent.trim() !== total && !reducedMotion.matches) {
+                summaryPreorderTotal.animate?.([{ opacity: .45 }, { opacity: 1 }], { duration: 180 });
+            }
+            summaryPreorderTotal.textContent = total;
+        }
     }
 
     function bindPreorderRowButtons() {
@@ -168,7 +175,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 img.src = resolvedImageUrl;
                 img.alt = String(menu.name);
                 img.loading = 'lazy';
-                img.className = 'w-14 h-14 rounded-[5px] object-cover bg-soft shrink-0';
+                img.className = 'w-14 h-14 rounded-[5px] bg-white object-contain p-1 shrink-0';
                 thumb = img;
             } else {
                 thumb = document.createElement('div');
@@ -213,6 +220,7 @@ document.addEventListener('DOMContentLoaded', function () {
             const price = document.createElement('small');
             price.className = 'block text-[12px] text-muted';
             price.textContent = formatRupiah(menu.price);
+            if (menu.variant) price.textContent += ' · Pilihan varian: ' + menu.variant;
 
             meta.appendChild(badges);
             meta.appendChild(title);
@@ -221,7 +229,7 @@ document.addEventListener('DOMContentLoaded', function () {
             left.appendChild(meta);
 
             const right = document.createElement('div');
-            right.className = 'flex items-center justify-between sm:justify-end gap-3 shrink-0';
+            right.className = 'flex flex-wrap items-center justify-between sm:justify-end gap-3 shrink-0';
 
             const sub = document.createElement('span');
             sub.setAttribute('data-item-subtotal', '');
@@ -235,7 +243,7 @@ document.addEventListener('DOMContentLoaded', function () {
             minus.type = 'button';
             minus.setAttribute('data-qty-minus', String(menu.id));
             minus.setAttribute('aria-label', 'Kurangi ' + String(menu.name));
-            minus.className = 'w-7 h-7 rounded-[4px] bg-white border border-line text-ink font-bold hover:bg-soft cursor-pointer';
+            minus.className = 'size-11 rounded-[4px] bg-white border border-line text-ink font-bold hover:bg-soft cursor-pointer';
             minus.textContent = '−';
 
             const input = document.createElement('input');
@@ -253,7 +261,7 @@ document.addEventListener('DOMContentLoaded', function () {
             plus.type = 'button';
             plus.setAttribute('data-qty-plus', String(menu.id));
             plus.setAttribute('aria-label', 'Tambah ' + String(menu.name));
-            plus.className = 'w-7 h-7 rounded-[4px] bg-white border border-line text-ink font-bold hover:bg-soft cursor-pointer';
+            plus.className = 'size-11 rounded-[4px] bg-white border border-line text-ink font-bold hover:bg-soft cursor-pointer';
             plus.textContent = '+';
 
             stepper.appendChild(minus);
@@ -273,11 +281,20 @@ document.addEventListener('DOMContentLoaded', function () {
         recalculatePreorderSummary();
     }
 
+    function focusStep(element) {
+        element.focus({ preventScroll: true });
+        element.scrollIntoView({ behavior: reducedMotion.matches ? 'instant' : 'smooth', block: 'start' });
+    }
+
+    const errors = document.getElementById('reservation-errors');
+    if (errors) focusStep(errors);
+
     function showError(message) {
         if (!clientError) return;
         if (message) {
             clientError.textContent = message;
             clientError.classList.remove('hidden');
+            focusStep(clientError);
         } else {
             clientError.textContent = '';
             clientError.classList.add('hidden');
@@ -285,17 +302,23 @@ document.addEventListener('DOMContentLoaded', function () {
     }
 
     function updateStepView(step) {
+        const previous = currentStep;
         currentStep = step;
         showError('');
 
         document.querySelectorAll('[data-step-panel]').forEach(function (panel) {
             const panelStep = Number(panel.getAttribute('data-step-panel'));
             panel.classList.toggle('hidden', panelStep !== currentStep);
+            if (panelStep === currentStep && previous !== step) {
+                panel.dataset.direction = step > previous ? 'forward' : 'back';
+            }
         });
 
         document.querySelectorAll('[data-progress-step]').forEach(function (btn) {
             const btnStep = Number(btn.getAttribute('data-progress-step'));
             const active = currentStep >= btnStep;
+            if (btnStep === currentStep) btn.setAttribute('aria-current', 'step');
+            else btn.removeAttribute('aria-current');
             // Langkah yang belum dicapai dan Step 6 (Tiket) sebelum tiket
             // terbentuk terkunci: tidak bisa diklik untuk melompat.
             const locked = btnStep > maxReachedStep || btnStep >= 6;
@@ -324,13 +347,14 @@ document.addEventListener('DOMContentLoaded', function () {
             }
         });
 
-        if (stepEyebrow) stepEyebrow.textContent = 'LANGKAH ' + currentStep + ' DARI 6';
+        if (stepEyebrow) stepEyebrow.textContent = 'Langkah ' + currentStep + ' dari 6';
         if (stepHeading) stepHeading.textContent = stepHeadings[currentStep] || '';
 
         if (prevBtn) prevBtn.classList.toggle('invisible', currentStep <= 1);
         if (nextBtnWrap) nextBtnWrap.classList.toggle('hidden', currentStep >= 5);
         if (submitBtnWrap) submitBtnWrap.classList.toggle('hidden', currentStep < 5);
         if (nextBtnLabel) nextBtnLabel.textContent = 'Lanjut';
+        if (stepHeading && previous !== currentStep) focusStep(stepHeading);
     }
 
     function updateSummary() {
@@ -445,6 +469,10 @@ document.addEventListener('DOMContentLoaded', function () {
 
         const requestSeq = ++slotsRequestSeq;
         if (slotsLoading) slotsLoading.classList.remove('hidden');
+        slotGrid.setAttribute('aria-busy', 'true');
+        if (slotsEmptyMessage && !slotGrid.childElementCount) {
+            slotsEmptyMessage.textContent = 'Mencari jam kunjungan yang tersedia…';
+        }
 
         const params = new URLSearchParams({
             branch_id: branchId,
@@ -459,7 +487,7 @@ document.addEventListener('DOMContentLoaded', function () {
             .then(function (res) { return res.ok ? res.json() : null; })
             .then(function (data) {
                 if (requestSeq !== slotsRequestSeq) return;
-                if (!data || !Array.isArray(data.slots)) return;
+                if (!data || !Array.isArray(data.slots)) throw new Error();
 
                 if (data.slots.length === 0) {
                     slotGrid.innerHTML = '';
@@ -511,7 +539,7 @@ document.addEventListener('DOMContentLoaded', function () {
                     small.textContent = slot.density + ' · tersisa ' + slot.remaining + ' kursi';
 
                     const bar = document.createElement('span');
-                    bar.className = 'block h-1.5 w-full rounded-full mt-2 ' + (slot.is_available ? 'bg-primary' : 'bg-red');
+                    bar.className = 'block size-2 rounded-full mt-2 ' + (slot.is_available ? 'bg-primary' : 'bg-red');
 
                     btn.appendChild(strong);
                     btn.appendChild(small);
@@ -526,9 +554,18 @@ document.addEventListener('DOMContentLoaded', function () {
                 const effectiveIsFull = activeSlot ? !activeSlot.is_available : Boolean(data.is_full);
                 renderAlternatives(effectiveIsFull, effectiveIsFull ? (data.alternatives || []) : [], false);
             })
+            .catch(function () {
+                if (requestSeq !== slotsRequestSeq) return;
+                slotGrid.replaceChildren();
+                slotsEmptyMessage?.classList.add('hidden');
+                if (timeInput) timeInput.value = '';
+                updateSummary();
+                showError('Kuota belum bisa dimuat. Coba pilih ulang tanggal kunjungan.');
+            })
             .finally(function () {
                 if (requestSeq === slotsRequestSeq && slotsLoading) {
                     slotsLoading.classList.add('hidden');
+                    slotGrid.removeAttribute('aria-busy');
                 }
             });
     }
@@ -661,6 +698,10 @@ document.addEventListener('DOMContentLoaded', function () {
         if (step === 2) {
             if (!dateInput || !dateInput.value) {
                 showError('Tanggal kunjungan wajib diisi.');
+                return false;
+            }
+            if (slotGrid?.hasAttribute('aria-busy')) {
+                showError('Tunggu sebentar, kuota sedang diperiksa.');
                 return false;
             }
             const availableSlotsCount = slotGrid ? slotGrid.querySelectorAll('[data-slot-time]').length : 0;

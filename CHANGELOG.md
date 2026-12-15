@@ -23,6 +23,7 @@ Di akhir setiap sprint, PM memindahkan isi `[Unreleased]` ke versi baru dengan t
 ---
 
 ## [Unreleased]
+- Beranda interaktif dengan Eskopsu, galeri dan suasana Demangan siang/malam, serta perbaikan navigasi seluler, chatbot, filter dan pilihan cabang katalog, langkah reservasi dan cek tiket (7.5)
 - Panah dropdown seluruh `<select>` publik dan admin diperbaiki terpusat di `resources/css/app.css` dengan `appearance: none`, chevron SVG kustom berjarak 12px dari border kanan, dan ruang teks kanan 40px agar tidak menempel outline maupun menabrak teks opsi panjang; tinggi tombol `Terapkan Filter` di `/menu` disamakan 46px dengan input dan dropdown di sebelahnya (124)
 - Cabang Utama di footer publik (`PublicLayoutComposer` & `resources/views/layouts/app.blade.php`) dipindahkan dari Kusumanegara ke **Nabe Coffee Soragan** (`Jl. Soragan No.29, Ngestiharjo, Kasihan, Bantul 55184`, jam `07.00 – 00.00 WIB`, serta tautan & nomor WhatsApp resmi `6282375534060`) (3.1, #117)
 - Hero beranda dirapikan: teks noise `01 — 04 CABANG AKTIF`, `· YOGYAKARTA`, dan badge `FOTO SUASANA · NABE COFFEE` dihapus, foto hero `vy6_7517-1.jpg` tampil lebih terang/hangat dengan gradien gelap fokus kiri dan crop vertikal ke bawah, serta `SCROLL TO EXPLORE ↓` dipindahkan ke tengah bawah hero sebagai tautan yang bisa diklik ke `#about` (118)

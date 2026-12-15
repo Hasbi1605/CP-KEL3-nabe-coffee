@@ -10,6 +10,15 @@
 @endphp
 
 @if(!$isSingle)
+    <div hidden data-branch-tabs role="tablist" aria-label="Pilih cabang Nabe" class="mb-5 grid grid-cols-2 gap-2 sm:grid-cols-4">
+        @foreach ($items as $item)
+            <button type="button" id="branch-tab-{{ $loop->index }}" role="tab" aria-controls="branch-panel-{{ $loop->index }}"
+                    aria-selected="{{ $loop->first ? 'true' : 'false' }}"
+                    class="min-h-12 border-b-2 border-line px-2 text-sm font-bold text-muted hover:text-primary aria-selected:border-primary aria-selected:text-primary">
+                {{ Str::after(data_get($item, 'name'), 'Nabe Coffee ') }}
+            </button>
+        @endforeach
+    </div>
     <div {{ $attributes->merge(['class' => 'outlet-detail-grid flex flex-col gap-8 w-full']) }}>
 @endif
 
@@ -84,7 +93,7 @@
         // Tanpa data fasilitas, tidak ada label yang dikarang di tampilan.
         $facilities = is_array($item) ? ($item['facilities'] ?? null) : ($item->facilities ?? null);
         $facilities = is_array($facilities) ? array_values(array_filter($facilities, fn ($f) => trim((string) $f) !== '')) : [];
-        $hasUnconfirmedFacilities = false;
+        $hasDayView = $image === 'images/branches/demangan.jpg';
 
         $eyebrowCity = is_array($item) ? ($item['city'] ?? 'YOGYAKARTA') : ($item->city ?? 'YOGYAKARTA');
     @endphp
@@ -92,7 +101,7 @@
     @if($isSingle)
         <article {{ $attributes->class(['outlet-detail bg-white border border-line rounded-[5px] overflow-hidden shadow-xs grid grid-cols-1 lg:grid-cols-2']) }}>
     @else
-        <article class="outlet-detail bg-white border border-line rounded-[5px] overflow-hidden shadow-xs grid grid-cols-1 lg:grid-cols-2">
+        <article id="branch-panel-{{ $loop->index }}" class="outlet-detail bg-white border border-line rounded-[5px] overflow-hidden shadow-xs grid grid-cols-1 lg:grid-cols-2">
     @endif
         {{-- Kolom Kiri: Foto Cabang --}}
         <div class="relative w-full h-64 sm:h-80 lg:h-full min-h-[260px] lg:min-h-[460px] bg-soft overflow-hidden">
@@ -103,9 +112,16 @@
                     class="w-full h-full object-cover"
                     loading="lazy"
                 />
-                <div class="absolute bottom-4 left-4 bg-ink/75 backdrop-blur-xs text-white text-[10px] font-medium tracking-wide uppercase px-2.5 py-1 rounded-[4px]">
-                    Foto Cabang {{ $cleanName }}
-                </div>
+                @if ($hasDayView)
+                    <img src="{{ asset('images/branches/demangan-day.jpg') }}" alt="Demangan pada siang hari"
+                         loading="lazy" class="day-photo absolute inset-0 size-full object-cover opacity-0" aria-hidden="true">
+                    <div hidden data-day-switch role="group" aria-label="Suasana Demangan" class="absolute bottom-4 left-4 flex rounded-[5px] bg-white p-1">
+                        @foreach (['Siang', 'Malam'] as $period)
+                            <button type="button" class="min-h-11 rounded-[4px] px-5 text-sm font-bold aria-pressed:bg-primary-dark aria-pressed:text-white"
+                                    aria-pressed="{{ $loop->last ? 'true' : 'false' }}">{{ $period }}</button>
+                        @endforeach
+                    </div>
+                @endif
             @else
                 <div class="grid size-full place-items-center" aria-hidden="true">
                     <img
@@ -123,7 +139,7 @@
         </div>
 
         {{-- Kolom Kanan: Detail Informasi, Embed Google Maps & Tombol Aksi --}}
-        <div class="p-6 sm:p-8 lg:p-10 flex flex-col justify-between">
+        <div class="p-6 sm:p-8 flex flex-col justify-between">
             <div>
                 {{-- Eyebrow & Judul --}}
                 <span class="text-[11px] font-bold uppercase tracking-wider text-muted block mb-2 font-sans">
@@ -163,24 +179,16 @@
                 @endif
 
                 {{-- Embed Google Maps per Cabang (tanpa API key) --}}
-                <div class="my-4">
-                    <div class="flex items-center justify-between mb-1.5">
+                <details class="my-4">
+                    <summary class="flex cursor-pointer items-center justify-between gap-2 border-t border-line py-3">
                         <span class="text-[11px] font-bold uppercase tracking-wider text-muted flex items-center gap-1.5">
                             <svg class="w-4 h-4 text-primary shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75" aria-hidden="true">
                                 <path stroke-linecap="round" stroke-linejoin="round" d="M9 6.75V15m6-6v8.25m.503 3.498 4.875-2.437c.381-.19.622-.58.622-1.006V4.82c0-.836-.88-1.38-1.628-1.006l-3.869 1.934c-.317.159-.69.159-1.006 0L9.503 3.252a1.125 1.125 0 0 0-1.006 0L3.622 5.689C3.24 5.88 3 6.27 3 6.695V19.18c0 .836.88 1.38 1.628 1.006l3.869-1.934c.317-.159.69-.159 1.006 0l4.994 2.497c.317.158.69.158 1.006 0Z" />
                             </svg>
                             Peta Lokasi Google Maps
                         </span>
-                        <a
-                            href="{{ $directMapsUrl }}"
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            class="text-[11px] font-bold text-primary hover:text-primary-dark inline-flex items-center gap-1 transition"
-                        >
-                            <span>Perbesar peta</span>
-                            <span aria-hidden="true">&nearr;</span>
-                        </a>
-                    </div>
+                        <span aria-hidden="true" class="text-lg text-primary">⌄</span>
+                    </summary>
                     <div class="relative w-full h-44 sm:h-52 rounded-[5px] overflow-hidden border border-line bg-soft">
                         <iframe
                             title="Peta Google Maps {{ $name }}"
@@ -194,18 +202,33 @@
                             class="w-full h-full border-0"
                         ></iframe>
                     </div>
-                </div>
+                </details>
             </div>
 
             {{-- Tombol Aksi: WhatsApp, Google Maps Direct & Reservasi --}}
             <div class="pt-4 border-t border-line flex flex-wrap items-center gap-3">
+                {{-- Tombol Reservasi di Cabang Ini --}}
+                @php
+                    $branchId = is_array($item) ? ($item['id'] ?? null) : ($item->id ?? null);
+                    $reservationUrl = $branchId
+                        ? route('reservation.create', ['branch' => $branchId])
+                        : route('reservation.create');
+                @endphp
+                <a
+                    href="{{ $reservationUrl }}"
+                    class="inline-flex items-center justify-center gap-1.5 bg-primary text-white hover:brightness-95 font-bold text-[13px] py-3 px-4 rounded-[5px] transition"
+                >
+                    <span>Reservasi di Cabang Ini</span>
+                    <span aria-hidden="true">&nearr;</span>
+                </a>
+
                 {{-- Tombol WhatsApp (wa.me) --}}
                 @if($waUrl)
                     <a
                         href="{{ $waUrl }}"
                         target="_blank"
                         rel="noopener noreferrer"
-                        class="inline-flex items-center justify-center gap-2 bg-primary hover:brightness-95 text-white font-bold text-[13px] py-3 px-5 rounded-[5px] transition"
+                        class="inline-flex items-center justify-center gap-2 border border-line text-primary hover:bg-soft font-bold text-[13px] py-3 px-4 rounded-[5px] transition"
                     >
                         <svg class="w-4 h-4 fill-current shrink-0" viewBox="0 0 24 24" aria-hidden="true">
                             <path d="M.057 24l1.687-6.163c-1.041-1.804-1.588-3.849-1.587-5.946.003-6.556 5.338-11.891 11.893-11.891 3.181.001 6.167 1.24 8.413 3.488 2.245 2.248 3.481 5.236 3.48 8.414-.003 6.557-5.338 11.892-11.893 11.892-1.99-.001-3.951-.5-5.688-1.448l-6.305 1.654zm6.597-3.807c1.676.995 3.276 1.591 5.392 1.592 5.448 0 9.886-4.434 9.889-9.885.002-5.462-4.415-9.89-9.881-9.892-5.452 0-9.887 4.434-9.889 9.884-.001 2.225.651 3.891 1.746 5.634l-.999 3.648 3.742-.981zm11.387-5.464c-.074-.124-.272-.198-.57-.347-.297-.149-1.758-.868-2.031-.967-.272-.099-.47-.149-.669.149-.198.297-.768.967-.941 1.165-.173.198-.347.223-.644.074-.297-.149-1.255-.462-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.297-.347.446-.521.151-.172.2-.296.3-.495.099-.198.05-.372-.025-.521-.075-.148-.669-1.611-.916-2.206-.242-.579-.487-.501-.669-.51l-.57-.01c-.198 0-.52.074-.792.372s-1.04 1.016-1.04 2.479 1.065 2.876 1.213 3.074c.149.198 2.095 3.2 5.076 4.487.709.306 1.263.489 1.694.626.712.226 1.36.194 1.872.118.571-.085 1.758-.719 2.006-1.413.248-.695.248-1.29.173-1.414z"/>
@@ -234,21 +257,6 @@
                     class="inline-flex items-center justify-center gap-1.5 border border-line hover:border-primary text-ink hover:text-primary font-bold text-[12px] py-3 px-4 rounded-[5px] bg-white transition"
                 >
                     <span>Buka Google Maps</span>
-                    <span aria-hidden="true">&nearr;</span>
-                </a>
-
-                {{-- Tombol Reservasi di Cabang Ini --}}
-                @php
-                    $branchId = is_array($item) ? ($item['id'] ?? null) : ($item->id ?? null);
-                    $reservationUrl = $branchId
-                        ? route('reservation.create', ['branch' => $branchId])
-                        : route('reservation.create');
-                @endphp
-                <a
-                    href="{{ $reservationUrl }}"
-                    class="inline-flex items-center justify-center gap-1.5 border border-primary text-primary hover:bg-primary hover:text-white font-bold text-[12px] py-3 px-4 rounded-[5px] transition"
-                >
-                    <span>Reservasi di Cabang Ini</span>
                     <span aria-hidden="true">&nearr;</span>
                 </a>
             </div>
