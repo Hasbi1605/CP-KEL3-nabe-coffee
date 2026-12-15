@@ -279,8 +279,8 @@ class DatabaseSeederTest extends TestCase
         $withPhoto = $menus->filter(fn (Menu $menu) => $menu->photo !== null);
         $withoutPhoto = $menus->filter(fn (Menu $menu) => $menu->photo === null);
 
-        $this->assertCount(39, $withPhoto);
-        $this->assertCount(41, $withoutPhoto);
+        $this->assertCount(75, $withPhoto);
+        $this->assertCount(5, $withoutPhoto);
 
         foreach ($withPhoto as $menu) {
             $this->assertStringStartsWith('images/menu-drive/', $menu->photo);
@@ -292,7 +292,13 @@ class DatabaseSeederTest extends TestCase
         $this->assertSame('images/menu-drive/affogato.jpg', $affogato?->photo);
 
         $ramu = $menus->firstWhere('name', 'Ramu');
-        $this->assertNull($ramu?->photo);
+        $this->assertSame('images/menu-drive/ramu.jpg', $ramu?->photo);
+
+        // Hanya lima menu ini yang benar-benar belum berfoto di Drive (issue #110).
+        $this->assertSame(
+            ['Additional Syrup', 'Chick\'n Shrimp Rolls', 'Indigo', 'Lemongrass Tea', 'Yakitori'],
+            $withoutPhoto->pluck('name')->sort()->values()->all(),
+        );
     }
 
     public function test_dokumentasi_menu_resmi_mempertahankan_varian_harga_sumber(): void

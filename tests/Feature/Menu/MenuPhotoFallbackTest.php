@@ -6,6 +6,8 @@ use App\Models\Branch;
 use App\Models\CapacitySlot;
 use App\Models\Menu;
 use App\Services\Reservation\PreorderService;
+use Database\Seeders\BranchSeeder;
+use Database\Seeders\MenuSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -129,5 +131,73 @@ class MenuPhotoFallbackTest extends TestCase
 
         $view->assertDontSee('Nabe Coffee Kusumanegara');
         $view->assertDontSee('unsplash');
+    }
+
+    public function test_official_menus_have_75_valid_photos_and_five_neutral_fallbacks(): void
+    {
+        $items = MenuSeeder::officialMenus();
+        $withPhoto = collect($items)->filter(fn (array $item) => $item['photo'] !== null);
+        $withoutPhoto = collect($items)->filter(fn (array $item) => $item['photo'] === null);
+
+        $this->assertCount(80, $items);
+        $this->assertCount(75, $withPhoto);
+        $this->assertSame(
+            ['Additional Syrup', "Chick'n Shrimp Rolls", 'Indigo', 'Lemongrass Tea', 'Yakitori'],
+            $withoutPhoto->pluck('name')->sort()->values()->all(),
+        );
+
+        foreach ($withPhoto as $item) {
+            $this->assertStringStartsWith('images/menu-drive/', $item['photo']);
+            $this->assertFileExists(public_path($item['photo']), "Foto {$item['name']} tidak ada di disk.");
+        }
+    }
+
+    public function test_menu_seeder_fills_missing_official_photo_without_overwriting_owner_upload(): void
+    {
+        $this->seed(BranchSeeder::class);
+        $branch = Branch::firstOrFail();
+
+        $missingPhoto = Menu::factory()->create([
+            'branch_id' => $branch->id,
+            'name' => 'Ramu',
+            'photo' => null,
+            'tags' => ['Tag kustom admin'],
+            'price' => 31000,
+        ]);
+        $uploadedPhoto = Menu::factory()->create([
+            'branch_id' => $branch->id,
+            'name' => 'Eskopsu Nabe',
+            'photo' => 'menus/unggahan-owner.jpg',
+            'tags' => ['Tag kustom owner'],
+        ]);
+
+        $this->seed(MenuSeeder::class);
+
+        $missingPhoto->refresh();
+        $this->assertSame('images/menu-drive/ramu.jpg', $missingPhoto->photo);
+        $this->assertSame(31000, (int) $missingPhoto->price);
+        $this->assertContains('Tag kustom admin', $missingPhoto->tags);
+        $this->assertContains('Varian: R 27000 / L 32000', $missingPhoto->tags);
+
+        $uploadedPhoto->refresh();
+        $this->assertSame('menus/unggahan-owner.jpg', $uploadedPhoto->photo);
+        $this->assertContains('Tag kustom owner', $uploadedPhoto->tags);
+        $this->assertContains('Varian: R 20000 / L 24000', $uploadedPhoto->tags);
+    }
+
+    public function test_menu_card_uses_object_contain_so_portrait_studio_photos_are_not_cropped(): void
+    {
+        foreach (['Cassava' => 'cassava.jpg', 'Cheese Tea' => 'cheese-tea.jpg'] as $name => $file) {
+            $menu = Menu::factory()->create([
+                'name' => $name,
+                'photo' => 'images/menu-drive/'.$file,
+            ]);
+
+            $this->blade('<x-menu-card :menu="$menu" />', ['menu' => $menu->toCatalogArray()])
+                ->assertSee($name)
+                ->assertSee('images/menu-drive/'.$file, false)
+                ->assertSee('bg-white object-contain p-2', false)
+                ->assertDontSee('size-full object-cover', false);
+        }
     }
 }
