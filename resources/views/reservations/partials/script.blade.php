@@ -8,6 +8,10 @@ document.addEventListener('DOMContentLoaded', function () {
     const menusByBranch = @json($menusByBranch ?? []);
     const assetBaseUrl = @json(rtrim(asset(''), '/').'/');
     let currentStep = @json($initialStep);
+    // Progressive stepper locking (issue #104): langkah terjauh yang sudah
+    // dicapai pembeli. Hanya bertambah lewat tombol "Lanjut" yang lolos
+    // validateStep(); card stepper di atas nilai ini terkunci.
+    let maxReachedStep = currentStep;
     let currentPreorderBranchId = @json((string) ($initialBranchId ?? ''));
     let preorderQuantities = @json($initialPreorderItems ?? []);
     const initialAlternatives = @json($initialAlternatives ?? []);
@@ -56,7 +60,9 @@ document.addEventListener('DOMContentLoaded', function () {
 
     function currentPathway() {
         const checked = document.querySelector('input[name="preorder_pathway"]:checked');
-        return checked ? checked.value : 'outlet';
+        // '' berarti pembeli belum memilih jalur (issue #104) — tidak ada
+        // default "outlet" yang terpilih diam-diam.
+        return checked ? checked.value : '';
     }
 
     function recalculatePreorderSummary() {
@@ -290,6 +296,18 @@ document.addEventListener('DOMContentLoaded', function () {
         document.querySelectorAll('[data-progress-step]').forEach(function (btn) {
             const btnStep = Number(btn.getAttribute('data-progress-step'));
             const active = currentStep >= btnStep;
+            // Langkah yang belum dicapai dan Step 6 (Tiket) sebelum tiket
+            // terbentuk terkunci: tidak bisa diklik untuk melompat.
+            const locked = btnStep > maxReachedStep || btnStep >= 6;
+            btn.disabled = locked;
+            if (locked) {
+                btn.setAttribute('aria-disabled', 'true');
+            } else {
+                btn.removeAttribute('aria-disabled');
+            }
+            btn.classList.toggle('opacity-60', locked);
+            btn.classList.toggle('cursor-not-allowed', locked);
+            btn.classList.toggle('cursor-pointer', !locked);
             btn.classList.toggle('border-primary', active);
             btn.classList.toggle('bg-primary', active);
             btn.classList.toggle('text-white', active);
@@ -312,7 +330,7 @@ document.addEventListener('DOMContentLoaded', function () {
         if (prevBtn) prevBtn.classList.toggle('invisible', currentStep <= 1);
         if (nextBtnWrap) nextBtnWrap.classList.toggle('hidden', currentStep >= 5);
         if (submitBtnWrap) submitBtnWrap.classList.toggle('hidden', currentStep < 5);
-        if (nextBtnLabel) nextBtnLabel.textContent = currentStep === 3 ? 'Lanjut / lewati' : 'Lanjut';
+        if (nextBtnLabel) nextBtnLabel.textContent = 'Lanjut';
     }
 
     function updateSummary() {
@@ -321,7 +339,11 @@ document.addEventListener('DOMContentLoaded', function () {
         const guestsVal = Number(guestsInput ? guestsInput.value : 1);
 
         if (summaryDatetime) {
-            summaryDatetime.textContent = (dateVal || 'Pilih tanggal') + ' · ' + (timeVal || 'Pilih jam');
+            // Placeholder netral sampai pembeli benar-benar mengklik jam
+            // kunjungan (issue #104), bukan jadwal yang terisi sendiri.
+            summaryDatetime.textContent = timeVal
+                ? (dateVal || 'Pilih tanggal') + ' · ' + timeVal
+                : 'Belum dipilih';
         }
         if (summaryGuests) {
             summaryGuests.textContent = guestsVal + ' tamu';
@@ -442,7 +464,10 @@ document.addEventListener('DOMContentLoaded', function () {
                 if (data.slots.length === 0) {
                     slotGrid.innerHTML = '';
                     slotGrid.classList.add('hidden');
-                    if (slotsEmptyMessage) slotsEmptyMessage.classList.remove('hidden');
+                    if (slotsEmptyMessage) {
+                        slotsEmptyMessage.textContent = 'Belum ada slot tersedia untuk tanggal ini. Silakan pilih tanggal atau cabang lain.';
+                        slotsEmptyMessage.classList.remove('hidden');
+                    }
                     if (timeInput) timeInput.value = '';
                     updateSummary();
                     const upcomingAlternatives = Array.isArray(data.alternatives) ? data.alternatives : [];
@@ -450,20 +475,20 @@ document.addEventListener('DOMContentLoaded', function () {
                     return;
                 }
 
-                // Pastikan selalu ada jam terpilih yang valid pada tanggal/cabang baru
-                // (mis. setelah berpindah dari hari ini yang kosong ke hari berikutnya).
-                let activeSlot = data.slots.find(function (slot) { return slot.time === selectedTime; }) || null;
-                let autoSwitched = false;
-                if (!activeSlot) {
-                    activeSlot = data.slots.find(function (slot) { return Boolean(slot.is_available); }) || data.slots[0];
-                    autoSwitched = true;
-                    if (timeInput && activeSlot) {
-                        timeInput.value = activeSlot.time;
-                    }
+                // Jam kunjungan tidak pernah dipilihkan otomatis (issue #104):
+                // daftar slot hanya dimuat, pembeli wajib mengklik salah satu
+                // tombol jam. Jam lama yang tidak ada lagi di daftar (mis.
+                // setelah ganti cabang/tanggal) dibersihkan, bukan diganti
+                // diam-diam ke slot lain.
+                let activeSlot = selectedTime
+                    ? (data.slots.find(function (slot) { return slot.time === selectedTime; }) || null)
+                    : null;
+                if (selectedTime && !activeSlot && timeInput) {
+                    timeInput.value = '';
                     updateSummary();
                 }
 
-                const activeTime = timeInput ? timeInput.value : (activeSlot ? activeSlot.time : '');
+                const activeTime = timeInput ? timeInput.value : '';
 
                 if (slotsEmptyMessage) slotsEmptyMessage.classList.add('hidden');
                 slotGrid.classList.remove('hidden');
@@ -495,10 +520,9 @@ document.addEventListener('DOMContentLoaded', function () {
                 });
 
                 bindSlotButtons();
-                if (autoSwitched && activeSlot && !activeSlot.is_available && selectedTime !== '') {
-                    refreshSlots();
-                    return;
-                }
+                // Alternatif ditampilkan untuk jam pilihan pembeli yang penuh,
+                // atau bila seluruh slot pada tanggal ini penuh (is_full dari
+                // server) agar pembeli tetap punya jalan keluar (PR #99).
                 const effectiveIsFull = activeSlot ? !activeSlot.is_available : Boolean(data.is_full);
                 renderAlternatives(effectiveIsFull, effectiveIsFull ? (data.alternatives || []) : [], false);
             })
@@ -536,6 +560,12 @@ document.addEventListener('DOMContentLoaded', function () {
     document.querySelectorAll('[data-branch-choice]').forEach(function (btn) {
         btn.addEventListener('click', function () {
             const id = btn.getAttribute('data-branch-choice');
+            // Ganti cabang membatalkan jam yang sudah dipilih: daftar slot
+            // cabang baru dimuat tanpa mengaktifkan jam apa pun (issue #104).
+            if (branchInput && branchInput.value !== id && timeInput) {
+                timeInput.value = '';
+                updateSummary();
+            }
             selectBranch(id);
             refreshSlots();
         });
@@ -566,6 +596,9 @@ document.addEventListener('DOMContentLoaded', function () {
 
     if (dateInput) {
         dateInput.addEventListener('change', function () {
+            // Ganti tanggal membatalkan jam yang sudah dipilih; slot tanggal
+            // baru dimuat tanpa jam aktif sampai pembeli mengkliknya lagi.
+            if (timeInput) timeInput.value = '';
             updateSummary();
             refreshSlots();
         });
@@ -649,15 +682,22 @@ document.addEventListener('DOMContentLoaded', function () {
                 return false;
             }
         }
-        if (step === 3 && currentPathway() === 'preorder') {
-            const branchMenus = menusByBranch[String(currentPreorderBranchId)] || [];
-            if (branchMenus.length > 0) {
-                const selectedQty = branchMenus.reduce(function (sum, menu) {
-                    return sum + Math.max(0, Number(preorderQuantities[menu.id] || 0));
-                }, 0);
-                if (selectedQty <= 0) {
-                    showError('Pilih minimal 1 menu untuk pre-order, atau pilih opsi Order Langsung di Outlet.');
-                    return false;
+        if (step === 3) {
+            const pathway = currentPathway();
+            if (pathway === '') {
+                showError('Silakan pilih jalur menu terlebih dahulu: Pre-Order Menu atau Order Langsung di Outlet.');
+                return false;
+            }
+            if (pathway === 'preorder') {
+                const branchMenus = menusByBranch[String(currentPreorderBranchId)] || [];
+                if (branchMenus.length > 0) {
+                    const selectedQty = branchMenus.reduce(function (sum, menu) {
+                        return sum + Math.max(0, Number(preorderQuantities[menu.id] || 0));
+                    }, 0);
+                    if (selectedQty <= 0) {
+                        showError('Pilih minimal 1 menu untuk pre-order, atau pilih opsi Order Langsung di Outlet.');
+                        return false;
+                    }
                 }
             }
         }
@@ -676,6 +716,9 @@ document.addEventListener('DOMContentLoaded', function () {
         nextBtn.addEventListener('click', function () {
             if (!validateStep(currentStep)) return;
             if (currentStep < 5) {
+                // Satu-satunya jalan membuka langkah berikutnya: tombol
+                // "Lanjut" yang lolos validasi langkah saat ini.
+                maxReachedStep = Math.max(maxReachedStep, currentStep + 1);
                 updateStepView(currentStep + 1);
             }
         });
@@ -684,15 +727,21 @@ document.addEventListener('DOMContentLoaded', function () {
     document.querySelectorAll('[data-progress-step]').forEach(function (btn) {
         btn.addEventListener('click', function () {
             const targetStep = Number(btn.getAttribute('data-progress-step'));
-            if (targetStep >= 1 && targetStep <= 5) {
-                // Validasi semua langkah antara currentStep dan targetStep agar step tengah tidak dilewati.
-                if (targetStep > currentStep) {
-                    for (let step = currentStep; step < targetStep; step++) {
-                        if (!validateStep(step)) return;
-                    }
-                }
-                updateStepView(targetStep);
+            // Card stepper hanya boleh menuju langkah yang sudah pernah
+            // dicapai; langkah di atas maxReachedStep terkunci (tombolnya
+            // juga disabled, ini penjaga kedua).
+            if (targetStep < 1 || targetStep > 5 || targetStep > maxReachedStep) {
+                return;
             }
+            // Maju kembali ke langkah yang sudah dibuka tetap memvalidasi
+            // ulang langkah antara, mis. setelah pembeli mengubah cabang
+            // atau tanggal sehingga jam terpilih batal.
+            if (targetStep > currentStep) {
+                for (let step = currentStep; step < targetStep; step++) {
+                    if (!validateStep(step)) return;
+                }
+            }
+            updateStepView(targetStep);
         });
     });
 
@@ -700,6 +749,7 @@ document.addEventListener('DOMContentLoaded', function () {
     bindPreorderRowButtons();
     recalculatePreorderSummary();
     updateSummary();
+    updateStepView(currentStep);
     if (Array.isArray(initialAlternatives) && initialAlternatives.length > 0) {
         renderAlternatives(false, initialAlternatives, true);
     }

@@ -113,6 +113,12 @@
         outline-offset: 4px;
     }
 
+    /* Tombol stepper reservasi: outline fokus merah hanya untuk navigasi
+       keyboard (:focus-visible, DESIGN.md §4), tidak muncul saat klik mouse. */
+    .progress-step-btn:focus:not(:focus-visible) {
+        outline: none;
+    }
+
     @media (prefers-reduced-motion: reduce) {
         *,
         *::before,
