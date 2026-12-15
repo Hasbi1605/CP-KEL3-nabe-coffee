@@ -61,22 +61,32 @@ class VisualPolishAndA11yTest extends TestCase
 
     public function test_footer_publik_membaca_cabang_utama_secara_dinamis_dari_database(): void
     {
-        $branch = Branch::factory()->create([
+        Branch::factory()->create([
             'name' => 'Nabe Coffee Kusumanegara',
-            'address' => 'Jl. Kusumanegara Baru No. 88, Yogyakarta',
-            'opens_at' => '08:00:00',
-            'closes_at' => '23:59:00',
+            'address' => 'Jl. Kusumanegara No.11, Semaki, Umbulharjo, Kota Yogyakarta 55166',
+            'opens_at' => '07:00:00',
+            'closes_at' => '23:59:59',
             'admin_whatsapp' => '62895320865084',
+        ]);
+
+        $soragan = Branch::factory()->create([
+            'name' => 'Nabe Coffee Soragan',
+            'address' => 'Jl. Soragan No.29, Ngestiharjo, Kasihan, Bantul 55184',
+            'opens_at' => '07:00:00',
+            'closes_at' => '23:59:59',
+            'admin_whatsapp' => '6282375534060',
         ]);
 
         $response = $this->get('/');
 
         $response->assertOk();
-        $response->assertSee('Cabang Utama (Kusumanegara)');
-        $response->assertSee('Jl. Kusumanegara Baru No. 88, Yogyakarta');
-        $response->assertSee('Buka setiap hari · 08.00 – 00.00 WIB');
-        $response->assertSee('https://wa.me/62895320865084', false);
-        $this->assertNotNull($branch->id);
+        $response->assertSee('Cabang Utama (Soragan)');
+        $response->assertSee('Jl. Soragan No.29, Ngestiharjo, Kasihan, Bantul 55184');
+        $response->assertSee('Buka setiap hari · 07.00 – 00.00 WIB');
+        $response->assertSee('+62 823-7553-4060');
+        $response->assertSee('https://wa.me/6282375534060?text=Halo%20Nabe%20Coffee%20Soragan', false);
+        $response->assertDontSee('Cabang Utama (Kusumanegara)');
+        $this->assertNotNull($soragan->id);
     }
 
     public function test_halaman_reservasi_pakai_stepper_mobile_rapi_dan_svg_radio(): void

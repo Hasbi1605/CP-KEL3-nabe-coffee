@@ -149,13 +149,18 @@
             <!-- Col 2: Locations & Opening Hours -->
             <div>
                 <span class="eyebrow text-muted mb-3">HUBUNGI KAMI</span>
-                <p class="text-[13px] font-medium text-ink mb-1">{{ $footerMainBranch['title'] ?? 'Cabang Utama (Kusumanegara)' }}</p>
+                <p class="text-[13px] font-medium text-ink mb-1">{{ $footerMainBranch['title'] ?? 'Cabang Utama (Soragan)' }}</p>
                 <p class="text-[12px] text-muted leading-relaxed mb-3">
-                    {{ $footerMainBranch['address'] ?? 'Jl. Kusumanegara No.11, Semaki, Kec. Umbulharjo, Kota Yogyakarta, DIY 55166' }}
+                    {{ $footerMainBranch['address'] ?? 'Jl. Soragan No.29, Ngestiharjo, Kasihan, Bantul 55184' }}
                 </p>
-                <p class="text-[11px] text-muted mb-4 font-mono">
+                <p class="text-[11px] text-muted font-mono {{ ! empty($footerMainBranch['whatsapp_display']) ? 'mb-1.5' : 'mb-4' }}">
                     {{ $footerMainBranch['hours'] ?? 'Buka setiap hari · 07.00 – 00.00 WIB' }}
                 </p>
+                @if (! empty($footerMainBranch['whatsapp_display']))
+                    <p class="text-[11px] text-muted mb-4 font-mono">
+                        WhatsApp: {{ $footerMainBranch['whatsapp_display'] }}
+                    </p>
+                @endif
                 <div class="flex flex-wrap items-center gap-4">
                     @if (! empty($footerMainBranch['whatsapp_url']))
                         <a

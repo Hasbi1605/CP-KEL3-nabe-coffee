@@ -15,22 +15,23 @@ class PublicLayoutComposer
     }
 
     /**
-     * Ambil data cabang utama dari database untuk footer publik tanpa query di Blade.
+     * Ambil data cabang utama (Soragan) dari database untuk footer publik tanpa query di Blade.
      *
-     * @return array{title: string, address: string, hours: string, whatsapp_url: ?string}
+     * @return array{title: string, address: string, hours: string, whatsapp_url: ?string, whatsapp_display: ?string}
      */
     private function resolveMainBranch(): array
     {
         $fallback = [
-            'title' => 'Cabang Utama (Kusumanegara)',
-            'address' => 'Jl. Kusumanegara No.11, Semaki, Kec. Umbulharjo, Kota Yogyakarta, DIY 55166',
+            'title' => 'Cabang Utama (Soragan)',
+            'address' => 'Jl. Soragan No.29, Ngestiharjo, Kasihan, Bantul 55184',
             'hours' => 'Buka setiap hari · 07.00 – 00.00 WIB',
             'whatsapp_url' => null,
+            'whatsapp_display' => null,
         ];
 
         try {
             $branch = Branch::query()
-                ->orderByRaw("CASE WHEN LOWER(name) LIKE '%kusumanegara%' THEN 0 ELSE 1 END")
+                ->orderByRaw("CASE WHEN LOWER(name) LIKE '%soragan%' THEN 0 ELSE 1 END")
                 ->orderBy('id')
                 ->first();
         } catch (QueryException) {
@@ -56,7 +57,7 @@ class PublicLayoutComposer
 
         $waPhone = WaMeLink::normalizePhone((string) ($branch->admin_whatsapp ?? ''));
         $whatsappUrl = $waPhone !== ''
-            ? 'https://wa.me/'.$waPhone.'?text='.rawurlencode('Halo '.$branch->name.', saya ingin menanyakan informasi cabang.')
+            ? WaMeLink::url($waPhone, 'Halo '.$branch->name.', saya ingin menanyakan informasi cabang.')
             : null;
 
         return [
@@ -64,6 +65,25 @@ class PublicLayoutComposer
             'address' => $branch->address ?: $fallback['address'],
             'hours' => $hours,
             'whatsapp_url' => $whatsappUrl,
+            'whatsapp_display' => $this->formatPhoneDisplay($waPhone),
         ];
+    }
+
+    private function formatPhoneDisplay(string $normalizedPhone): ?string
+    {
+        if ($normalizedPhone === '') {
+            return null;
+        }
+
+        if (str_starts_with($normalizedPhone, '62') && strlen($normalizedPhone) > 6) {
+            $local = substr($normalizedPhone, 2);
+            $prefix = substr($local, 0, 3);
+            $middle = substr($local, 3, 4);
+            $tail = substr($local, 7);
+
+            return '+62 '.trim("{$prefix}-{$middle}-{$tail}", '-');
+        }
+
+        return $normalizedPhone;
     }
 }
