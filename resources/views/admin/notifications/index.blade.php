@@ -46,9 +46,9 @@
                 <label for="search" class="mb-1 block text-[13px] font-bold text-ink">Cari kode reservasi / tujuan</label>
                 <input type="search" id="search" name="search" value="{{ $search }}" placeholder="NABE-... atau nomor/email..." class="w-full rounded-[5px] border border-line bg-white px-3 py-2 text-sm text-ink">
             </div>
-            <button type="submit" class="rounded-[5px] bg-primary px-4 py-2 text-[13px] font-bold text-white hover:brightness-95">Tampilkan</button>
+            <button type="submit" class="inline-flex h-[38px] items-center rounded-[5px] bg-primary px-4 text-[13px] font-bold text-white hover:brightness-95">Tampilkan</button>
             @if ($hasFilter)
-                <a href="{{ route('admin.notifications.index') }}" class="inline-flex min-h-11 items-center px-2 font-bold text-primary underline hover:text-primary-dark">Reset</a>
+                <a href="{{ route('admin.notifications.index') }}" class="inline-flex h-[38px] items-center px-2 text-[13px] font-bold text-primary underline hover:text-primary-dark">Reset</a>
             @endif
         </form>
 
@@ -108,18 +108,18 @@
                                         <p class="mt-1 max-w-xs text-[11px] text-red">{{ $log->last_error }}</p>
                                     @endif
                                 </td>
-                                <td class="whitespace-nowrap px-3 py-2.5 lg:px-4 lg:py-3">
-                                    <div class="flex flex-wrap items-center gap-2">
+                                <td class="whitespace-nowrap px-3 py-2.5 lg:px-4">
+                                    <div class="flex flex-wrap items-center gap-1.5">
                                         @if ($log->fallback_url)
                                             <a href="{{ $log->fallback_url }}" target="_blank" rel="noopener noreferrer"
-                                               class="rounded-[5px] border border-primary bg-white px-2.5 py-1.5 text-[12px] font-bold text-primary hover:bg-primary hover:text-white">
+                                               class="inline-flex min-h-10 md:min-h-0 md:h-8 items-center rounded-[5px] border border-primary bg-white px-2.5 text-[12px] font-bold text-primary hover:bg-primary hover:text-white">
                                                 Kirim manual WA &nearr;
                                             </a>
                                         @endif
                                         @if ($log->isFailed() && $log->reservation && $log->reservation->status !== \App\Enums\ReservationStatus::Canceled)
                                             <form method="POST" action="{{ route('admin.notifications.retry', $log) }}" class="inline" data-submit-guard>
                                                 @csrf
-                                                <button type="submit" data-loading-text="Menjadwalkan..." class="rounded-[5px] bg-primary px-2.5 py-1.5 text-[12px] font-bold text-white hover:brightness-95">
+                                                <button type="submit" data-loading-text="Menjadwalkan..." class="inline-flex min-h-10 md:min-h-0 md:h-8 items-center rounded-[5px] bg-primary px-2.5 text-[12px] font-bold text-white hover:brightness-95">
                                                     Coba kirim ulang
                                                 </button>
                                             </form>
