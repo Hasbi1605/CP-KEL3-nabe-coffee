@@ -71,7 +71,7 @@
                                 <td class="px-3 py-2.5 text-muted lg:px-4 lg:py-3">{{ $user->email }}</td>
                                 <td class="whitespace-nowrap px-3 py-2.5 lg:px-4 lg:py-3">
                                     <span>{{ $user->role->label() }}</span>
-                                    <span class="mt-0.5 block text-[11px] text-muted lg:hidden">{{ $user->branch->name ?? 'Semua cabang' }}</span>
+                                    <span class="mt-0.5 block text-[11px] text-muted lg:hidden">{{ $user->isOwner() ? 'Semua cabang' : ($user->branch?->name ?? 'Belum ditugaskan') }}</span>
                                 </td>
                                 <td class="hidden whitespace-nowrap px-4 py-3 lg:table-cell">{{ $user->branch->name ?? '-' }}</td>
                                 <td class="whitespace-nowrap px-3 py-2.5 lg:px-4 lg:py-3">

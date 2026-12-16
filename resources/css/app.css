@@ -463,3 +463,30 @@ html:has(dialog[open]) {
         #mobile-nav-drawer { display: flex; position: static; }
     }
 }
+
+/* Keep each record and its actions together on narrow admin screens. */
+@media (width < 48rem) {
+    .admin-records thead {
+        @apply sr-only;
+    }
+
+    .admin-records, .admin-records tbody {
+        display: block;
+    }
+
+    .admin-records tr {
+        @apply flex flex-wrap items-center gap-x-3 gap-y-2 p-4;
+    }
+
+    .admin-records tbody :is(td, th) {
+        @apply min-w-0 max-w-full p-0 whitespace-normal text-left wrap-anywhere;
+    }
+
+    .admin-records tbody :is(th, td:first-child, td:last-child) {
+        flex-basis: 100%;
+    }
+
+    .admin-records td:last-child:not([colspan]) {
+        @apply border-t border-line/60 pt-1;
+    }
+}

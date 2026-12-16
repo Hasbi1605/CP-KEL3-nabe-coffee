@@ -10,6 +10,7 @@ if (widget instanceof HTMLElement) {
     const loadingBox = document.querySelector('#nabe-chatbot-loading');
     const errorBox = document.querySelector('#nabe-chatbot-error');
     const errorText = document.querySelector('#nabe-chatbot-error-text');
+    const retryButton = document.querySelector('#nabe-chatbot-retry');
     const errorDismiss = document.querySelector('#nabe-chatbot-error-dismiss');
     const branchSelect = document.querySelector('#nabe-chatbot-branch');
     const form = document.querySelector('#nabe-chatbot-form');
@@ -56,8 +57,10 @@ if (widget instanceof HTMLElement) {
         });
     }
 
-    function showError(message) {
+    function showError(message, retry = null) {
         if (!errorBox || !errorText) return;
+        retryButton.hidden = !retry;
+        retryButton.onclick = retry;
         errorText.textContent = message;
         errorBox.classList.remove('hidden');
         errorBox.classList.add('flex');
@@ -65,6 +68,7 @@ if (widget instanceof HTMLElement) {
 
     function clearError() {
         if (!errorBox || !errorText) return;
+        retryButton.onclick = null;
         errorText.textContent = '';
         errorBox.classList.add('hidden');
         errorBox.classList.remove('flex');
@@ -236,7 +240,7 @@ if (widget instanceof HTMLElement) {
         scrollMessagesToBottom();
     }
 
-    async function sendMessage(rawText) {
+    function sendMessage(rawText) {
         const message = rawText.trim();
         if (isLoading) return;
 
@@ -255,11 +259,19 @@ if (widget instanceof HTMLElement) {
             input.value = '';
         }
 
-        setLoadingState(true);
+        const branchId = branchSelect.value ? Number(branchSelect.value) : null;
+        requestReply({ message, branch_id: branchId });
+    }
 
+    async function requestReply(payload) {
+        if (isLoading) return;
+        setLoadingState(true);
+        const retry = () => {
+            clearError();
+            input.focus({ preventScroll: true });
+            requestReply(payload);
+        };
         const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
-        const rawBranch = branchSelect instanceof HTMLSelectElement ? branchSelect.value : '';
-        const branchId = rawBranch !== '' ? Number(rawBranch) : null;
 
         try {
             const response = await fetch(endpoint, {
@@ -269,27 +281,24 @@ if (widget instanceof HTMLElement) {
                     Accept: 'application/json',
                     'X-CSRF-TOKEN': csrfToken,
                 },
-                body: JSON.stringify({
-                    message,
-                    branch_id: Number.isInteger(branchId) ? branchId : null,
-                }),
+                body: JSON.stringify(payload),
             });
 
             const data = await response.json().catch(() => null);
 
-            if (!response.ok) {
+            if (!response.ok || !data) {
                 const validationMessage = data?.errors?.message?.[0]
                     || data?.message
                     || (response.status === 429
                         ? 'Terlalu banyak permintaan. Tunggu sebentar sebelum mengirim pertanyaan lagi.'
                         : 'Maaf, asisten sedang mengalami kendala memproses pertanyaanmu. Silakan coba lagi.');
-                showError(validationMessage);
+                showError(validationMessage, retry);
                 return;
             }
 
-            appendBotMessage(data || {});
+            appendBotMessage(data);
         } catch {
-            showError('Koneksi gagal. Periksa jaringanmu lalu coba kirim pertanyaan lagi.');
+            showError('Koneksi gagal. Periksa jaringanmu lalu coba kirim pertanyaan lagi.', retry);
         } finally {
             setLoadingState(false);
         }

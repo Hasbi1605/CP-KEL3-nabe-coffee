@@ -65,14 +65,38 @@ class PaymentService
             ]);
         }
 
-        // Memperbarui catatan verifikasi tanpa mengubah status (termasuk saat
-        // status belum berubah) tetap diperbolehkan selama bukan perubahan ilegal.
+        // Memperbarui catatan verifikasi atau koreksi nominal tanpa mengubah status
+        // tetap diperbolehkan selama nominal valid terhadap aturan status saat ini.
         if ($target === $payment->status) {
-            $payment->update([
+            $update = [
                 'notes' => $notes !== null && trim($notes) !== '' ? trim($notes) : $payment->notes,
                 'marked_by' => $admin->id,
                 'marked_at' => now(),
-            ]);
+            ];
+
+            if ($paidAmount !== null && in_array($target, [PaymentStatus::DownPaymentReceived, PaymentStatus::PaidInFull], true)) {
+                if ($target === PaymentStatus::DownPaymentReceived && $paidAmount <= 0) {
+                    throw ValidationException::withMessages([
+                        'paid_amount' => 'Nominal DP yang diterima wajib lebih dari Rp0.',
+                    ]);
+                }
+
+                if ($paidAmount < 0 || ($total > 0 && $paidAmount > $total)) {
+                    throw ValidationException::withMessages([
+                        'paid_amount' => 'Nominal yang diterima tidak boleh melebihi total reservasi.',
+                    ]);
+                }
+
+                if ($target === PaymentStatus::PaidInFull && $total > 0 && $paidAmount !== $total) {
+                    throw ValidationException::withMessages([
+                        'paid_amount' => 'Nominal pelunasan harus sama dengan total reservasi.',
+                    ]);
+                }
+
+                $update['paid_amount'] = $paidAmount;
+            }
+
+            $payment->update($update);
 
             return $payment->refresh();
         }
@@ -148,8 +172,12 @@ class PaymentService
             ? substr((string) $reservation->capacitySlot->start_time, 0, 5).'–'.substr((string) $reservation->capacitySlot->end_time, 0, 5)
             : '-';
 
+        $isOutletOnly = $payment?->status === PaymentStatus::NotRequired;
+
         $lines = [
-            'Halo admin '.($reservation->branch?->name ?? 'Nabe Coffee').', saya ingin menyelesaikan pembayaran reservasi.',
+            $isOutletOnly
+                ? 'Halo admin '.($reservation->branch?->name ?? 'Nabe Coffee').', saya ingin mengonfirmasi reservasi (bayar di outlet).'
+                : 'Halo admin '.($reservation->branch?->name ?? 'Nabe Coffee').', saya ingin menyelesaikan pembayaran reservasi.',
             'Kode reservasi: '.$reservation->reservation_code,
             'Nama: '.($reservation->customer?->name ?? '-'),
             'Tanggal: '.$date,
@@ -166,14 +194,18 @@ class PaymentService
             }
         }
 
-        $lines[] = 'Total pre-order: '.$this->formatRupiah($total);
+        if (! $isOutletOnly || $total > 0) {
+            $lines[] = 'Total pre-order: '.$this->formatRupiah($total);
+        }
 
-        if ($payment !== null && $payment->status !== PaymentStatus::NotRequired && (int) ($payment->down_payment_amount ?? 0) > 0) {
+        if ($payment !== null && ! $isOutletOnly && (int) ($payment->down_payment_amount ?? 0) > 0) {
             $lines[] = 'Acuan DP: '.$this->formatRupiah((int) $payment->down_payment_amount);
         }
 
         $lines[] = 'Status pembayaran saat ini: '.($payment?->status->label() ?? 'Menunggu konfirmasi');
-        $lines[] = 'Saya akan mengirim bukti transfer melalui chat WhatsApp ini. Mohon verifikasi dan penandaan status pembayaran oleh admin. Terima kasih.';
+        $lines[] = $isOutletOnly
+            ? 'Pemesanan dan pembayaran akan dilakukan langsung di outlet. Mohon konfirmasi ketersediaan jadwal reservasi ini. Terima kasih.'
+            : 'Saya akan mengirim bukti transfer melalui chat WhatsApp ini. Mohon verifikasi dan penandaan status pembayaran oleh admin. Terima kasih.';
 
         return implode("\n", $lines);
     }

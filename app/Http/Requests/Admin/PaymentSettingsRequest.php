@@ -19,12 +19,14 @@ class PaymentSettingsRequest extends FormRequest
     public function rules(): array
     {
         $dpType = (string) $this->input('dp_type', 'percent');
+        $dpRequired = $this->boolean('dp_required');
+        $minValue = $dpRequired ? 'min:1' : 'min:0';
 
         return [
             'dp_required' => ['nullable', 'boolean'],
             'dp_type' => ['required', 'in:percent,fixed'],
-            'dp_percent' => [Rule::requiredIf($dpType === 'percent'), 'nullable', 'integer', 'min:0', 'max:100'],
-            'dp_fixed_amount' => [Rule::requiredIf($dpType === 'fixed'), 'nullable', 'integer', 'min:0'],
+            'dp_percent' => [Rule::requiredIf($dpType === 'percent'), 'nullable', 'integer', $minValue, 'max:100'],
+            'dp_fixed_amount' => [Rule::requiredIf($dpType === 'fixed'), 'nullable', 'integer', $minValue],
         ];
     }
 
@@ -39,11 +41,11 @@ class PaymentSettingsRequest extends FormRequest
             'dp_type.in' => 'Jenis acuan DP harus berupa persen atau nominal.',
             'dp_percent.required' => 'Persentase DP wajib diisi.',
             'dp_percent.integer' => 'Persentase DP harus berupa bilangan bulat.',
-            'dp_percent.min' => 'Persentase DP tidak boleh kurang dari 0.',
+            'dp_percent.min' => 'Persentase DP harus minimal :min% saat DP diwajibkan.',
             'dp_percent.max' => 'Persentase DP tidak boleh lebih dari 100.',
             'dp_fixed_amount.required' => 'Nominal DP wajib diisi.',
             'dp_fixed_amount.integer' => 'Nominal DP harus berupa bilangan bulat.',
-            'dp_fixed_amount.min' => 'Nominal DP tidak boleh negatif.',
+            'dp_fixed_amount.min' => 'Nominal DP harus lebih dari Rp0 saat DP diwajibkan.',
         ];
     }
 

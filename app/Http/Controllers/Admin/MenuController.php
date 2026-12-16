@@ -27,6 +27,7 @@ class MenuController extends Controller
         $search = is_string($request->query('search')) ? trim($request->query('search')) : '';
 
         $menus = Menu::query()->with('branch')
+            ->withExists('reservationItems')
             ->when($branchId !== null, fn ($query) => $query->where('branch_id', $branchId))
             ->when($category !== null, fn ($query) => $query->where('category', $category))
             ->when($available !== null, fn ($query) => $query->where('is_available', $available === '1'))
@@ -153,6 +154,19 @@ class MenuController extends Controller
         return redirect()
             ->route('admin.menus.show', $menu)
             ->with('success', 'Menu berhasil diperbarui.');
+    }
+
+    public function toggleAvailability(Menu $menu): RedirectResponse
+    {
+        $menu->update([
+            'is_available' => ! $menu->is_available,
+        ]);
+
+        $statusLabel = $menu->is_available ? 'diaktifkan kembali' : 'dinonaktifkan';
+
+        return redirect()
+            ->back()
+            ->with('success', "Menu \"{$menu->name}\" berhasil {$statusLabel}.");
     }
 
     public function destroy(Menu $menu): RedirectResponse

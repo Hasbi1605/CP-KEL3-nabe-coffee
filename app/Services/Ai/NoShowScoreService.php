@@ -38,12 +38,7 @@ class NoShowScoreService
         ?array $customerHistoryMap = null,
     ): ?array {
         $trainingRows = $training ?? $this->trainingRowsForBranch($reservation->branch_id);
-        $cacheKey = sprintf(
-            'ai:no_show:%d:%s:%d',
-            $reservation->id,
-            (string) ($reservation->updated_at?->timestamp ?? 0),
-            count($trainingRows)
-        );
+        $cacheKey = $this->cacheKey($reservation, count($trainingRows));
 
         if (! app()->runningUnitTests()) {
             $cached = Cache::get($cacheKey);
@@ -162,10 +157,18 @@ class NoShowScoreService
 
     private function cacheKey(Reservation $reservation, int $trainingCount): string
     {
+        $payment = $reservation->relationLoaded('payment') ? $reservation->payment : $reservation->payment()->first();
+        $paymentStatus = $payment?->status instanceof PaymentStatus
+            ? $payment->status->value
+            : (string) ($payment?->status ?? 'none');
+        $paymentUpdated = (string) ($payment?->updated_at?->timestamp ?? 0);
+
         return sprintf(
-            'ai:no_show:%d:%s:%d',
+            'ai:no_show:%d:%s:%s:%s:%d',
             $reservation->id,
             (string) ($reservation->updated_at?->timestamp ?? 0),
+            $paymentStatus,
+            $paymentUpdated,
             $trainingCount
         );
     }

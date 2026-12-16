@@ -649,16 +649,33 @@ document.addEventListener('DOMContentLoaded', function () {
         const term = (preorderSearchInput ? preorderSearchInput.value : '').toLowerCase().trim();
         const cat = preorderCategorySelect ? preorderCategorySelect.value : '';
 
-        preorderMenuList.querySelectorAll('[data-preorder-item-row]').forEach(function (row) {
+        const rows = preorderMenuList.querySelectorAll('[data-preorder-item-row]');
+        let matches = 0;
+        rows.forEach(function (row) {
             const name = (row.getAttribute('data-menu-name') || '').toLowerCase();
             const rowCat = row.getAttribute('data-menu-category') || '';
             const visible = (!term || name.includes(term)) && (!cat || rowCat === cat);
             row.classList.toggle('hidden', !visible);
+            if (visible) matches++;
         });
+        document.getElementById('preorder-no-results').classList.toggle('hidden', rows.length === 0 || matches > 0);
     }
 
     if (preorderSearchInput) preorderSearchInput.addEventListener('input', filterPreorderRows);
     if (preorderCategorySelect) preorderCategorySelect.addEventListener('change', filterPreorderRows);
+
+    document.getElementById('preorder-reset-search').addEventListener('click', () => {
+        preorderSearchInput.value = '';
+        preorderCategorySelect.value = '';
+        filterPreorderRows();
+        preorderSearchInput.focus();
+    });
+
+    const paymentScheme = document.getElementById('input-payment-scheme');
+    let preorderScheme = currentPathway() === 'outlet' ? 'dp' : paymentScheme.value;
+    paymentScheme.addEventListener('change', () => {
+        if (currentPathway() === 'preorder') preorderScheme = paymentScheme.value;
+    });
 
     document.querySelectorAll('input[name="preorder_pathway"]').forEach(function (radio) {
         radio.addEventListener('change', function () {
@@ -668,15 +685,14 @@ document.addEventListener('DOMContentLoaded', function () {
                 summaryPathway.textContent = isPreorder ? 'Pre-Order Menu' : 'Order Langsung di Outlet';
             }
 
-            // Sinkronkan default skema pembayaran (<select id="input-payment-scheme">) agar pilihan outlet/preorder konsisten.
-            const targetScheme = isPreorder ? 'dp' : 'outlet';
-            const paymentSchemeSelect = document.getElementById('input-payment-scheme');
-            if (paymentSchemeSelect instanceof HTMLSelectElement) {
-                const currentScheme = paymentSchemeSelect.value;
-                if ((isPreorder && currentScheme === 'outlet') || (!isPreorder && currentScheme === 'dp')) {
-                    paymentSchemeSelect.value = targetScheme;
-                }
+            for (const option of paymentScheme.options) {
+                option.disabled = option.value === 'outlet'
+                    ? isPreorder && paymentScheme.dataset.dpRequired === '1'
+                    : !isPreorder;
             }
+            paymentScheme.value = isPreorder ? preorderScheme : 'outlet';
+            document.getElementById('outlet-guidance').hidden = isPreorder;
+            document.getElementById('preorder-guidance').hidden = !isPreorder;
 
             recalculatePreorderSummary();
 

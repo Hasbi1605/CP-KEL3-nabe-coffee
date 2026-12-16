@@ -50,7 +50,7 @@
             </div>
         @else
             <div class="relative overflow-x-auto rounded-[5px] border border-line bg-white">
-                <table class="w-full text-left text-[13px]">
+                <table class="admin-records w-full text-left text-[13px]">
                     <caption class="sr-only">Daftar kuota sesi reservasi</caption>
                     <thead>
                         <tr class="border-b border-line text-[11px] uppercase tracking-wider text-muted">
@@ -91,10 +91,19 @@
                                         -
                                     @endif
                                 </td>
-                                <td class="whitespace-nowrap px-2 py-1">
-                                    <a href="{{ route('admin.capacity-slots.show', $slot) }}" class="inline-flex min-h-11 min-w-11 items-center justify-center px-2 font-bold text-primary underline hover:text-primary-dark">Lihat<span class="sr-only"> kuota {{ $slotLabel }}</span></a>
-                                    <a href="{{ route('admin.capacity-slots.edit', $slot) }}" class="inline-flex min-h-11 min-w-11 items-center justify-center px-2 font-bold text-primary underline hover:text-primary-dark">Ubah<span class="sr-only"> kuota {{ $slotLabel }}</span></a>
-                                    <a href="{{ route('admin.reservations.index', ['date' => $slot->date->format('Y-m-d'), 'branch_id' => $slot->branch_id]) }}" class="inline-flex min-h-11 min-w-11 items-center justify-center px-2 font-bold text-primary underline hover:text-primary-dark">Reservasi<span class="sr-only"> kuota {{ $slotLabel }}</span></a>
+                                <td class="min-w-60 px-2 py-1">
+                                    <a href="{{ route('admin.capacity-slots.show', $slot) }}" class="inline-flex min-h-11 min-w-11 items-center justify-center px-1 font-bold text-primary underline hover:text-primary-dark">Lihat<span class="sr-only"> kuota {{ $slotLabel }}</span></a>
+                                    <a href="{{ route('admin.capacity-slots.edit', $slot) }}" class="inline-flex min-h-11 min-w-11 items-center justify-center px-1 font-bold text-primary underline hover:text-primary-dark">Ubah<span class="sr-only"> kuota {{ $slotLabel }}</span></a>
+                                    <a href="{{ route('admin.reservations.index', ['date' => $slot->date->format('Y-m-d'), 'branch_id' => $slot->branch_id, 'capacity_slot_id' => $slot->id]) }}" class="inline-flex min-h-11 min-w-11 items-center justify-center px-1 font-bold text-primary underline hover:text-primary-dark">Reservasi<span class="sr-only"> kuota {{ $slotLabel }}</span></a>
+                                    @if ((int) $slot->reservations_count === 0)
+                                        <form method="POST" action="{{ route('admin.capacity-slots.destroy', $slot) }}" class="inline" data-submit-guard data-confirm="Hapus kuota {{ $slot->branch->name }} tanggal {{ $slot->date->format('d-m-Y') }} pukul {{ substr((string) $slot->start_time, 0, 5) }}–{{ substr((string) $slot->end_time, 0, 5) }}? Tindakan ini tidak dapat dibatalkan.">
+                                            @csrf
+                                            @method('DELETE')
+                                            <button type="submit" data-loading-text="Menghapus…" aria-label="Hapus kuota {{ $slotLabel }}" class="inline-flex min-h-11 min-w-11 items-center justify-center px-1 font-bold text-red underline hover:text-blush-ink">Hapus</button>
+                                        </form>
+                                    @else
+                                        <span class="inline-flex items-center rounded-[4px] bg-soft px-2 py-1 text-[11px] font-bold text-muted" title="Slot masih tercatat pada reservasi">Terkunci · {{ $slot->reservations_count }} reservasi</span>
+                                    @endif
                                 </td>
                             </tr>
                         @endforeach

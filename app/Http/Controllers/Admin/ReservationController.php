@@ -16,6 +16,7 @@ use App\Models\User;
 use App\Notifications\BranchNotificationDispatcher;
 use App\Services\Payment\PaymentService;
 use App\Services\QuotaService;
+use Carbon\Carbon;
 use DateTimeImmutable;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -44,13 +45,26 @@ class ReservationController extends Controller
         $branchId = $user->isOwner()
             ? $this->parseBranchFilter($request->query('branch_id'))
             : $user->branch_id;
+        $slotFilter = $this->parseBranchFilter($request->query('capacity_slot_id'));
         $statusFilter = $this->parseStatusFilter($request->query('status'));
         $search = is_string($request->query('search')) ? trim($request->query('search')) : '';
 
+        $selectedSlot = null;
+        if ($slotFilter !== null) {
+            $selectedSlot = CapacitySlot::query()
+                ->with('branch')
+                ->when($branchId !== null, fn ($query) => $query->where('branch_id', $branchId))
+                ->find($slotFilter);
+            if ($selectedSlot === null) {
+                $slotFilter = null;
+            }
+        }
+
         $reservations = Reservation::query()
-            ->with(['branch', 'customer', 'capacitySlot'])
+            ->with(['branch', 'customer', 'capacitySlot', 'payment'])
             ->when($date !== null, fn ($query) => $query->whereDate('reservations.reservation_date', $date))
             ->when($branchId !== null, fn ($query) => $query->where('reservations.branch_id', $branchId))
+            ->when($slotFilter !== null, fn ($query) => $query->where('reservations.capacity_slot_id', $slotFilter))
             ->when($statusFilter !== null, fn ($query) => $query->where('reservations.status', $statusFilter))
             ->when($search !== '', function ($query) use ($search): void {
                 $query->where(function ($inner) use ($search): void {
@@ -66,6 +80,7 @@ class ReservationController extends Controller
             ->orderBy('capacity_slots.start_time')
             ->orderBy('reservations.id')
             ->select('reservations.*')
+            ->withCount('items')
             ->paginate(15)
             ->withQueryString();
 
@@ -73,11 +88,11 @@ class ReservationController extends Controller
             ? Branch::query()->orderBy('name')->get()
             : collect();
 
-        $hasFilter = $date === null || $statusFilter !== null || $search !== '' || ($user->isOwner() && $branchId !== null);
+        $hasFilter = $date === null || $slotFilter !== null || $statusFilter !== null || $search !== '' || ($user->isOwner() && $branchId !== null);
 
         return view('admin.reservations.index', array_merge(
             $this->layoutData($user),
-            compact('reservations', 'branches', 'date', 'branchId', 'statusFilter', 'search', 'hasFilter'),
+            compact('reservations', 'branches', 'date', 'branchId', 'slotFilter', 'selectedSlot', 'statusFilter', 'search', 'hasFilter'),
             ['quotaFullSlots' => $this->quotaFullSlots($date, $branchId, $reservations->getCollection())]
         ));
     }
@@ -96,15 +111,30 @@ class ReservationController extends Controller
         ]);
         $user = request()->user();
 
-        $upcomingSlots = CapacitySlot::query()
+        $candidateSlots = CapacitySlot::query()
             ->where('branch_id', $reservation->branch_id)
+            ->where('id', '!=', $reservation->capacity_slot_id)
             ->whereDate('date', '>=', today()->format('Y-m-d'))
             ->orderBy('date')
             ->orderBy('start_time')
-            ->limit(30)
-            ->get();
+            ->limit(40)
+            ->get()
+            ->filter(function (CapacitySlot $slot): bool {
+                $slotDate = $slot->date->format('Y-m-d');
+                if ($slotDate !== today()->format('Y-m-d')) {
+                    return true;
+                }
 
-        $slotAvailability = (new QuotaService)->checkAvailabilityBatch($upcomingSlots);
+                return Carbon::parse($slotDate.' '.substr((string) $slot->start_time, 0, 5))->gte(now());
+            })
+            ->values();
+
+        $slotAvailability = (new QuotaService)->checkAvailabilityBatch($candidateSlots);
+
+        $upcomingSlots = $candidateSlots
+            ->filter(fn (CapacitySlot $slot): bool => (int) ($slotAvailability[$slot->id]['remaining_quota'] ?? 0) >= (int) $reservation->guest_count)
+            ->take(30)
+            ->values();
 
         $currentPaymentStatus = $reservation->payment?->status ?? PaymentStatus::AwaitingConfirmation;
         $allowedPaymentStatuses = array_values(array_unique(

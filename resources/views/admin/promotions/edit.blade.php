@@ -12,11 +12,13 @@
             @method('PUT')
             @include('admin.promotions._form')
         </form>
-        <form method="POST" action="{{ route('admin.promotions.destroy', $promotion) }}" class="mt-8" data-submit-guard onsubmit="return confirm('Hapus promo ini? Banner promo juga akan dihapus. Promo yang dihapus tidak dapat dikembalikan.')">
-            @csrf
-            @method('DELETE')
-            <button type="submit" class="text-red font-bold underline">Hapus promo ini</button>
-        </form>
+        @include('admin.partials.delete-zone', [
+            'title' => 'Hapus promo',
+            'explanation' => 'Promo yang dihapus tidak dapat dikembalikan. Banner promo ikut dihapus dari penyimpanan.',
+            'action' => route('admin.promotions.destroy', $promotion),
+            'confirm' => 'Hapus promo '.$promotion->title.'? Banner promo juga akan dihapus dan tindakan ini tidak dapat dibatalkan.',
+            'buttonLabel' => 'Hapus promo',
+        ])
         <p class="mt-6"><a href="{{ route('admin.promotions.index') }}" class="text-primary font-bold underline">Kembali ke daftar promo</a></p>
     </div>
 @endsection

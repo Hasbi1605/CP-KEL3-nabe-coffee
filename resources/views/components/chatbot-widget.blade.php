@@ -65,7 +65,8 @@
             class="hidden items-center justify-between gap-2 border-t border-red/30 bg-blush/60 px-4 py-2 text-[11px] text-blush-ink"
             role="alert"
         >
-            <span id="nabe-chatbot-error-text"></span>
+            <span id="nabe-chatbot-error-text" class="min-w-0 wrap-anywhere"></span>
+            <button type="button" id="nabe-chatbot-retry" hidden class="min-h-11 shrink-0 cursor-pointer px-1 font-bold underline">Coba lagi</button>
             <button
                 type="button"
                 id="nabe-chatbot-error-dismiss"

@@ -37,6 +37,10 @@ class DatabaseReservationCreator implements ReservationCreatorInterface
             ? $this->preorderService->resolveAndValidateItems((int) $data['branch_id'], (array) ($data['preorder_items'] ?? []))
             : ['items' => [], 'total' => 0];
 
+        if ($data['preorder_pathway'] === 'outlet') {
+            $data['payment_scheme'] = 'outlet';
+        }
+
         $eventPurpose = isset($data['event_purpose']) && trim((string) $data['event_purpose']) !== ''
             ? trim((string) $data['event_purpose'])
             : null;
@@ -123,7 +127,7 @@ class DatabaseReservationCreator implements ReservationCreatorInterface
 
             $this->paymentService->createForReservation(
                 $reservation,
-                (string) $data['payment_scheme'],
+                $data['payment_scheme'],
                 (int) $preorder['total'],
             );
 

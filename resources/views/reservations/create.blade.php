@@ -30,16 +30,16 @@
             'Lainnya',
         ];
 
-        // Jam dan jalur pre-order tidak terpilih otomatis (issue #104): pembeli
-        // wajib mengklik jam dan memilih jalur secara sadar. Nilai lama hanya
-        // dipertahankan bila berasal dari old() pasca gagal validasi server.
-        $oldTime = old('reservation_time');
-        $hasValidOldTime = is_string($oldTime) && collect($initialSlots)->contains('time', $oldTime);
-        $selectedTime = $hasValidOldTime ? $oldTime : '';
+        $oldTime = old('reservation_time', $initialTime);
+        $selectedTime = is_string($oldTime) && collect($initialSlots)->contains('time', $oldTime) ? $oldTime : '';
         $oldPathway = old('preorder_pathway');
         $selectedPathway = in_array($oldPathway, ['preorder', 'outlet'], true) ? $oldPathway : '';
         $selectedFacilities = old('facilities', []);
-        $selectedPayment = old('payment_scheme', $selectedPathway === 'outlet' ? 'outlet' : 'dp');
+        $isOutlet = $selectedPathway === 'outlet';
+        $selectedPayment = $isOutlet ? 'outlet' : old('payment_scheme', 'dp');
+        if (! $isOutlet && $dpRequired && $selectedPayment === 'outlet') {
+            $selectedPayment = 'dp';
+        }
         $selectedBranch = $branches->firstWhere('id', $selectedBranchId);
         $selectedBranchMenus = $selectedBranchId ? ($menusByBranch[$selectedBranchId] ?? []) : [];
         $oldPreorderItems = collect(old('preorder_items', []))
@@ -179,7 +179,11 @@
                                 <dt class="text-[11px] font-bold uppercase tracking-wider text-muted mb-1">Skema Pembayaran</dt>
                                 <dd class="text-ink">
                                     {{ $ticket['payment_scheme_label'] }} &middot;
-                                    <span class="text-muted">Status: {{ $ticket['payment_status_label'] ?? 'Menunggu konfirmasi' }}. Penyelesaian DP/pelunasan dan bukti transfer dikoordinasikan melalui WhatsApp admin cabang; website tidak memproses pembayaran.</span>
+                                    @if ($ticket['payment_scheme'] === 'outlet')
+                                        <span class="text-muted">Silakan bayar di kasir saat tiba di outlet.</span>
+                                    @else
+                                        <span class="text-muted">Status: {{ $ticket['payment_status_label'] ?? 'Menunggu konfirmasi' }}. Kirim bukti transfer melalui WhatsApp admin cabang.</span>
+                                    @endif
                                     @if (($ticket['down_payment_amount'] ?? 0) > 0)
                                         <span class="block text-muted">Acuan DP: Rp{{ number_format((int) $ticket['down_payment_amount'], 0, ',', '.') }}</span>
                                     @endif
@@ -468,7 +472,7 @@
                                 <div class="flex flex-wrap items-center justify-between gap-2">
                                     <div>
                                         <strong class="block text-[13px] text-ink">Pilih Menu Cabang (<span id="preorder-branch-label">{{ $selectedBranch?->name ?? 'Cabang terpilih' }}</span>)</strong>
-                                        <small class="block text-[12px] text-muted">Menampilkan menu yang tersedia pada cabang tujuan reservasimu.</small>
+                                        <small class="block text-[12px] text-muted">Harga pre-order mengikuti harga dasar. Tulis pilihan ukuran atau suhu di Catatan khusus pada langkah berikutnya.</small>
                                     </div>
                                     <a
                                         id="preorder-catalog-link"
@@ -506,6 +510,10 @@
                                     </label>
                                 </div>
 
+                                <div id="preorder-no-results" class="hidden rounded-[5px] border border-dashed border-line bg-cream p-4 text-center text-[13px]">
+                                    <p role="status">Tidak ada menu yang cocok dengan pencarian ini.</p>
+                                    <button type="button" id="preorder-reset-search" class="min-h-11 cursor-pointer px-3 font-bold text-primary underline">Reset pencarian</button>
+                                </div>
                                 <div id="preorder-menu-list" class="space-y-3">
                                     @foreach ($selectedBranchMenus as $menu)
                                         @php
@@ -706,19 +714,22 @@
                                 <select
                                     id="input-payment-scheme"
                                     name="payment_scheme"
+                                    data-dp-required="{{ $dpRequired ? '1' : '0' }}"
+                                    aria-describedby="payment-guidance"
                                     class="w-full bg-white text-ink text-[14px] rounded-[5px] px-4 py-3 border border-line focus:border-primary"
                                 >
-                                    <option value="dp" {{ $selectedPayment === 'dp' ? 'selected' : '' }}>DP / Uang Muka</option>
-                                    <option value="full" {{ $selectedPayment === 'full' ? 'selected' : '' }}>Pelunasan Penuh</option>
-                                    <option value="outlet" {{ $selectedPayment === 'outlet' ? 'selected' : '' }}>Bayar di Outlet</option>
+                                    <option value="dp" @selected($selectedPayment === 'dp') @disabled($isOutlet)>DP / Uang Muka</option>
+                                    <option value="full" @selected($selectedPayment === 'full') @disabled($isOutlet)>Pelunasan Penuh</option>
+                                    <option value="outlet" @selected($selectedPayment === 'outlet') @disabled($dpRequired && ! $isOutlet)>Bayar di Outlet</option>
                                 </select>
                                 @error('payment_scheme')
                                     <p class="text-red text-[12px] font-medium mt-1.5" role="alert">{{ $message }}</p>
                                 @enderror
                             </div>
 
-                            <p class="rounded-[5px] border border-line bg-soft p-3.5 text-[12px] text-muted leading-relaxed">
-                                Website tidak memproses pembayaran atau unggah bukti transfer. Penyelesaian DP atau pelunasan dilakukan bersama admin cabang via WhatsApp setelah tiket reservasi diterbitkan.
+                            <p id="payment-guidance" class="rounded-[5px] border border-line bg-soft p-3.5 text-[12px] text-muted leading-relaxed">
+                                <span id="outlet-guidance" {{ $isOutlet ? '' : 'hidden' }}>Pesan dan bayar di kasir saat tiba. DP dan pelunasan melalui WhatsApp hanya berlaku untuk pre-order.</span>
+                                <span id="preorder-guidance" {{ $isOutlet ? 'hidden' : '' }}>{{ $dpRequired ? 'Untuk pre-order, pilih DP atau pelunasan penuh.' : 'Kamu juga bisa membayar di outlet.' }} DP atau pelunasan dilakukan melalui WhatsApp admin cabang setelah tiket terbit.</span>
                             </p>
                         </div>
 

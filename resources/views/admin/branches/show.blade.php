@@ -91,7 +91,7 @@
                     <span class="block text-2xl font-bold text-ink">{{ $branch->promotions_count }}</span>
                     <span class="mt-1 block text-[12px] text-muted">Promo</span>
                 </a>
-                <a href="{{ route('admin.reservations.index', ['branch_id' => $branch->id]) }}" class="rounded-[5px] border border-line p-4 hover:bg-cream">
+                <a href="{{ route('admin.reservations.index', ['branch_id' => $branch->id, 'date' => '']) }}" class="rounded-[5px] border border-line p-4 hover:bg-cream">
                     <span class="block text-2xl font-bold text-ink">{{ $branch->reservations_count }}</span>
                     <span class="mt-1 block text-[12px] text-muted">Reservasi</span>
                 </a>

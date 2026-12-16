@@ -55,18 +55,25 @@
                 <div>
                     <dt class="text-[11px] font-bold uppercase tracking-wider text-muted">Reservasi Terkait</dt>
                     <dd class="mt-1">
-                        <a href="{{ route('admin.reservations.index', ['date' => $slot->date->format('Y-m-d'), 'branch_id' => $slot->branch_id]) }}" class="inline-flex min-h-11 items-center font-bold text-primary underline hover:text-primary-dark">Lihat reservasi slot ini</a>
+                        <a href="{{ route('admin.reservations.index', ['date' => $slot->date->format('Y-m-d'), 'branch_id' => $slot->branch_id, 'capacity_slot_id' => $slot->id]) }}" class="inline-flex min-h-11 items-center font-bold text-primary underline hover:text-primary-dark">Lihat reservasi slot ini</a>
                     </dd>
                 </div>
             </dl>
         </div>
 
-        @include('admin.partials.delete-zone', [
-            'title' => 'Hapus kuota',
-            'explanation' => 'Kuota yang dihapus tidak dapat dikembalikan. Penghapusan otomatis ditolak bila kuota masih memiliki reservasi.',
-            'action' => route('admin.capacity-slots.destroy', $slot),
-            'confirm' => 'Hapus kuota ini? Kuota yang dihapus tidak dapat dikembalikan. Penghapusan ditolak bila kuota masih memiliki reservasi.',
-            'buttonLabel' => 'Hapus Kuota',
-        ])
+        @if ($slot->reservations_count > 0)
+            <p class="mt-6 rounded-[5px] bg-soft p-4 text-[13px] text-ink">
+                <strong>Terkunci · {{ $slot->reservations_count }} reservasi.</strong>
+                Kamu masih bisa menyesuaikan kapasitas dan estimasi walk-in.
+            </p>
+        @else
+            @include('admin.partials.delete-zone', [
+                'title' => 'Hapus kuota',
+                'explanation' => 'Kuota yang dihapus tidak dapat dikembalikan. Penghapusan otomatis ditolak bila kuota masih memiliki reservasi.',
+                'action' => route('admin.capacity-slots.destroy', $slot),
+                'confirm' => 'Hapus kuota ini? Kuota yang dihapus tidak dapat dikembalikan. Penghapusan ditolak bila kuota masih memiliki reservasi.',
+                'buttonLabel' => 'Hapus Kuota',
+            ])
+        @endif
     </div>
 @endsection

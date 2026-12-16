@@ -83,6 +83,8 @@ Route::middleware('auth')->group(function (): void {
 Route::middleware(['owner', 'two-factor'])->prefix('admin')->name('admin.')->group(function (): void {
     Route::resource('branches', BranchController::class);
     Route::resource('menus', MenuController::class);
+    Route::patch('menus/{menu}/toggle-availability', [MenuController::class, 'toggleAvailability'])
+        ->name('menus.toggle-availability');
     // Parameter route disamakan dengan nama variabel di controller ($slot)
     // agar implicit model binding Laravel berjalan.
     Route::resource('capacity-slots', CapacitySlotController::class)

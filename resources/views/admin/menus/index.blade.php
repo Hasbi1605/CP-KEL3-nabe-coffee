@@ -63,7 +63,7 @@
             </div>
         @else
             <div class="relative overflow-x-auto rounded-[5px] border border-line bg-white">
-                <table class="w-full text-left text-[13px]">
+                <table class="admin-records w-full text-left text-[13px]">
                     <caption class="sr-only">Daftar menu Nabe Coffee</caption>
                     <thead>
                         <tr class="border-b border-line text-[11px] uppercase tracking-wider text-muted">
@@ -106,9 +106,23 @@
                                         @endif
                                     </div>
                                 </td>
-                                <td class="whitespace-nowrap px-2 py-1">
+                                <td class="min-w-48 px-2 py-1">
                                     <a href="{{ route('admin.menus.show', $menu) }}" class="inline-flex min-h-11 min-w-11 items-center justify-center px-2 font-bold text-primary underline hover:text-primary-dark">Lihat<span class="sr-only"> {{ $menu->name }}</span></a>
                                     <a href="{{ route('admin.menus.edit', $menu) }}" class="inline-flex min-h-11 min-w-11 items-center justify-center px-2 font-bold text-primary underline hover:text-primary-dark">Ubah<span class="sr-only"> {{ $menu->name }}</span></a>
+                                    @if (! $menu->reservation_items_exists)
+                                        <form method="POST" action="{{ route('admin.menus.destroy', $menu) }}" class="inline" data-submit-guard data-confirm="Hapus menu {{ $menu->name }} dari cabang {{ $menu->branch->name }}? Foto menu juga akan dihapus dan tindakan ini tidak dapat dibatalkan.">
+                                            @csrf
+                                            @method('DELETE')
+                                            <button type="submit" data-loading-text="Menghapus…" aria-label="Hapus menu {{ $menu->name }} dari cabang {{ $menu->branch->name }} beserta fotonya" class="inline-flex min-h-11 min-w-11 items-center justify-center px-2 font-bold text-red underline hover:text-blush-ink">Hapus</button>
+                                        </form>
+                                    @else
+                                        <form method="POST" action="{{ route('admin.menus.toggle-availability', $menu) }}" class="inline" data-submit-guard>
+                                            @csrf
+                                            @method('PATCH')
+                                            <button type="submit" data-loading-text="Menyimpan…" aria-label="{{ $menu->is_available ? 'Nonaktifkan' : 'Aktifkan' }} menu {{ $menu->name }}" class="inline-flex min-h-11 min-w-11 items-center justify-center px-2 font-bold text-primary underline hover:text-primary-dark">{{ $menu->is_available ? 'Nonaktifkan' : 'Aktifkan' }}</button>
+                                        </form>
+                                        <span class="block max-w-48 text-[11px] leading-snug text-muted">Tidak dapat dihapus karena tercatat di pre-order.</span>
+                                    @endif
                                 </td>
                             </tr>
                         @endforeach
