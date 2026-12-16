@@ -23,6 +23,7 @@ Di akhir setiap sprint, PM memindahkan isi `[Unreleased]` ke versi baru dengan t
 ---
 
 ## [Unreleased]
+- Merapikan proporsi tombol aksi tabel (`h-8`, satu baris horizontal di desktop), keselarasan tinggi filter bar (`h-[38px]`), badge satu baris, serta mencegah kolom aksi tabel No-Show terpotong pada 8 halaman admin desktop (7.5)
 - Aksi hapus admin mengikuti riwayat reservasi, daftar reservasi menampilkan DP dan pre-order per slot, serta analitik membedakan status AI dan sampel risiko. Validasi kuota, jadwal ulang, pembayaran outlet, histori forecast dan alur chatbot diperbaiki (7.5, #128)
 - Beranda menampilkan Eskopsu transparan dengan animasi per rasa, galeri, foto siang/malam berasio asli dan peta langsung di keempat cabang. Navigasi seluler, chatbot, filter dan pilihan cabang katalog, langkah reservasi serta cek tiket ikut diperbarui (7.5, #127)
 - Panah dropdown seluruh `<select>` publik dan admin diperbaiki terpusat di `resources/css/app.css` dengan `appearance: none`, chevron SVG kustom berjarak 12px dari border kanan, dan ruang teks kanan 40px agar tidak menempel outline maupun menabrak teks opsi panjang; tinggi tombol `Terapkan Filter` di `/menu` disamakan 46px dengan input dan dropdown di sebelahnya (124)

@@ -34,9 +34,9 @@
                     <option value="branch_admin" @selected($role === 'branch_admin')>Admin Cabang</option>
                 </select>
             </div>
-            <button type="submit" class="rounded-[5px] bg-primary px-4 py-2 text-[13px] font-bold text-white hover:brightness-95">Tampilkan</button>
+            <button type="submit" class="inline-flex h-[38px] items-center rounded-[5px] bg-primary px-4 text-[13px] font-bold text-white hover:brightness-95">Tampilkan</button>
             @if ($hasFilter)
-                <a href="{{ route('admin.users.index') }}" class="inline-flex min-h-11 items-center px-2 font-bold text-primary underline hover:text-primary-dark">Reset</a>
+                <a href="{{ route('admin.users.index') }}" class="inline-flex h-[38px] items-center px-2 text-[13px] font-bold text-primary underline hover:text-primary-dark">Reset</a>
             @endif
         </form>
 
@@ -85,7 +85,7 @@
                                     @if ($user->isBranchAdmin() && $user->two_factor_confirmed_at)
                                         <form method="POST" action="{{ route('admin.users.reset-two-factor', $user) }}" class="inline" data-submit-guard data-confirm="Reset 2FA untuk {{ $user->name }}? Pengguna wajib memindai QR baru saat login berikutnya.">
                                             @csrf
-                                            <button type="submit" data-loading-text="Mereset..." class="rounded-[5px] border border-red/40 bg-blush px-3 py-1.5 text-[12px] font-bold text-blush-ink hover:bg-red hover:text-white">
+                                            <button type="submit" data-loading-text="Mereset..." class="inline-flex min-h-10 md:min-h-0 md:h-8 items-center rounded-[5px] border border-red/40 bg-blush px-2.5 text-[12px] font-bold text-blush-ink hover:bg-red hover:text-white">
                                                 Reset 2FA
                                             </button>
                                         </form>

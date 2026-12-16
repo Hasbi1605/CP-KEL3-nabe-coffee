@@ -18,9 +18,9 @@
                 <label for="search" class="mb-1 block text-[13px] font-bold text-ink">Cari nama cabang</label>
                 <input type="search" id="search" name="search" value="{{ $search }}" placeholder="Nama cabang..." class="w-full rounded-[5px] border border-line bg-white px-3 py-2 text-sm text-ink">
             </div>
-            <button type="submit" class="rounded-[5px] bg-primary px-4 py-2 text-[13px] font-bold text-white hover:brightness-95">Cari</button>
+            <button type="submit" class="inline-flex h-[38px] items-center rounded-[5px] bg-primary px-4 text-[13px] font-bold text-white hover:brightness-95">Cari</button>
             @if ($search !== '')
-                <a href="{{ route('admin.branches.index') }}" class="inline-flex min-h-11 items-center px-2 font-bold text-primary underline hover:text-primary-dark">Reset</a>
+                <a href="{{ route('admin.branches.index') }}" class="inline-flex h-[38px] items-center px-2 text-[13px] font-bold text-primary underline hover:text-primary-dark">Reset</a>
             @endif
         </form>
 
@@ -66,9 +66,11 @@
                                         <x-badge variant="grey">Belum diisi</x-badge>
                                     @endif
                                 </td>
-                                <td class="whitespace-nowrap px-2 py-1">
-                                    <a href="{{ route('admin.branches.show', $branch) }}" class="inline-flex min-h-11 min-w-11 items-center justify-center px-2 font-bold text-primary underline hover:text-primary-dark">Lihat<span class="sr-only"> {{ $branch->name }}</span></a>
-                                    <a href="{{ route('admin.branches.edit', $branch) }}" class="inline-flex min-h-11 min-w-11 items-center justify-center px-2 font-bold text-primary underline hover:text-primary-dark">Ubah<span class="sr-only"> {{ $branch->name }}</span></a>
+                                <td class="whitespace-nowrap px-4 py-2.5">
+                                    <div class="flex items-center gap-1.5">
+                                        <a href="{{ route('admin.branches.show', $branch) }}" class="inline-flex min-h-10 md:min-h-0 md:h-8 items-center justify-center rounded-[5px] border border-line bg-white px-2.5 text-[12px] font-bold text-ink hover:border-primary hover:text-primary">Lihat<span class="sr-only"> {{ $branch->name }}</span></a>
+                                        <a href="{{ route('admin.branches.edit', $branch) }}" class="inline-flex min-h-10 md:min-h-0 md:h-8 items-center justify-center rounded-[5px] border border-line bg-white px-2.5 text-[12px] font-bold text-primary hover:border-primary hover:bg-sky/30">Ubah<span class="sr-only"> {{ $branch->name }}</span></a>
+                                    </div>
                                 </td>
                             </tr>
                         @endforeach

@@ -23,9 +23,9 @@
             <input type="date" id="date" name="date" value="{{ $date ?? '' }}" class="rounded-[5px] border border-line bg-white px-3 py-2 text-sm text-ink">
         </div>
         @if ($date !== null)
-            <a href="{{ route('admin.reservations.index', array_filter(['date' => 'all', 'branch_id' => $branchId, 'status' => $statusFilter, 'search' => $search !== '' ? $search : null], fn ($v) => $v !== null)) }}" class="inline-flex min-h-10 items-center rounded-[5px] border border-line bg-cream px-3 py-2 text-[13px] font-bold text-ink hover:border-primary hover:text-primary">Semua tanggal</a>
+            <a href="{{ route('admin.reservations.index', array_filter(['date' => 'all', 'branch_id' => $branchId, 'status' => $statusFilter, 'search' => $search !== '' ? $search : null], fn ($v) => $v !== null)) }}" class="inline-flex h-[38px] items-center rounded-[5px] border border-line bg-cream px-3 text-[13px] font-bold text-ink hover:border-primary hover:text-primary">Semua tanggal</a>
         @else
-            <a href="{{ route('admin.reservations.index', array_filter(['branch_id' => $branchId, 'status' => $statusFilter, 'search' => $search !== '' ? $search : null], fn ($v) => $v !== null)) }}" class="inline-flex min-h-10 items-center rounded-[5px] border border-primary bg-cream px-3 py-2 text-[13px] font-bold text-primary hover:bg-primary hover:text-white">Hari ini</a>
+            <a href="{{ route('admin.reservations.index', array_filter(['branch_id' => $branchId, 'status' => $statusFilter, 'search' => $search !== '' ? $search : null], fn ($v) => $v !== null)) }}" class="inline-flex h-[38px] items-center rounded-[5px] border border-primary bg-cream px-3 text-[13px] font-bold text-primary hover:bg-primary hover:text-white">Hari ini</a>
         @endif
         @if ($role === 'owner')
             <div>
@@ -51,9 +51,9 @@
             <label for="search" class="mb-1 block text-[13px] font-bold text-ink">Cari kode / nama / HP</label>
             <input type="search" id="search" name="search" value="{{ $search ?? '' }}" placeholder="NABE-..., nama, atau nomor HP..." class="w-full rounded-[5px] border border-line bg-white px-3 py-2 text-sm text-ink">
         </div>
-        <button type="submit" class="rounded-[5px] bg-primary px-4 py-2 text-[13px] font-bold text-white hover:brightness-95">Tampilkan</button>
+        <button type="submit" class="inline-flex h-[38px] items-center rounded-[5px] bg-primary px-4 text-[13px] font-bold text-white hover:brightness-95">Tampilkan</button>
         @if ($hasFilter ?? false)
-            <a href="{{ route('admin.reservations.index', $date !== null ? ['date' => $date] : []) }}" class="inline-flex min-h-11 items-center px-2 font-bold text-primary underline hover:text-primary-dark">Reset</a>
+            <a href="{{ route('admin.reservations.index', $date !== null ? ['date' => $date] : []) }}" class="inline-flex h-[38px] items-center px-2 text-[13px] font-bold text-primary underline hover:text-primary-dark">Reset</a>
         @endif
     </form>
 
@@ -93,29 +93,29 @@
             <tbody>
                 @foreach ($reservations as $reservation)
                     <tr class="border-b border-line">
-                        <td class="px-3 py-2 text-[13px]">{{ $reservation->reservation_code }}</td>
-                        <td class="px-3 py-2">
+                        <td class="px-2.5 py-2.5 text-[12px] font-medium">{{ $reservation->reservation_code }}</td>
+                        <td class="px-2.5 py-2.5">
                             <span class="font-bold">{{ $reservation->customer->name }}</span><br>
-                            <span class="text-[13px] text-muted">{{ $reservation->customer->phone }}</span>
+                            <span class="text-[12px] text-muted">{{ $reservation->customer->phone }}</span>
                         </td>
-                        <td class="px-3 py-2">
+                        <td class="px-2.5 py-2.5">
                             {{ $reservation->branch->name }}
                             @if ($quotaFullSlots[$reservation->capacity_slot_id] ?? false)
-                                <br><x-badge variant="gagal">Kuota penuh</x-badge>
+                                <br><x-badge variant="gagal" class="mt-1 whitespace-nowrap">Kuota penuh</x-badge>
                             @endif
                         </td>
                         @if ($date === null)
-                            <td class="whitespace-nowrap px-3 py-2 text-[13px]">{{ $reservation->reservation_date?->translatedFormat('d M Y') ?? '-' }}</td>
+                            <td class="whitespace-nowrap px-2.5 py-2.5 text-[12px]">{{ $reservation->reservation_date?->translatedFormat('d M Y') ?? '-' }}</td>
                         @endif
-                        <td class="px-3 py-2"><span class="md:hidden">Pukul </span>{{ $reservation->capacitySlot ? substr($reservation->capacitySlot->start_time, 0, 5) : '-' }}</td>
-                        <td class="px-3 py-2">
+                        <td class="whitespace-nowrap px-2.5 py-2.5 tabular-nums"><span class="md:hidden">Pukul </span>{{ $reservation->capacitySlot ? substr($reservation->capacitySlot->start_time, 0, 5) : '-' }}</td>
+                        <td class="whitespace-nowrap px-2.5 py-2.5">
                             {{ $reservation->guest_count }} orang
                             @if ($reservation->is_large_group)
-                                <br><x-badge variant="primary">Prioritas tinggi</x-badge>
+                                <br><x-badge variant="primary" class="mt-1 whitespace-nowrap">Prioritas tinggi</x-badge>
                             @endif
                         </td>
-                        <td class="px-3 py-2"><x-badge :variant="$reservation->status->value">{{ $reservation->status->label() }}</x-badge></td>
-                        <td class="px-3 py-2">
+                        <td class="whitespace-nowrap px-2.5 py-2.5"><x-badge :variant="$reservation->status->value">{{ $reservation->status->label() }}</x-badge></td>
+                        <td class="px-2.5 py-2.5">
                             @php
                                 $paymentStatus = $reservation->payment?->status;
                                 $paymentVariant = match ($paymentStatus) {
@@ -124,30 +124,30 @@
                                     default => 'grey',
                                 };
                             @endphp
-                            <x-badge :variant="$paymentVariant">{{ $paymentStatus?->label() ?? 'Belum tercatat' }}</x-badge>
+                            <x-badge :variant="$paymentVariant" class="whitespace-nowrap">{{ $paymentStatus?->label() ?? 'Belum tercatat' }}</x-badge>
                             @if ($reservation->items_count > 0)
-                                <span class="mt-1 block text-xs font-semibold text-muted">Pre-order · {{ $reservation->items_count }} menu</span>
+                                <span class="mt-1 block whitespace-nowrap text-[11px] font-semibold text-muted">Pre-order · {{ $reservation->items_count }} menu</span>
                             @endif
                         </td>
-                        <td class="px-3 py-2">
-                            <div class="flex flex-wrap items-center gap-2">
-                                <a href="{{ route('admin.reservations.show', $reservation) }}" class="inline-flex min-h-11 min-w-11 items-center text-[13px] font-bold text-primary underline hover:text-primary-dark">Lihat</a>
+                        <td class="whitespace-nowrap px-2.5 py-2.5">
+                            <div class="flex flex-wrap items-center gap-1.5 md:flex-nowrap">
+                                <a href="{{ route('admin.reservations.show', $reservation) }}" class="inline-flex min-h-10 md:min-h-0 md:h-8 items-center justify-center rounded-[5px] border border-line bg-white px-2.5 text-[12px] font-bold text-primary hover:border-primary hover:bg-sky/30">Lihat</a>
                                 @if ($reservation->status->canTransitionTo(\App\Enums\ReservationStatus::Confirmed))
                                     <form method="POST" action="{{ route('admin.reservations.accept', $reservation) }}" class="inline" data-submit-guard onsubmit="return confirm('Konfirmasi reservasi ini?')">
                                         @csrf
-                                        <button type="submit" data-loading-text="Memproses..." class="min-h-11 rounded-[5px] bg-primary px-3 py-1.5 text-[12px] font-bold text-white hover:brightness-95">Terima</button>
+                                        <button type="submit" data-loading-text="Memproses..." class="inline-flex min-h-10 md:min-h-0 md:h-8 items-center justify-center rounded-[5px] bg-primary px-3 py-1.5 text-[12px] font-bold text-white hover:brightness-95">Terima</button>
                                     </form>
                                 @endif
                                 @if ($reservation->status->canTransitionTo(\App\Enums\ReservationStatus::Completed))
                                     <form method="POST" action="{{ route('admin.reservations.check-in', $reservation) }}" class="inline" data-submit-guard onsubmit="return confirm('Tandai reservasi ini sudah check-in?')">
                                         @csrf
-                                        <button type="submit" data-loading-text="Memproses..." class="min-h-11 rounded-[5px] bg-charcoal px-3 py-1.5 text-[12px] font-bold text-white hover:brightness-95">Check-in</button>
+                                        <button type="submit" data-loading-text="Memproses..." class="inline-flex min-h-10 md:min-h-0 md:h-8 items-center justify-center rounded-[5px] bg-charcoal px-3 py-1.5 text-[12px] font-bold text-white hover:brightness-95">Check-in</button>
                                     </form>
                                 @endif
                                 @if ($reservation->status->canTransitionTo(\App\Enums\ReservationStatus::Canceled))
                                     <form method="POST" action="{{ route('admin.reservations.reject', $reservation) }}" class="inline" data-submit-guard onsubmit="return confirm('Batalkan reservasi ini?')">
                                         @csrf
-                                        <button type="submit" data-loading-text="Memproses..." class="min-h-11 rounded-[5px] border border-red/40 bg-blush px-3 py-1.5 text-[12px] font-bold text-blush-ink hover:bg-red hover:text-white">Tolak</button>
+                                        <button type="submit" data-loading-text="Memproses..." class="inline-flex min-h-10 md:min-h-0 md:h-8 items-center justify-center rounded-[5px] border border-red/40 bg-blush px-3 py-1.5 text-[12px] font-bold text-blush-ink hover:bg-red hover:text-white">Tolak</button>
                                     </form>
                                 @endif
                             </div>

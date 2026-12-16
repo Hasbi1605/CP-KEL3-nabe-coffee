@@ -44,7 +44,7 @@
                         >
                     </div>
 
-                    <button type="submit" class="rounded-[5px] bg-primary px-4 py-2 text-[13px] font-bold text-white transition hover:bg-primary-dark">
+                    <button type="submit" class="inline-flex h-[38px] items-center rounded-[5px] bg-primary px-4 text-[13px] font-bold text-white transition hover:bg-primary-dark">
                         Terapkan Filter
                     </button>
                 </form>
@@ -294,7 +294,7 @@
                             Reservasi mendatang yang perlu konfirmasi ulang agar kursi tidak terbuang.
                         </p>
                     </div>
-                    <x-badge variant="blush">Konfirmasi H-1</x-badge>
+                    <x-badge variant="blush" class="shrink-0 whitespace-nowrap">Konfirmasi H-1</x-badge>
                 </div>
 
                 @if ($noShow['scanned_count'] > 0)
@@ -320,31 +320,32 @@
                     </div>
                 @else
                     <div class="overflow-x-auto">
-                        <table class="w-full min-w-[520px] border-collapse text-left text-sm">
+                        <table class="w-full border-collapse text-left text-[13px]">
                             <thead>
                                 <tr class="border-b border-line bg-cream">
-                                    <th class="px-3 py-2 text-xs font-bold uppercase text-muted">Pelanggan</th>
-                                    <th class="px-3 py-2 text-xs font-bold uppercase text-muted">Cabang &amp; Jadwal</th>
-                                    <th class="px-3 py-2 text-xs font-bold uppercase text-muted">Skor</th>
-                                    <th class="px-3 py-2 text-right text-xs font-bold uppercase text-muted">Aksi</th>
+                                    <th class="px-2.5 py-2 text-[11px] font-bold uppercase text-muted">Pelanggan</th>
+                                    <th class="px-2.5 py-2 text-[11px] font-bold uppercase text-muted">Cabang &amp; Jadwal</th>
+                                    <th class="whitespace-nowrap px-2.5 py-2 text-[11px] font-bold uppercase text-muted">Skor</th>
+                                    <th class="whitespace-nowrap px-2.5 py-2 text-right text-[11px] font-bold uppercase text-muted">Aksi</th>
                                 </tr>
                             </thead>
                             <tbody class="divide-y divide-line">
                                 @foreach ($noShow['items'] as $item)
                                     <tr>
-                                        <td class="px-3 py-2.5">
+                                        <td class="px-2.5 py-2.5">
                                             <p class="font-bold text-ink">{{ $item['customer_name'] }}</p>
-                                            <p class="text-[11px] text-muted">{{ $item['reservation_code'] }} · {{ $item['customer_phone'] }}</p>
+                                            <p class="text-[11px] text-muted">{{ $item['reservation_code'] }}</p>
+                                            <p class="text-[11px] text-muted">{{ $item['customer_phone'] }}</p>
                                         </td>
-                                        <td class="px-3 py-2.5">
+                                        <td class="px-2.5 py-2.5">
                                             <p class="font-semibold text-ink">{{ $item['branch_name'] }}</p>
                                             <p class="text-[11px] text-muted">{{ $item['reservation_date'] }} · {{ $item['slot_time'] }} ({{ $item['guest_count'] }} tamu)</p>
                                         </td>
-                                        <td class="px-3 py-2.5">
-                                            <x-badge variant="blush">{{ $item['score_pct'] }}% · {{ $item['risk_label'] }}</x-badge>
+                                        <td class="whitespace-nowrap px-2.5 py-2.5">
+                                            <x-badge variant="blush" class="whitespace-nowrap">{{ $item['score_pct'] }}% · {{ $item['risk_label'] }}</x-badge>
                                         </td>
-                                        <td class="px-3 py-2.5 text-right">
-                                            <a href="{{ $item['show_url'] }}" class="text-xs font-bold text-primary-dark underline hover:text-primary">
+                                        <td class="whitespace-nowrap px-2.5 py-2.5 text-right">
+                                            <a href="{{ $item['show_url'] }}" class="inline-flex h-8 items-center rounded-[5px] border border-line bg-white px-2.5 text-[12px] font-bold text-primary hover:border-primary hover:bg-sky/30">
                                                 Lihat Detail
                                             </a>
                                         </td>
@@ -377,21 +378,21 @@
                         <table class="w-full border-collapse text-left text-sm">
                             <thead>
                                 <tr class="border-b border-line bg-cream">
-                                    <th class="px-3 py-2 text-xs font-bold uppercase text-muted">Cabang</th>
-                                    <th class="px-3 py-2 text-right text-xs font-bold uppercase text-muted">Hari Ini</th>
-                                    <th class="px-3 py-2 text-right text-xs font-bold uppercase text-muted">7 Hari</th>
-                                    <th class="px-3 py-2 text-right text-xs font-bold uppercase text-muted">30 Hari</th>
-                                    <th class="px-3 py-2 text-right text-xs font-bold uppercase text-muted">Tamu Hari Ini</th>
+                                    <th class="whitespace-nowrap px-3 py-2 text-xs font-bold uppercase text-muted">Cabang</th>
+                                    <th class="whitespace-nowrap px-3 py-2 text-right text-xs font-bold uppercase text-muted">Hari Ini</th>
+                                    <th class="whitespace-nowrap px-3 py-2 text-right text-xs font-bold uppercase text-muted">7 Hari</th>
+                                    <th class="whitespace-nowrap px-3 py-2 text-right text-xs font-bold uppercase text-muted">30 Hari</th>
+                                    <th class="whitespace-nowrap px-3 py-2 text-right text-xs font-bold uppercase text-muted">Tamu</th>
                                 </tr>
                             </thead>
                             <tbody class="divide-y divide-line">
                                 @foreach ($branchSummaries as $row)
                                     <tr>
-                                        <td class="px-3 py-2.5 font-bold text-ink">{{ $row['branch']->name }}</td>
-                                        <td class="px-3 py-2.5 text-right font-semibold text-ink">{{ $row['daily'] }}</td>
-                                        <td class="px-3 py-2.5 text-right text-ink">{{ $row['weekly'] }}</td>
-                                        <td class="px-3 py-2.5 text-right text-ink">{{ $row['monthly'] }}</td>
-                                        <td class="px-3 py-2.5 text-right text-muted">{{ $row['guests_today'] }} org</td>
+                                        <td class="whitespace-nowrap px-3 py-2.5 font-bold text-ink">{{ $row['branch']->name }}</td>
+                                        <td class="whitespace-nowrap px-3 py-2.5 text-right font-semibold tabular-nums text-ink">{{ $row['daily'] }}</td>
+                                        <td class="whitespace-nowrap px-3 py-2.5 text-right tabular-nums text-ink">{{ $row['weekly'] }}</td>
+                                        <td class="whitespace-nowrap px-3 py-2.5 text-right tabular-nums text-ink">{{ $row['monthly'] }}</td>
+                                        <td class="whitespace-nowrap px-3 py-2.5 text-right tabular-nums text-muted">{{ $row['guests_today'] }} org</td>
                                     </tr>
                                 @endforeach
                             </tbody>
