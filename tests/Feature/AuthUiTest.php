@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\User;
 use App\Services\Auth\TwoFactorService;
+use Database\Seeders\BranchSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\MessageBag;
 use Tests\TestCase;
@@ -14,6 +15,7 @@ class AuthUiTest extends TestCase
 
     public function test_public_layout_renders_with_indonesian_navigation_and_tab_title(): void
     {
+        $this->seed(BranchSeeder::class);
         $response = $this->get('/');
 
         $response->assertStatus(200);

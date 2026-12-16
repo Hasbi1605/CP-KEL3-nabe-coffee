@@ -276,11 +276,13 @@ class ChatbotReplyService
             ];
         })->values()->all();
 
+        $menuCount = count($items);
+
         return [
             'intent' => 'rekomendasi_menu',
             'source' => $source,
             'ai_ready' => $aiReady,
-            'reply' => "Berikut 3 pilihan menu terbaik untuk {$branchLabel}:",
+            'reply' => "Berikut {$menuCount} pilihan menu terbaik untuk {$branchLabel}:",
             'items' => $items,
             'actions' => [
                 ['label' => 'Buka Katalog Lengkap', 'url' => $catalogUrl],
@@ -467,6 +469,19 @@ class ChatbotReplyService
             $reply .= ' Form reservasi online sedang dalam proses penggabungan; sementara ini silakan cek info cabang di bagian Outlet atau hubungi @nabecoffee.id.';
         }
 
+        $bookingQuery = array_filter([
+            'branch' => $branch?->id,
+            'date' => is_string($entities['tanggal'] ?? null) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $entities['tanggal']) === 1
+                ? $entities['tanggal']
+                : null,
+            'time' => is_string($entities['jam'] ?? null) && preg_match('/^\d{2}:\d{2}$/', $entities['jam']) === 1
+                ? $entities['jam']
+                : null,
+            'guests' => is_int($entities['jumlah_orang'] ?? null) && $entities['jumlah_orang'] > 0
+                ? $entities['jumlah_orang']
+                : null,
+        ], fn ($value) => $value !== null && $value !== '');
+
         return [
             'intent' => 'reservasi_baru',
             'source' => $source,
@@ -477,7 +492,7 @@ class ChatbotReplyService
                 [
                     'label' => $hasBookingRoute ? 'Mulai Reservasi' : 'Lihat Lokasi Cabang',
                     'url' => $hasBookingRoute
-                        ? route('reservation.create', array_filter(['branch' => $branch?->id]))
+                        ? route('reservation.create', $bookingQuery)
                         : url('/#outlet'),
                 ],
             ],

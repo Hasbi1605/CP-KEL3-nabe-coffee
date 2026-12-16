@@ -142,7 +142,7 @@
 
             {{-- Ranking 5 Menu Teratas & Saran Stok (6.3 MenuForecastService) --}}
             <section class="rounded-[5px] border border-line bg-white p-5">
-                <div class="mb-4 flex items-start justify-between gap-2">
+                <div class="mb-4 flex flex-wrap items-start justify-between gap-2">
                     <div>
                         <h2 class="font-display text-xl font-bold uppercase tracking-tight text-ink">
                             Top 5 Menu &amp; Saran Stok
@@ -155,9 +155,13 @@
                             @endif
                         </p>
                     </div>
-                    <x-badge :variant="$menuForecast['cold_start'] ? 'gold' : 'sage'">
-                        {{ $menuForecast['cold_start'] ? 'Cold Start' : 'AI Forecast' }}
-                    </x-badge>
+                    @if ($menuForecast['service_unavailable'] ?? false)
+                        <x-badge variant="grey">Layanan AI Offline</x-badge>
+                    @elseif ($menuForecast['cold_start'])
+                        <x-badge variant="gold">Cold Start · Histori Terbatas</x-badge>
+                    @else
+                        <x-badge variant="sage">AI Forecast</x-badge>
+                    @endif
                 </div>
 
                 @if (empty($menuForecast['items']))
@@ -292,6 +296,20 @@
                     </div>
                     <x-badge variant="blush">Konfirmasi H-1</x-badge>
                 </div>
+
+                @if ($noShow['scanned_count'] > 0)
+                    <div class="mb-4 flex flex-wrap items-center gap-2 text-xs text-muted">
+                        @if ($noShow['model'] === 'logistic_regression')
+                            <x-badge variant="sky">Logistic Regression · {{ $noShow['trained_rows'] }} data latih</x-badge>
+                        @elseif ($noShow['model'] === 'prior')
+                            <x-badge variant="gold">Heuristik Prior</x-badge>
+                        @endif
+                        <span>Sampel {{ $noShow['scanned_count'] }} reservasi</span>
+                        @if ($noShow['available'])
+                            <span>· {{ $noShow['total_high_risk'] }} berisiko tinggi</span>
+                        @endif
+                    </div>
+                @endif
 
                 @if (empty($noShow['items']))
                     <div class="flex flex-col items-center justify-center rounded-[5px] border border-dashed border-line bg-cream px-4 py-10 text-center">

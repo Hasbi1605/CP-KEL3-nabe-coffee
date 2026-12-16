@@ -5,7 +5,7 @@
 ])
 
 @php
-    $baseClasses = 'inline-flex items-center justify-center gap-2.5 px-6 py-3.5 rounded-[5px] font-sans font-bold text-[13px] leading-[1.2] transition-all duration-200 hover:-translate-y-0.5 hover:brightness-95 focus-visible:outline-red cursor-pointer';
+    $baseClasses = 'inline-flex items-center justify-center gap-2.5 px-6 py-3.5 rounded-[5px] font-sans font-bold text-[13px] leading-[1.2] transition-[scale,filter,background-color] duration-150 motion-safe:active:scale-[0.98] hover:brightness-95 focus-visible:outline-red cursor-pointer';
 
     $variants = [
         'primary' => 'bg-primary text-white shadow-sm',

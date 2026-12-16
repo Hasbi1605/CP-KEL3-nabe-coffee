@@ -6,9 +6,9 @@
     {{-- Panel Percakapan Chatbot --}}
     <section
         id="nabe-chatbot-panel"
-        class="chat-panel hidden w-[min(360px,calc(100vw-32px))] max-h-[min(560px,calc(100dvh-104px))] flex-col overflow-hidden rounded-[5px] border border-line bg-cream shadow-[0_10px_50px_rgb(0_0_0_/_0.2)]"
+        class="chat-panel flex w-[min(380px,calc(100vw-32px))] flex-col overflow-hidden rounded-[5px] border border-line bg-cream shadow-[0_10px_50px_rgb(0_0_0_/_0.2)]"
         aria-label="Chat Nabe Buddy"
-        aria-hidden="true"
+        aria-hidden="true" inert
     >
         {{-- Header Panel --}}
         <header class="flex items-center justify-between gap-3 bg-primary px-4 py-3.5 text-white">
@@ -27,7 +27,7 @@
                 type="button"
                 id="nabe-chatbot-close"
                 aria-label="Tutup chatbot"
-                class="flex h-9 w-9 shrink-0 items-center justify-center rounded-[5px] text-white hover:bg-white/15 cursor-pointer"
+                class="flex size-11 shrink-0 items-center justify-center rounded-[5px] text-white hover:bg-white/15 cursor-pointer"
             >
                 <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
@@ -38,12 +38,12 @@
         {{-- Daftar Pesan --}}
         <div
             id="nabe-chatbot-messages"
-            class="chat-messages flex flex-1 flex-col gap-3 overflow-y-auto bg-cream p-4 min-h-[180px] max-h-[250px]"
+            class="chat-messages flex flex-1 flex-col gap-3 overflow-y-auto bg-cream p-4 min-h-0 overscroll-contain"
             role="log"
             aria-live="polite"
             aria-atomic="false"
         >
-            <div class="chat-bubble-bot self-start max-w-[92%] rounded-[5px] border border-line/70 bg-soft p-3 text-[12px] leading-relaxed text-ink">
+            <div class="chat-bubble-bot self-start max-w-[92%] rounded-[5px] border border-line/70 bg-soft p-3 text-sm leading-relaxed text-ink">
                 <p>Halo! Aku Nabe Buddy. Tanya rekomendasi menu terbaik, promo aktif, jam buka &amp; lokasi cabang, atau panduan reservasi di sini.</p>
             </div>
         </div>
@@ -55,6 +55,8 @@
             aria-live="polite"
         >
             <span class="chat-loading-dot inline-block h-2 w-2 rounded-full bg-primary" aria-hidden="true"></span>
+            <span class="chat-loading-dot inline-block h-2 w-2 rounded-full bg-primary" aria-hidden="true"></span>
+            <span class="chat-loading-dot inline-block h-2 w-2 rounded-full bg-primary" aria-hidden="true"></span>
             <span>Nabe Buddy sedang menyiapkan jawaban…</span>
         </div>
 
@@ -63,7 +65,8 @@
             class="hidden items-center justify-between gap-2 border-t border-red/30 bg-blush/60 px-4 py-2 text-[11px] text-blush-ink"
             role="alert"
         >
-            <span id="nabe-chatbot-error-text"></span>
+            <span id="nabe-chatbot-error-text" class="min-w-0 wrap-anywhere"></span>
+            <button type="button" id="nabe-chatbot-retry" hidden class="min-h-11 shrink-0 cursor-pointer px-1 font-bold underline">Coba lagi</button>
             <button
                 type="button"
                 id="nabe-chatbot-error-dismiss"
@@ -80,7 +83,7 @@
             <select
                 id="nabe-chatbot-branch"
                 aria-label="Cabang chatbot"
-                class="w-full rounded-[5px] border border-line bg-white px-2.5 py-1.5 text-[11px] font-medium text-ink"
+                class="w-full rounded-[5px] border border-line bg-white px-2.5 py-2 text-sm font-medium text-ink"
             >
                 @if ($branches->isEmpty())
                     <option value="">Data cabang belum tersedia</option>
@@ -94,7 +97,7 @@
         </div>
 
         {{-- Topik Cepat --}}
-        <div class="flex flex-wrap gap-1.5 bg-cream px-3.5 pb-2.5" aria-label="Pertanyaan cepat">
+        <div class="chat-prompts flex gap-1.5 overflow-x-auto bg-cream px-3.5 pb-2.5" aria-label="Pertanyaan cepat">
             @foreach ([
                 'Rekomendasi menu',
                 'Promo hari ini',
@@ -130,16 +133,16 @@
                 type="text"
                 id="nabe-chatbot-input"
                 aria-label="Pesan chatbot"
-                placeholder="Tanya menu, promo, jam buka, atau reservasi…"
+                placeholder="Tanya Nabe Buddy…"
                 maxlength="500"
                 autocomplete="off"
-                class="min-w-0 flex-1 rounded-[5px] border border-line bg-cream/60 px-3 py-2 text-[12px] text-ink placeholder:text-muted"
+                class="min-w-0 flex-1 rounded-[5px] border border-line bg-cream/60 px-3 py-2 text-base text-ink placeholder:text-muted"
             />
             <button
                 type="submit"
                 id="nabe-chatbot-submit"
                 aria-label="Kirim pesan"
-                class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary text-white hover:brightness-95 disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer"
+                class="flex size-11 shrink-0 items-center justify-center rounded-full bg-primary text-white hover:brightness-95 disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer"
             >
                 <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M4.5 10.5L12 3m0 0l7.5 7.5M12 3v18" />
@@ -159,7 +162,7 @@
         <svg class="h-4 w-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75" aria-hidden="true">
             <path stroke-linecap="round" stroke-linejoin="round" d="M8.625 9.75a.375.375 0 11-.75 0 .375.375 0 01.75 0zm0 0H8.25m4.125 0a.375.375 0 11-.75 0 .375.375 0 01.75 0zm0 0H12m4.125 0a.375.375 0 11-.75 0 .375.375 0 01.75 0zm0 0h-.375m-13.5 3.01c0 1.6 1.123 2.994 2.707 3.227 1.087.16 2.185.283 3.293.369V21l4.184-4.183a1.14 1.14 0 01.778-.332 48.294 48.294 0 005.83-.498c1.585-.233 2.708-1.626 2.708-3.228V6.741c0-1.602-1.123-2.995-2.707-3.228A48.394 48.394 0 0012 3c-2.392 0-4.744.175-7.043.513C3.373 3.746 2.25 5.14 2.25 6.741v6.018z" />
         </svg>
-        <span data-chatbot-launcher-label>Hai, Nabe di sini!</span>
-        <span class="h-2 w-2 rounded-full bg-lime shrink-0" aria-hidden="true"></span>
+        <span data-chatbot-launcher-label class="max-lg:sr-only">Hai, Nabe di sini!</span>
+        <span class="hidden lg:block h-2 w-2 rounded-full bg-lime shrink-0" aria-hidden="true"></span>
     </button>
 </div>

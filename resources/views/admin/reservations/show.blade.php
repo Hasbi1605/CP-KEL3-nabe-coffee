@@ -107,10 +107,13 @@
             </div>
         @endif
 
+        @php
+            $paymentTotal = (int) ($reservation->payment?->total_amount ?? $reservation->preorderTotal());
+        @endphp
         <dl class="mb-4 grid gap-3 sm:grid-cols-2">
             <div>
                 <dt class="text-[13px] font-bold text-muted">Total reservasi</dt>
-                <dd class="font-bold">Rp{{ number_format((int) ($reservation->payment?->total_amount ?? $reservation->preorderTotal()), 0, ',', '.') }}</dd>
+                <dd class="font-bold">Rp{{ number_format($paymentTotal, 0, ',', '.') }}</dd>
             </div>
             <div>
                 <dt class="text-[13px] font-bold text-muted">Status pembayaran terakhir</dt>
@@ -138,7 +141,7 @@
             @endif
         </dl>
 
-        <form method="POST" action="{{ route('admin.reservations.payment', $reservation) }}" class="grid gap-3 border-t border-line pt-4 sm:grid-cols-[1fr_1fr_auto] sm:items-end" data-submit-guard>
+        <form method="POST" action="{{ route('admin.reservations.payment', $reservation) }}" class="grid gap-3 border-t border-line pt-4 sm:grid-cols-[1fr_1fr_auto] sm:items-start" data-submit-guard>
             @csrf
             <div>
                 <label for="payment_status" class="mb-1 block text-[13px] font-bold text-ink">Tandai status pembayaran</label>
@@ -151,16 +154,34 @@
             </div>
             <div>
                 <label for="paid_amount" class="mb-1 block text-[13px] font-bold text-ink">Nominal diterima (Rp)</label>
-                <input id="paid_amount" type="number" name="paid_amount" value="{{ old('paid_amount', $reservation->payment?->paid_amount) }}" min="0" class="w-full rounded-[5px] border border-line bg-white px-3 py-2 text-sm text-ink">
+                <input id="paid_amount" data-total="{{ $paymentTotal }}" type="number" name="paid_amount" value="{{ old('paid_amount', $reservation->payment?->paid_amount) }}" min="0" class="w-full rounded-[5px] border border-line bg-white px-3 py-2 text-sm text-ink">
+                @if ($reservation->payment?->status === \App\Enums\PaymentStatus::DownPaymentReceived)
+                    <p class="mt-1 text-[13px] text-muted">Sisa tagihan Rp{{ number_format(max(0, $paymentTotal - (int) $reservation->payment->paid_amount), 0, ',', '.') }}</p>
+                @endif
                 @error('paid_amount')<p class="mt-1 text-[13px] text-red">{{ $message }}</p>@enderror
             </div>
-            <button type="submit" data-loading-text="Menyimpan..." class="rounded-[5px] bg-primary px-4 py-2 text-[13px] font-bold text-white hover:brightness-95">Simpan Penandaan</button>
+            <button type="submit" data-loading-text="Menyimpan..." class="rounded-[5px] bg-primary px-4 py-2 text-[13px] font-bold text-white hover:brightness-95 sm:mt-6">Simpan Penandaan</button>
             <div class="sm:col-span-3">
                 <label for="payment_notes" class="mb-1 block text-[13px] font-bold text-ink">Catatan verifikasi WhatsApp</label>
                 <textarea id="payment_notes" name="payment_notes" rows="2" maxlength="1000" class="w-full rounded-[5px] border border-line bg-white px-3 py-2 text-sm text-ink" placeholder="Contoh: bukti transfer diterima di WhatsApp cabang">{{ old('payment_notes', $reservation->payment?->notes) }}</textarea>
                 @error('payment_notes')<p class="mt-1 text-[13px] text-red">{{ $message }}</p>@enderror
             </div>
         </form>
+        <script>
+            (() => {
+                const amount = document.getElementById('paid_amount');
+                let previousAmount;
+                document.getElementById('payment_status').addEventListener('change', (event) => {
+                    if (event.target.value === 'paid_in_full') {
+                        previousAmount = amount.value;
+                        amount.value = amount.dataset.total;
+                    } else if (previousAmount !== undefined) {
+                        amount.value = previousAmount;
+                        previousAmount = undefined;
+                    }
+                });
+            })();
+        </script>
     </div>
 
     <div class="rounded-[5px] border border-line bg-white p-5">
@@ -288,7 +309,7 @@
                                                 Kirim manual WA &nearr;
                                             </a>
                                         @endif
-                                        @if ($log->isFailed())
+                                        @if ($log->isFailed() && $reservation->status !== \App\Enums\ReservationStatus::Canceled)
                                             <form method="POST" action="{{ route('admin.notifications.retry', $log) }}" class="inline" data-submit-guard>
                                                 @csrf
                                                 <button type="submit" data-loading-text="Menjadwalkan..." class="rounded-[5px] bg-primary px-2.5 py-1 text-[12px] font-bold text-white hover:brightness-95">

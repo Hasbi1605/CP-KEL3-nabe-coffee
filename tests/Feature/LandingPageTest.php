@@ -29,7 +29,13 @@ class LandingPageTest extends TestCase
 
         // 2. Info Strip
         $response->assertSee('4 Cabang di Jogja', false);
-        $response->assertSee('07.00 &ndash; 00.00 WIB', false);
+        $response->assertSee('07.00–00.00 WIB', false);
+
+        foreach (['nabe', 'honey', 'aren', 'salted-caramel'] as $flavor) {
+            $response->assertSee('images/signature/eskopsu-'.$flavor.'.webp', false);
+        }
+        $this->assertSame(4, substr_count($response->getContent(), 'data-day-switch'));
+        $this->assertSame(4, substr_count($response->getContent(), 'title="Peta Google Maps'));
 
         // 3. Cerita Brand & Visi Misi
         $response->assertSee('BUKAN CUMA KOPI.<br />', false);
@@ -39,7 +45,9 @@ class LandingPageTest extends TestCase
         $response->assertSee('Make good days happen.', false);
 
         // 4. Galeri Suasana
-        $response->assertSee('OUR LITTLE CORNERS', false);
+        $response->assertSee('Suasana Nabe', false);
+        $response->assertSee('Tampak depan saat senja');
+        $response->assertSee('Papan nama Nabe');
         $response->assertSee('THE EVERYDAY, BUT BETTER.', false);
 
         // 5. Section Promo
@@ -108,7 +116,10 @@ class LandingPageTest extends TestCase
             'images/gallery/vy6_7517-1.jpg',
             'images/gallery/dscf3424x.jpg',
             'images/gallery/vy6_0532-1.jpg',
-            'images/gallery/dscf3469x.jpg',
+            'images/gallery/002-nabe-meandpartners-2.jpg',
+            'images/gallery/vy6_7728-2.jpg',
+            'images/gallery/005-nabe-meandpartners.jpg',
+            'images/gallery/previews/005-nabe-meandpartners.webp',
             'images/gallery/008-nabe-meandpartners.jpg',
         ];
 

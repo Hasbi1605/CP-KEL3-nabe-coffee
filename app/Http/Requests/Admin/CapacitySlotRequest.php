@@ -63,6 +63,27 @@ class CapacitySlotRequest extends FormRequest
                 $validator->errors()->add('branch_id', 'Kuota untuk cabang, tanggal, dan jam ini sudah ada.');
             }
 
+            if ($slot instanceof CapacitySlot && $slot->reservations()->exists()) {
+                $currentDate = $slot->date instanceof \DateTimeInterface
+                    ? $slot->date->format('Y-m-d')
+                    : substr((string) $slot->date, 0, 10);
+                $currentStart = CapacitySlot::normalizeTime((string) $slot->start_time);
+                $currentEnd = CapacitySlot::normalizeTime((string) $slot->end_time);
+
+                if ((int) $this->input('branch_id') !== (int) $slot->branch_id) {
+                    $validator->errors()->add('branch_id', 'Cabang slot tidak dapat diubah karena sudah memiliki reservasi.');
+                }
+                if ((string) $this->input('date') !== $currentDate) {
+                    $validator->errors()->add('date', 'Tanggal slot tidak dapat diubah karena sudah memiliki reservasi.');
+                }
+                if ($this->toSeconds($this->input('start_time')) !== $currentStart) {
+                    $validator->errors()->add('start_time', 'Jam mulai slot tidak dapat diubah karena sudah memiliki reservasi.');
+                }
+                if ($this->toSeconds($this->input('end_time')) !== $currentEnd) {
+                    $validator->errors()->add('end_time', 'Jam selesai slot tidak dapat diubah karena sudah memiliki reservasi.');
+                }
+            }
+
             if ($slot instanceof CapacitySlot && is_numeric($this->input('max_quota'))) {
                 $bookedGuests = (new QuotaService)->bookedGuests($slot);
                 if ((int) $this->input('max_quota') < $bookedGuests) {

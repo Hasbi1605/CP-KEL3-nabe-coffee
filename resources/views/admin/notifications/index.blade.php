@@ -116,7 +116,7 @@
                                                 Kirim manual WA &nearr;
                                             </a>
                                         @endif
-                                        @if ($log->isFailed() && $log->reservation)
+                                        @if ($log->isFailed() && $log->reservation && $log->reservation->status !== \App\Enums\ReservationStatus::Canceled)
                                             <form method="POST" action="{{ route('admin.notifications.retry', $log) }}" class="inline" data-submit-guard>
                                                 @csrf
                                                 <button type="submit" data-loading-text="Menjadwalkan..." class="rounded-[5px] bg-primary px-2.5 py-1.5 text-[12px] font-bold text-white hover:brightness-95">

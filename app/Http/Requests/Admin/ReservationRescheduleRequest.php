@@ -6,6 +6,7 @@ use App\Enums\ReservationStatus;
 use App\Models\CapacitySlot;
 use App\Models\Reservation;
 use App\Services\QuotaService;
+use Carbon\Carbon;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Validator;
@@ -72,15 +73,34 @@ class ReservationRescheduleRequest extends FormRequest
                 return;
             }
 
-            if ($targetSlot->id !== $reservation->capacity_slot_id) {
-                $availability = (new QuotaService)->checkAvailability($targetSlot);
+            if ($targetSlot->id === $reservation->capacity_slot_id) {
+                $validator->errors()->add(
+                    'reservation_time',
+                    'Pilih slot tanggal atau jam yang berbeda dari jadwal saat ini.'
+                );
 
-                if ((int) $availability['remaining_quota'] < (int) $reservation->guest_count) {
-                    $validator->errors()->add(
-                        'reservation_time',
-                        'Sisa kuota slot tujuan ('.$availability['remaining_quota'].' tamu) tidak mencukupi untuk '.$reservation->guest_count.' tamu.'
-                    );
-                }
+                return;
+            }
+
+            $slotDate = $targetSlot->date instanceof \DateTimeInterface
+                ? $targetSlot->date->format('Y-m-d')
+                : substr((string) $targetSlot->date, 0, 10);
+            if ($slotDate === today()->toDateString() && Carbon::parse($slotDate.' '.substr((string) $targetSlot->start_time, 0, 5))->lt(now())) {
+                $validator->errors()->add(
+                    'reservation_time',
+                    'Jam slot tujuan sudah lewat untuk hari ini. Silakan pilih jam berikutnya.'
+                );
+
+                return;
+            }
+
+            $availability = (new QuotaService)->checkAvailability($targetSlot);
+
+            if ((int) $availability['remaining_quota'] < (int) $reservation->guest_count) {
+                $validator->errors()->add(
+                    'reservation_time',
+                    'Sisa kuota slot tujuan ('.$availability['remaining_quota'].' tamu) tidak mencukupi untuk '.$reservation->guest_count.' tamu.'
+                );
             }
         });
     }

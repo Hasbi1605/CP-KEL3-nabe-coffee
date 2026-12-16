@@ -78,12 +78,14 @@ class MenuForecastService
     public function historyForBranch(Branch $branch): array
     {
         $since = today()->subDays(self::HISTORY_LOOKBACK_DAYS)->toDateString();
+        $until = today()->toDateString();
 
         $rows = ReservationItem::query()
             ->join('reservations', 'reservation_items.reservation_id', '=', 'reservations.id')
             ->where('reservations.branch_id', $branch->id)
             ->where('reservations.status', '!=', ReservationStatus::Canceled->value)
             ->whereDate('reservations.reservation_date', '>=', $since)
+            ->whereDate('reservations.reservation_date', '<=', $until)
             ->select([
                 'reservation_items.menu_id',
                 'reservations.reservation_date',

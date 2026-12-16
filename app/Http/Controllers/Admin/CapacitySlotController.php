@@ -29,6 +29,7 @@ class CapacitySlotController extends Controller
 
         $slots = CapacitySlot::query()
             ->with('branch')
+            ->withCount('reservations')
             ->when($branchId !== null, fn ($query) => $query->where('branch_id', $branchId))
             ->when($dateFrom !== null, fn ($query) => $query->whereDate('date', '>=', $dateFrom))
             ->when($dateTo !== null, fn ($query) => $query->whereDate('date', '<=', $dateTo))
@@ -67,7 +68,7 @@ class CapacitySlotController extends Controller
 
     public function show(CapacitySlot $slot): View
     {
-        $slot->load('branch');
+        $slot->load('branch')->loadCount('reservations');
         $quota = (new QuotaService)->checkAvailability($slot);
 
         return view('admin.capacity-slots.show', compact('slot', 'quota'));

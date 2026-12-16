@@ -14,3 +14,6 @@ Schedule::command('app:send-h1-reminders')->dailyAt('07:00')->withoutOverlapping
 
 // Eskalasi reservasi prioritas tinggi yang belum dikonfirmasi > 15 menit (tugas 7.1, BR-9).
 Schedule::command('app:escalate-unconfirmed-reservations')->everyMinute()->withoutOverlapping();
+
+// Sinkronisasi ranking forecasting menu harian (tugas 6.3).
+Schedule::command('ai:forecast --horizon=7')->dailyAt('06:30')->withoutOverlapping();

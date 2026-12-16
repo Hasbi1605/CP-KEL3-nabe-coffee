@@ -38,9 +38,9 @@ class ReservationFormTest extends TestCase
         $response = $this->get(route('reservation.create'));
 
         $response->assertStatus(200);
-        $response->assertSee('SECURE YOUR SPOT AT NABE');
+        $response->assertSee('Reservasi Nabe Coffee');
         $response->assertSee('A PLACE FOR YOUR PLANS.');
-        $response->assertSee('YOUR LITTLE PLAN');
+        $response->assertSee('Ringkasan reservasi');
         $response->assertSee('Cabang');
         $response->assertSee('Waktu');
         $response->assertSee('Pre-order');

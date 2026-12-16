@@ -7,6 +7,7 @@ use App\Http\Requests\Reservation\StoreReservationRequest;
 use App\Models\Branch;
 use App\Models\CapacitySlot;
 use App\Services\Menu\MenuCatalogService;
+use App\Services\Payment\PaymentSettingsService;
 use App\Services\Reservation\Contracts\ReservationCreatorInterface;
 use App\Services\Reservation\Contracts\SlotAlternativeServiceInterface;
 use App\Services\Reservation\Contracts\SlotAvailabilityServiceInterface;
@@ -26,7 +27,7 @@ class ReservationController extends Controller
         private MenuCatalogService $menuCatalog,
     ) {}
 
-    public function create(Request $request): View
+    public function create(Request $request, PaymentSettingsService $settings): View
     {
         $branches = Branch::query()->orderBy('id')->get();
         $requestedBranch = $request->query('branch');
@@ -36,7 +37,7 @@ class ReservationController extends Controller
             $oldBranchId = old('branch_id');
             if ($oldBranchId && $branches->contains('id', (int) $oldBranchId)) {
                 $selectedBranchId = (int) $oldBranchId;
-            } elseif ($requestedBranch !== null) {
+            } elseif (is_string($requestedBranch) && $requestedBranch !== '') {
                 // Pre-select hanya bila ?branch= valid (deep-link dari /menu atau chatbot).
                 // Tanpa old('branch_id') dan tanpa ?branch= yang cocok, cabang dibiarkan
                 // belum dipilih agar pembeli memilih sendiri (issue #104).
@@ -48,8 +49,24 @@ class ReservationController extends Controller
             }
         }
 
-        $initialGuests = max(1, (int) old('guests', 2));
-        [$initialDate, $initialSlots] = $this->resolveInitialDateAndSlots($selectedBranchId, $initialGuests);
+        $defaultGuests = filter_var($request->query('guests'), FILTER_VALIDATE_INT, [
+            'options' => ['min_range' => 1, 'max_range' => 200, 'default' => 2],
+        ]);
+        $initialGuests = max(1, (int) old('guests', $defaultGuests));
+        $requestedDate = is_string($request->query('date')) ? trim((string) $request->query('date')) : null;
+        if ($requestedDate !== null && (
+            ! preg_match('/^\d{4}-\d{2}-\d{2}$/', $requestedDate)
+            || $requestedDate < today()->toDateString()
+            || Carbon::createFromFormat('Y-m-d', $requestedDate)->toDateString() !== $requestedDate
+        )) {
+            $requestedDate = null;
+        }
+        [$initialDate, $initialSlots] = $this->resolveInitialDateAndSlots($selectedBranchId, $initialGuests, $requestedDate);
+        $requestedTime = $request->query('time');
+        $initialTime = is_string($requestedTime) && ($requestedDate !== null || ! $request->has('date'))
+            && collect($initialSlots)->contains(fn (array $slot) => $slot['time'] === $requestedTime && $slot['is_available'])
+            ? $requestedTime
+            : '';
         $initialAlternatives = ($selectedBranchId && $initialSlots === [] && $this->hasElapsedTodaySlots($selectedBranchId, $initialDate))
             ? $this->slotAlternatives->getAlternatives($selectedBranchId, $initialDate, '', $initialGuests)
             : [];
@@ -82,6 +99,8 @@ class ReservationController extends Controller
             'selectedBranchId' => $selectedBranchId,
             'initialDate' => $initialDate,
             'initialGuests' => $initialGuests,
+            'initialTime' => $initialTime,
+            'dpRequired' => (bool) $settings->get('dp_required'),
             'initialSlots' => $initialSlots,
             'initialAlternatives' => $initialAlternatives,
             'initialStep' => $initialStep,
@@ -159,12 +178,14 @@ class ReservationController extends Controller
      *
      * @return array{0: string, 1: array<int, array<string, mixed>>}
      */
-    private function resolveInitialDateAndSlots(?int $branchId, int $guests): array
+    private function resolveInitialDateAndSlots(?int $branchId, int $guests, ?string $requestedDate = null): array
     {
         $today = today()->toDateString();
         $oldDate = old('reservation_date');
-        $hasOldDate = is_string($oldDate) && trim($oldDate) !== '';
-        $initialDate = $hasOldDate ? trim($oldDate) : $today;
+        $hasExplicitDate = (is_string($oldDate) && trim($oldDate) !== '') || ($requestedDate !== null && $requestedDate !== '');
+        $initialDate = (is_string($oldDate) && trim($oldDate) !== '')
+            ? trim($oldDate)
+            : ($requestedDate ?: $today);
 
         if ($branchId === null) {
             return [$initialDate, []];
@@ -172,7 +193,7 @@ class ReservationController extends Controller
 
         $initialSlots = $this->slotAvailability->getSlotsForDate($branchId, $initialDate, $guests);
 
-        if ($hasOldDate || $initialSlots !== []) {
+        if ($hasExplicitDate || $initialSlots !== []) {
             return [$initialDate, $initialSlots];
         }
 

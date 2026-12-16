@@ -108,9 +108,17 @@ class ReservationStatusPageTest extends TestCase
 
             $response->assertStatus(200)
                 ->assertSee('Hai, Tamu '.$status->value.'.')
+                ->assertSee('id="reservation-result" tabindex="-1"', false)
+                ->assertSee('Salin kode')
+                ->assertSee('data-timeline="'.$status->value.'"', false)
                 ->assertSee($status->label())
                 ->assertSee('Nabe Coffee Demangan')
                 ->assertSee('13:00–15:00 WIB');
+
+            $this->assertMatchesRegularExpression(
+                '/aria-current="step"\s*>\s*<span[^>]*><\/span>\s*'.preg_quote($status->label(), '/').'\s*<\/li>/',
+                $response->getContent()
+            );
 
             if ($index === 0) {
                 $response->assertSee('Prioritas tinggi');

@@ -3,274 +3,209 @@
 @section('title', 'Nabe Coffee — Good Coffee. Good Company.')
 
 @section('content')
-    <!-- 1. Hero Section -->
-    <section class="relative bg-primary-dark text-white min-h-[580px] lg:min-h-[660px] flex items-center overflow-hidden">
-        <!-- Asset Photo Background (Absolute with Layered Handling) -->
-        <div class="absolute inset-0 z-0 overflow-hidden">
-            <img
-                src="{{ asset('images/gallery/vy6_7517-1.jpg') }}"
-                alt="Eksterior malam gerai Nabe Coffee dengan pencahayaan hangat"
-                class="w-full h-full object-cover object-[center_65%] brightness-95 scale-105 transition-transform duration-1000 ease-out"
-            />
-        </div>
-
-        <!-- Gradient Shade Overlay: gelap difokuskan di kiri untuk kontras teks, kanan dibuka agar fasad hangat terlihat -->
-        <div class="absolute inset-0 z-0 bg-gradient-to-r from-primary-dark/90 via-primary-dark/55 to-primary-dark/10 pointer-events-none"></div>
-
-        <!-- Hero Content Container -->
-        <div class="relative z-10 max-w-[1600px] mx-auto px-6 lg:px-[7.1%] py-20 lg:py-28 w-full">
-            <div class="max-w-[820px]">
-                <span class="eyebrow text-lime mb-4 tracking-[2px]">
-                    YOUR EVERYDAY HAPPY PLACE
-                </span>
-
-                <h1 class="text-white text-5xl sm:text-7xl lg:text-[96px] font-display font-bold uppercase leading-[0.93] tracking-tight mb-6">
-                    LIGHT UP YOUR DAY<br />
-                    <span class="font-sans font-medium normal-case text-3xl sm:text-5xl lg:text-[49px] tracking-tight block mt-3 text-white/95">
-                        with Nabe.
-                    </span>
-                </h1>
-
-                <p class="text-white/85 text-[15px] sm:text-[16px] leading-relaxed max-w-[560px] mb-8 font-sans">
-                    Dari kopi pertama di pagi hari sampai obrolan terakhir di malam hari. Selalu ada tempat nyaman buat kamu di setiap sudut Nabe Coffee.
+    <section class="home-hero relative isolate flex items-start overflow-hidden bg-primary-dark text-white md:items-center">
+        <picture class="absolute inset-x-0 -top-8 bottom-0 -z-20" data-parallax>
+            <source media="(max-width: 760px)" srcset="{{ asset('images/gallery/002-nabe-meandpartners-2.jpg') }}">
+            <img src="{{ asset('images/gallery/vy6_7517-1.jpg') }}" fetchpriority="high"
+                 alt="Tampak depan Nabe Coffee pada malam hari"
+                 class="size-full object-cover object-[center_65%] brightness-95">
+        </picture>
+        <div class="absolute inset-0 -z-10 bg-linear-to-b from-primary-dark/75 via-primary-dark/35 to-ink/20 md:bg-linear-to-r md:from-primary-dark/90 md:via-primary-dark/55 md:to-primary-dark/10"></div>
+        <div class="home-section relative w-full">
+            <span class="eyebrow mb-4 text-lime">YOUR EVERYDAY HAPPY PLACE</span>
+            <h1 class="mb-6 text-[clamp(58px,17vw,75px)] leading-[0.92] tracking-tight text-balance md:text-[clamp(75px,7.5vw,108px)]">
+                LIGHT UP YOUR DAY
+                <span class="mt-3 block font-sans font-medium normal-case text-[clamp(32px,4vw,49px)] tracking-tight">with Nabe.</span>
+            </h1>
+            <div class="hero-actions">
+                <p class="mb-6 max-w-md text-[15px] leading-relaxed md:text-base">
+                    Dari kopi pagi sampai obrolan malam, selalu ada tempat buat kamu di Nabe.
                 </p>
-
-                <!-- Hero Actions -->
-                <div class="flex flex-wrap items-center gap-4">
-                    <x-button variant="lime" href="{{ route('reservation.create') }}" class="text-[13px] py-4 px-8 uppercase tracking-wider">
-                        Reservasi Sekarang <span>↗</span>
+                <div class="flex flex-wrap gap-3">
+                    <x-button variant="lime" :href="route('reservation.create')" class="max-sm:px-3!">
+                        Reservasi Sekarang <span aria-hidden="true">↗</span>
                     </x-button>
-                    <x-button variant="glass" href="#about" class="text-[13px] py-4 px-8 uppercase tracking-wider">
-                        Cerita Nabe <span>↓</span>
+                    <x-button variant="glass" :href="route('menu.index')" class="max-sm:px-3!">
+                        Lihat Menu <span aria-hidden="true">↗</span>
                     </x-button>
                 </div>
             </div>
-
-            <!-- Hero Circular Sticker Badge (Desktop only: hidden lg:flex) -->
             <div class="hidden lg:flex flex-col items-center justify-center hero-sticker pointer-events-none select-none">
-                <span class="text-[10px] font-bold tracking-wider uppercase">COFFEE &amp;</span>
-                <strong class="font-display text-4xl leading-none my-1 tracking-tight">
-                    GOOD<br />TIMES!
-                </strong>
-                <span class="text-[9px] font-semibold tracking-wide uppercase">EVERY DAY, EVERY CUP</span>
-            </div>
-
-            <!-- Hero Bottom Bar: tautan gulir di tengah bawah, jauh dari widget chatbot kanan bawah -->
-            <div class="flex absolute bottom-6 left-6 lg:left-[7.1%] right-6 lg:right-[7.1%] justify-center items-center text-[11px] tracking-wider text-white/80 font-mono">
-                <a href="#about" class="px-2 py-1 hover:text-white focus-visible:text-white transition-colors">SCROLL TO EXPLORE &darr;</a>
+                <span class="text-[11px] font-bold tracking-wider">COFFEE &amp;</span>
+                <strong class="my-1 font-display text-4xl leading-none tracking-tight">GOOD<br>TIMES!</strong>
+                <span class="text-[9px] font-semibold">EVERY DAY, EVERY CUP</span>
             </div>
         </div>
+        <a href="#{{ $signatureDrinks->isEmpty() ? 'about' : 'signature' }}" class="absolute bottom-3 left-1/2 -translate-x-1/2 whitespace-nowrap px-3 py-4 text-xs font-bold tracking-wider uppercase text-white drop-shadow-md">Jelajahi Nabe ↓</a>
     </section>
 
-    <!-- 2. Info Strip -->
-    <section class="border-b border-line bg-cream py-6 px-6 lg:px-[7.1%]">
-        <div class="max-w-[1600px] mx-auto flex flex-col md:flex-row items-start md:items-center justify-between gap-4 md:gap-8 text-[12px] text-muted">
-            <div class="flex items-center gap-2.5">
-                <svg class="w-4 h-4 text-primary shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75" aria-hidden="true">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M15 10.5a3 3 0 11-6 0 3 3 0 016 0z" />
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M19.5 10.5c0 7.142-7.5 11.25-7.5 11.25S4.5 17.642 4.5 10.5a7.5 7.5 0 1115 0z" />
-                </svg>
-                <span><strong class="text-ink font-bold">4 Cabang di Jogja:</strong> Kusumanegara, Demangan, Soragan, Batikan</span>
-            </div>
-            <div class="flex items-center gap-2.5">
-                <svg class="w-4 h-4 text-primary shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75" aria-hidden="true">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 11-18 0 9 9 0 0118 0z" />
-                </svg>
-                <span><strong class="text-ink font-bold">Jam Operasional:</strong> 07.00 &ndash; 00.00 WIB* (Batikan 09.00 &ndash; 22.00)</span>
-            </div>
-            <div class="flex items-center gap-2.5">
-                <svg class="w-4 h-4 text-primary shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75" aria-hidden="true">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M9.568 3H5.25A2.25 2.25 0 003 5.25v4.318c0 .597.237 1.17.659 1.591l9.581 9.581c.699.699 1.78.872 2.607.33a18.095 18.095 0 005.223-5.223c.542-.827.369-1.908-.33-2.607L11.16 3.66A2.25 2.25 0 009.568 3z" />
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M6 6h.008v.008H6V6z" />
-                </svg>
-                <span><strong class="text-ink font-bold">Kisaran Harga:</strong> Rp25.000 &ndash; Rp50.000 / orang</span>
-            </div>
-        </div>
-    </section>
-
-    <!-- 3. Cerita Brand & Visi Misi Section -->
-    <section id="about" class="scroll-mt-24 py-20 lg:py-28 px-6 lg:px-[7.1%] max-w-[1600px] mx-auto">
-        <!-- Brand Story Split -->
-        <div class="grid grid-cols-1 lg:grid-cols-2 gap-12 lg:gap-20 items-center mb-20">
-            <!-- Left: Visual Story Photo -->
-            <div class="asset-photo rounded-[5px] overflow-hidden aspect-[4/3] shadow-md">
-                <img
-                    src="{{ asset('images/gallery/dscf3424x.jpg') }}"
-                    alt="Area bar kopi dan ruang duduk dalam ruangan Nabe Coffee"
-                    class="w-full h-full object-cover"
-                />
-                <small>FOTO SUASANA NABE &middot; JOGJA</small>
-            </div>
-
-            <!-- Right: Brand Narrative -->
-            <div>
-                <span class="eyebrow text-primary mb-3">MORE THAN YOUR DAILY CUP</span>
-                <h2 class="text-ink text-4xl sm:text-5xl lg:text-[56px] font-display font-bold uppercase leading-[0.95] mb-6">
-                    BUKAN CUMA KOPI.<br />
-                    INI TEMPAT KITA.
-                </h2>
-                <div class="space-y-4 text-muted text-[14px] leading-relaxed">
-                    <p>
-                        Nabe Coffee hadir sebagai ruang komunal di Yogyakarta yang mempertemukan secangkir kopi berkualitas dengan kenyamanan berinteraksi. Entah untuk bekerja fokus di sudut tenang, berdiskusi dengan rekan kerja, atau sekadar rehat sejenak dari hiruk-pikuk kota.
-                    </p>
-                    <p>
-                        Dengan empat cabang yang tersebar di titik-titik strategis Jogja, kami berkomitmen menghadirkan atmosfer hangat dan standar pelayanan yang konsisten di setiap kunjungan Anda.
-                    </p>
-                    <div class="pt-2">
-                        <span class="inline-block px-3 py-1.5 rounded-[4px] bg-soft border border-line text-primary font-bold text-[11px] tracking-wider uppercase">
-                            Grup Afiliasi: Majja Decospace &middot; Jogja Padel &middot; MEandPartners
-                        </span>
+    @if ($branches->isNotEmpty())
+        <div class="overflow-hidden bg-primary-dark text-white">
+            <div class="mx-auto flex max-w-[1600px] flex-wrap items-center justify-between gap-x-6 gap-y-2 px-[22px] py-5 text-sm md:px-[7.1%]" data-reveal="strip">
+                <a class="font-display text-2xl font-bold uppercase leading-none text-lime" href="#outlet">{{ $branches->count() }} Cabang di Jogja ↘</a>
+                @foreach ($branches->groupBy(fn ($branch) => $branch->operatingHoursLabel()) as $hours => $group)
+                    <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
+                        <strong>{{ $group->map(fn ($branch) => Str::after($branch->name, 'Nabe Coffee '))->join(' · ') }}</strong>
+                        @if ($hours)<span class="text-[13px] text-white/85">{{ $hours }} WIB</span>@endif
                     </div>
-                </div>
+                @endforeach
+                <span class="text-[13px]">Rp25.000 – Rp50.000 / orang</span>
             </div>
         </div>
+    @endif
 
-        <!-- Visi & Misi Cards -->
-        <div class="grid grid-cols-1 md:grid-cols-2 gap-6 lg:gap-8">
-            <!-- Visi Card -->
-            <div class="bg-white border border-line rounded-[5px] p-8 lg:p-10 flex flex-col justify-between hover:border-primary/40 transition-colors shadow-sm">
-                <div>
-                    <div class="flex items-center justify-between mb-4">
-                        <span class="eyebrow text-primary">VISI KAMI</span>
-                        <x-badge variant="sage">Tujuan Utama</x-badge>
-                    </div>
-                    <h3 class="font-display font-bold text-3xl sm:text-4xl text-ink uppercase tracking-tight mb-3">
-                        A place to belong.
-                    </h3>
-                    <p class="text-muted text-[13px] sm:text-[14px] leading-relaxed">
-                        Menjadi ruang ketiga yang inklusif dan menginspirasi di Yogyakarta, mempertemukan cita rasa kopi terbaik dengan kehangatan komunitas kreatif lokal.
-                    </p>
-                </div>
+    @if ($signatureDrinks->isNotEmpty())
+        <section id="signature" class="home-section" aria-labelledby="signature-title">
+            <div class="signature-intro" data-reveal>
+                <span class="eyebrow mb-3 text-primary">Minuman andalan</span>
+                <h2 id="signature-title" class="text-[clamp(44px,6vw,92px)] leading-[0.93]">MEET YOUR <span class="block text-primary">ESKOPSU.</span></h2>
             </div>
-
-            <!-- Misi Card -->
-            <div class="bg-white border border-line rounded-[5px] p-8 lg:p-10 flex flex-col justify-between hover:border-primary/40 transition-colors shadow-sm">
-                <div>
-                    <div class="flex items-center justify-between mb-4">
-                        <span class="eyebrow text-primary">MISI KAMI</span>
-                        <x-badge variant="gold">Komitmen Harian</x-badge>
-                    </div>
-                    <h3 class="font-display font-bold text-3xl sm:text-4xl text-ink uppercase tracking-tight mb-3">
-                        Make good days happen.
-                    </h3>
-                    <p class="text-muted text-[13px] sm:text-[14px] leading-relaxed">
-                        Menemani setiap harimu melalui konsistensi menu kopi pilihan, suasana ruang yang mendukung produktivitas, serta kemudahan sistem reservasi multi-cabang yang tertib kuota.
-                    </p>
-                </div>
+            <div hidden data-flavors aria-label="Pilih rasa Eskopsu" role="group" class="grid grid-cols-2 gap-2">
+                @foreach ($signatureDrinks as $drink)
+                    <button type="button" aria-pressed="{{ $loop->first ? 'true' : 'false' }}" aria-controls="drink-{{ $loop->index }}"
+                            class="min-h-12 rounded-[5px] border border-line px-3 text-sm font-bold text-ink hover:border-primary aria-pressed:border-primary-dark aria-pressed:bg-primary-dark aria-pressed:text-white">
+                        {{ Str::after($drink['name'], 'Eskopsu ') }}
+                    </button>
+                @endforeach
             </div>
-        </div>
-    </section>
-
-    <!-- 4. Galeri Suasana Kafe Section -->
-    <section id="gallery" class="bg-soft/40 border-y border-line py-20 lg:py-28 px-6 lg:px-[7.1%]">
-        <div class="max-w-[1600px] mx-auto">
-            <div class="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-12">
-                <div>
-                    <span class="eyebrow text-primary mb-2">OUR LITTLE CORNERS</span>
-                    <h2 class="text-ink text-4xl sm:text-5xl lg:text-[52px] font-display font-bold uppercase leading-[0.95]">
-                        THE EVERYDAY, BUT BETTER.
-                    </h2>
-                </div>
-                <p class="text-muted text-[13px] max-w-[420px] leading-relaxed">
-                    Setiap sudut Nabe dirancang dengan detail: pencahayaan nyaman, stopkontak memadai, dan ambience yang pas untuk segala aktivitasmu.
-                </p>
-            </div>
-
-            <!-- Gallery Grid (3 Kolom Estetik) -->
-            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-                <!-- Gallery Item 1 -->
-                <div class="asset-photo rounded-[5px] overflow-hidden aspect-[4/3] group shadow-sm">
-                    <img
-                        src="{{ asset('images/gallery/vy6_0532-1.jpg') }}"
-                        alt="Area duduk dalam ruangan Nabe Coffee dengan meja kerja dan bar kopi"
-                        class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-                    />
-                    <small>AREA INDOOR &middot; WORK &amp; MEET</small>
-                </div>
-
-                <!-- Gallery Item 2 -->
-                <div class="asset-photo rounded-[5px] overflow-hidden aspect-[4/3] group shadow-sm">
-                    <img
-                        src="{{ asset('images/gallery/dscf3469x.jpg') }}"
-                        alt="Area bar kopi dan mesin espresso Nabe Coffee"
-                        class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-                    />
-                    <small>BAR KOPI &middot; DAILY ESPRESSO</small>
-                </div>
-
-                <!-- Gallery Item 3 -->
-                <div class="asset-photo rounded-[5px] overflow-hidden aspect-[4/3] group shadow-sm">
-                    <img
-                        src="{{ asset('images/gallery/008-nabe-meandpartners.jpg') }}"
-                        alt="Area duduk luar ruangan Nabe Coffee dengan bangku beton dan pencahayaan malam"
-                        class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-                    />
-                    <small>AREA OUTDOOR &middot; SUASANA MALAM</small>
-                </div>
-            </div>
-        </div>
-    </section>
-
-    <!-- 5. Section Promo -->
-    <section id="promo" class="py-20 lg:py-28 px-6 lg:px-[7.1%] max-w-[1600px] mx-auto">
-        <div class="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-8">
-            <div>
-                <span class="eyebrow text-primary mb-2">PROMO &amp; SPESIAL BULAN INI</span>
-                <h2 class="text-ink text-4xl sm:text-5xl lg:text-[52px] font-display font-bold uppercase leading-[0.95]">
-                    {{ $homepageContent['promo_title'] ?? 'PENAWARAN HARI BAIKMU.' }}
-                </h2>
-                <p class="text-muted text-[13px] leading-relaxed mt-3 max-w-2xl">{{ $homepageContent['promo_text'] ?? '' }}</p>
-            </div>
-        </div>
-
-        <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
-            @forelse ($promotions as $promotion)
-                <article class="bg-white border border-line rounded-[5px] overflow-hidden flex flex-col sm:flex-row shadow-sm">
-                    @if ($promotion->banner)
-                        <div class="sm:w-2/5 aspect-[4/3] sm:aspect-auto asset-photo">
-                            <img src="{{ asset('storage/' . ltrim($promotion->banner, '/')) }}" alt="{{ $promotion->title }}" class="w-full h-full object-cover" loading="lazy" />
+            <div class="signature-list" aria-live="polite">
+                @foreach ($signatureDrinks as $drink)
+                    <article id="drink-{{ $loop->index }}" class="signature-drink">
+                        @php $flavor = Str::slug($drink['name']); @endphp
+                        <div class="drink-stage relative isolate" data-flavor="{{ $flavor }}">
+                            <div class="drink-product relative size-full">
+                                <img src="{{ asset('images/signature/'.$flavor.'.webp') }}"
+                                     alt="{{ $drink['name'] }}" width="900" height="900" loading="lazy" class="size-full object-contain">
+                            </div>
                         </div>
-                    @endif
-                    <div class="p-6 sm:p-8 flex-1 min-w-0">
-                        <h3 class="font-display font-bold text-2xl text-ink uppercase tracking-tight mb-2">{{ $promotion->title }}</h3>
-                        <p class="text-muted text-[12px] leading-relaxed mb-4">{{ $promotion->description }}</p>
-                        <p class="text-muted text-[11px] mb-2">{{ $promotion->starts_at->format('d/m/Y H:i') }} &ndash; {{ $promotion->ends_at->format('d/m/Y H:i') }}</p>
-                        @if ($promotion->terms)
-                            <p class="text-muted text-[12px] leading-relaxed mb-4">Syarat: {{ $promotion->terms }}</p>
-                        @endif
-                        <p class="pt-4 border-t border-line/60 text-[11px] text-muted">{{ $promotion->branch?->name ?? 'Seluruh Cabang' }}</p>
-                    </div>
-                </article>
-            @empty
-                <p class="text-muted text-[13px]">Belum ada promo yang aktif saat ini.</p>
-            @endforelse
+                        <div class="drink-info">
+                            <h3 class="text-xl font-bold">{{ $drink['name'] }}</h3>
+                            <p class="mt-1 text-muted">{{ $drink['description'] }}</p>
+                            <strong class="mt-2 block text-primary">Mulai Rp{{ number_format($drink['price'], 0, ',', '.') }}</strong>
+                            <x-button variant="outline" :href="route('menu.index', ['search' => $drink['name']])" class="mt-5">
+                                Lihat di katalog <span aria-hidden="true">↗</span>
+                            </x-button>
+                        </div>
+                    </article>
+                @endforeach
+            </div>
+        </section>
+    @endif
+
+    <section id="about" class="border-y border-line bg-soft/60">
+        <div class="home-section grid items-center gap-8 md:grid-cols-[0.9fr_1fr] lg:gap-20">
+            <img src="{{ asset('images/gallery/vy6_7728-2.jpg') }}" alt="Meja komunal di bawah langit-langit tinggi Nabe Coffee"
+                 loading="lazy" class="aspect-5/4 w-full rounded-[5px] object-cover md:aspect-4/5" data-reveal>
+            <div class="space-y-6 leading-[1.7] text-muted" data-reveal>
+                <div>
+                    <span class="eyebrow mb-3 text-primary">Cerita Nabe</span>
+                    <h2 class="section-title text-ink">BUKAN CUMA KOPI.<br /> INI TEMPAT KITA.</h2>
+                    <p class="mt-5">Ada hari untuk bekerja sendiri. Ada hari untuk bertemu teman lama. Di empat sudut Jogja, Nabe hadir untuk keduanya.</p>
+                </div>
+                <div class="border-t border-line pt-5">
+                    <span class="eyebrow text-primary">Visi kami</span>
+                    <h3 class="mb-1 text-xl font-bold text-ink">A place to belong.</h3>
+                    <p>Menjadi ruang ketiga yang inklusif dan menginspirasi di Yogyakarta, mempertemukan cita rasa kopi terbaik dengan kehangatan komunitas kreatif lokal.</p>
+                </div>
+                <div class="border-t border-line pt-5">
+                    <span class="eyebrow text-primary">Misi kami</span>
+                    <h3 class="mb-1 text-xl font-bold text-ink">Make good days happen.</h3>
+                    <p>Menemani setiap harimu melalui konsistensi menu kopi pilihan, suasana ruang yang mendukung produktivitas, serta kemudahan sistem reservasi multi-cabang yang tertib kuota.</p>
+                </div>
+                <p class="text-[13px]">Grup afiliasi &middot; Majja Decospace &middot; Jogja Padel &middot; MEandPartners</p>
+            </div>
         </div>
     </section>
 
-    <!-- 6. Section Informasi 4 Cabang (Siap Terintegrasi Tugas 3.2) -->
-    <section id="outlet" class="border-t border-line bg-cream py-20 lg:py-28 px-6 lg:px-[7.1%] relative">
-        <span id="locations" class="sr-only"></span>
-        <div class="max-w-[1600px] mx-auto">
-            <div class="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-12">
-                <div>
-                    <span class="eyebrow text-primary mb-2">OUR LOCATIONS</span>
-                    <h2 class="text-ink text-4xl sm:text-5xl lg:text-[52px] font-display font-bold uppercase leading-[0.95]">
-                        {{ $homepageContent['outlet_info_title'] ?? 'FIND YOUR NABE.' }}
-                    </h2>
-                    <p class="text-muted text-[13px] leading-relaxed mt-3 max-w-2xl">{{ $homepageContent['outlet_info_text'] ?? '' }}</p>
-                </div>
-                <span class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-[4px] bg-white border border-line text-[11px] font-bold text-ink uppercase tracking-wider">
-                    4 Sudut Jogja &middot; Satu Cita Rasa
-                </span>
+    @php
+        $gallery = [
+            '005-nabe-meandpartners' => 'Teras di bawah langit malam',
+            '003-nabe-meandpartners' => 'Tampak depan saat senja',
+            'vy7_9237-1' => 'Papan nama Nabe',
+            'dscf3404' => 'Di balik bar kopi',
+            'dscf3521x' => 'Sudut untuk berbagi cerita',
+            'dscf3710x' => 'Bangku di depan jendela',
+            'vy6_0547-1' => 'Meja bersama',
+            'vy6_0532-1' => 'Ruang kerja dan pertemuan',
+            '008-nabe-meandpartners' => 'Bangku beton di halaman',
+            'dscf3424x' => 'Etalase dan bar kopi',
+        ];
+    @endphp
+    <section id="gallery" class="home-section">
+        <div class="mb-7 flex flex-wrap items-end justify-between gap-4">
+            <div>
+                <span class="eyebrow mb-3 text-primary">Suasana Nabe</span>
+                <h2 class="section-title">THE EVERYDAY, BUT BETTER.</h2>
             </div>
+            <button type="button" hidden data-gallery-open class="min-h-11 text-sm font-bold text-primary">Lihat semua foto ↗</button>
+        </div>
+        <div class="gallery-grid">
+            @foreach ($gallery as $file => $caption)
+                <a href="{{ asset("images/gallery/$file.jpg") }}" class="relative overflow-hidden rounded-[5px] bg-soft" data-photo="{{ $caption }}">
+                    @if ($loop->iteration <= 5)
+                        <img loading="lazy" src="{{ asset("images/gallery/previews/$file.webp") }}" class="size-full object-cover" alt="">
+                    @endif
+                    <span class="absolute inset-x-0 bottom-0 bg-linear-to-t from-ink/80 to-transparent px-5 pt-12 pb-4 text-[13px] font-bold text-white">{{ $caption }}</span>
+                </a>
+            @endforeach
+        </div>
+        <dialog id="gallery-viewer" class="fixed inset-0 m-auto w-fit overflow-auto bg-transparent text-white backdrop:bg-ink/95" aria-label="Galeri suasana Nabe">
+            <div class="flex items-center justify-between">
+                <p aria-live="polite" class="text-sm"></p>
+                <button class="size-11 shrink-0 text-3xl" aria-label="Tutup galeri" autofocus>×</button>
+            </div>
+            <img alt="" class="h-[min(72dvh,850px)] w-[min(90vw,1280px)] object-contain">
+            <div class="flex justify-between gap-4">
+                <button class="min-h-12 text-sm font-bold" data-offset="-1">← Sebelumnya</button>
+                <button class="min-h-12 text-sm font-bold" data-offset="1">Berikutnya →</button>
+            </div>
+        </dialog>
+    </section>
 
-            <!-- Branch Grid dari database (Branch) dengan embed Google Maps -->
-            @if(($branches ?? collect())->isEmpty())
-                <p class="text-muted text-[13px]">Informasi cabang sedang diperbarui. Silakan kembali lagi nanti.</p>
+    <section id="promo" class="bg-primary-dark text-white">
+        <div class="home-section {{ $promotions->isEmpty() ? 'flex flex-wrap items-center justify-between gap-4 py-7!' : '' }}">
+            <div>
+                <span class="eyebrow mb-2 text-lime">PROMO &amp; SPESIAL BULAN INI</span>
+                <h2 class="{{ $promotions->isEmpty() ? 'text-3xl' : 'section-title' }}">{{ $homepageContent['promo_title'] }}</h2>
+                <p class="mt-2 max-w-2xl text-sm text-white/85">{{ $homepageContent['promo_text'] }}</p>
+            </div>
+            @if ($promotions->isEmpty())
+                <p class="text-sm">Belum ada promo yang aktif saat ini.</p>
             @else
-                <x-branch-card :branches="$branches" />
+                @if ($promotions->count() >= 3)
+                    <div class="flex justify-end gap-3">
+                        <button type="button" data-promo-offset="-1" hidden class="size-11" aria-label="Promo sebelumnya">←</button>
+                        <button type="button" data-promo-offset="1" hidden class="size-11" aria-label="Promo berikutnya">→</button>
+                    </div>
+                @endif
+                <div @class(['promo-list mt-5 grid gap-5', 'md:grid-cols-2' => $promotions->count() === 2, 'promo-scroll' => $promotions->count() >= 3])>
+                    @foreach ($promotions as $promotion)
+                        <article class="flex snap-start flex-col overflow-hidden rounded-[5px] bg-cream text-ink lg:flex-row">
+                            @if ($promotion->banner)
+                                <img src="{{ asset('storage/' . ltrim($promotion->banner, '/')) }}" alt="{{ $promotion->title }}" loading="lazy" class="max-h-96 object-contain lg:w-2/5">
+                            @endif
+                            <div class="min-w-0 flex-1 space-y-3 p-6 text-sm leading-relaxed wrap-anywhere sm:p-8">
+                                <h3 class="font-display text-3xl font-bold uppercase">{{ $promotion->title }}</h3>
+                                <p>{{ $promotion->description }}</p>
+                                <p>{{ $promotion->starts_at->format('d/m/Y H:i') }} &ndash; {{ $promotion->ends_at->format('d/m/Y H:i') }}</p>
+                                @if ($promotion->terms)<p>Syarat: {{ $promotion->terms }}</p>@endif
+                                <p class="border-t border-line pt-3 font-bold">{{ $promotion->branch?->name ?? 'Seluruh Cabang' }}</p>
+                            </div>
+                        </article>
+                    @endforeach
+                </div>
             @endif
         </div>
     </section>
 
+    <section id="outlet" class="home-section relative">
+        <span id="locations" class="sr-only top-0"></span>
+        <h2 class="section-title">{{ $homepageContent['outlet_info_title'] }}</h2>
+        <p class="mt-3 mb-6 max-w-2xl leading-relaxed text-muted">{{ $homepageContent['outlet_info_text'] }}</p>
+        @if ($branches->isEmpty())
+            <p class="text-muted">Informasi cabang sedang diperbarui. Silakan kembali lagi nanti.</p>
+        @else
+            <x-branch-card :branches="$branches" />
+        @endif
+    </section>
 @endsection

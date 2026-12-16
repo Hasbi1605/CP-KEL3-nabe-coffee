@@ -17,10 +17,6 @@
             </div>
         </div>
 
-        @if (session('status'))
-            <div class="mb-6 p-4 rounded-[5px] bg-sage border border-sage-ink/20 text-sage-ink text-[13px]" role="status">{{ session('status') }}</div>
-        @endif
-
         <form method="GET" action="{{ route('admin.promotions.index') }}" class="mb-6 flex flex-wrap items-end gap-3 rounded-[5px] border border-line bg-white p-4">
             <div>
                 <label for="branch_id" class="mb-1 block text-[13px] font-bold text-ink">Cabang</label>
@@ -47,7 +43,7 @@
         </form>
 
         <div class="bg-white border border-line rounded-[5px] overflow-x-auto">
-            <table class="w-full text-left text-[13px]">
+            <table class="admin-records w-full text-left text-[13px]">
                 <thead>
                     <tr class="border-b border-line text-muted uppercase text-[11px] tracking-wider">
                         <th class="px-4 py-3">Judul</th>
@@ -63,8 +59,13 @@
                             <td class="px-4 py-3">{{ $promotion->branch?->name ?? 'Semua cabang' }}</td>
                             <td class="px-4 py-3">{{ $promotion->starts_at->format('d M Y H:i') }} – {{ $promotion->ends_at->format('d M Y H:i') }}</td>
                             <td class="px-4 py-3">
-                                <a href="{{ route('admin.promotions.show', $promotion) }}" class="text-primary font-bold underline">Lihat</a>
-                                <a href="{{ route('admin.promotions.edit', $promotion) }}" class="text-primary font-bold underline ml-2">Ubah</a>
+                                <a href="{{ route('admin.promotions.show', $promotion) }}" class="inline-flex min-h-11 min-w-11 items-center justify-center text-primary font-bold underline">Lihat</a>
+                                <a href="{{ route('admin.promotions.edit', $promotion) }}" class="inline-flex min-h-11 min-w-11 items-center justify-center text-primary font-bold underline ml-2">Ubah</a>
+                                <form method="POST" action="{{ route('admin.promotions.destroy', $promotion) }}" class="inline ml-2" data-submit-guard data-confirm="Hapus promo {{ $promotion->title }}? Banner promo juga akan dihapus dan tindakan ini tidak dapat dibatalkan.">
+                                    @csrf
+                                    @method('DELETE')
+                                    <button type="submit" data-loading-text="Menghapus…" aria-label="Hapus promo {{ $promotion->title }} beserta bannernya" class="inline-flex min-h-11 min-w-11 items-center justify-center px-2 font-bold text-red underline hover:text-blush-ink">Hapus</button>
+                                </form>
                             </td>
                         </tr>
                     @empty

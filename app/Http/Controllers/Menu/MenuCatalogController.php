@@ -12,17 +12,19 @@ class MenuCatalogController extends Controller
 {
     public function __construct(private MenuCatalogService $catalog) {}
 
-    public function index(MenuCatalogRequest $request): View
+    public function index(MenuCatalogRequest $request): View|string
     {
         $filters = $request->filters();
         $branches = $this->catalog->branches();
 
-        return view('menu.index', [
+        $view = view('menu.index', [
             'branches' => $branches->pluck('name')->all(),
             'branchModels' => $branches,
             'menus' => $this->catalog->catalog($filters, empty($filters['branch_id']))->all(),
             'categories' => MenuCategory::options(),
             'filters' => $filters,
         ]);
+
+        return $request->ajax() ? $view->fragment('results') : $view;
     }
 }

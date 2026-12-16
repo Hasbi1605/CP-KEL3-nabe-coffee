@@ -58,8 +58,8 @@ class DeletionGuard
 
     public static function slotMessage(array $blockers): string
     {
-        return 'Kuota tidak dapat dihapus karena masih memiliki '.self::joinList($blockers)
-            .'. Batalkan atau pindahkan reservasi tersebut terlebih dahulu.';
+        return 'Kuota tidak dapat dihapus karena masih tercatat pada '.self::joinList($blockers)
+            .' (termasuk riwayat). Buat slot baru atau sesuaikan kapasitasnya bila diperlukan.';
     }
 
     /**

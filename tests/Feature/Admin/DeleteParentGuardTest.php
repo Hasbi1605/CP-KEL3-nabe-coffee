@@ -105,7 +105,7 @@ class DeleteParentGuardTest extends TestCase
 
         $response->assertRedirect(route('admin.capacity-slots.show', $slot));
         $response->assertSessionHas('error',
-            'Kuota tidak dapat dihapus karena masih memiliki 1 reservasi. Batalkan atau pindahkan reservasi tersebut terlebih dahulu.');
+            'Kuota tidak dapat dihapus karena masih tercatat pada 1 reservasi (termasuk riwayat). Buat slot baru atau sesuaikan kapasitasnya bila diperlukan.');
         $this->assertDatabaseHas('capacity_slots', ['id' => $slot->id]);
         $this->assertDatabaseHas('reservations', ['id' => $reservation->id]);
     }

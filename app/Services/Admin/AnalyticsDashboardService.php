@@ -40,8 +40,8 @@ class AnalyticsDashboardService
      *     summary: array{daily: int, weekly: int, monthly: int, high_risk: int, total_guests_today: int},
      *     trend: array{days: int, total: int, max_count: int, points: list<array{date: string, label: string, count: int, height_pct: int}>},
      *     heatmap: array{date: string, has_data: bool, slots: list<string>, rows: list<array{branch: Branch, cells: array<string, ?array{occupancy_pct: int, level: string, label: string, badge_variant: string, cell_class: string, booked_guests: int, estimated_walk_in: int, max_quota: int, remaining_quota: int, drilldown_url: string}>}>},
-     *     menuForecast: array{branch_name: ?string, method: string, source: string, cold_start: bool, horizon_days: int, items: list<array{rank: int, name: string, category: string, forecast_next_period: ?float, suggested_stock: ?int, is_best_seller: bool}>},
-     *     noShow: array{available: bool, items: list<array{id: int, reservation_code: string, customer_name: string, customer_phone: string, branch_name: string, reservation_date: string, slot_time: string, guest_count: int, score: float, score_pct: int, risk_label: string, status_label: string, show_url: string}>},
+     *     menuForecast: array{branch_name: ?string, method: string, source: string, cold_start: bool, service_unavailable: bool, horizon_days: int, items: list<array{rank: int, name: string, category: string, forecast_next_period: ?float, suggested_stock: ?int, is_best_seller: bool}>},
+     *     noShow: array{available: bool, model: ?string, trained_rows: int, scanned_count: int, total_high_risk: int, items: list<array{id: int, reservation_code: string, customer_name: string, customer_phone: string, branch_name: string, reservation_date: string, slot_time: string, guest_count: int, score: float, score_pct: int, risk_label: string, status_label: string, show_url: string}>},
      *     branchSummaries: list<array{branch: Branch, daily: int, weekly: int, monthly: int, guests_today: int}>
      * }
      */
@@ -79,7 +79,7 @@ class AnalyticsDashboardService
                 'daily' => $daily,
                 'weekly' => $weekly,
                 'monthly' => $monthly,
-                'high_risk' => count($noShow['items']),
+                'high_risk' => $noShow['total_high_risk'],
                 'total_guests_today' => $guestsToday,
             ],
             'trend' => $this->buildTrend($branchId, $periodDays, $today),
@@ -328,6 +328,7 @@ class AnalyticsDashboardService
                     'drilldown_url' => route('admin.reservations.index', [
                         'date' => $heatmapDate,
                         'branch_id' => $branch->id,
+                        'capacity_slot_id' => $slot->id,
                     ]),
                 ];
             }
@@ -382,7 +383,7 @@ class AnalyticsDashboardService
 
     /**
      * @param  Collection<int, Branch>  $branches
-     * @return array{branch_name: ?string, method: string, source: string, cold_start: bool, horizon_days: int, items: list<array{rank: int, name: string, category: string, forecast_next_period: ?float, suggested_stock: ?int, is_best_seller: bool}>}
+     * @return array{branch_name: ?string, method: string, source: string, cold_start: bool, service_unavailable: bool, horizon_days: int, items: list<array{rank: int, name: string, category: string, forecast_next_period: ?float, suggested_stock: ?int, is_best_seller: bool}>}
      */
     private function buildMenuForecast(Collection $branches, ?Branch $selectedBranch, int $periodDays): array
     {
@@ -398,6 +399,7 @@ class AnalyticsDashboardService
                 'method' => 'admin_best_seller',
                 'source' => 'laravel_fallback',
                 'cold_start' => true,
+                'service_unavailable' => true,
                 'horizon_days' => $horizonDays,
                 'items' => [],
             ];
@@ -410,13 +412,21 @@ class AnalyticsDashboardService
         $method = 'admin_best_seller';
         $source = 'laravel_fallback';
 
+        $allServiceUnavailable = true;
+
         foreach ($branches as $branch) {
             $branchResult = $this->buildSingleBranchMenuForecast($branch, $horizonDays);
 
+            if (! $branchResult['service_unavailable']) {
+                $allServiceUnavailable = false;
+            }
             if (! $branchResult['cold_start']) {
                 $allColdStart = false;
                 $method = $branchResult['method'];
                 $source = $branchResult['source'];
+            } elseif (! $branchResult['service_unavailable']) {
+                $source = $branchResult['source'];
+                $method = $branchResult['method'];
             }
 
             foreach ($branchResult['items'] as $entry) {
@@ -486,13 +496,14 @@ class AnalyticsDashboardService
             'method' => $method,
             'source' => $source,
             'cold_start' => $allColdStart,
+            'service_unavailable' => $allServiceUnavailable,
             'horizon_days' => $horizonDays,
             'items' => $items,
         ];
     }
 
     /**
-     * @return array{branch_name: string, method: string, source: string, cold_start: bool, horizon_days: int, items: list<array{rank: int, name: string, category: string, forecast_next_period: ?float, suggested_stock: ?int, is_best_seller: bool}>}
+     * @return array{branch_name: string, method: string, source: string, cold_start: bool, service_unavailable: bool, horizon_days: int, items: list<array{rank: int, name: string, category: string, forecast_next_period: ?float, suggested_stock: ?int, is_best_seller: bool}>}
      */
     private function buildSingleBranchMenuForecast(Branch $targetBranch, int $horizonDays): array
     {
@@ -523,18 +534,21 @@ class AnalyticsDashboardService
             ];
         }
 
+        $source = (string) ($forecast['source'] ?? 'laravel_fallback');
+
         return [
             'branch_name' => $targetBranch->name,
             'method' => (string) ($forecast['method'] ?? 'admin_best_seller'),
-            'source' => (string) ($forecast['source'] ?? 'laravel_fallback'),
+            'source' => $source,
             'cold_start' => (bool) ($forecast['cold_start'] ?? true),
+            'service_unavailable' => $source !== 'ai_service',
             'horizon_days' => $horizonDays,
             'items' => $items,
         ];
     }
 
     /**
-     * @return array{available: bool, items: list<array{id: int, reservation_code: string, customer_name: string, customer_phone: string, branch_name: string, reservation_date: string, slot_time: string, guest_count: int, score: float, score_pct: int, risk_label: string, status_label: string, show_url: string}>}
+     * @return array{available: bool, model: ?string, trained_rows: int, scanned_count: int, total_high_risk: int, items: list<array{id: int, reservation_code: string, customer_name: string, customer_phone: string, branch_name: string, reservation_date: string, slot_time: string, guest_count: int, score: float, score_pct: int, risk_label: string, status_label: string, show_url: string}>}
      */
     private function buildNoShowRisks(?int $branchId): array
     {
@@ -553,7 +567,14 @@ class AnalyticsDashboardService
             ->get();
 
         if ($candidates->isEmpty()) {
-            return ['available' => true, 'items' => []];
+            return [
+                'available' => true,
+                'model' => null,
+                'trained_rows' => 0,
+                'scanned_count' => 0,
+                'total_high_risk' => 0,
+                'items' => [],
+            ];
         }
 
         $training = $this->noShowScoreService->trainingRowsForBranch($branchId);
@@ -562,11 +583,18 @@ class AnalyticsDashboardService
 
         $items = [];
         $available = $batch['available'];
+        $model = null;
+        $trainedRows = 0;
 
         foreach ($candidates as $reservation) {
             $result = $batch['scores'][$reservation->id] ?? null;
             if ($result === null) {
                 continue;
+            }
+
+            if ($model === null) {
+                $model = $result['model'] ?? null;
+                $trainedRows = (int) ($result['trained_rows'] ?? 0);
             }
 
             $riskLabel = strtolower((string) ($result['risk_label'] ?? 'rendah'));
@@ -599,6 +627,10 @@ class AnalyticsDashboardService
 
         return [
             'available' => $available,
+            'model' => $model,
+            'trained_rows' => $trainedRows,
+            'scanned_count' => $candidates->count(),
+            'total_high_risk' => count($items),
             'items' => array_slice($items, 0, self::HIGH_RISK_DISPLAY_LIMIT),
         ];
     }
