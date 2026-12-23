@@ -112,7 +112,9 @@ function initPublicNavActive() {
         let key = baseKey;
 
         sections.forEach((section) => {
-            if (section.element.getBoundingClientRect().top <= activationLine) {
+            const { top, bottom } = section.element.getBoundingClientRect();
+            // Bagian yang sudah terlewati melepas penandanya; Kontak menandai dasar halaman.
+            if (top <= activationLine && (bottom > activationLine || section.key === 'contact')) {
                 key = section.key;
             }
         });

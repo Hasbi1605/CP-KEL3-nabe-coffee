@@ -25,8 +25,8 @@ class VisualPolishAndA11yTest extends TestCase
         $response->assertDontSee('&starf;', false);
         $response->assertDontSee('23.59');
 
-        // Kapitalisasi hero "with Nabe." tetap normal-case.
-        $response->assertSee('font-sans font-medium normal-case', false);
+        // Hero "with Nabe." memakai font tulisan tangan dengan kapitalisasi normal (8.1).
+        $response->assertSee('font-hand normal-case', false);
 
         // Hero bersih dari teks noise (issue #118); eyebrow tetap tampil tanpa kota.
         // Catatan: caption foto section #about ("FOTO SUASANA NABE · JOGJA") di luar scope hero dan tetap ada,
@@ -36,13 +36,11 @@ class VisualPolishAndA11yTest extends TestCase
         $response->assertDontSee('YOUR EVERYDAY HAPPY PLACE &middot; YOGYAKARTA', false);
         $response->assertSee('YOUR EVERYDAY HAPPY PLACE', false);
 
-        // Foto hero yang sama tampil lebih terang dengan gradien fokus kiri dan crop vertikal ke bawah.
-        $response->assertSee('images/gallery/vy6_7517-1.jpg', false);
-        $response->assertSee('object-[center_65%] brightness-95', false);
-        $response->assertSee('md:from-primary-dark/90 md:via-primary-dark/55 md:to-primary-dark/10', false);
+        // Hero memakai pasangan foto siang dan malam yang sama sudutnya (8.1).
+        $response->assertSeeInOrder(['images/branches/kusumanegara.jpg', 'images/branches/kusumanegara-night.jpg', 'hero-night'], false);
         $response->assertDontSee('brightness-75', false);
 
-        // Tanpa produk aktif, tautan jelajah tetap menuju cerita Nabe.
+        // Tautan jelajah menuju cerita Nabe.
         $response->assertSee('href="#about"', false);
         $response->assertSee('Jelajahi Nabe ↓');
         $response->assertSee('<section id="about"', false);
