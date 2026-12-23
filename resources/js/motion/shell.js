@@ -58,7 +58,7 @@ if (footer) {
     footer.addEventListener('focusin', () => {
         if (footer.classList.contains('is-revealed')) scrollTo({ top: document.documentElement.scrollHeight });
     });
-    new IntersectionObserver(([entry]) => {
-        footer.classList.toggle('is-risen', entry.isIntersecting || entry.boundingClientRect.top < 0);
-    }).observe(document.querySelector('#contact'));
+    // Batas atas dilonggarkan supaya lompatan langsung ke dasar halaman tetap terbaca.
+    new IntersectionObserver(([entry]) => footer.classList.toggle('is-risen', entry.isIntersecting),
+        { rootMargin: '99999px 0px 0px' }).observe(document.querySelector('#contact'));
 }

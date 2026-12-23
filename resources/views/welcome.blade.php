@@ -195,8 +195,7 @@
                         <div class="gallery-column">
                             @foreach ($column as $file => $caption)
                                 <a href="{{ asset("images/gallery/$file.jpg") }}" data-photo="{{ $caption }}" @class([count($column) === 3 ? 'aspect-5/4' : 'aspect-4/5'])>
-                                    <img loading="lazy" src="{{ asset("images/gallery/previews/$file.webp") }}" alt="">
-                                    <span>{{ $caption }}</span>
+                                    <img loading="lazy" src="{{ asset("images/gallery/previews/$file.webp") }}" alt="{{ $caption }}">
                                 </a>
                             @endforeach
                         </div>
