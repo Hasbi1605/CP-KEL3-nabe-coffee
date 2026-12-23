@@ -134,6 +134,7 @@ Ide besarnya **"dari pagi sampai malam"**: tiga kubah logo adalah matahari terbi
   - `favicon-64.png`: favicon, bentuk kubah saja.
   - Jangan diwarnai ulang, diregangkan, atau diberi efek. Untuk latar gelap, minta versi putih ke PM.
 - Foto masih placeholder Unsplash, ada di `docs/prototype/public/assets/placeholders/` (lisensi di `ASSET-LICENSES.md`). Salin yang dipakai ke `public/images/`, nama file huruf kecil pakai tanda hubung. Foto asli menyusul dari mitra.
+- Foto menu resmi punya dua versi: asli di `public/images/menu-drive/` dan tanpa latar di `public/images/menu-cutout/` (WebP 800×800, nama file sama). Lebar gelas 54% kanvas dan berdiri di garis 93%, diameter mangkuk 80%, camilan di tengah. Latar dan kubahnya dari CSS `.menu-stage`, bukan dari fotonya.
 - Foto menu rasio 4:3. Semua foto pakai `object-cover`.
 - Ikon pakai SVG inline, satu gaya garis (stroke 1.5–2px). Jangan pakai emoji sebagai ikon.
 

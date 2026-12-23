@@ -60,13 +60,27 @@ class Menu extends Model
         return asset('storage/'.$trimmed);
     }
 
+    /**
+     * Foto resmi punya versi tanpa latar berukuran seragam. Unggahan admin tidak, jadi hasilnya null.
+     */
+    public static function resolveCutoutUrl(?string $photo): ?string
+    {
+        if (! preg_match('#^/?images/menu-drive/([a-z0-9-]+)\.jpg$#', (string) $photo, $match)) {
+            return null;
+        }
+
+        $path = "images/menu-cutout/{$match[1]}.webp";
+
+        return is_file(public_path($path)) ? asset($path) : null;
+    }
+
     public function photoUrl(): ?string
     {
         return self::resolvePhotoUrl($this->photo);
     }
 
     /**
-     * @return array{id: int, branch_id: int, branch_name: string|null, name: string, category: string, description: string, variant: string|null, price: int, image: string|null, image_url: string|null, best_seller: bool, promo: bool}
+     * @return array{id: int, branch_id: int, branch_name: string|null, name: string, category: string, description: string, variant: string|null, price: int, image: string|null, image_url: string|null, cutout_url: string|null, best_seller: bool, promo: bool}
      */
     public function toCatalogArray(bool $hasActivePromotion = false): array
     {
@@ -97,6 +111,7 @@ class Menu extends Model
             'price' => (int) $this->price,
             'image' => $this->photo ?: null,
             'image_url' => $this->photoUrl(),
+            'cutout_url' => self::resolveCutoutUrl($this->photo),
             'best_seller' => (bool) $this->is_best_seller,
             'promo' => $hasActivePromotion,
         ];

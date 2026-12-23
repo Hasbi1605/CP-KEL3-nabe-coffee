@@ -75,7 +75,9 @@
     <dialog id="menu-detail-modal" aria-labelledby="menu-modal-name" class="w-full md:w-[min(92vw,760px)] border-0 bg-transparent p-0 backdrop:bg-ink/60">
         <div class="relative grid overflow-hidden rounded-[5px] bg-white sm:grid-cols-2">
             <button type="button" class="absolute right-3 top-3 z-10 grid size-11 place-items-center rounded-full bg-white text-xl text-ink hover:bg-soft" data-modal-close aria-label="Tutup detail menu">×</button>
-            <img id="menu-modal-image" alt="" class="hidden h-[min(32dvh,250px)] w-full bg-white object-contain p-2 sm:aspect-auto sm:h-full">
+            <div class="menu-stage h-[min(32dvh,250px)] sm:h-full" data-modal-stage>
+                <img id="menu-modal-image" alt="" class="menu-photo hidden">
+            </div>
             <div id="menu-modal-image-fallback" class="grid h-[min(32dvh,250px)] w-full place-items-center bg-soft sm:aspect-auto sm:h-full" aria-hidden="true">
                 <img src="{{ asset('images/brand/logo-nabe-480.png') }}" alt="" class="h-16 w-auto opacity-70">
             </div>
