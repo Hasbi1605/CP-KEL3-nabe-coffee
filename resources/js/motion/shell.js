@@ -1,6 +1,6 @@
 /**
  * Gerak yang dipakai semua halaman publik: penanda menu yang bergeser, teks
- * tombol yang bergulir, dan footer yang tersingkap dari balik halaman.
+ * tombol yang bergulir, dan footer yang mengikuti jam di Jogja.
  * Tanpa pustaka tambahan supaya halaman lain tetap ringan.
  */
 const nav = document.querySelector('[data-nav-group="desktop"]');
@@ -63,27 +63,16 @@ if (nav) {
     }
 
     document.querySelectorAll('a.btn').forEach(button => {
+        // Dua salinan teks di dalam jendela setinggi satu baris, jadi salinannya tidak pernah mengintip dari tepi tombol.
+        const roll = document.createElement('span');
         const front = document.createElement('span');
-        front.className = 'btn-roll';
+        roll.className = 'btn-roll';
         front.append(...button.childNodes);
         const back = front.cloneNode(true);
         back.setAttribute('aria-hidden', 'true');
-        button.classList.add('has-roll');
-        button.append(front, back);
+        roll.append(front, back);
+        button.append(roll);
     });
 }
 
-const footer = document.querySelector('[data-site-footer]');
-if (footer) {
-    // Footer yang lebih tinggi dari layar tidak boleh ditahan: bagian atasnya jadi tak terjangkau.
-    const measure = () => footer.classList.toggle('is-revealed', footer.offsetHeight <= innerHeight);
-    new ResizeObserver(measure).observe(footer);
-    addEventListener('resize', measure);
-    // Pada footer yang ditahan, browser mengira tautannya sudah terlihat.
-    footer.addEventListener('focusin', () => {
-        if (footer.classList.contains('is-revealed')) scrollTo({ top: document.documentElement.scrollHeight });
-    });
-    // Batas atas dilonggarkan supaya lompatan langsung ke dasar halaman tetap terbaca.
-    new IntersectionObserver(([entry]) => footer.classList.toggle('is-risen', entry.isIntersecting),
-        { rootMargin: '99999px 0px 0px' }).observe(document.querySelector('#contact'));
-}
+if (document.querySelector('[data-site-footer]')) import('./footer');

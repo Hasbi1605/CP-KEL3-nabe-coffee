@@ -40,6 +40,29 @@ if (widget instanceof HTMLElement) {
     let isOpen = false;
     let isLoading = false;
 
+    // Buddy menyapa sekali per kunjungan, lalu diam.
+    let greeting;
+    try {
+        if (!sessionStorage.buddyGreeted) {
+            greeting = setTimeout(() => {
+                launcher.classList.add('is-greeting');
+                sessionStorage.buddyGreeted = '1';
+            }, 6000);
+        }
+    } catch {}
+
+    // Matanya melirik kursor.
+    const eyes = document.querySelectorAll('.buddy');
+    if (matchMedia('(hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference)').matches) {
+        addEventListener('pointermove', event => eyes.forEach(buddy => {
+            const box = buddy.getBoundingClientRect();
+            const [x, y] = [event.clientX - box.left - box.width / 2, event.clientY - box.top - box.height / 2];
+            const reach = Math.max(1, Math.hypot(x, y) / 3);
+            buddy.style.setProperty('--look-x', (x / reach).toFixed(2) + 'px');
+            buddy.style.setProperty('--look-y', (y / reach * 0.7).toFixed(2) + 'px');
+        }), { passive: true });
+    }
+
     const badgeClasses = {
         Terlaris: 'bg-gold text-gold-ink',
         Promo: 'bg-blush text-blush-ink',
@@ -77,8 +100,9 @@ if (widget instanceof HTMLElement) {
     function setLoadingState(loading) {
         isLoading = loading;
         if (loadingBox) {
+            if (loading) messagesBox.append(loadingBox);
             loadingBox.classList.toggle('hidden', !loading);
-            loadingBox.classList.toggle('flex', loading);
+            if (loading) scrollMessagesToBottom();
         }
         if (submitButton instanceof HTMLButtonElement) {
             submitButton.disabled = loading;
@@ -101,6 +125,8 @@ if (widget instanceof HTMLElement) {
 
         if (launcherLabel) {
             launcherLabel.textContent = open ? 'Tutup chat' : 'Hai, Nabe di sini!';
+            clearTimeout(greeting);
+            launcher.classList.remove('is-greeting');
         }
 
         if (open) {
@@ -120,13 +146,15 @@ if (widget instanceof HTMLElement) {
         if (!messagesBox) return;
 
         const bubble = document.createElement('div');
-        bubble.className = 'chat-bubble-user self-end ml-auto max-w-[85%] rounded-[5px] bg-primary p-3 text-sm leading-relaxed text-white';
+        bubble.className = 'chat-bubble-user';
 
         const paragraph = document.createElement('p');
         paragraph.textContent = text;
         bubble.appendChild(paragraph);
 
         messagesBox.appendChild(bubble);
+        // Topik cepat mengecil jadi satu baris setelah percakapan dimulai.
+        widget.classList.add('is-chatting');
         scrollMessagesToBottom();
     }
 
@@ -150,7 +178,7 @@ if (widget instanceof HTMLElement) {
         if (!messagesBox) return;
 
         const bubble = document.createElement('div');
-        bubble.className = 'chat-bubble-bot self-start max-w-[92%] rounded-[5px] border border-line/70 bg-soft p-3 text-sm leading-relaxed text-ink space-y-2.5';
+        bubble.className = 'chat-bubble-bot';
 
         const paragraph = document.createElement('p');
         paragraph.textContent = payload.reply || 'Maaf, belum ada jawaban yang dapat ditampilkan.';
@@ -162,13 +190,13 @@ if (widget instanceof HTMLElement) {
 
             payload.items.slice(0, 6).forEach((item) => {
                 const card = document.createElement('div');
-                card.className = 'rounded-[5px] border border-line bg-white p-2.5 space-y-1';
+                card.className = 'chat-card';
 
                 const headerRow = document.createElement('div');
                 headerRow.className = 'flex items-start justify-between gap-2';
 
                 const title = document.createElement('strong');
-                title.className = 'text-[12px] font-bold text-ink';
+                title.className = 'text-[14px] font-bold text-ink';
                 title.textContent = item.title || '';
                 headerRow.appendChild(title);
 
@@ -191,7 +219,7 @@ if (widget instanceof HTMLElement) {
 
                 if (item.meta) {
                     const meta = document.createElement('p');
-                    meta.className = 'text-[11px] text-muted leading-snug';
+                    meta.className = 'mt-0.5 text-[13px] leading-snug text-muted';
                     meta.textContent = item.meta;
                     card.appendChild(meta);
                 }
@@ -200,8 +228,8 @@ if (widget instanceof HTMLElement) {
                 if (safeItemUrl) {
                     const link = document.createElement('a');
                     link.href = safeItemUrl.href;
-                    link.className = 'inline-block text-[11px] font-bold text-primary hover:underline';
-                    link.textContent = 'Lihat detail ↗';
+                    link.className = 'mt-1.5 inline-block text-[13px] font-bold text-primary hover:underline';
+                    link.textContent = 'Lihat detail';
                     if (safeItemUrl.external) {
                         link.target = '_blank';
                         link.rel = 'noopener noreferrer';
@@ -224,8 +252,8 @@ if (widget instanceof HTMLElement) {
                 if (!safeActionUrl || !action.label) return;
                 const actionLink = document.createElement('a');
                 actionLink.href = safeActionUrl.href;
-                actionLink.className = 'inline-flex items-center gap-1 rounded-[5px] border border-primary/40 bg-white px-2.5 py-1 text-[11px] font-bold text-primary hover:bg-primary hover:text-white transition-colors';
-                actionLink.textContent = `${action.label} ↗`;
+                actionLink.className = 'inline-flex min-h-10 items-center rounded-full bg-lime px-4 text-[13px] font-bold text-primary-dark hover:brightness-95';
+                actionLink.textContent = action.label;
                 if (safeActionUrl.external) {
                     actionLink.target = '_blank';
                     actionLink.rel = 'noopener noreferrer';

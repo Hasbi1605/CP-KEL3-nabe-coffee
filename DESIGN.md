@@ -20,7 +20,7 @@ Token sudah dipasang di `resources/css/app.css`, jadi cukup pakai kelas Tailwind
 
 | Token | Hex | Dipakai untuk |
 |---|---|---|
-| `primary` | `#006d8b` | Tombol utama, link, topline. Sama dengan warna logo resmi |
+| `primary` | `#006d8b` | Tombol utama, link. Sama dengan warna logo resmi |
 | `primary-dark` | `#064b58` | Teks di atas `lime`, hover |
 | `ink` | `#153e43` | Warna teks utama, judul |
 | `muted` | `#5c6f6f` | Teks sekunder, keterangan, footer |
@@ -66,11 +66,10 @@ Kelas Tailwind: `font-display` untuk Barlow Condensed, `font-sans` (default) unt
 | Teks panjang | Maksimal ±850px per baris |
 
 **Layout publik** (dibuat Darrel di #3), urutan dari atas:
-1. Topline `primary` setinggi 30px: "GOOD COFFEE. GOOD COMPANY." (putih) + "See you at Nabe" (`lime`), 10px.
-2. Header pil mengambang (`header-pill`), logo di kiri, menu di tengah, tombol "Reservasi Sekarang" di kanan. Penanda menu aktif bergeser ke menu yang dipilih.
-3. Konten.
-4. Footer: tersingkap dari balik halaman, berisi logo + tagline, alamat & jam, daftar link, tulisan "nabe" besar (`wordmark-nabe.webp`, potongan logo resmi) di depan matahari terbit, lalu baris hak cipta.
-5. Tombol chatbot "Hai, Nabe di sini!" mengambang di kanan bawah, bentuk pil `primary`. Fungsinya dikerjakan di tugas 6.2. Sebelum itu, tombolnya belum perlu dipasang.
+1. Header pil mengambang (`header-pill`), logo di kiri, menu di tengah, tombol "Reservasi Sekarang" di kanan. Penanda menu aktif bergeser ke menu yang dipilih.
+2. Konten.
+3. Footer yang mengikuti jam Jogja: warna langit (`data-sky`: pagi, siang, sore, malam), jam sekarang, status buka tiap cabang, alamat, daftar link, lalu tulisan "nabe" besar dengan matahari atau bulan yang posisinya sesuai jam.
+4. Tombol chatbot "Hai, Nabe di sini!" mengambang di kanan bawah, bentuk pil `primary` dengan maskot kubah Nabe Buddy (`nabe-buddy.blade.php`). Gayanya di `resources/css/chat.css`. Fungsinya dikerjakan di tugas 6.2. Sebelum itu, tombolnya belum perlu dipasang.
 
 **Layout admin** (dibuat Rian di #6): ikuti `AdminDemo.tsx` di prototipe. Sidebar kiri, topbar, konten di latar `cream`, panel putih berborder `line`.
 
@@ -125,7 +124,7 @@ Ide besarnya **"dari pagi sampai malam"**: tiga kubah logo adalah matahari terbi
 - Efek kursor (lensa, kartu terangkat) hanya tambahan. Informasinya harus tetap terbaca di layar sentuh.
 - Reservasi, cek status, dan admin tetap cepat: tidak ada layar yang ditahan saat digulir.
 - Font tulisan tangan `font-hand` (Caveat Brush, OFL) dipakai sedikit, untuk sapaan dan label pendek.
-- Stiker dan ilustrasi dibuat sendiri dari bentuk Nabe (`sticker.blade.php`), bukan mengambil aset merek lain.
+- Benda 3D di "Kapan mampir?" (`charm.blade.php`, `resources/js/motion/charms.js`) dan ilustrasi lain dibuat sendiri dari bentuk Nabe dengan CSS, tanpa pustaka 3D, bukan mengambil aset merek lain. Saat diam, benda tidak boleh menutupi tombol.
 
 ## 5. Gambar & aset
 
@@ -144,7 +143,7 @@ Semua path di bawah relatif ke `docs/prototype/src/`.
 
 | Bagian di prototipe | Letak kode | Tugas | PIC |
 |---|---|---|---|
-| Topline, header, footer | `App.tsx` (class `topline`, `header`, `footer`) | 1.2 (layout publik) | Darrel |
+| Header, footer | `App.tsx` (class `topline`, `header`, `footer`) | 1.2 (layout publik) | Darrel |
 | Login admin | `components/AdminDemo.tsx`, fungsi `Operations` (class `admin-login`) | 1.2 | Darrel |
 | Sidebar admin & dashboard | `components/AdminDemo.tsx`, fungsi `Operations` + `Dashboard` | 2.1 | Rian |
 | Admin: kuota | `components/AdminDemo.tsx`, fungsi `QuotaOperations` | 2.2 | Ferdi |

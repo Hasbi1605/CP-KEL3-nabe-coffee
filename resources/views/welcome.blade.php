@@ -5,10 +5,7 @@
 @section('content')
     @php
         // Matahari di hero berjalan dari jam buka sampai jam tutup cabang di fotonya.
-        $minutes = fn (?string $time, int $default): int => $time ? (int) round(((int) substr($time, 0, 2) * 3600 + (int) substr($time, 3, 2) * 60 + (int) substr($time, 6, 2)) / 60) : $default;
-        $heroOpens = $minutes($branches->first()?->opens_at, 7 * 60);
-        $heroCloses = $minutes($branches->first()?->closes_at, 24 * 60);
-        $heroCloses += $heroCloses <= $heroOpens ? 24 * 60 : 0;
+        [$heroOpens, $heroCloses] = $branches->first()?->operatingMinutes() ?? [7 * 60, 24 * 60];
     @endphp
     <section class="home-hero" data-hero>
         <div class="hero-stage bg-primary-dark text-white" data-opens="{{ $heroOpens }}" data-closes="{{ $heroCloses }}">
@@ -73,7 +70,6 @@
                     <span class="text-sm font-bold text-primary">Misi kami</span>
                     <h3 class="mb-2 font-display text-4xl font-bold uppercase leading-none text-ink">Make good days happen.</h3>
                     <p>Menemani setiap harimu melalui konsistensi menu kopi pilihan, suasana ruang yang mendukung produktivitas, serta kemudahan sistem reservasi multi-cabang yang tertib kuota.</p>
-                    <p class="mt-4 text-[13px]">Grup afiliasi &middot; Majja Decospace &middot; Jogja Padel &middot; MEandPartners</p>
                 </figcaption>
             </figure>
         </div>
@@ -217,11 +213,7 @@
     </section>
 
     <div class="dome-edge text-primary" aria-hidden="true"></div>
-    <section class="sticker-board bg-primary text-white" aria-labelledby="visit-title">
-        <x-sticker shape="round" class="sticker-round" />
-        <x-sticker shape="cup" class="sticker-cup" />
-        <x-sticker shape="domes" class="sticker-domes" />
-        <x-sticker shape="note" class="sticker-note" />
+    <section class="charm-board bg-primary text-white" aria-labelledby="visit-title">
         <div class="relative text-center">
             <h2 id="visit-title" data-rise>KAPAN MAMPIR?</h2>
             <p class="mx-auto mt-5 max-w-md leading-relaxed text-white/90">Pilih cabang, tentukan jamnya, mejamu kami siapkan.</p>
@@ -229,6 +221,11 @@
                 <x-button variant="lime" :href="route('reservation.create')" class="rounded-full!">Pilih meja <span aria-hidden="true">↗</span></x-button>
                 <x-button variant="glass" :href="route('reservation.status')" class="rounded-full!">Cek reservasi <span aria-hidden="true">↗</span></x-button>
             </div>
+        </div>
+        <div class="charm-row" aria-hidden="true">
+            @foreach (['coin', 'cup', 'domes', 'buddy', 'badge', 'bean'] as $shape)
+                <x-charm :shape="$shape" />
+            @endforeach
         </div>
     </section>
 @endsection

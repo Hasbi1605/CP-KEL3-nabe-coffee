@@ -23,6 +23,7 @@ Di akhir setiap sprint, PM memindahkan isi `[Unreleased]` ke versi baru dengan t
 ---
 
 ## [Unreleased]
+- Bagian cabang di beranda memakai nama besar yang mengganti foto, stiker "Kapan mampir?" menjadi enam benda 3D yang jatuh dan bisa dilempar, footer mengikuti jam Jogja beserta status buka tiap cabang, dan chatbot bertampilan baru dengan maskot Nabe Buddy. Bilah atas dan baris grup afiliasi dihapus. Perbaikan: teks tombol tidak lagi mengintip di tepi, footer tidak lagi muncul dari balik halaman pendek, dan error skrip saat kursor melewati kartu menu (8.1)
 - Halaman Career: papan poster lowongan dengan pencarian dan filter cabang, formulir lamaran dengan CV PDF privat, serta menu Karier di admin untuk menyusun pertanyaan per lowongan (template Barista, Kitchen, Kasir, salin, urutkan, pratinjau) dan menindaklanjuti pelamar (8.3, 8.4)
 - Halaman Partnership dan Proposal: formulir pengajuan dengan lampiran PDF privat, poster acara yang terisi saat diketik, menu "Bareng Nabe" di header, dan kotak masuk Kerja Sama di admin (Owner melihat semua, Admin Cabang hanya proposal cabangnya) (8.5)
 - Keterangan di atas foto galeri dihapus (tetap tersedia untuk pembaca layar) dan matahari di footer tidak lagi menutupi tautan kontak (8.1)

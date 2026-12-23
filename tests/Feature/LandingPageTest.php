@@ -25,7 +25,7 @@ class LandingPageTest extends TestCase
         $response->assertDontSee('YOUR EVERYDAY HAPPY PLACE &middot; YOGYAKARTA', false);
         $response->assertSee('Reservasi Sekarang', false);
         $response->assertSee(route('reservation.create'), false);
-        $this->assertSame(4, substr_count($response->getContent(), 'data-sticker '));
+        $this->assertSame(6, substr_count($response->getContent(), 'data-charm '));
 
         // 2. Info Strip
         $response->assertSee('4 Cabang di Jogja', false);
@@ -40,7 +40,7 @@ class LandingPageTest extends TestCase
         // 3. Cerita Brand & Visi Misi
         $response->assertSee('BUKAN CUMA KOPI.<br />', false);
         $response->assertSee('INI TEMPAT KITA.', false);
-        $response->assertSee('Majja Decospace &middot; Jogja Padel &middot; MEandPartners', false);
+        $response->assertDontSee('Majja Decospace');
         $response->assertSee('A place to belong.', false);
         $response->assertSee('Make good days happen.', false);
 

@@ -21,12 +21,6 @@
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
 <body class="bg-cream text-ink font-sans antialiased min-h-screen flex flex-col selection:bg-lime selection:text-primary-dark">
-    <!-- Topline Banner -->
-    <div class="bg-primary text-white text-[10px] tracking-[1.4px] font-sans h-[30px] flex items-center justify-center gap-4 px-4 uppercase text-center">
-        <span>GOOD COFFEE. GOOD COMPANY.</span>
-        <span class="text-lime tracking-normal font-semibold lowercase first-letter:uppercase">See you at Nabe ↗</span>
-    </div>
-
     @php
         // Penanda halaman aktif untuk navigasi publik (#103)
         $navActive = [
@@ -158,107 +152,71 @@
         @endisset
     </main>
 
-    <!-- Footer: tersingkap dari balik halaman. Jangkar #contact tetap ikut alur halaman
+    <!-- Footer: langitnya mengikuti jam di Jogja dan bisa digeser. Jangkar #contact terpisah
          supaya tautan Kontak dan penanda menu membaca posisi yang benar. -->
+    @php($openCount = $footerBranches->where('open', true)->count())
     <span id="contact" class="block"></span>
-    <footer data-site-footer class="site-footer relative isolate mt-auto overflow-hidden px-6 pt-14 pb-6 lg:px-[7.1%] lg:pt-20">
-        <div class="max-w-[1600px] mx-auto grid grid-cols-1 md:grid-cols-2 lg:grid-cols-[1.2fr_1fr_0.7fr] gap-12 lg:gap-20">
-            <!-- Col 1: Brand & Social -->
-            <div>
-                <a href="{{ url('/') }}" class="inline-block mb-4">
-                    <img src="{{ asset('images/brand/logo-nabe-480.png') }}" alt="Nabe Coffee" class="h-10 w-auto object-contain" />
-                </a>
-                <p class="text-[12px] text-ink/75 leading-relaxed max-w-[320px] mb-5">
-                    Good coffee. Good company.<br>
-                    Empat sudut Jogja, satu tempat buat kita.
+    <footer data-site-footer data-sky="{{ $footerSky }}" class="site-footer">
+        <div class="footer-inner">
+            <div class="grid gap-12 lg:grid-cols-[1.25fr_1fr] lg:gap-20">
+                <p class="footer-now">
+                    Jam <span data-footer-clock>{{ $footerClock }}</span> di Jogja.
+                    <span data-footer-open class="block">{{ match (true) {
+                        $footerBranches->isEmpty() => '',
+                        $openCount === 0 => 'Semua cabang tutup.',
+                        $openCount === $footerBranches->count() => 'Semua cabang buka.',
+                        default => $openCount.' cabang buka.',
+                    } }}</span>
                 </p>
-                <a
-                    href="https://www.instagram.com/nabecoffee.id/"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    class="inline-flex items-center gap-1.5 text-[12px] font-bold text-primary hover:underline"
-                >
-                    <span>@nabecoffee.id</span>
-                    <span>↗</span>
-                </a>
-            </div>
-
-            <!-- Col 2: Locations & Opening Hours -->
-            <div>
-                <span class="eyebrow text-primary-dark mb-3">HUBUNGI KAMI</span>
-                <p class="text-[13px] font-medium text-ink mb-1">{{ $footerMainBranch['title'] ?? 'Cabang Utama (Soragan)' }}</p>
-                <p class="text-[12px] text-ink/75 leading-relaxed mb-3">
-                    {{ $footerMainBranch['address'] ?? 'Jl. Soragan No.29, Ngestiharjo, Kasihan, Bantul 55184' }}
-                </p>
-                <p class="text-[11px] text-ink/75 font-mono {{ ! empty($footerMainBranch['whatsapp_display']) ? 'mb-1.5' : 'mb-4' }}">
-                    {{ $footerMainBranch['hours'] ?? 'Buka setiap hari · 07.00 – 00.00 WIB' }}
-                </p>
-                @if (! empty($footerMainBranch['whatsapp_display']))
-                    <p class="text-[11px] text-ink/75 mb-4 font-mono">
-                        WhatsApp: {{ $footerMainBranch['whatsapp_display'] }}
-                    </p>
-                @endif
-                <div class="flex flex-wrap items-center gap-4">
-                    @if (! empty($footerMainBranch['whatsapp_url']))
-                        <a
-                            href="{{ $footerMainBranch['whatsapp_url'] }}"
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            class="inline-flex items-center gap-1.5 text-[12px] font-bold text-primary hover:underline"
-                        >
-                            <span>WhatsApp Cabang Utama</span>
-                            <span>↗</span>
-                        </a>
-                    @endif
-                    <a
-                        href="https://www.instagram.com/nabecoffee.id/"
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        class="inline-flex items-center gap-1.5 text-[12px] font-bold text-primary hover:underline"
-                    >
-                        <span>Hubungi via Instagram</span>
-                        <span>↗</span>
-                    </a>
-                </div>
-            </div>
-
-            <!-- Col 3: Explore Navigation -->
-            <div>
-                <span class="eyebrow text-primary-dark mb-3">JELAJAH</span>
-                <ul class="columns-2 gap-8 text-[12px] [&>li]:pb-2.5">
-                    <li>
-                        <a href="{{ url('/#outlet') }}" class="text-ink hover:text-primary transition-colors">Cabang</a>
-                    </li>
-                    <li>
-                        <a href="{{ route('menu.index') }}" class="text-ink hover:text-primary transition-colors">Menu</a>
-                    </li>
-                    <li>
-                        <a href="{{ route('reservation.create') }}" class="text-ink hover:text-primary transition-colors">Reservasi Online</a>
-                    </li>
-                    <li>
-                        <a href="{{ url('/status') }}" class="text-ink hover:text-primary transition-colors">Cek Status Reservasi</a>
-                    </li>
-                    @foreach ($joinLinks as $link)
+                <ul class="footer-branches">
+                    @foreach ($footerBranches as $row)
                         <li>
-                            <a href="{{ route($link['route']) }}" class="text-ink hover:text-primary transition-colors">{{ $link['label'] }}</a>
+                            <a href="{{ url('/#outlet') }}" data-footer-branch="{{ implode(',', $row['minutes']) }}" @class(['is-open' => $row['open']])>
+                                <strong>{{ $row['name'] }}</strong>
+                                <span>{{ $row['hours'] }}</span>
+                                <span class="footer-state">{{ $row['open'] ? 'Buka' : 'Tutup' }}</span>
+                            </a>
                         </li>
                     @endforeach
                 </ul>
             </div>
+
+            <div class="footer-links">
+                <div>
+                    <h2>HUBUNGI KAMI</h2>
+                    <p class="font-bold">{{ $footerMainBranch['title'] }}</p>
+                    <p>{{ $footerMainBranch['address'] }}</p>
+                    <p>{{ $footerMainBranch['hours'] }}</p>
+                    <p class="mt-3 flex flex-wrap gap-x-6">
+                        @if (! empty($footerMainBranch['whatsapp_url']))
+                            <a href="{{ $footerMainBranch['whatsapp_url'] }}" target="_blank" rel="noopener noreferrer">WhatsApp {{ $footerMainBranch['whatsapp_display'] }}</a>
+                        @endif
+                        <a href="https://www.instagram.com/nabecoffee.id/" target="_blank" rel="noopener noreferrer">Instagram @nabecoffee.id</a>
+                    </p>
+                </div>
+                <nav aria-label="Jelajah">
+                    <h2>JELAJAH</h2>
+                    <ul class="columns-2 gap-10">
+                        <li><a href="{{ route('menu.index') }}">Menu</a></li>
+                        <li><a href="{{ url('/#outlet') }}">Cabang</a></li>
+                        <li><a href="{{ route('reservation.create') }}">Reservasi</a></li>
+                        <li><a href="{{ url('/status') }}">Cek status</a></li>
+                        @foreach ($joinLinks as $link)
+                            <li><a href="{{ route($link['route']) }}">{{ $link['label'] }}</a></li>
+                        @endforeach
+                    </ul>
+                </nav>
+            </div>
         </div>
 
-        <!-- Matahari terbit di belakang nama Nabe -->
-        <div class="footer-dawn relative mx-auto mt-14 max-w-[1600px]" aria-hidden="true">
+        <!-- Matahari dan bulan berjalan di belakang nama Nabe -->
+        <div class="footer-dawn" data-footer-dawn aria-hidden="true">
             <span class="footer-sun"></span>
-            <img src="{{ asset('images/brand/wordmark-nabe.webp') }}" alt="" width="1600" height="441" loading="lazy" class="footer-wordmark relative h-auto">
+            @foreach ([[0, 21.7], [21.7, 49], [49, 77], [77, 100]] as [$from, $to])
+                <span class="footer-letter" style="--from: {{ $from }}%; --to: {{ $to }}%; --i: {{ $loop->index }}"></span>
+            @endforeach
         </div>
-
-        <!-- Footer Bottom Bar -->
-        <div class="relative max-w-[1600px] mx-auto border-t border-primary-dark/25 mt-6 pt-5 lg:pr-44 flex flex-col sm:flex-row justify-between items-center gap-3 text-[11px] text-ink/75">
-            <span>&copy; {{ date('Y') }} Nabe Coffee · Semua Hak Dilindungi</span>
-            <span>Yogyakarta, Indonesia</span>
-            <span class="font-bold tracking-wider text-ink">MADE FOR GOOD DAYS ↗</span>
-        </div>
+        <p class="footer-base">&copy; {{ date('Y') }} Nabe Coffee</p>
     </footer>
 
     <!-- Floating Chatbot Widget (Tugas 6.2) -->

@@ -4,6 +4,7 @@ namespace App\View\Composers;
 
 use App\Models\Branch;
 use App\Services\WhatsApp\WaMeLink;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\QueryException;
 use Illuminate\View\View;
 
@@ -11,15 +12,54 @@ class PublicLayoutComposer
 {
     public function compose(View $view): void
     {
-        $view->with('footerMainBranch', $this->resolveMainBranch());
+        try {
+            $branches = Branch::query()->orderBy('id')->get();
+        } catch (QueryException) {
+            $branches = new Collection;
+        }
+
+        $now = now()->hour * 60 + now()->minute;
+        $rows = $branches->map(fn (Branch $branch): array => [
+            'name' => trim((string) preg_replace('/^Nabe Coffee\s*/i', '', (string) $branch->name)),
+            'hours' => $branch->operatingHoursLabel(),
+            'minutes' => $branch->operatingMinutes(),
+            'open' => $this->isOpen($branch->operatingMinutes(), $now),
+        ])->filter(fn (array $row): bool => $row['minutes'] !== null)->values();
+
+        $view->with([
+            'footerMainBranch' => $this->resolveMainBranch($branches),
+            'footerBranches' => $rows,
+            'footerClock' => now()->format('H.i'),
+            'footerSky' => $this->sky($now),
+        ]);
+    }
+
+    /** @param  array{0: int, 1: int}|null  $minutes */
+    private function isOpen(?array $minutes, int $now): bool
+    {
+        // Setelah tengah malam, bandingkan juga dengan jam buka hari sebelumnya.
+        return $minutes !== null
+            && (($now >= $minutes[0] && $now < $minutes[1]) || $now + 1440 < $minutes[1]);
+    }
+
+    /** Batas jamnya sama dengan resources/js/motion/footer.js. */
+    private function sky(int $now): string
+    {
+        return match (true) {
+            $now < 300, $now >= 1095 => 'malam',
+            $now < 600 => 'pagi',
+            $now < 930 => 'siang',
+            default => 'sore',
+        };
     }
 
     /**
-     * Ambil data cabang utama (Soragan) dari database untuk footer publik tanpa query di Blade.
+     * Ambil data cabang utama (Soragan) untuk footer publik tanpa query di Blade.
      *
+     * @param  Collection<int, Branch>  $branches
      * @return array{title: string, address: string, hours: string, whatsapp_url: ?string, whatsapp_display: ?string}
      */
-    private function resolveMainBranch(): array
+    private function resolveMainBranch(Collection $branches): array
     {
         $fallback = [
             'title' => 'Cabang Utama (Soragan)',
@@ -29,14 +69,8 @@ class PublicLayoutComposer
             'whatsapp_display' => null,
         ];
 
-        try {
-            $branch = Branch::query()
-                ->orderByRaw("CASE WHEN LOWER(name) LIKE '%soragan%' THEN 0 ELSE 1 END")
-                ->orderBy('id')
-                ->first();
-        } catch (QueryException) {
-            return $fallback;
-        }
+        $branch = $branches->first(fn (Branch $branch): bool => str_contains(strtolower((string) $branch->name), 'soragan'))
+            ?? $branches->first();
 
         if (! $branch) {
             return $fallback;

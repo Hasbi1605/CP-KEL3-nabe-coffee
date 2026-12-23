@@ -21,7 +21,7 @@ export function bindChoices(group, select) {
         button.addEventListener('click', () => select(index));
         button.addEventListener('keydown', event => {
             const target = {
-                ArrowLeft: index - 1, ArrowRight: index + 1, Home: 0, End: buttons.length - 1,
+                ArrowLeft: index - 1, ArrowRight: index + 1, ArrowUp: index - 1, ArrowDown: index + 1, Home: 0, End: buttons.length - 1,
             }[event.key];
             if (target === undefined) return;
             event.preventDefault();
@@ -89,7 +89,16 @@ if (tabs) {
         });
     }
     bindChoices(tabs, selectBranch);
-    // Detail ada tepat di bawah foto; bawa ke layar kalau belum terlihat.
+    // Di layar lebar cukup arahkan kursor ke nama cabangnya. Jeda singkat mencegah foto berganti saat kursor hanya lewat.
+    let wait;
+    buttons.forEach((button, index) => {
+        button.addEventListener('pointerenter', event => {
+            if (event.pointerType !== 'mouse' || button.getAttribute('aria-selected') === 'true') return;
+            wait = setTimeout(() => selectBranch(index), 120);
+        });
+        button.addEventListener('pointerleave', () => clearTimeout(wait));
+    });
+    // Di HP foto ada di bawah daftar nama; bawa ke layar kalau belum terlihat.
     tabs.addEventListener('click', event => {
         const card = event.target.closest('button');
         const panel = card && document.getElementById(card.getAttribute('aria-controls'));
@@ -109,7 +118,7 @@ document.querySelectorAll('[data-day-switch]').forEach(group => {
     });
 });
 
-const promos = [...document.querySelectorAll('[data-promo]')];
+const promos = [...document.querySelectorAll('.promo-panel')];
 if (promos.length > 1) {
     const openPromo = index => promos.forEach((promo, i) => {
         promo.classList.toggle('is-open', i === index);

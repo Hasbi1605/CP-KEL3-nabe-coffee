@@ -20,8 +20,8 @@ class AuthUiTest extends TestCase
 
         $response->assertStatus(200);
         $response->assertSee('<title>Nabe Coffee — Good Coffee. Good Company.</title>', false);
-        $response->assertSee('GOOD COFFEE. GOOD COMPANY.', false);
-        $response->assertSee('See you at Nabe', false);
+        $response->assertDontSee('GOOD COFFEE. GOOD COMPANY.', false);
+        $response->assertDontSee('See you at Nabe', false);
         $response->assertSee('Beranda', false);
         $response->assertSee('Tentang Kami', false);
         $response->assertSee('Cabang', false);
