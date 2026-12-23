@@ -23,6 +23,7 @@ Di akhir setiap sprint, PM memindahkan isi `[Unreleased]` ke versi baru dengan t
 ---
 
 ## [Unreleased]
+- Foto promo di beranda tampil utuh di samping teksnya, tidak lagi terpotong saat promonya hanya satu (8.1)
 - Tombol "Reservasi Sekarang" dan "Lihat Menu" di hero beranda dihapus; keduanya tetap ada di header (8.1)
 - Beranda dirombak dengan cerita "dari pagi sampai malam": tiga kubah logo membuka hero, foto Kusumanegara berubah dari siang ke malam saat digulir, foto keempat cabang jadi kartu pilihan, Eskopsu tampil di atas kubah dengan lensa, promo melebar, galeri berkolom, dan stiker yang bisa ditarik. Header menjadi pil mengambang dengan penanda bergeser dan footer tersingkap dari balik halaman. Menambah GSAP dan font Caveat Brush (8.1)
 - Chatbot memahami kata pendek sehari-hari seperti "minum", "makan", "ngopi", "eskopsu", "voucher", dan "batal" lewat tambahan contoh latih serta kata kunci cadangan Laravel, tanpa mengubah kontrak 9 intent (6.1)
