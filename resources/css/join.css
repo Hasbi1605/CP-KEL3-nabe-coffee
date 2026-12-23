@@ -114,3 +114,60 @@
     .receipt { animation: rise 600ms cubic-bezier(.2, .9, .2, 1); }
     .nav-panel { animation: rise 260ms cubic-bezier(.2, .9, .2, 1); }
 }
+
+/* ---------- Career ---------- */
+.career-hero { display: grid; align-items: center; padding-top: clamp(24px, 4vw, 56px); padding-bottom: 70px; overflow: clip; }
+.career-hero + .home-section { padding-top: 20px; }
+.career-hero h1 { font-size: clamp(76px, 11.4vw, 188px); line-height: .84; letter-spacing: -.02em; }
+.career-hero h1 span { display: block; color: var(--color-primary); }
+
+/* Kartu nama bertali: berayun dari titik gantungnya di atas. */
+.badge-hang { display: grid; align-items: start; justify-items: center; pointer-events: none; }
+.name-badge { container-type: inline-size; width: min(68vw, 330px); transform-origin: 50% 0; pointer-events: auto; }
+.badge-strap { display: block; width: 26px; height: 110px; margin: 0 auto -14px; background: var(--color-lime); }
+.badge-card { position: relative; display: flex; flex-direction: column; align-items: center; aspect-ratio: 3 / 4; padding: 11% 8% 8%; overflow: hidden; border-radius: 22px; background: var(--color-primary); color: white; text-align: center; box-shadow: 0 26px 60px color-mix(in srgb, var(--color-ink) 26%, transparent); }
+.badge-card::before { content: ''; width: 22%; height: 10px; flex-shrink: 0; border-radius: 9px; background: var(--color-cream); }
+.badge-dome { width: 58%; margin-top: 9%; aspect-ratio: 2; flex-shrink: 0; border-radius: 999px 999px 0 0; background: linear-gradient(var(--color-gold), var(--color-orange)); }
+.badge-hello { width: 140%; padding: 3% 0; background: var(--color-cream); color: var(--color-ink); font-weight: 700; font-size: 5.4cqw; }
+.badge-name { display: grid; flex: 1; align-items: center; font-family: var(--font-hand); font-size: calc(var(--fit, 17) * 1cqw); line-height: .95; overflow-wrap: anywhere; }
+.badge-role { width: 100%; padding-top: 5%; border-top: 2px dashed; font-size: 5cqw; font-weight: 700; }
+.badge-role span { display: block; }
+
+.job-wall { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 44px 36px; padding: 10px; }
+.job-wall li:nth-child(3n+2) { margin-top: 26px; }
+.job-wall .poster { width: 100%; aspect-ratio: 3 / 4; rotate: -1.6deg; transition: rotate 380ms cubic-bezier(.3, 1.6, .5, 1), translate 380ms cubic-bezier(.3, 1.6, .5, 1); --set: 38%; }
+.job-wall li:nth-child(3n+2) .poster { --sky: var(--color-primary-dark); rotate: 1.4deg; }
+.job-wall li:nth-child(3n) .poster { --sky: var(--color-red); rotate: -.8deg; }
+.job-wall .poster:is(:hover, :focus-visible) { rotate: 0deg; translate: 0 -8px; --set: 0%; }
+.job-wall .poster-name { display: block; }
+.job-wall .poster-foot { font-size: 15px; }
+
+.job-page { display: grid; gap: 50px; padding-top: clamp(20px, 3vw, 44px); }
+.job-page h1 { font-size: clamp(68px, 9vw, 150px); line-height: .86; letter-spacing: -.02em; color: var(--color-primary); overflow-wrap: anywhere; }
+.job-page .receipt h1 { font-size: clamp(44px, 6vw, 92px); color: inherit; }
+
+@media (max-width: 63.99rem) {
+    /* Di HP kartu nama hanya tampil di papan lowongan, supaya formulir lamaran cepat terlihat. */
+    .job-page .badge-hang { display: none; }
+    .career-hero .badge-hang { margin-top: 12px; }
+    .career-hero .name-badge { width: 56vw; max-width: 300px; }
+    .badge-strap { height: 64px; }
+}
+@media (min-width: 64rem) {
+    .career-hero { grid-template-columns: 1.6fr 1fr; gap: 40px; }
+    .career-hero .badge-hang { margin-top: -90px; }
+    .job-page { grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 7%; }
+    .job-page .name-badge { position: sticky; top: 84px; width: min(100%, 330px, 44svh); }
+}
+@media (prefers-reduced-motion: no-preference) {
+    @keyframes swing { 0% { rotate: 0deg; } 20% { rotate: 7deg; } 45% { rotate: -5deg; } 68% { rotate: 3deg; } 86% { rotate: -1.4deg; } 100% { rotate: 0deg; } }
+    @keyframes hang { 0% { translate: 0 -130%; rotate: -16deg; } 38% { translate: 0 0; rotate: 12deg; } 60% { rotate: -7deg; } 78% { rotate: 4deg; } 91% { rotate: -1.6deg; } 100% { rotate: 0deg; } }
+    .name-badge { animation: hang 2.2s 200ms cubic-bezier(.35, .1, .3, 1) backwards; }
+    .name-badge.is-swinging { animation: swing 1.5s ease-in-out; }
+    .career-hero h1, .career-hero p, .job-page h1 { animation: rise 700ms cubic-bezier(.2, .9, .2, 1) backwards; }
+    .career-hero h1 span { animation: rise 700ms 140ms cubic-bezier(.2, .9, .2, 1) backwards; }
+    .career-hero p { animation-delay: 320ms; }
+}
+@media (prefers-reduced-motion: reduce) {
+    .job-wall .poster, .poster-sun { transition: none; }
+}

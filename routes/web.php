@@ -6,6 +6,8 @@ use App\Http\Controllers\Admin\CapacitySlotController;
 use App\Http\Controllers\Admin\DashboardController;
 use App\Http\Controllers\Admin\HomepageContentController;
 use App\Http\Controllers\Admin\InquiryController as AdminInquiryController;
+use App\Http\Controllers\Admin\JobApplicationController;
+use App\Http\Controllers\Admin\JobOpeningController;
 use App\Http\Controllers\Admin\MenuController;
 use App\Http\Controllers\Admin\NotificationLogController;
 use App\Http\Controllers\Admin\PaymentSettingsController;
@@ -16,6 +18,7 @@ use App\Http\Controllers\Auth\AuthenticatedSessionController;
 use App\Http\Controllers\Auth\TwoFactorChallengeController;
 use App\Http\Controllers\Auth\TwoFactorResetController;
 use App\Http\Controllers\Auth\TwoFactorSetupController;
+use App\Http\Controllers\Career\CareerController;
 use App\Http\Controllers\Chatbot\ChatbotController;
 use App\Http\Controllers\Inquiry\InquiryController;
 use App\Http\Controllers\Menu\MenuCatalogController;
@@ -105,6 +108,10 @@ Route::middleware(['auth', 'role:owner,branch_admin', 'two-factor'])->prefix('ad
     Route::post('reservations/{reservation}/payment', [AdminReservationController::class, 'markPayment'])->name('reservations.payment');
     Route::resource('inquiries', AdminInquiryController::class)->only(['index', 'show', 'update', 'destroy']);
     Route::get('inquiries/{inquiry}/attachment', [AdminInquiryController::class, 'attachment'])->name('inquiries.attachment');
+    Route::resource('openings', JobOpeningController::class)->except(['show']);
+    Route::get('openings/{opening}/preview', [JobOpeningController::class, 'preview'])->name('openings.preview');
+    Route::resource('applications', JobApplicationController::class)->only(['index', 'show', 'update', 'destroy']);
+    Route::get('applications/{application}/cv', [JobApplicationController::class, 'cv'])->name('applications.cv');
     Route::get('notifications', [NotificationLogController::class, 'index'])->name('notifications.index');
     Route::post('notifications/{notificationLog}/retry', [NotificationLogController::class, 'retry'])->name('notifications.retry');
 });
@@ -114,6 +121,10 @@ Route::get('/admin/dashboard', [DashboardController::class, 'index'])
     ->name('admin.dashboard');
 
 Route::get('/menu', [MenuCatalogController::class, 'index'])->name('menu.index');
+// Career: papan lowongan dan lamaran (8.3, 8.4).
+Route::get('/career', [CareerController::class, 'index'])->name('career.index');
+Route::get('/career/{opening:slug}', [CareerController::class, 'show'])->name('career.show');
+Route::post('/career/{opening:slug}', [CareerController::class, 'store'])->middleware('throttle:10,1')->name('career.store');
 // Partnership dan Proposal (8.5).
 Route::get('/partnership', [InquiryController::class, 'partnership'])->name('partnership.create');
 Route::get('/proposal', [InquiryController::class, 'proposal'])->name('proposal.create');

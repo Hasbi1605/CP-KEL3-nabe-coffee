@@ -15,7 +15,7 @@
 
     <section id="form" class="home-section scroll-mt-24">
         @if (session('inquiry'))
-            @include('inquiries._sent', ['inquiry' => session('inquiry'), 'again' => route('partnership.create').'#form'])
+            <x-receipt :receipt="session('inquiry')" :again="route('partnership.create').'#form'" />
         @else
             <form method="POST" action="{{ route('partnership.store') }}" enctype="multipart/form-data" data-submit-guard class="grid gap-10 lg:grid-cols-[1fr_1.05fr] lg:gap-16">
                 @csrf
