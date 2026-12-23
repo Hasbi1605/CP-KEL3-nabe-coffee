@@ -28,14 +28,6 @@
                     <p class="max-w-md text-[15px] leading-relaxed md:text-base">
                         Dari kopi pagi sampai obrolan malam, selalu ada tempat buat kamu di Nabe.
                     </p>
-                    <div class="flex flex-wrap gap-3">
-                        <x-button variant="lime" :href="route('reservation.create')" class="rounded-full! max-sm:px-4!">
-                            Reservasi Sekarang <span aria-hidden="true">↗</span>
-                        </x-button>
-                        <x-button variant="glass" :href="route('menu.index')" class="rounded-full! max-sm:px-4!">
-                            Lihat Menu <span aria-hidden="true">↗</span>
-                        </x-button>
-                    </div>
                     <a href="#about" class="hidden min-h-11 items-center text-sm font-bold lg:inline-flex">Jelajahi Nabe ↓</a>
                 </div>
             </div>
