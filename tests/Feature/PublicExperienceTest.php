@@ -51,7 +51,7 @@ class PublicExperienceTest extends TestCase
             ]);
         }
         $response = $this->get('/')->assertOk()
-            ->assertSee('Mulai Rp21.200')->assertSee('href="#signature"', false)
+            ->assertSee('Mulai Rp21.200')->assertSee('id="signature"', false)
             ->assertSee('images/signature/eskopsu-honey.webp')
             ->assertDontSee('images/signature/eskopsu-nabe.webp')
             ->assertSee('id="gallery-viewer"', false)
@@ -61,6 +61,19 @@ class PublicExperienceTest extends TestCase
         $this->assertSame(4, substr_count($response->getContent(), 'id="branch-panel-'));
         $this->assertSame(4, substr_count($response->getContent(), 'title="Peta Google Maps'));
         $this->assertSame(10, substr_count($response->getContent(), 'data-photo='));
+    }
+
+    public function test_hero_day_follows_the_operating_hours_of_the_photographed_branch(): void
+    {
+        // Tanpa cabang, beranda tetap tampil dengan jam bawaan.
+        $this->get('/')->assertOk()->assertSee('data-opens="420" data-closes="1440"', false);
+
+        $branch = Branch::factory()->create(['opens_at' => '07:00:00', 'closes_at' => '23:59:59']);
+        $this->get('/')->assertSee('data-opens="420" data-closes="1440"', false);
+
+        // Tutup lewat tengah malam tidak boleh membuat waktunya mundur.
+        $branch->update(['opens_at' => '09:30:00', 'closes_at' => '01:00:00']);
+        $this->get('/')->assertSee('data-opens="570" data-closes="1500"', false)->assertSee('09.30');
     }
 
     public function test_preorder_uses_full_size_touch_controls_and_catalog_variants(): void
@@ -91,6 +104,9 @@ class PublicExperienceTest extends TestCase
             Promotion::factory()->create(['starts_at' => now()->subHour(), 'ends_at' => now()->addDay()]);
             $response = $this->get('/')->assertOk();
             $this->assertSame($count === 3 ? 2 : 0, substr_count($response->getContent(), 'data-promo-offset='));
+            // Semua promo tampil, hanya yang pertama terbuka.
+            $this->assertSame($count, substr_count($response->getContent(), 'data-promo class='));
+            $this->assertSame(1, substr_count($response->getContent(), 'promo-panel is-open'));
         }
     }
 }

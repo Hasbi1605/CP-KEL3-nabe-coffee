@@ -25,7 +25,7 @@ class LandingPageTest extends TestCase
         $response->assertDontSee('YOUR EVERYDAY HAPPY PLACE &middot; YOGYAKARTA', false);
         $response->assertSee('Reservasi Sekarang', false);
         $response->assertSee(route('reservation.create'), false);
-        $response->assertSee('hidden lg:flex flex-col items-center justify-center hero-sticker', false);
+        $this->assertSame(4, substr_count($response->getContent(), 'data-sticker '));
 
         // 2. Info Strip
         $response->assertSee('4 Cabang di Jogja', false);
@@ -113,10 +113,11 @@ class LandingPageTest extends TestCase
         $this->seed(DatabaseSeeder::class);
 
         $expectedGalleryAssets = [
-            'images/gallery/vy6_7517-1.jpg',
+            'images/branches/kusumanegara.jpg',
+            'images/branches/kusumanegara-night.jpg',
+            'images/gallery/vy6_7391-1.jpg',
             'images/gallery/dscf3424x.jpg',
             'images/gallery/vy6_0532-1.jpg',
-            'images/gallery/002-nabe-meandpartners-2.jpg',
             'images/gallery/vy6_7728-2.jpg',
             'images/gallery/005-nabe-meandpartners.jpg',
             'images/gallery/previews/005-nabe-meandpartners.webp',

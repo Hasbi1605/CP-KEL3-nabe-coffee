@@ -7,15 +7,39 @@
 @php
     $isSingle = $branch !== null;
     $items = $isSingle ? [$branch] : collect($branches ?? []);
+    // Hanya pasangkan foto resmi: [siang, malam, lebar, tinggi]. Unggahan admin tetap memakai foto tunggal.
+    $photoPair = fn (?string $image): ?array => match ($image) {
+        'images/branches/kusumanegara.jpg' => ['kusumanegara.jpg', 'kusumanegara-night.jpg', 1600, 1067],
+        'images/branches/demangan.jpg' => ['demangan-day.jpg', 'demangan.jpg', 1280, 853],
+        'images/branches/soragan.jpg' => ['soragan-day.jpg', 'soragan.jpg', 1600, 1143],
+        'images/branches/batikan.jpg' => ['batikan.jpg', 'batikan-night.jpg', 1600, 1280],
+        default => null,
+    };
 @endphp
 
 @if(!$isSingle)
-    <div hidden data-branch-tabs role="tablist" aria-label="Pilih cabang Nabe" class="mb-5 grid grid-cols-2 gap-2 sm:grid-cols-4">
+    <div hidden data-branch-tabs role="tablist" aria-label="Pilih cabang Nabe" class="branch-fan">
         @foreach ($items as $item)
+            @php
+                $tabImage = data_get($item, 'image');
+                $tabPair = $photoPair($tabImage);
+                $tabUrl = \App\Models\Branch::resolveImageUrl($tabImage);
+                $tabHours = \App\Models\Branch::formatOperatingHours(data_get($item, 'opens_at'), data_get($item, 'closes_at'));
+            @endphp
             <button type="button" id="branch-tab-{{ $loop->index }}" role="tab" aria-controls="branch-panel-{{ $loop->index }}"
-                    aria-selected="{{ $loop->first ? 'true' : 'false' }}"
-                    class="min-h-12 border-b-2 border-line px-2 text-sm font-bold text-muted hover:text-primary aria-selected:border-primary aria-selected:text-primary">
-                {{ Str::after(data_get($item, 'name'), 'Nabe Coffee ') }}
+                    aria-selected="{{ $loop->first ? 'true' : 'false' }}" class="branch-photo">
+                <span class="branch-print">
+                    <span class="branch-view">
+                        @if ($tabPair && $tabUrl)
+                            <img src="{{ asset('images/branches/'.$tabPair[0]) }}" alt="" loading="lazy">
+                            <img src="{{ asset('images/branches/'.$tabPair[1]) }}" alt="" loading="lazy" class="branch-night">
+                        @else
+                            <img src="{{ $tabUrl ?? asset('images/brand/logo-nabe-480.png') }}" alt="" loading="lazy" @class(['object-contain! p-8' => ! $tabUrl])>
+                        @endif
+                    </span>
+                    <span class="font-hand text-2xl leading-none text-ink sm:text-3xl">{{ Str::after(data_get($item, 'name'), 'Nabe Coffee ') }}</span>
+                    @if ($tabHours)<span class="mt-1 block text-xs text-muted">{{ $tabHours }} WIB</span>@endif
+                </span>
             </button>
         @endforeach
     </div>
@@ -93,14 +117,7 @@
         // Tanpa data fasilitas, tidak ada label yang dikarang di tampilan.
         $facilities = is_array($item) ? ($item['facilities'] ?? null) : ($item->facilities ?? null);
         $facilities = is_array($facilities) ? array_values(array_filter($facilities, fn ($f) => trim((string) $f) !== '')) : [];
-        // Hanya pasangkan foto resmi. Unggahan admin tetap memakai foto tunggal.
-        $views = match ($image) {
-            'images/branches/kusumanegara.jpg' => ['kusumanegara.jpg', 'kusumanegara-night.jpg', 1600, 1067],
-            'images/branches/demangan.jpg' => ['demangan-day.jpg', 'demangan.jpg', 1280, 853],
-            'images/branches/soragan.jpg' => ['soragan-day.jpg', 'soragan.jpg', 1600, 1143],
-            'images/branches/batikan.jpg' => ['batikan.jpg', 'batikan-night.jpg', 1600, 1280],
-            default => null,
-        };
+        $views = $photoPair(is_string($image) ? $image : null);
 
         $eyebrowCity = is_array($item) ? ($item['city'] ?? 'YOGYAKARTA') : ($item->city ?? 'YOGYAKARTA');
     @endphp

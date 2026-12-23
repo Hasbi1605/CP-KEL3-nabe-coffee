@@ -1,5 +1,6 @@
 @import 'tailwindcss';
 @import './motion.css';
+@import './home.css';
 
 @font-face {
     font-family: 'Barlow Condensed';
@@ -72,6 +73,7 @@
 
 /* Token desain Nabe Coffee. Detail pemakaian ada di DESIGN.md */
 @theme {
+    --font-hand: 'Caveat Brush', cursive;
     --font-sans: 'DM Sans', ui-sans-serif, system-ui, sans-serif;
     --font-display: 'Barlow Condensed', 'DM Sans', ui-sans-serif, sans-serif;
 
@@ -114,7 +116,6 @@
         outline-offset: 4px;
     }
 
-    [data-flavors] button:focus:not(:focus-visible),
     .progress-step-btn:focus:not(:focus-visible) {
         outline: none;
     }
@@ -212,22 +213,6 @@ select:not([multiple]):not([size]):disabled {
 
 /* Komponen visual tambahan dari prototipe (di dalam @layer components agar utility class Tailwind tetap prioritas) */
 @layer components {
-    .hero-sticker {
-        position: absolute;
-        right: 8%;
-        top: 12%;
-        transform: rotate(12deg);
-        background-color: var(--color-lime);
-        color: var(--color-primary-dark);
-        width: 154px;
-        height: 154px;
-        border-radius: 50%;
-        border: 2px dashed var(--color-primary);
-        text-align: center;
-        z-index: 10;
-        box-shadow: 0 10px 25px rgba(0, 0, 0, 0.15);
-    }
-
     @keyframes chat-pulse {
         0%,
         100% {
@@ -259,122 +244,12 @@ select:not([multiple]):not([size]):disabled {
         font-size: clamp(36px, 3.7vw, 56px);
     }
 
-    .home-hero {
-        min-height: clamp(600px, 72svh, 740px);
-    }
-
-    .signature-list {
-        @apply grid gap-6 sm:grid-cols-2 lg:grid-cols-4;
-    }
-
-    .drink-stage {
-        aspect-ratio: 1;
-        --tint: color-mix(in srgb, var(--color-primary) 60%, var(--color-lime));
-    }
-
-    [data-flavor="eskopsu-honey"] {
-        --tint: var(--color-gold);
-    }
-
-    [data-flavor="eskopsu-aren"] {
-        --tint: var(--color-orange);
-    }
-
-    [data-flavor="eskopsu-salted-caramel"] {
-        --tint: color-mix(in srgb, var(--color-orange) 65%, var(--color-gold-ink));
-    }
-
-    .drink-stage::before {
-        content: '';
-        position: absolute;
-        inset: 0;
-        background: radial-gradient(ellipse, color-mix(in srgb, var(--tint) 30%, transparent) 16%, transparent 71%);
-    }
-
-    .drink-info {
-        padding-block: 1.25rem;
-        overflow-wrap: anywhere;
-    }
-
-    #signature.interactive {
-        display: grid;
-        overflow-x: clip;
-        gap: 1.25rem;
-        grid-template-areas: 'heading' 'photo' 'choices' 'details';
-    }
-
-    .interactive .signature-list,
-    .interactive .signature-drink {
-        display: contents;
-    }
-
-    .signature-intro { grid-area: heading; }
-    [data-flavors] { grid-area: choices; }
-    .interactive .drink-stage { grid-area: photo; }
-    .interactive .drink-info { grid-area: details; padding: 0; min-height: 11rem; }
-    .leaving .drink-info { display: none; }
-    .leaving .drink-stage { z-index: 1; pointer-events: none; }
-
-    .gallery-grid {
-        display: grid;
-        gap: 1rem;
-        grid-auto-flow: column;
-        grid-auto-columns: 87%;
-        grid-template-rows: min(98vw, 470px);
-        scroll-snap-type: x mandatory;
-        overflow-x: auto;
-        padding-bottom: .75rem;
-    }
-
     #gallery-viewer button { outline-offset: -3px; }
-
-    .gallery-grid a {
-        scroll-snap-align: start;
-        outline-offset: -4px;
-    }
-
-    .gallery-grid a:nth-child(n+6) {
-        @apply min-h-20;
-    }
-
-    .promo-scroll {
-        grid-auto-flow: column;
-        grid-auto-columns: min(88%, 640px);
-        overflow-x: auto;
-        scroll-snap-type: x mandatory;
-    }
 
     .night-photo[aria-hidden="true"] { opacity: 0; }
 
-    @media (min-width: 48rem) {
-        #signature.interactive {
-            grid-template-areas: 'heading photo' 'choices photo' 'details photo';
-            grid-template-columns: 44% minmax(0, 1fr);
-            grid-template-rows: 1fr auto 1fr;
-            column-gap: 9%;
-            row-gap: 2rem;
-        }
-
-        .signature-intro { align-self: end; }
-        .interactive .drink-stage { align-self: center; width: 100%; }
-        .gallery-grid {
-            grid-auto-flow: row;
-            grid-template-columns: repeat(3, minmax(0, 1fr));
-            grid-template-rows: min(28vw, 43vh, 490px) min(16vw, 22vh, 270px);
-            overflow: visible;
-        }
-        .gallery-grid a:first-child { grid-column: span 2; }
-    }
-
     @media (max-width: 47.999rem) {
         .status-hero { height: 195px; }
-        #signature.interactive { padding-block: 34px; gap: 1rem; }
-        .interactive .drink-stage {
-            width: 100%;
-            height: clamp(230px, 32svh, 340px);
-            aspect-ratio: auto;
-        }
-        .interactive .drink-info { min-height: 11.5rem; }
         .menu-card .card-extra { display: none; }
         .menu-card { overflow-wrap: anywhere; }
         .menu-card .card-heading { flex-direction: column; }
@@ -387,7 +262,6 @@ select:not([multiple]):not([size]):disabled {
             max-height: 94dvh;
             border-radius: 5px 5px 0 0;
         }
-        .home-hero .home-section { padding-top: clamp(36px, 6svh, 60px); }
     }
 
     #step-heading { scroll-margin-top: 7.5rem; }

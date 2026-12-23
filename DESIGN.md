@@ -67,9 +67,9 @@ Kelas Tailwind: `font-display` untuk Barlow Condensed, `font-sans` (default) unt
 
 **Layout publik** (dibuat Darrel di #3), urutan dari atas:
 1. Topline `primary` setinggi 30px: "GOOD COFFEE. GOOD COMPANY." (putih) + "See you at Nabe" (`lime`), 10px.
-2. Header latar `cream`, logo di tengah, menu di kiri-kanan, tombol "Reservasi Sekarang" di kanan.
+2. Header pil mengambang (`header-pill`), logo di kiri, menu di tengah, tombol "Reservasi Sekarang" di kanan. Penanda menu aktif bergeser ke menu yang dipilih.
 3. Konten.
-4. Footer: logo + tagline, alamat & jam, daftar link, baris hak cipta warna `muted`.
+4. Footer: tersingkap dari balik halaman, berisi logo + tagline, alamat & jam, daftar link, tulisan "nabe" besar (`wordmark-nabe.webp`, potongan logo resmi) di depan matahari terbit, lalu baris hak cipta.
 5. Tombol chatbot "Hai, Nabe di sini!" mengambang di kanan bawah, bentuk pil `primary`. Fungsinya dikerjakan di tugas 6.2. Sebelum itu, tombolnya belum perlu dipasang.
 
 **Layout admin** (dibuat Rian di #6): ikuti `AdminDemo.tsx` di prototipe. Sidebar kiri, topbar, konten di latar `cream`, panel putih berborder `line`.
@@ -111,9 +111,21 @@ Komponen Blade disimpan di `resources/views/components/`. Yang membuat pertama k
 **Interaksi:**
 - Hover tombol: sedikit lebih gelap (`hover:brightness-95`).
 - Fokus keyboard: outline 3px `red` dengan jarak 4px. Sudah dipasang global di `app.css`, jangan dihapus.
-- Radius: 4px untuk badge, 5px untuk tombol, input, kartu, dan panel, serta bulat penuh untuk tombol chatbot dan avatar.
+- Radius: 4px untuk badge, 5px untuk tombol, input, kartu, dan panel, serta bulat penuh untuk tombol chatbot, avatar, header, dan tombol di beranda.
 - Bayangan seminimal mungkin. Tombol chatbot `0 5px 20px` warna gelap 14%; modal `0 10px 50px rgb(0 0 0 / .2)`.
 - Hormati `prefers-reduced-motion`. Animasi dimatikan kalau pengguna memintanya.
+
+### Gerak halaman publik (keputusan PM 23 Des 2026, tugas 8.1)
+
+Ide besarnya **"dari pagi sampai malam"**: tiga kubah logo adalah matahari terbit. Kubah dipakai sebagai pembuka, bingkai foto, alas minuman, dan batas antarbagian.
+
+- Gerak yang mengikuti gulir memakai **GSAP** (`resources/js/motion/`), dimuat hanya di halaman yang butuh. Gerak sederhana cukup CSS di `resources/css/home.css`.
+- Setiap bagian punya gerak sendiri. Jangan memakai satu efek muncul yang sama untuk semua bagian.
+- Isi harus tetap lengkap tanpa JavaScript dan dengan `prefers-reduced-motion`. Keadaan awal animasi dipasang dari JavaScript, bukan disembunyikan di CSS.
+- Efek kursor (lensa, kartu terangkat) hanya tambahan. Informasinya harus tetap terbaca di layar sentuh.
+- Reservasi, cek status, dan admin tetap cepat: tidak ada layar yang ditahan saat digulir.
+- Font tulisan tangan `font-hand` (Caveat Brush, OFL) dipakai sedikit, untuk sapaan dan label pendek.
+- Stiker dan ilustrasi dibuat sendiri dari bentuk Nabe (`sticker.blade.php`), bukan mengambil aset merek lain.
 
 ## 5. Gambar & aset
 
@@ -155,7 +167,9 @@ Halaman admin untuk CRUD cabang belum ada di prototipe. Ferdi membuatnya dengan 
 **Halaman 2FA belum ada di prototipe.** Darrel membuatnya di #3 dengan gaya yang sama seperti halaman login admin.
 
 **Ada di prototipe tapi tidak ada di sprint backlog. Jangan dikerjakan sebelum diputuskan PM:**
-career, partnership, proposal, facility, article (`components/StageTwo.tsx`), news (`NewsPage`), komunitas, dan admin pelanggan (`CustomerOperations`). Menu header yang mengarah ke halaman-halaman ini disembunyikan dulu.
+facility, article (`components/StageTwo.tsx`), news (`NewsPage`), komunitas, dan admin pelanggan (`CustomerOperations`). Menu header yang mengarah ke halaman-halaman ini disembunyikan dulu.
+
+Career, partnership, dan proposal sudah diputuskan PM untuk dikerjakan (tugas 8.3–8.5).
 
 ## 7. Cek sebelum PR tampilan
 

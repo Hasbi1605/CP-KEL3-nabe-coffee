@@ -144,6 +144,11 @@ Sumber: *Sprint Backlog - Nabe Coffee* (disetujui dosen). Kolom **Area** menentu
 | 7.3 | WhatsApp (Baileys) e-tiket + pengingat H-1 | Ferdi | Integrasi | S7 · W9–10 |
 | 7.4 | Integrasi akhir seluruh modul | Galih | Integrasi (semua area) | S7 · W9–10 |
 | 7.5 | UAT & dokumentasi akhir | Semua tim | Pengujian, Dokumentasi | S7 · W9–10 |
+| 8.1 | Animasi publik, header, footer & beranda | Hasbi | UI | Tambahan PM |
+| 8.2 | Animasi menu, reservasi & cek status | Hasbi | UI | Tambahan PM |
+| 8.3 | Career: lowongan & penyusun formulir | Hasbi | UI, Backend, Database | Tambahan PM |
+| 8.4 | Career: lamaran masuk & status pelamar | Hasbi | UI, Backend, Database | Tambahan PM |
+| 8.5 | Partnership & Proposal beserta CMS | Hasbi | UI, Backend, Database | Tambahan PM |
 
 Agent bekerja atas nama **pengguna yang sedang memakainya**. Kalau pengguna meminta mengerjakan tugas milik PIC lain, ingatkan dulu: *"Tugas X.Y milik <PIC>. Sudah disepakati untuk diambil alih?"* Lanjutkan hanya kalau pengguna mengonfirmasi, lalu catat di deskripsi PR.
 

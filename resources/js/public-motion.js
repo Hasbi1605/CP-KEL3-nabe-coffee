@@ -74,51 +74,6 @@ if (header) {
     positionHeader();
 }
 
-if ('IntersectionObserver' in window) {
-    const reveal = new IntersectionObserver(entries => {
-        for (const { target, isIntersecting } of entries) {
-            if (!isIntersecting) continue;
-            reveal.unobserve(target);
-            if (reducedMotion.matches) continue;
-            const from = target.dataset.reveal === 'strip' ? 'translateX(-16px)' : 'translateY(16px)';
-            target.animate?.([{ opacity: 0.5, transform: from }, { opacity: 1, transform: 'none' }],
-                { duration: 540, easing: 'cubic-bezier(.22,1,.36,1)' });
-        }
-    });
-    document.querySelectorAll('[data-reveal]').forEach(node => reveal.observe(node));
-
-    const picture = document.querySelector('[data-parallax]');
-    if (picture) {
-        let frame;
-        let visible = true;
-        function move() {
-            frame = null;
-            picture.style.transform = 'translateY(' + Math.min(32, scrollY * 0.045) + 'px)';
-        }
-        function schedule() {
-            frame ??= requestAnimationFrame(move);
-        }
-        function sync() {
-            const paused = reducedMotion.matches || !visible;
-            picture.querySelector('img').style.animationPlayState = paused ? 'paused' : 'running';
-            if (paused) {
-                removeEventListener('scroll', schedule);
-                cancelAnimationFrame(frame);
-                frame = null;
-                picture.style.transform = '';
-            } else {
-                addEventListener('scroll', schedule, { passive: true });
-                schedule();
-            }
-        }
-        new IntersectionObserver(([entry]) => {
-            visible = entry.isIntersecting;
-            sync();
-        }).observe(picture.parentElement);
-        reducedMotion.addEventListener('change', sync);
-    }
-}
-
 const tabs = document.querySelector('[data-branch-tabs]');
 if (tabs) {
     const buttons = [...tabs.querySelectorAll('button')];
@@ -134,6 +89,13 @@ if (tabs) {
         });
     }
     bindChoices(tabs, selectBranch);
+    // Detail ada tepat di bawah foto; bawa ke layar kalau belum terlihat.
+    tabs.addEventListener('click', event => {
+        const card = event.target.closest('button');
+        const panel = card && document.getElementById(card.getAttribute('aria-controls'));
+        if (!panel || panel.getBoundingClientRect().top < innerHeight * 0.55) return;
+        panel.scrollIntoView({ block: 'center', behavior: reducedMotion.matches ? 'instant' : 'smooth' });
+    });
     selectBranch(0);
 }
 
@@ -147,11 +109,22 @@ document.querySelectorAll('[data-day-switch]').forEach(group => {
     });
 });
 
-document.querySelectorAll('[data-promo-offset]').forEach(button => {
-    const list = document.querySelector('.promo-scroll');
-    button.hidden = false;
-    button.addEventListener('click', () => {
-        const distance = list.children[1].offsetLeft - list.children[0].offsetLeft;
-        list.scrollBy({ left: Number(button.dataset.promoOffset) * distance, behavior: reducedMotion.matches ? 'instant' : 'smooth' });
+const promos = [...document.querySelectorAll('[data-promo]')];
+if (promos.length > 1) {
+    const openPromo = index => promos.forEach((promo, i) => {
+        promo.classList.toggle('is-open', i === index);
+        promo.querySelector('button').setAttribute('aria-expanded', String(i === index));
     });
-});
+    promos.forEach((promo, index) => {
+        promo.addEventListener('pointerenter', event => event.pointerType === 'mouse' && openPromo(index));
+        promo.addEventListener('focusin', () => openPromo(index));
+        promo.addEventListener('click', () => openPromo(index));
+    });
+    document.querySelectorAll('[data-promo-offset]').forEach(button => {
+        button.hidden = false;
+        button.addEventListener('click', () => {
+            const current = promos.findIndex(promo => promo.classList.contains('is-open'));
+            openPromo((current + Number(button.dataset.promoOffset) + promos.length) % promos.length);
+        });
+    });
+}

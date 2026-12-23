@@ -20,20 +20,20 @@ class PublicHeaderLayoutTest extends TestCase
         $response = $this->get('/');
 
         $response->assertOk();
-        $response->assertSee('max-w-[1440px] mx-auto w-full px-6 lg:px-10 h-[76px] lg:h-[84px]', false);
+        $response->assertSee('header-pill max-w-[1440px] mx-auto w-full pr-2 pl-5 lg:pr-3 lg:pl-7 h-[60px] lg:h-[68px]', false);
         $response->assertSee('lg:grid lg:grid-cols-[1fr_auto_1fr]', false);
         $response->assertDontSee('lg:h-[99px]', false);
 
         // Logo resmi diperbesar, tidak diwarnai ulang.
         $response->assertSee('images/brand/logo-nabe-480.png', false);
-        $response->assertSee('h-11 lg:h-[56px] w-auto object-contain', false);
+        $response->assertSee('h-10 lg:h-[46px] w-auto object-contain', false);
 
         // CTA kanan tetap ada.
         $response->assertSee('Reservasi Sekarang', false);
         $response->assertSee(route('reservation.create'), false);
 
         // Anchor berhenti tepat di bawah header sticky.
-        $response->assertSee('scroll-pt-[76px] lg:scroll-pt-[84px]', false);
+        $response->assertSee('scroll-pt-[76px] lg:scroll-pt-[88px]', false);
     }
 
     public function test_navigasi_tengah_berisi_enam_tautan_sesuai_urutan(): void
@@ -111,7 +111,7 @@ class PublicHeaderLayoutTest extends TestCase
         $response = $this->get('/');
 
         $response->assertOk();
-        $response->assertSee('data-nav-group="desktop" data-nav-active-class="text-primary underline decoration-2 underline-offset-[6px]" data-nav-inactive-class="text-ink"', false);
+        $response->assertSee('data-nav-group="desktop" data-nav-active-class="bg-primary text-white" data-nav-inactive-class="text-ink"', false);
         $response->assertSee('data-nav-group="drawer" data-nav-active-class="text-primary" data-nav-inactive-class="text-ink"', false);
     }
 
@@ -135,7 +135,7 @@ class PublicHeaderLayoutTest extends TestCase
         $this->assertCount(3, $anchors[0]);
         foreach ($anchors[0] as $anchor) {
             $this->assertStringNotContainsString('aria-current', $anchor);
-            $this->assertStringNotContainsString('underline', $anchor);
+            $this->assertStringNotContainsString('bg-primary', $anchor);
         }
     }
 

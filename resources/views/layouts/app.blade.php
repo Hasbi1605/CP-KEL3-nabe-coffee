@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="id" class="scroll-smooth scroll-pt-[76px] lg:scroll-pt-[84px]">
+<html lang="id" class="scroll-smooth scroll-pt-[76px] lg:scroll-pt-[88px]">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -8,6 +8,14 @@
 
     <!-- Favicon -->
     <link rel="icon" type="image/png" href="{{ asset('images/brand/favicon-64.png') }}">
+
+    <script>
+        // Pembuka beranda cukup sekali per tab. Dipasang sebelum halaman digambar supaya tidak berkedip.
+        try {
+            if (sessionStorage.introSeen) document.documentElement.classList.add('intro-seen');
+            sessionStorage.introSeen = '1';
+        } catch {}
+    </script>
 
     <!-- Vite Assets -->
     @vite(['resources/css/app.css', 'resources/js/app.js'])
@@ -26,23 +34,23 @@
             'menu' => request()->routeIs('menu.index'),
             'status' => request()->routeIs('reservation.status*'),
         ];
-        $navLink = 'text-[11px] font-bold tracking-wider uppercase whitespace-nowrap transition-colors hover:text-primary';
-        $navLinkActive = 'text-primary underline decoration-2 underline-offset-[6px]';
-        $drawerLink = 'text-[12px] font-bold tracking-wider uppercase hover:text-primary py-2 border-b border-line/40 flex items-center justify-between';
+        $navLink = 'relative rounded-full px-4 py-2.5 text-[11px] font-bold tracking-wider uppercase whitespace-nowrap transition-colors';
+        $navLinkActive = 'bg-primary text-white';
+        $drawerLink = 'font-display text-[34px] leading-none font-bold uppercase hover:text-primary py-2.5 flex items-center justify-between';
         // Route awal untuk skrip penanda aktif client-side (#112): home | menu | status | '' (tidak ada).
         $navRouteKey = (string) collect($navActive)->filter()->keys()->first();
     @endphp
 
     <!-- Header / Navbar: logo kiri · navigasi tengah · CTA kanan (#103) -->
-    <header data-public-header data-nav-route="{{ $navRouteKey }}" class="sticky top-0 z-50 bg-cream/95 backdrop-blur-sm border-b border-transparent">
-        <div class="max-w-[1440px] mx-auto w-full px-6 lg:px-10 h-[76px] lg:h-[84px] flex items-center justify-between gap-4 lg:grid lg:grid-cols-[1fr_auto_1fr] lg:gap-8">
+    <header data-public-header data-nav-route="{{ $navRouteKey }}" class="sticky top-0 z-50 px-3 pt-2 lg:px-6 lg:pt-3">
+        <div class="header-pill max-w-[1440px] mx-auto w-full pr-2 pl-5 lg:pr-3 lg:pl-7 h-[60px] lg:h-[68px] flex items-center justify-between gap-4 lg:grid lg:grid-cols-[1fr_auto_1fr] lg:gap-8">
             <!-- Zona kiri: logo resmi -->
             <a href="{{ url('/') }}" aria-label="Nabe Coffee Beranda" class="inline-flex shrink-0 items-center justify-self-start">
-                <img src="{{ asset('images/brand/logo-nabe-480.png') }}" alt="Nabe Coffee" width="480" height="432" class="h-11 lg:h-[56px] w-auto object-contain" />
+                <img src="{{ asset('images/brand/logo-nabe-480.png') }}" alt="Nabe Coffee" width="480" height="432" class="h-10 lg:h-[46px] w-auto object-contain" />
             </a>
 
             <!-- Zona tengah: navigasi utama (desktop) -->
-            <nav aria-label="Navigasi utama" data-nav-group="desktop" data-nav-active-class="{{ $navLinkActive }}" data-nav-inactive-class="text-ink" class="hidden lg:flex items-center justify-center gap-6 xl:gap-8">
+            <nav aria-label="Navigasi utama" data-nav-group="desktop" data-nav-active-class="{{ $navLinkActive }}" data-nav-inactive-class="text-ink" class="relative hidden lg:flex items-center justify-center xl:gap-1">
                 <a href="{{ url('/') }}" data-nav-key="home" @class([$navLink, $navActive['home'] ? $navLinkActive : 'text-ink']) @if ($navActive['home']) aria-current="page" @endif>Beranda</a>
                 <a href="{{ url('/#about') }}" data-nav-key="about" @class([$navLink, 'text-ink'])>Tentang Kami</a>
                 <a href="{{ url('/#outlet') }}" data-nav-key="outlet" @class([$navLink, 'text-ink'])>Cabang</a>
@@ -53,14 +61,14 @@
 
             <!-- Zona kanan: CTA (desktop) -->
             <div class="hidden lg:flex items-center justify-self-end">
-                <x-button variant="primary" href="{{ route('reservation.create') }}" class="text-[11px]! py-2.5! px-5! uppercase whitespace-nowrap tracking-wider">
+                <x-button variant="primary" href="{{ route('reservation.create') }}" class="rounded-full! text-[11px]! min-h-11 py-2.5! px-5! uppercase whitespace-nowrap tracking-wider">
                     Reservasi Sekarang <span aria-hidden="true">↗</span>
                 </x-button>
             </div>
 
             <!-- Mobile: CTA ringkas + tombol menu -->
             <div class="flex items-center gap-2 lg:hidden">
-                <x-button variant="primary" href="{{ route('reservation.create') }}" class="text-[11px]! min-h-11 px-3! uppercase tracking-wider">
+                <x-button variant="primary" href="{{ route('reservation.create') }}" class="rounded-full! text-[11px]! min-h-11 px-4! uppercase whitespace-nowrap tracking-wider">
                     Reservasi ↗
                 </x-button>
                 <button
@@ -69,7 +77,7 @@
                     aria-label="Buka menu navigasi"
                     aria-controls="mobile-nav-drawer"
                     aria-expanded="false"
-                    class="size-11 flex items-center justify-center rounded-[5px] border border-line bg-white text-ink hover:bg-soft focus:ring-2 focus:ring-primary cursor-pointer"
+                    class="size-11 flex items-center justify-center rounded-full border border-line bg-white text-ink hover:bg-soft focus:ring-2 focus:ring-primary cursor-pointer"
                 >
                     <svg id="hamburger-icon" class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16" />
@@ -84,39 +92,39 @@
 
     <!-- Mobile Navigation Drawer -->
     <div id="mobile-nav-backdrop" class="fixed inset-0 z-40 hidden bg-ink/30 lg:hidden"></div>
-    <div id="mobile-nav-drawer" role="navigation" aria-label="Navigasi seluler" data-nav-group="drawer" data-nav-active-class="text-primary" data-nav-inactive-class="text-ink" class="fixed inset-x-0 z-50 hidden lg:hidden overflow-y-auto overscroll-contain border-b border-line bg-cream px-6 py-3 flex-col shadow-lg">
+    <div id="mobile-nav-drawer" role="navigation" aria-label="Navigasi seluler" data-nav-group="drawer" data-nav-active-class="text-primary" data-nav-inactive-class="text-ink" class="fixed inset-x-3 z-50 mt-2 hidden lg:hidden overflow-y-auto overscroll-contain rounded-[28px] bg-cream px-6 py-5 flex-col shadow-lg">
         <a href="{{ url('/') }}" data-nav-key="home" @class([$drawerLink, $navActive['home'] ? 'text-primary' : 'text-ink']) @if ($navActive['home']) aria-current="page" @endif>
             <span>Beranda</span>
-            <span class="text-muted text-[10px]">↗</span>
+            <span class="font-sans text-base text-muted" aria-hidden="true">↗</span>
         </a>
         <a href="{{ url('/#about') }}" data-nav-key="about" @class([$drawerLink, 'text-ink'])>
             <span>Tentang Kami</span>
-            <span class="text-muted text-[10px]">↗</span>
+            <span class="font-sans text-base text-muted" aria-hidden="true">↗</span>
         </a>
         <a href="{{ url('/#outlet') }}" data-nav-key="outlet" @class([$drawerLink, 'text-ink'])>
             <span>Cabang</span>
-            <span class="text-muted text-[10px]">↗</span>
+            <span class="font-sans text-base text-muted" aria-hidden="true">↗</span>
         </a>
         <a href="{{ route('menu.index') }}" data-nav-key="menu" @class([$drawerLink, $navActive['menu'] ? 'text-primary' : 'text-ink']) @if ($navActive['menu']) aria-current="page" @endif>
             <span>Menu</span>
-            <span class="text-muted text-[10px]">↗</span>
+            <span class="font-sans text-base text-muted" aria-hidden="true">↗</span>
         </a>
         <a href="{{ route('reservation.status') }}" data-nav-key="status" @class([$drawerLink, $navActive['status'] ? 'text-primary' : 'text-ink']) @if ($navActive['status']) aria-current="page" @endif>
             <span>Cek Status Reservasi</span>
-            <span class="text-muted text-[10px]">↗</span>
+            <span class="font-sans text-base text-muted" aria-hidden="true">↗</span>
         </a>
         <a href="#contact" data-nav-key="contact" @class([$drawerLink, 'text-ink'])>
             <span>Kontak</span>
-            <span class="text-muted text-[10px]">↗</span>
+            <span class="font-sans text-base text-muted" aria-hidden="true">↗</span>
         </a>
-        <a href="{{ route('login') }}" class="text-[12px] font-bold tracking-wider uppercase text-primary py-2 flex items-center justify-between">
+        <a href="{{ route('login') }}" class="mt-2 text-[12px] font-bold tracking-wider uppercase text-primary py-2 flex items-center justify-between">
             <span>Login Admin</span>
             <span class="text-primary text-[10px]">↗</span>
         </a>
     </div>
 
     <!-- Main Content Slot -->
-    <main class="flex-1 w-full">
+    <main class="site-main relative z-10 flex-1 w-full overflow-x-clip bg-cream">
         @isset($slot)
             {{ $slot }}
         @else
@@ -124,15 +132,17 @@
         @endisset
     </main>
 
-    <!-- Footer -->
-    <footer id="contact" class="bg-cream border-t border-line pt-14 pb-8 px-6 lg:px-[7.1%] mt-auto">
+    <!-- Footer: tersingkap dari balik halaman. Jangkar #contact tetap ikut alur halaman
+         supaya tautan Kontak dan penanda menu membaca posisi yang benar. -->
+    <span id="contact" class="block"></span>
+    <footer data-site-footer class="site-footer relative isolate mt-auto overflow-hidden px-6 pt-14 pb-6 lg:px-[7.1%] lg:pt-20">
         <div class="max-w-[1600px] mx-auto grid grid-cols-1 md:grid-cols-2 lg:grid-cols-[1.2fr_1fr_0.7fr] gap-12 lg:gap-20">
             <!-- Col 1: Brand & Social -->
             <div>
                 <a href="{{ url('/') }}" class="inline-block mb-4">
                     <img src="{{ asset('images/brand/logo-nabe-480.png') }}" alt="Nabe Coffee" class="h-10 w-auto object-contain" />
                 </a>
-                <p class="text-[12px] text-muted leading-relaxed max-w-[320px] mb-5">
+                <p class="text-[12px] text-ink/75 leading-relaxed max-w-[320px] mb-5">
                     Good coffee. Good company.<br>
                     Empat sudut Jogja, satu tempat buat kita.
                 </p>
@@ -149,16 +159,16 @@
 
             <!-- Col 2: Locations & Opening Hours -->
             <div>
-                <span class="eyebrow text-muted mb-3">HUBUNGI KAMI</span>
+                <span class="eyebrow text-primary-dark mb-3">HUBUNGI KAMI</span>
                 <p class="text-[13px] font-medium text-ink mb-1">{{ $footerMainBranch['title'] ?? 'Cabang Utama (Soragan)' }}</p>
-                <p class="text-[12px] text-muted leading-relaxed mb-3">
+                <p class="text-[12px] text-ink/75 leading-relaxed mb-3">
                     {{ $footerMainBranch['address'] ?? 'Jl. Soragan No.29, Ngestiharjo, Kasihan, Bantul 55184' }}
                 </p>
-                <p class="text-[11px] text-muted font-mono {{ ! empty($footerMainBranch['whatsapp_display']) ? 'mb-1.5' : 'mb-4' }}">
+                <p class="text-[11px] text-ink/75 font-mono {{ ! empty($footerMainBranch['whatsapp_display']) ? 'mb-1.5' : 'mb-4' }}">
                     {{ $footerMainBranch['hours'] ?? 'Buka setiap hari · 07.00 – 00.00 WIB' }}
                 </p>
                 @if (! empty($footerMainBranch['whatsapp_display']))
-                    <p class="text-[11px] text-muted mb-4 font-mono">
+                    <p class="text-[11px] text-ink/75 mb-4 font-mono">
                         WhatsApp: {{ $footerMainBranch['whatsapp_display'] }}
                     </p>
                 @endif
@@ -188,7 +198,7 @@
 
             <!-- Col 3: Explore Navigation -->
             <div>
-                <span class="eyebrow text-muted mb-3">JELAJAH</span>
+                <span class="eyebrow text-primary-dark mb-3">JELAJAH</span>
                 <ul class="space-y-2.5 text-[12px]">
                     <li>
                         <a href="{{ url('/#outlet') }}" class="text-ink hover:text-primary transition-colors">Cabang</a>
@@ -206,8 +216,14 @@
             </div>
         </div>
 
+        <!-- Matahari terbit di belakang nama Nabe -->
+        <div class="footer-dawn relative mx-auto mt-10 max-w-[1600px]" aria-hidden="true">
+            <span class="footer-sun"></span>
+            <img src="{{ asset('images/brand/wordmark-nabe.webp') }}" alt="" width="1600" height="441" loading="lazy" class="footer-wordmark relative mx-auto h-auto">
+        </div>
+
         <!-- Footer Bottom Bar -->
-        <div class="max-w-[1600px] mx-auto border-t border-line mt-12 pt-6 flex flex-col sm:flex-row justify-between items-center gap-3 text-[11px] text-muted">
+        <div class="relative max-w-[1600px] mx-auto border-t border-primary-dark/25 mt-6 pt-5 lg:pr-44 flex flex-col sm:flex-row justify-between items-center gap-3 text-[11px] text-ink/75">
             <span>&copy; {{ date('Y') }} Nabe Coffee · Semua Hak Dilindungi</span>
             <span>Yogyakarta, Indonesia</span>
             <span class="font-bold tracking-wider text-ink">MADE FOR GOOD DAYS ↗</span>
