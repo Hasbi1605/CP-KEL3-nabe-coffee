@@ -15,6 +15,14 @@ if (document.querySelector('[data-poster]')) {
     import('./motion/poster');
 }
 
+if (document.querySelector('[data-name-badge]')) {
+    import('./motion/badge');
+}
+
+if (document.querySelector('[data-question-builder]')) {
+    import('./question-builder');
+}
+
 // Cek ukuran berkas sebelum dikirim supaya isian formulir tidak hilang karena ditolak server.
 document.querySelectorAll('input[type="file"][data-max-mb]').forEach(input => input.addEventListener('change', () => {
     const tooBig = input.files[0]?.size > input.dataset.maxMb * 1024 * 1024;

@@ -26,7 +26,7 @@
 
         <div class="proposal-form">
             @if (session('inquiry'))
-                @include('inquiries._sent', ['inquiry' => session('inquiry'), 'again' => route('proposal.create').'#form', 'heading' => 'h1'])
+                <x-receipt :receipt="session('inquiry')" :again="route('proposal.create').'#form'" heading="h1" />
             @elseif ($branches->isEmpty())
                 <p class="form-card text-muted">Pengajuan proposal sedang ditutup sementara. Silakan kembali lagi nanti.</p>
             @else
