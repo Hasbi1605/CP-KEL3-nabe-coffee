@@ -3,6 +3,7 @@
 @import './home.css';
 @import './join.css';
 @import './chat.css';
+@import './flow.css';
 
 @font-face {
     font-family: 'Barlow Condensed';

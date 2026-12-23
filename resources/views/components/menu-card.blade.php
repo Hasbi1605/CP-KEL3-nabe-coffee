@@ -1,4 +1,4 @@
-@props(['menu'])
+@props(['menu', 'showPromo' => true, 'branchTotal' => null])
 
 @php
     $imageUrl = $menu['image_url'] ?? \App\Models\Menu::resolvePhotoUrl($menu['image'] ?? null);
@@ -6,7 +6,7 @@
     $branchLabel = $menu['branch_label'] ?? $menu['branch_name'] ?? null;
 @endphp
 
-<article class="menu-card relative" data-menu-card data-category="{{ $menu['category'] }}" data-price="{{ $menu['price'] }}">
+<article class="menu-card relative" data-menu-card="{{ $menu['name'] }}|{{ $menu['price'] }}" data-category="{{ $menu['category'] }}" data-price="{{ $menu['price'] }}">
     <div class="menu-stage">
         @if ($imageUrl)
             {{-- Unggahan admin belum tentu tanpa latar; latar putihnya dilebur ke warna panggung lewat CSS. --}}
@@ -34,7 +34,7 @@
                 <span class="rounded bg-gold px-1 py-0.5 md:px-2.5 md:py-1 text-[10px] font-bold tracking-wider text-gold-ink">Terlaris</span>
             @endif
 
-            @if ($menu['promo'])
+            @if ($menu['promo'] && $showPromo)
                 <span class="rounded bg-blush px-1 py-0.5 md:px-2.5 md:py-1 text-[10px] font-bold tracking-wider text-blush-ink">Promo</span>
             @endif
         </div>
@@ -43,7 +43,8 @@
     <div class="flex flex-1 flex-col items-start border-t border-soft p-3 sm:p-5">
         <div class="card-heading flex w-full flex-wrap md:items-center justify-between gap-1">
             <p class="text-[10px] font-bold tracking-wider text-primary">{{ $menu['category'] }}</p>
-            @if ($branchLabel)
+            {{-- Ketersediaan hanya disebut kalau menunya tidak ada di semua cabang. --}}
+            @if ($branchLabel && count($menu['branch_names'] ?? []) !== $branchTotal)
                 <span class="text-[11px] font-medium text-muted">{{ $branchLabel }}</span>
             @endif
         </div>

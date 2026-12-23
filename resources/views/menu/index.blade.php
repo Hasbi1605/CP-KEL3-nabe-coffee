@@ -3,13 +3,22 @@
 @section('title', 'Katalog Menu | Nabe Coffee')
 
 @section('content')
-    <section class="menu-hero">
-        <img src="{{ asset('images/gallery/dscf3469x.jpg') }}" alt="Area bar kopi dan etalase Nabe Coffee" class="absolute inset-0 size-full object-cover">
-        <div class="menu-hero-overlay"></div>
-        <div class="menu-hero-content relative z-10">
-            <p class="text-[11px] font-bold tracking-wider text-lime">NABE COFFEE · KATALOG MENU</p>
-            <h1 class="mt-3 max-w-4xl text-[clamp(46px,13vw,60px)] md:text-[clamp(60px,6vw,86px)] text-balance text-white">GOOD MOOD, GREAT MENU.</h1>
-        </div>
+    @php
+        // Satu wakil per kategori supaya isi menu langsung terbayang.
+        $lineup = collect($menus)->whereNotNull('cutout_url')->groupBy('category')->map->first()->take(4)->values();
+        // Kalau semua menu sedang promo, tanda "Promo" di setiap kartu tidak memberi tahu apa-apa.
+        $promoEverywhere = count($menus) > 1 && collect($menus)->every('promo');
+    @endphp
+
+    <section class="menu-top">
+        <h1>GOOD MOOD, GREAT MENU.</h1>
+        @if ($lineup->isNotEmpty())
+            <div class="menu-lineup" aria-hidden="true">
+                @foreach ($lineup as $menu)
+                    <img src="{{ $menu['cutout_url'] }}" alt="" width="800" height="800" style="--i: {{ $loop->index }}">
+                @endforeach
+            </div>
+        @endif
     </section>
 
     <section class="menu-section">
@@ -42,6 +51,7 @@
             </div>
         </form>
 
+        <div class="menu-bar">
         <nav class="mt-3 flex gap-2 overflow-x-auto py-2" aria-label="Kategori menu">
             @foreach (['' => 'Semua'] + $categories as $value => $label)
                 <a data-category-filter="{{ $value }}"
@@ -50,9 +60,10 @@
                    @if (($filters['category'] ?? '') === $value) aria-current="page" @endif>{{ $label }}</a>
             @endforeach
         </nav>
+        </div>
 
         <div class="flex items-center justify-between border-b border-line text-sm">
-            <span role="status" id="menu-count">{{ count($menus) }} menu ditemukan</span>
+            <p><span role="status" id="menu-count">{{ count($menus) }} menu ditemukan</span>@if ($promoEverywhere)<span class="menu-promo-note">Promo berlaku untuk semua menu</span>@endif</p>
             <a class="py-3 font-bold text-primary hover:underline" href="{{ route('menu.index') }}">Reset filter</a>
         </div>
 
@@ -60,7 +71,7 @@
             @fragment('results')
             <div id="menu-grid" class="mt-5 grid grid-cols-2 gap-3 sm:gap-5 md:grid-cols-3 xl:grid-cols-4">
                 @foreach ($menus as $menu)
-                    <x-menu-card :menu="$menu" />
+                    <x-menu-card :menu="$menu" :show-promo="! $promoEverywhere" :branch-total="count($branchModels)" />
                 @endforeach
             </div>
 
@@ -74,6 +85,10 @@
 
     <dialog id="menu-detail-modal" aria-labelledby="menu-modal-name" class="w-full md:w-[min(92vw,760px)] border-0 bg-transparent p-0 backdrop:bg-ink/60">
         <div class="relative grid overflow-hidden rounded-[5px] bg-white sm:grid-cols-2">
+            <div class="menu-step">
+                <button type="button" data-modal-step="-1" aria-label="Menu sebelumnya">←</button>
+                <button type="button" data-modal-step="1" aria-label="Menu berikutnya">→</button>
+            </div>
             <button type="button" class="absolute right-3 top-3 z-10 grid size-11 place-items-center rounded-full bg-white text-xl text-ink hover:bg-soft" data-modal-close aria-label="Tutup detail menu">×</button>
             <div class="menu-stage h-[min(32dvh,250px)] sm:h-full" data-modal-stage>
                 <img id="menu-modal-image" alt="" class="menu-photo hidden">
