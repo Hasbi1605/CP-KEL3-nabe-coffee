@@ -281,6 +281,21 @@ class ChatbotWidgetTest extends TestCase
             ->assertJsonPath('items.0.title', 'Americano Demangan');
     }
 
+    public function test_laravel_fallback_understands_short_everyday_menu_words(): void
+    {
+        foreach (['minum', 'mau makan', 'ngopi yuk', 'eskopsu', 'lagi laper'] as $message) {
+            $this->postJson('/chatbot/message', ['message' => $message])
+                ->assertStatus(200)
+                ->assertJsonPath('intent', 'tanya_menu')
+                ->assertJsonPath('source', 'laravel_fallback');
+        }
+
+        // Kata kunci reservasi tetap didahulukan walau kalimatnya memuat "makan".
+        $this->postJson('/chatbot/message', ['message' => 'reservasi buat makan malam besok'])
+            ->assertStatus(200)
+            ->assertJsonPath('intent', 'reservasi_baru');
+    }
+
     public function test_chatbot_links_to_singular_reservation_routes_when_registered(): void
     {
         Route::get('/reservasi', fn () => 'ok')->name('reservation.create');

@@ -149,7 +149,7 @@ class ChatbotReplyService
             Str::contains($query, ['reservasi', 'booking', 'pesan tempat', 'meja', 'slot', 'amankan']) => 'reservasi_baru',
             Str::contains($query, ['jam', 'buka', 'tutup', 'operasional']) => 'tanya_jam',
             Str::contains($query, ['lokasi', 'alamat', 'cabang', 'outlet', 'peta', 'maps', 'di mana', 'dimana']) => 'tanya_lokasi',
-            Str::contains($query, ['menu', 'kopi', 'minuman', 'makanan', 'camilan', 'harga', 'katalog']) => 'tanya_menu',
+            Str::contains($query, ['menu', 'kopi', 'eskopsu', 'ngopi', 'minum', 'makan', 'haus', 'lapar', 'laper', 'camilan', 'cemilan', 'snack', 'harga', 'katalog']) => 'tanya_menu',
             default => 'fallback',
         };
     }
