@@ -136,7 +136,7 @@ class AnalyticsDashboardService
             ->sum('guest_count');
 
         $pending = Reservation::query()
-            ->where('status', ReservationStatus::Pending->value)
+            ->needsAction()
             ->when($branchId !== null, fn (Builder $query) => $query->where('branch_id', $branchId))
             ->count();
 

@@ -9,7 +9,6 @@
 
         <div class="mb-6 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
             <div>
-                <p class="eyebrow mb-1 text-muted">Data master · Kuota</p>
                 <h2 class="text-2xl font-bold text-ink">{{ $slot->branch->name }}</h2>
                 <p class="mt-1 text-[13px] text-muted">{{ $slot->date->format('d-m-Y') }}, {{ substr((string) $slot->start_time, 0, 5) }}–{{ substr((string) $slot->end_time, 0, 5) }}</p>
             </div>

@@ -2,7 +2,10 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Enums\ReservationStatus;
 use App\Http\Controllers\Controller;
+use App\Models\CapacitySlot;
+use App\Models\Reservation;
 use App\Services\Admin\AnalyticsDashboardService;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -26,7 +29,17 @@ class DashboardController extends Controller
             scopeToSingleBranch: $isBranchAdmin,
         );
 
+        $reservations = fn () => Reservation::query()
+            ->with(['branch', 'customer', 'capacitySlot'])
+            ->when($isBranchAdmin, fn ($query) => $query->where('branch_id', $user?->branch_id))
+            ->orderBy('reservation_date')
+            ->orderBy(CapacitySlot::select('start_time')->whereColumn('capacity_slots.id', 'reservations.capacity_slot_id'))
+            ->orderBy('id');
+
         return view('admin.dashboard', array_merge($overview, [
+            'todo' => $reservations()->needsAction()->limit(6)->get(),
+            'todayVisits' => $reservations()->whereDate('reservation_date', today())
+                ->where('status', ReservationStatus::Confirmed)->limit(8)->get(),
             'role' => $role,
             'userName' => $user?->name,
             'branchName' => $user?->isOwner()

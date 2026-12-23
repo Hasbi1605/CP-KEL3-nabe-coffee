@@ -84,5 +84,17 @@
         </div>
     </div>
 
+    @unless ($slot)
+        <div class="rounded-2xl bg-soft p-4">
+            <label for="repeat_until" class="{{ $labelClass }}">Ulangi setiap hari sampai</label>
+            <input type="date" id="repeat_until" name="repeat_until" value="{{ old('repeat_until') }}"
+                class="{{ $controlClass }} {{ $stateClass('repeat_until') }}"
+                aria-describedby="repeat_until-hint @error('repeat_until') repeat_until-error @enderror"
+                @error('repeat_until') aria-invalid="true" @enderror>
+            <p id="repeat_until-hint" class="{{ $hintClass }}">Kosongkan untuk satu hari saja. Paling lama tiga bulan, dan tanggal yang sudah punya sesi ini dilewati.</p>
+            @include('admin.partials.field-error', ['errorKey' => 'repeat_until', 'errorId' => 'repeat_until-error'])
+        </div>
+    @endunless
+
     @include('admin.partials.form-actions')
 </div>

@@ -7,7 +7,6 @@
     <div class="w-full">
         <div class="mb-6 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
             <div>
-                <p class="eyebrow mb-1 text-muted">Data master · Pengguna</p>
                 <p class="max-w-prose text-[13px] leading-relaxed text-muted">Pantau daftar akun owner dan admin tiap cabang serta reset 2FA admin cabang bila diperlukan.</p>
             </div>
         </div>
@@ -52,7 +51,7 @@
             </div>
         @else
             <div class="relative overflow-x-auto rounded-[5px] border border-line bg-white">
-                <table class="w-full text-left text-[13px]">
+                <table class="admin-records w-full text-left text-[13px]">
                     <caption class="sr-only">Daftar pengguna Nabe Coffee</caption>
                     <thead>
                         <tr class="border-b border-line text-[11px] uppercase tracking-wider text-muted">

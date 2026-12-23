@@ -67,9 +67,9 @@ class AdminUxPolishTest extends TestCase
             ->assertDontSee('Check-in')
             ->getContent();
 
-        // Terima = primer, Tolak = ghost merah, form punya data-submit-guard
-        $this->assertStringContainsString('bg-primary px-3 py-1.5 text-[12px] font-bold text-white', $htmlPending);
-        $this->assertStringContainsString('border border-red/40 bg-blush px-3 py-1.5 text-[12px] font-bold text-blush-ink', $htmlPending);
+        // Terima = primer, Tolak = merah, form punya data-submit-guard
+        $this->assertStringContainsString('class="act act-main">Terima</button>', $htmlPending);
+        $this->assertStringContainsString('class="act act-danger">Tolak</button>', $htmlPending);
         $this->assertStringContainsString('data-submit-guard', $htmlPending);
 
         // State machine tetap bekerja melalui submit yang sah
@@ -83,7 +83,7 @@ class AdminUxPolishTest extends TestCase
             ->assertDontSee('Terima')
             ->getContent();
 
-        $this->assertStringContainsString('bg-charcoal px-3 py-1.5 text-[12px] font-bold text-white', $htmlConfirmed);
+        $this->assertStringContainsString('class="act act-main">Check-in</button>', $htmlConfirmed);
 
         $this->post(route('admin.reservations.check-in', $pending))->assertRedirect();
         $this->assertSame(ReservationStatus::Completed, $pending->refresh()->status);

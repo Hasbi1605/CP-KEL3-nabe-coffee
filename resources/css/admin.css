@@ -1,0 +1,89 @@
+/* Panel admin (tugas 7.5): tenang, padat, dan mudah diketuk. Hanya memakai token dari app.css. */
+.admin-app main .rounded-\[5px\] { border-radius: 14px; }
+.admin-app main :is(input:not([type="checkbox"], [type="radio"]), select, textarea) { min-height: 44px; border-radius: 10px; font-size: 15px; }
+.admin-app main form[method="GET"] button[type="submit"] { height: 44px; border-radius: 99px; padding-inline: 20px; font-size: 14px; }
+.admin-app main .btn { border-radius: 99px; }
+.admin-app main > .flex > .max-w-prose, .admin-app main .max-w-prose { font-size: 14px; }
+.admin-app main .admin-records { font-size: 14px; }
+.admin-app main table thead th { font-size: 13px; font-weight: 600; letter-spacing: 0; text-transform: none; }
+.admin-app main label { letter-spacing: 0; text-transform: none; font-size: 14px; }
+.admin-app main legend { letter-spacing: 0; text-transform: none; font-size: 14px; }
+
+/* Menu samping */
+.nav-item { display: flex; align-items: center; gap: 12px; min-height: 42px; padding: 0 12px; border-radius: 12px; font-size: 15px; font-weight: 600; color: var(--color-ink); }
+.nav-item:hover { background: var(--color-soft); }
+.nav-item[aria-current] { background: var(--color-primary); color: white; }
+.nav-count { display: inline-grid; place-items: center; min-width: 22px; height: 22px; margin-left: auto; padding: 0 6px; border-radius: 99px; background: var(--color-orange); color: var(--color-ink); font-size: 12px; font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; }
+
+/* Tombol aksi: satu ukuran di semua halaman */
+.act { display: inline-flex; align-items: center; justify-content: center; min-height: 38px; padding: 0 15px; border: 1px solid var(--color-line); border-radius: 99px; background: white; color: var(--color-ink); font-size: 14px; font-weight: 700; white-space: nowrap; cursor: pointer; transition: background-color 150ms, border-color 150ms, color 150ms; }
+.act:hover { border-color: var(--color-primary); color: var(--color-primary); }
+.act-main { border-color: var(--color-primary); background: var(--color-primary); color: white; }
+.act-main:hover { background: var(--color-primary-dark); color: white; }
+.act-danger { border-color: transparent; background: var(--color-blush); color: var(--color-blush-ink); }
+.act-danger:hover, .ask .act-danger { border-color: var(--color-red); background: var(--color-red); color: white; }
+.act-quiet { border-color: transparent; background: transparent; color: var(--color-muted); }
+.act-quiet:hover { border-color: transparent; background: var(--color-blush); color: var(--color-blush-ink); }
+.act:disabled { cursor: wait; opacity: .65; }
+
+/* Sakelar tersedia atau habis */
+.switch { display: inline-flex; align-items: center; gap: 9px; min-height: 38px; font-size: 14px; font-weight: 600; color: var(--color-muted); cursor: pointer; }
+.switch::before { content: ''; width: 40px; height: 24px; border-radius: 99px; background: radial-gradient(circle 9px at 12px 50%, white 96%, transparent) var(--color-muted); transition: background-color 180ms, background-position 180ms; }
+.switch[aria-checked="true"] { color: var(--color-ink); }
+.switch[aria-checked="true"]::before { background: radial-gradient(circle 9px at 28px 50%, white 96%, transparent) var(--color-primary); }
+
+/* Dashboard */
+.panel { overflow: hidden; border: 1px solid var(--color-line); border-radius: 18px; background: white; }
+.panel-head { display: flex; align-items: baseline; justify-content: space-between; gap: 14px; padding: 18px 22px 12px; }
+.panel-head h3 { font-family: var(--font-display); font-size: 27px; line-height: 1; text-transform: uppercase; font-weight: 700; }
+.panel-head a { font-size: 14px; font-weight: 700; color: var(--color-primary); text-decoration: underline; text-underline-offset: 3px; }
+.panel-empty { padding: 6px 22px 26px; color: var(--color-muted); }
+.queue-row { display: grid; grid-template-columns: 62px minmax(0, 1fr) auto; align-items: center; gap: 14px; padding: 13px 22px; border-top: 1px solid var(--color-line); }
+.queue-when b { display: block; font-family: var(--font-display); font-size: 25px; line-height: 1; white-space: nowrap; }
+.queue-when span { font-size: 14px; color: var(--color-muted); }
+.queue-actions, .big-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+a.stat-card { transition: border-color 150ms; }
+a.stat-card:hover { border-color: var(--color-primary); }
+
+/* Daftar dan detail reservasi */
+.tabs { display: flex; gap: 6px; margin: -4px 0 18px; padding: 4px 0; overflow-x: auto; scrollbar-width: none; }
+.tabs a { display: inline-flex; align-items: center; gap: 8px; flex-shrink: 0; min-height: 42px; padding: 0 17px; border: 1px solid var(--color-line); border-radius: 99px; background: white; font-size: 15px; font-weight: 600; }
+.tabs a:hover { border-color: var(--color-primary); }
+.tabs a[aria-current] { border-color: var(--color-ink); background: var(--color-ink); color: white; }
+.empty-note { padding: 34px 22px; border: 1px dashed var(--color-line); border-radius: 18px; background: white; text-align: center; }
+.empty-note a { display: inline-block; margin-top: 10px; font-weight: 700; color: var(--color-primary); text-decoration: underline; text-underline-offset: 3px; }
+.resv-detail { display: grid; gap: 18px; align-items: start; }
+.big-actions .act { min-height: 48px; padding-inline: 24px; font-size: 15px; }
+.resv-manage summary { min-height: 40px; display: flex; align-items: center; font-weight: 700; color: var(--color-primary); cursor: pointer; }
+.resv-manage summary::after { content: '+'; margin-left: auto; font-size: 22px; font-weight: 500; }
+.resv-manage details[open] summary::after { content: '−'; }
+
+/* Pesan berhasil dan dialog konfirmasi */
+.admin-toast { position: fixed; left: 50%; bottom: 26px; z-index: 60; width: max-content; max-width: min(92vw, 560px); padding: 14px 22px; border-radius: 99px; background: var(--color-primary-dark); color: white; font-size: 15px; font-weight: 600; box-shadow: 0 14px 40px color-mix(in srgb, var(--color-ink) 28%, transparent); translate: -50% 0; transition: opacity 300ms, visibility 300ms; }
+.admin-toast.is-leaving { opacity: 0; visibility: hidden; }
+.ask { width: min(92vw, 440px); margin: auto; padding: 26px; border-radius: 22px; background: white; color: var(--color-ink); }
+.ask::backdrop { background: color-mix(in srgb, var(--color-ink) 45%, transparent); }
+.ask p { font-size: 17px; font-weight: 500; line-height: 1.45; }
+.ask div { display: flex; justify-content: flex-end; gap: 8px; margin-top: 22px; }
+.ask .act { min-height: 46px; padding-inline: 20px; }
+
+@media (max-width: 47.99rem) {
+    .admin-app main { padding-inline: 16px; }
+    .stat-card.stat-card { padding: 16px; }
+    .queue-row { grid-template-columns: 54px minmax(0, 1fr); padding-inline: 16px; }
+    .queue-actions { grid-column: 2; }
+    .panel-head { padding-inline: 16px; }
+    .act { min-height: 44px; }
+    .admin-app main form[method="GET"] > div { flex: 1 1 140px; min-width: 0; }
+    .admin-app main form[method="GET"] :is(select, input) { width: 100%; }
+    .admin-toast { border-radius: 18px; }
+}
+@media (min-width: 80rem) {
+    .resv-detail { grid-template-columns: minmax(0, 1fr) 370px; }
+    .resv-detail > * { grid-column: 1; }
+    .resv-manage { grid-area: 1 / 2 / span 3; position: sticky; top: 92px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+    @keyframes toast { from { opacity: 0; transform: translateY(16px); } }
+    .admin-toast { animation: toast 260ms ease-out; }
+}

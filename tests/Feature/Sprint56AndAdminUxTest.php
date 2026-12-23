@@ -114,11 +114,11 @@ class Sprint56AndAdminUxTest extends TestCase
             ->assertSee('data-confirm="Hapus menu Espresso dari cabang Nabe Coffee Soragan? Foto menu', false)
             ->assertSee('action="'.route('admin.menus.destroy', $free).'"', false)
             ->assertDontSee('action="'.route('admin.menus.destroy', $used).'"', false)
-            ->assertSee('action="'.$toggle.'"', false)->assertSee('Nonaktifkan');
+            ->assertSee('action="'.$toggle.'"', false)->assertSee('role="switch" aria-checked="true"', false);
         $this->get(route('admin.capacity-slots.index'))->assertOk()
             ->assertSee('action="'.route('admin.capacity-slots.destroy', $empty).'"', false)
             ->assertDontSee('action="'.route('admin.capacity-slots.destroy', $this->slot).'"', false)
-            ->assertSee('Terkunci · 1 reservasi')
+            ->assertSee('capacity_slot_id='.$this->slot->id, false)->assertSee('1 reservasi')
             ->assertSee('Hapus kuota Nabe Coffee Soragan tanggal '.today()->format('d-m-Y').' pukul 17:00–20:00');
         $queries = count(DB::getQueryLog());
         DB::disableQueryLog();
@@ -143,7 +143,7 @@ class Sprint56AndAdminUxTest extends TestCase
         $this->owner();
         $this->patch($toggle)->assertRedirect();
         $this->assertFalse($menu->refresh()->is_available);
-        $this->get(route('admin.menus.index'))->assertSeeText('Aktifkan');
+        $this->get(route('admin.menus.index'))->assertSee('role="switch" aria-checked="false"', false);
         $this->patch($toggle)->assertRedirect();
         $this->assertTrue($menu->refresh()->is_available);
         $this->assertSame($menu->id, $booking->items()->sole()->menu_id);

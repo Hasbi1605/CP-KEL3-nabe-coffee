@@ -6,16 +6,21 @@
 @section('content')
     <a href="{{ route('admin.reservations.index', ['date' => $reservation->reservation_date->format('Y-m-d')]) }}" class="mb-4 inline-block font-bold text-primary hover:underline">&larr; Kembali ke daftar</a>
 
-    <div class="mb-4 rounded-[5px] border border-line bg-white p-5">
-        <dl class="grid gap-3 sm:grid-cols-2">
+    <div class="resv-detail">
+    <div class="rounded-[5px] border border-line bg-white p-5">
+        <div class="mb-5 flex flex-wrap items-start justify-between gap-3 border-b border-line pb-5">
             <div>
-                <dt class="text-[13px] font-bold text-muted">Kode Reservasi</dt>
-                <dd class="font-bold">{{ $reservation->reservation_code }}</dd>
+                <h2 class="text-4xl leading-none">{{ $reservation->customer->name }}</h2>
+                <p class="mt-2 flex flex-wrap items-center gap-2 text-[15px] text-muted">
+                    {{ $reservation->reservation_code }}
+                    <x-badge :variant="$reservation->status->value">{{ $reservation->status->label() }}</x-badge>
+                </p>
             </div>
-            <div>
-                <dt class="text-[13px] font-bold text-muted">Pelanggan</dt>
-                <dd class="font-bold">{{ $reservation->customer->name }}</dd>
-            </div>
+            @if ($customerWhatsappUrl !== '')
+                <a href="{{ $customerWhatsappUrl }}" target="_blank" rel="noopener noreferrer" class="act">Chat WhatsApp &nearr;</a>
+            @endif
+        </div>
+        <dl class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             <div>
                 <dt class="text-[13px] font-bold text-muted">Nomor HP</dt>
                 <dd>{{ $reservation->customer->phone }}</dd>
@@ -37,7 +42,7 @@
             </div>
             <div>
                 <dt class="text-[13px] font-bold text-muted">Tanggal</dt>
-                <dd>{{ $reservation->reservation_date->translatedFormat('d F Y') }}</dd>
+                <dd>{{ $reservation->reservation_date->translatedFormat('l, d F Y') }}</dd>
             </div>
             <div>
                 <dt class="text-[13px] font-bold text-muted">Jam</dt>
@@ -51,10 +56,6 @@
                         <x-badge variant="primary">Prioritas tinggi</x-badge>
                     @endif
                 </dd>
-            </div>
-            <div>
-                <dt class="text-[13px] font-bold text-muted">Status</dt>
-                <dd><x-badge :variant="$reservation->status->value">{{ $reservation->status->label() }}</x-badge></dd>
             </div>
             @if (! empty($reservation->event_purpose))
                 <div>
@@ -77,11 +78,69 @@
         </dl>
     </div>
 
-    <div class="mb-4 rounded-[5px] border border-line bg-white p-5">
+    <div class="resv-manage rounded-[5px] border border-line bg-white p-5">
+        <h2 class="mb-3 text-xl font-bold">Kelola status</h2>
+
+        <div class="big-actions">@include('admin.reservations._actions')</div>
+
+        @if ($reservation->status->canTransitionTo(\App\Enums\ReservationStatus::Rescheduled))
+            <details class="mt-4 border-t border-line pt-4" @if ($errors->hasAny(['reservation_date', 'reservation_time'])) open @endif>
+            <summary>Ubah jadwal</summary>
+            <form method="POST" action="{{ route('admin.reservations.reschedule', $reservation) }}" class="mt-3 space-y-3" data-submit-guard>
+                @csrf
+                @if (($upcomingSlots ?? collect())->isNotEmpty())
+                    <div>
+                        <label for="reschedule-slot-preset" class="mb-1 block text-[13px] font-bold text-ink">Slot yang masih muat {{ $reservation->guest_count }} orang</label>
+                        <select id="reschedule-slot-preset" class="w-full rounded-[5px] border border-line bg-white px-3 py-2 text-sm text-ink">
+                            <option value="">Pilih slot</option>
+                            @foreach ($upcomingSlots as $slotOption)
+                                @php
+                                    $slotDate = $slotOption->date->format('Y-m-d');
+                                    $slotTime = substr((string) $slotOption->start_time, 0, 5);
+                                    $remaining = (int) ($slotAvailability[$slotOption->id]['remaining_quota'] ?? 0);
+                                @endphp
+                                <option value="{{ $slotDate }}|{{ $slotTime }}">
+                                    {{ $slotOption->date->translatedFormat('d M Y') }} · {{ $slotTime }}–{{ substr((string) $slotOption->end_time, 0, 5) }} WIB (sisa {{ $remaining }} tamu)
+                                </option>
+                            @endforeach
+                        </select>
+                    </div>
+                @endif
+                <div class="flex flex-wrap items-end gap-3">
+                    <div>
+                        <label for="reservation_date" class="mb-1 block text-[13px] font-bold text-ink">Tanggal baru</label>
+                        <input type="date" id="reservation_date" name="reservation_date" value="{{ old('reservation_date', $reservation->reservation_date->format('Y-m-d')) }}" class="rounded-[5px] border border-line bg-white px-3 py-2 text-sm text-ink">
+                    </div>
+                    <div>
+                        <label for="reservation_time" class="mb-1 block text-[13px] font-bold text-ink">Jam baru</label>
+                        <input type="time" id="reservation_time" name="reservation_time" value="{{ old('reservation_time', $reservation->capacitySlot ? substr($reservation->capacitySlot->start_time, 0, 5) : '') }}" class="rounded-[5px] border border-line bg-white px-3 py-2 text-sm text-ink">
+                    </div>
+                    <button type="submit" data-loading-text="Menyimpan..." class="rounded-[5px] border border-primary bg-transparent px-4 py-2 text-[13px] font-bold text-primary hover:bg-primary/5">Jadwal Ulang</button>
+                </div>
+            </form>
+            <script>
+                document.getElementById('reschedule-slot-preset')?.addEventListener('change', function (e) {
+                    const val = e.target.value;
+                    if (!val) return;
+                    const [dateVal, timeVal] = val.split('|');
+                    const d = document.getElementById('reservation_date');
+                    const t = document.getElementById('reservation_time');
+                    if (d && dateVal) d.value = dateVal;
+                    if (t && timeVal) t.value = timeVal;
+                });
+            </script>
+            </details>
+        @endif
+
+        @if (! $reservation->status->canTransitionTo(\App\Enums\ReservationStatus::Confirmed) && ! $reservation->status->canTransitionTo(\App\Enums\ReservationStatus::Completed) && ! $reservation->status->canTransitionTo(\App\Enums\ReservationStatus::Canceled) && ! $reservation->status->canTransitionTo(\App\Enums\ReservationStatus::Rescheduled))
+            <p class="text-muted">Reservasi ini sudah {{ $reservation->status->label() }} dan tidak bisa diubah lagi.</p>
+        @endif
+    </div>
+
+    <div class="rounded-[5px] border border-line bg-white p-5">
         <h2 class="mb-3 text-xl font-bold">Pembayaran via WhatsApp</h2>
-        <p class="mb-4 text-[13px] leading-relaxed text-muted">
-            Website tidak memproses pembayaran atau menerima bukti transfer. Admin memverifikasi penyelesaian DP/pelunasan di WhatsApp cabang,
-            kemudian menandai hasil terakhirnya di sini. Menandai pembayaran tidak otomatis mengubah status reservasi.
+        <p class="mb-4 text-[14px] text-muted">
+            Bukti transfer dicek di WhatsApp cabang, lalu hasilnya ditandai di sini. Status reservasi tidak ikut berubah.
         </p>
 
         @if ($reservation->items->isNotEmpty())
@@ -185,82 +244,6 @@
     </div>
 
     <div class="rounded-[5px] border border-line bg-white p-5">
-        <h2 class="mb-3 text-xl font-bold">Kelola status</h2>
-
-        <div class="mb-4 flex flex-wrap gap-2">
-            @if ($reservation->status->canTransitionTo(\App\Enums\ReservationStatus::Confirmed))
-                <form method="POST" action="{{ route('admin.reservations.accept', $reservation) }}" data-submit-guard onsubmit="return confirm('Konfirmasi reservasi ini?')">
-                    @csrf
-                    <button type="submit" data-loading-text="Memproses..." class="rounded-[5px] bg-primary px-4 py-2 text-[13px] font-bold text-white hover:brightness-95">Terima</button>
-                </form>
-            @endif
-            @if ($reservation->status->canTransitionTo(\App\Enums\ReservationStatus::Completed))
-                <form method="POST" action="{{ route('admin.reservations.check-in', $reservation) }}" data-submit-guard onsubmit="return confirm('Tandai reservasi ini sudah check-in?')">
-                    @csrf
-                    <button type="submit" data-loading-text="Memproses..." class="rounded-[5px] bg-charcoal px-4 py-2 text-[13px] font-bold text-white hover:brightness-95">Check-in</button>
-                </form>
-            @endif
-            @if ($reservation->status->canTransitionTo(\App\Enums\ReservationStatus::Canceled))
-                <form method="POST" action="{{ route('admin.reservations.reject', $reservation) }}" data-submit-guard onsubmit="return confirm('Batalkan reservasi ini?')">
-                    @csrf
-                    <button type="submit" data-loading-text="Memproses..." class="rounded-[5px] border border-red/40 bg-blush px-4 py-2 text-[13px] font-bold text-blush-ink hover:bg-red hover:text-white">Tolak</button>
-                </form>
-            @endif
-        </div>
-
-        @if ($reservation->status->canTransitionTo(\App\Enums\ReservationStatus::Rescheduled))
-            <form method="POST" action="{{ route('admin.reservations.reschedule', $reservation) }}" class="space-y-3 border-t border-line pt-4" data-submit-guard>
-                @csrf
-                @if (($upcomingSlots ?? collect())->isNotEmpty())
-                    <div>
-                        <label for="reschedule-slot-preset" class="mb-1 block text-[13px] font-bold text-ink">Pilih slot tersedia di {{ $reservation->branch->name }}</label>
-                        <select id="reschedule-slot-preset" class="w-full max-w-lg rounded-[5px] border border-line bg-white px-3 py-2 text-sm text-ink">
-                            <option value="">-- Pilih slot untuk mengisi tanggal &amp; jam otomatis --</option>
-                            @foreach ($upcomingSlots as $slotOption)
-                                @php
-                                    $slotDate = $slotOption->date->format('Y-m-d');
-                                    $slotTime = substr((string) $slotOption->start_time, 0, 5);
-                                    $remaining = (int) ($slotAvailability[$slotOption->id]['remaining_quota'] ?? 0);
-                                @endphp
-                                <option value="{{ $slotDate }}|{{ $slotTime }}">
-                                    {{ $slotOption->date->translatedFormat('d M Y') }} · {{ $slotTime }}–{{ substr((string) $slotOption->end_time, 0, 5) }} WIB (sisa {{ $remaining }} tamu)
-                                </option>
-                            @endforeach
-                        </select>
-                    </div>
-                @endif
-                <div class="flex flex-wrap items-end gap-3">
-                    <div>
-                        <label for="reservation_date" class="mb-1 block text-[13px] font-bold text-ink">Tanggal baru</label>
-                        <input type="date" id="reservation_date" name="reservation_date" value="{{ old('reservation_date', $reservation->reservation_date->format('Y-m-d')) }}" class="rounded-[5px] border border-line bg-white px-3 py-2 text-sm text-ink">
-                    </div>
-                    <div>
-                        <label for="reservation_time" class="mb-1 block text-[13px] font-bold text-ink">Jam baru</label>
-                        <input type="time" id="reservation_time" name="reservation_time" value="{{ old('reservation_time', $reservation->capacitySlot ? substr($reservation->capacitySlot->start_time, 0, 5) : '') }}" class="rounded-[5px] border border-line bg-white px-3 py-2 text-sm text-ink">
-                    </div>
-                    <button type="submit" data-loading-text="Menyimpan..." class="rounded-[5px] border border-primary bg-transparent px-4 py-2 text-[13px] font-bold text-primary hover:bg-primary/5">Jadwal Ulang</button>
-                </div>
-            </form>
-            <script>
-                document.getElementById('reschedule-slot-preset')?.addEventListener('change', function (e) {
-                    const val = e.target.value;
-                    if (!val) return;
-                    const [dateVal, timeVal] = val.split('|');
-                    const d = document.getElementById('reservation_date');
-                    const t = document.getElementById('reservation_time');
-                    if (d && dateVal) d.value = dateVal;
-                    if (t && timeVal) t.value = timeVal;
-                });
-            </script>
-            <p class="mt-2 text-[13px] text-muted">Jadwal ulang memindahkan reservasi ke slot kuota yang tersedia pada tanggal dan jam tersebut di cabang ini.</p>
-        @endif
-
-        @if (! $reservation->status->canTransitionTo(\App\Enums\ReservationStatus::Confirmed) && ! $reservation->status->canTransitionTo(\App\Enums\ReservationStatus::Completed) && ! $reservation->status->canTransitionTo(\App\Enums\ReservationStatus::Canceled) && ! $reservation->status->canTransitionTo(\App\Enums\ReservationStatus::Rescheduled))
-            <p class="text-muted">Reservasi ini sudah {{ $reservation->status->label() }} dan tidak bisa diubah lagi.</p>
-        @endif
-    </div>
-
-    <div class="mt-4 rounded-[5px] border border-line bg-white p-5">
         <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
             <h2 class="text-xl font-bold">Riwayat Notifikasi &amp; Fallback WhatsApp</h2>
             <a href="{{ route('admin.notifications.index', ['search' => $reservation->reservation_code]) }}" class="text-[13px] font-bold text-primary underline hover:text-primary-dark">Lihat semua log &nearr;</a>
@@ -270,7 +253,7 @@
             <p class="text-[13px] text-muted">Belum ada catatan pengiriman notifikasi untuk reservasi ini.</p>
         @else
             <div class="overflow-x-auto">
-                <table class="w-full text-left text-[13px]">
+                <table class="admin-records w-full text-left text-[13px]">
                     <thead>
                         <tr class="border-b border-line text-[11px] uppercase tracking-wider text-muted">
                             <th class="py-2 pr-3">Waktu</th>
@@ -325,5 +308,6 @@
                 </table>
             </div>
         @endif
+    </div>
     </div>
 @endsection

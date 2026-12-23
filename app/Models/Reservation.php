@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Enums\ReservationStatus;
 use App\Notifications\ReservationPriorityDetector;
 use Carbon\Carbon;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Str;
@@ -84,6 +85,13 @@ class Reservation extends Model
     public function customer()
     {
         return $this->belongsTo(Customer::class);
+    }
+
+    /** Masih perlu keputusan admin: baru masuk atau baru dijadwal ulang, dan tanggalnya belum lewat. */
+    public function scopeNeedsAction(Builder $query): void
+    {
+        $query->whereIn($query->qualifyColumn('status'), [ReservationStatus::Pending->value, ReservationStatus::Rescheduled->value])
+            ->whereDate($query->qualifyColumn('reservation_date'), '>=', today());
     }
 
     public function branch()

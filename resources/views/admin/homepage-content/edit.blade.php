@@ -12,7 +12,6 @@
     @endphp
 
     <div class="w-full py-8">
-        <span class="eyebrow text-muted mb-2">CMS HALAMAN UTAMA</span>
         <h2 class="text-ink text-4xl font-display font-bold uppercase leading-none mb-3">TEKS INFO OUTLET &amp; PROMO.</h2>
         <p class="text-muted text-[13px] leading-relaxed mb-6">Teks ini tampil di section info cabang dan section promo halaman utama. Kosongkan untuk kembali ke teks bawaan.</p>
 

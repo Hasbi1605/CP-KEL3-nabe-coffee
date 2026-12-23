@@ -7,7 +7,6 @@
     <div class="w-full">
         <div class="mb-6 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
             <div>
-                <p class="eyebrow mb-1 text-muted">Data master · Kuota</p>
                 <p class="max-w-prose text-[13px] leading-relaxed text-muted">Atur sesi reservasi per cabang: tanggal, jam, kapasitas, dan perkiraan walk-in.</p>
             </div>
             <x-button variant="primary" :href="route('admin.capacity-slots.create')" class="min-h-11 w-full sm:w-auto">+ Tambah Kuota</x-button>
@@ -36,6 +35,10 @@
                 <a href="{{ route('admin.capacity-slots.index') }}" class="inline-flex h-[38px] items-center px-2 text-[13px] font-bold text-primary underline hover:text-primary-dark">Reset</a>
             @endif
         </form>
+
+        @if ($upcomingOnly)
+            <p class="mb-3 text-[14px] text-muted">Menampilkan kuota mulai hari ini. <a href="{{ route('admin.capacity-slots.index', array_filter(['past' => 1, 'branch_id' => $branchId])) }}" class="font-bold text-primary underline">Tampilkan juga yang sudah lewat</a></p>
+        @endif
 
         @if ($slots->isEmpty())
             <div class="rounded-[5px] border border-dashed border-line bg-white px-6 py-10 text-center">
@@ -68,9 +71,9 @@
                         @foreach ($slots as $slot)
                             @php($slotLabel = $slot->branch->name.' '.$slot->date->format('d-m-Y').' '.substr((string) $slot->start_time, 0, 5))
                             <tr class="border-b border-line/60 last:border-b-0 hover:bg-cream">
-                                <th scope="row" class="whitespace-nowrap px-3 py-2.5 text-left font-bold text-ink">{{ $slot->branch->name }}</th>
+                                <th scope="row" class="whitespace-nowrap px-3 py-2.5 text-left font-bold text-ink"><a href="{{ route('admin.capacity-slots.show', $slot) }}" class="hover:underline">{{ $slot->branch->name }}<span class="sr-only">, lihat kuota {{ $slotLabel }}</span></a></th>
                                 <td class="whitespace-nowrap px-3 py-2.5">
-                                    <span>{{ $slot->date->format('d-m-Y') }}</span>
+                                    <span>{{ $slot->date->translatedFormat('D') }}, {{ $slot->date->format('d-m-Y') }}</span>
                                     <span class="mt-0.5 block tabular-nums text-[11px] text-muted lg:hidden">{{ substr((string) $slot->start_time, 0, 5) }}–{{ substr((string) $slot->end_time, 0, 5) }}</span>
                                 </td>
                                 <td class="hidden whitespace-nowrap px-3 py-2.5 tabular-nums lg:table-cell">{{ substr((string) $slot->start_time, 0, 5) }}–{{ substr((string) $slot->end_time, 0, 5) }}</td>
@@ -93,17 +96,16 @@
                                 </td>
                                 <td class="whitespace-nowrap px-3 py-2.5">
                                     <div class="flex flex-wrap items-center gap-1.5 md:flex-nowrap">
-                                        <a href="{{ route('admin.capacity-slots.show', $slot) }}" class="inline-flex min-h-10 md:min-h-0 md:h-8 items-center justify-center rounded-[5px] border border-line bg-white px-2.5 text-[12px] font-bold text-ink hover:border-primary hover:text-primary">Lihat<span class="sr-only"> kuota {{ $slotLabel }}</span></a>
-                                        <a href="{{ route('admin.capacity-slots.edit', $slot) }}" class="inline-flex min-h-10 md:min-h-0 md:h-8 items-center justify-center rounded-[5px] border border-line bg-white px-2.5 text-[12px] font-bold text-primary hover:border-primary hover:bg-sky/30">Ubah<span class="sr-only"> kuota {{ $slotLabel }}</span></a>
-                                        <a href="{{ route('admin.reservations.index', ['date' => $slot->date->format('Y-m-d'), 'branch_id' => $slot->branch_id, 'capacity_slot_id' => $slot->id]) }}" class="inline-flex min-h-10 md:min-h-0 md:h-8 items-center justify-center rounded-[5px] border border-line bg-white px-2.5 text-[12px] font-bold text-ink hover:border-primary hover:text-primary">Reservasi<span class="sr-only"> kuota {{ $slotLabel }}</span></a>
+                                        @if ((int) $slot->reservations_count > 0)
+                                            <a href="{{ route('admin.reservations.index', ['date' => $slot->date->format('Y-m-d'), 'branch_id' => $slot->branch_id, 'capacity_slot_id' => $slot->id]) }}" class="act">{{ $slot->reservations_count }} reservasi<span class="sr-only"> kuota {{ $slotLabel }}</span></a>
+                                        @endif
+                                        <a href="{{ route('admin.capacity-slots.edit', $slot) }}" class="act">Ubah<span class="sr-only"> kuota {{ $slotLabel }}</span></a>
                                         @if ((int) $slot->reservations_count === 0)
                                             <form method="POST" action="{{ route('admin.capacity-slots.destroy', $slot) }}" class="inline" data-submit-guard data-confirm="Hapus kuota {{ $slot->branch->name }} tanggal {{ $slot->date->format('d-m-Y') }} pukul {{ substr((string) $slot->start_time, 0, 5) }}–{{ substr((string) $slot->end_time, 0, 5) }}? Tindakan ini tidak dapat dibatalkan.">
                                                 @csrf
                                                 @method('DELETE')
-                                                <button type="submit" data-loading-text="Menghapus…" aria-label="Hapus kuota {{ $slotLabel }}" class="inline-flex min-h-10 md:min-h-0 md:h-8 items-center justify-center rounded-[5px] border border-red/35 bg-blush/80 px-2.5 text-[12px] font-bold text-blush-ink hover:border-red hover:bg-red hover:text-white">Hapus</button>
+                                                <button type="submit" data-loading-text="Menghapus…" aria-label="Hapus kuota {{ $slotLabel }}" class="act act-quiet">Hapus</button>
                                             </form>
-                                        @else
-                                            <span class="inline-flex h-8 shrink-0 items-center whitespace-nowrap rounded-[5px] border border-line bg-soft px-2 text-[11px] font-bold text-muted" title="Slot masih tercatat pada reservasi">Terkunci · {{ $slot->reservations_count }} reservasi</span>
                                         @endif
                                     </div>
                                 </td>

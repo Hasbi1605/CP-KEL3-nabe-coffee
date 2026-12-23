@@ -16,6 +16,7 @@ use App\Models\User;
 use App\Notifications\BranchNotificationDispatcher;
 use App\Services\Payment\PaymentService;
 use App\Services\QuotaService;
+use App\Services\WhatsApp\WaMeLink;
 use Carbon\Carbon;
 use DateTimeImmutable;
 use Illuminate\Http\RedirectResponse;
@@ -34,7 +35,9 @@ class ReservationController extends Controller
         Gate::authorize('viewAny', Reservation::class);
 
         $user = $request->user();
-        $date = $this->parseDate($request->query('date'), $request->query->has('date'));
+        // Tab "Perlu dikonfirmasi" lintas tanggal, jadi filter tanggal dan status tidak dipakai.
+        $todo = $request->query('tab') === 'todo';
+        $date = $todo ? null : $this->parseDate($request->query('date'), $request->query->has('date'));
 
         // Admin Cabang selalu ter-scope ke cabangnya; Owner boleh
         // memfilter per cabang atau melihat semua cabang.
@@ -46,7 +49,7 @@ class ReservationController extends Controller
             ? $this->parseBranchFilter($request->query('branch_id'))
             : $user->branch_id;
         $slotFilter = $this->parseBranchFilter($request->query('capacity_slot_id'));
-        $statusFilter = $this->parseStatusFilter($request->query('status'));
+        $statusFilter = $todo ? null : $this->parseStatusFilter($request->query('status'));
         $search = is_string($request->query('search')) ? trim($request->query('search')) : '';
 
         $selectedSlot = null;
@@ -62,6 +65,7 @@ class ReservationController extends Controller
 
         $reservations = Reservation::query()
             ->with(['branch', 'customer', 'capacitySlot', 'payment'])
+            ->when($todo, fn ($query) => $query->needsAction()->orderBy('reservations.reservation_date'))
             ->when($date !== null, fn ($query) => $query->whereDate('reservations.reservation_date', $date))
             ->when($branchId !== null, fn ($query) => $query->where('reservations.branch_id', $branchId))
             ->when($slotFilter !== null, fn ($query) => $query->where('reservations.capacity_slot_id', $slotFilter))
@@ -76,7 +80,7 @@ class ReservationController extends Controller
                 });
             })
             ->leftJoin('capacity_slots', 'reservations.capacity_slot_id', '=', 'capacity_slots.id')
-            ->when($date === null, fn ($query) => $query->orderByDesc('reservations.reservation_date'))
+            ->when($date === null && ! $todo, fn ($query) => $query->orderByDesc('reservations.reservation_date'))
             ->orderBy('capacity_slots.start_time')
             ->orderBy('reservations.id')
             ->select('reservations.*')
@@ -88,11 +92,15 @@ class ReservationController extends Controller
             ? Branch::query()->orderBy('name')->get()
             : collect();
 
-        $hasFilter = $date === null || $slotFilter !== null || $statusFilter !== null || $search !== '' || ($user->isOwner() && $branchId !== null);
+        $todoCount = Reservation::query()->needsAction()
+            ->when($branchId !== null, fn ($query) => $query->where('branch_id', $branchId))
+            ->count();
+
+        $hasFilter = ($date === null && ! $todo) || $slotFilter !== null || $statusFilter !== null || $search !== '' || ($user->isOwner() && $branchId !== null);
 
         return view('admin.reservations.index', array_merge(
             $this->layoutData($user),
-            compact('reservations', 'branches', 'date', 'branchId', 'slotFilter', 'selectedSlot', 'statusFilter', 'search', 'hasFilter'),
+            compact('reservations', 'branches', 'date', 'branchId', 'slotFilter', 'selectedSlot', 'statusFilter', 'search', 'hasFilter', 'todo', 'todoCount'),
             ['quotaFullSlots' => $this->quotaFullSlots($date, $branchId, $reservations->getCollection())]
         ));
     }
@@ -150,6 +158,10 @@ class ReservationController extends Controller
                 'upcomingSlots' => $upcomingSlots,
                 'slotAvailability' => $slotAvailability,
                 'allowedPaymentStatuses' => $allowedPaymentStatuses,
+                'customerWhatsappUrl' => WaMeLink::url(
+                    (string) $reservation->customer->phone,
+                    "Halo {$reservation->customer->name}, kami dari {$reservation->branch->name} mengenai reservasi {$reservation->reservation_code}.",
+                ),
             ]
         ));
     }

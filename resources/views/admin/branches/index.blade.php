@@ -7,7 +7,6 @@
     <div class="w-full">
         <div class="mb-6 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
             <div>
-                <p class="eyebrow mb-1 text-muted">Data master · Cabang</p>
                 <p class="max-w-prose text-[13px] leading-relaxed text-muted">Kelola cabang, jam operasional, dan kontak notifikasi tiap outlet.</p>
             </div>
             <x-button variant="primary" :href="route('admin.branches.create')" class="min-h-11 w-full sm:w-auto">+ Tambah Cabang</x-button>
