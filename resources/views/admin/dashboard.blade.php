@@ -8,40 +8,71 @@
     $stats = $stats ?? [];
     $branchRows = $branchRows ?? [];
     $hasReservations = $hasReservations ?? false;
+    $statLinks = [
+        route('admin.reservations.index'),
+        route('admin.reservations.index', ['tab' => 'todo']),
+        route('admin.reservations.index', ['date' => 'all']),
+        $role === 'owner' ? route('admin.analytics') : null,
+    ];
+    $greeting = match (true) {
+        now()->hour < 11 => 'Selamat pagi',
+        now()->hour < 15 => 'Selamat siang',
+        now()->hour < 18 => 'Selamat sore',
+        default => 'Selamat malam',
+    };
 @endphp
 
 @section('content')
-    <div class="mb-6 flex flex-wrap items-end justify-between gap-3 rounded-[5px] border border-line bg-white p-[22px]">
-        <div>
-            <span class="eyebrow text-primary">Your daily overview</span>
-            <h2 class="mt-2 text-4xl text-ink sm:text-5xl">Good plans start here.</h2>
-            <p class="mt-2 text-muted">
-                {{ $role === 'owner' ? 'Semua cabang, satu pandangan.' : 'Pantau cabangmu hari ini.' }}
-            </p>
-        </div>
-        <span class="text-[13px] text-muted">{{ now()->translatedFormat('j F Y') }}</span>
+    <div class="mb-5 flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
+        <h2 class="text-3xl text-ink sm:text-4xl">{{ $greeting }}, {{ \Illuminate\Support\Str::before($userName, ' ') }}</h2>
+        <span class="text-[15px] text-muted">{{ now()->translatedFormat('l, j F Y') }}</span>
     </div>
 
-    <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+    <div class="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
         @foreach ($stats as $stat)
-            <x-stat-card :label="$stat['label']" :value="$stat['value']" :detail="$stat['detail']" />
+            <x-stat-card :label="$stat['label']" :value="$stat['value']" :detail="$stat['detail']" :href="$statLinks[$loop->index] ?? null" />
         @endforeach
     </div>
 
-    <section class="mt-6 rounded-[5px] border border-line bg-white">
-        <div class="flex items-center justify-between gap-3 border-b border-line px-[22px] py-4">
-            <h3 class="text-xl font-bold leading-tight text-ink">Ringkasan cabang</h3>
-            <span class="eyebrow text-muted">{{ $role === 'owner' ? 'Tampilan owner' : 'Cabang Anda' }}</span>
-        </div>
+    <div class="mt-5 grid items-start gap-5 xl:grid-cols-[1.35fr_1fr]">
+        <section class="panel">
+            <div class="panel-head">
+                <h3>Perlu dikonfirmasi</h3>
+                @if ($todo->isNotEmpty())
+                    <a href="{{ route('admin.reservations.index', ['tab' => 'todo']) }}">Lihat semua</a>
+                @endif
+            </div>
+            @forelse ($todo as $reservation)
+                @include('admin.reservations._queue-row')
+            @empty
+                <p class="panel-empty">Semua reservasi mendatang sudah ditangani.</p>
+            @endforelse
+        </section>
+
+        <section class="panel">
+            <div class="panel-head">
+                <h3>Datang hari ini</h3>
+                <a href="{{ route('admin.reservations.index') }}">Buka daftar</a>
+            </div>
+            @forelse ($todayVisits as $reservation)
+                @include('admin.reservations._queue-row', ['today' => true])
+            @empty
+                <p class="panel-empty">Belum ada tamu terkonfirmasi untuk hari ini.</p>
+            @endforelse
+        </section>
+    </div>
+
+    <section class="panel mt-5">
+        <div class="panel-head"><h3>Ringkasan cabang</h3></div>
         @if (! empty($branchRows) && ! $hasReservations)
-            <p class="border-b border-line bg-cream px-[22px] py-3 text-[13px] text-muted">
+            <p class="border-b border-line bg-cream px-[22px] py-3 text-[14px] text-muted">
                 Belum ada data reservasi pada database untuk ditampilkan.
             </p>
         @endif
         <div class="overflow-x-auto" tabindex="0" aria-label="Tabel ringkasan cabang, dapat digeser ke samping">
             <table class="w-full text-left text-sm">
                 <thead>
-                    <tr class="bg-soft text-[13px] text-muted">
+                    <tr class="text-[13px] text-muted">
                         <th scope="col" class="px-3 py-3 sm:px-[22px] font-bold">Cabang</th>
                         <th scope="col" class="px-3 py-3 sm:px-[22px] text-right font-bold">Hari ini</th>
                         <th scope="col" class="px-3 py-3 sm:px-[22px] text-right font-bold">7 hari</th>
@@ -50,11 +81,11 @@
                 </thead>
                 <tbody>
                     @forelse ($branchRows as $row)
-                        <tr class="border-t border-line even:bg-cream">
+                        <tr class="border-t border-line">
                             <th scope="row" class="px-3 py-3 sm:px-[22px] font-bold text-ink">{{ $row['name'] }}</th>
-                            <td class="px-3 py-3 sm:px-[22px] text-right">{{ $row['today'] }}</td>
-                            <td class="px-3 py-3 sm:px-[22px] text-right">{{ $row['week'] }}</td>
-                            <td class="px-3 py-3 sm:px-[22px] text-right">{{ $row['month'] }}</td>
+                            <td class="px-3 py-3 sm:px-[22px] text-right tabular-nums">{{ $row['today'] }}</td>
+                            <td class="px-3 py-3 sm:px-[22px] text-right tabular-nums">{{ $row['week'] }}</td>
+                            <td class="px-3 py-3 sm:px-[22px] text-right tabular-nums">{{ $row['month'] }}</td>
                         </tr>
                     @empty
                         <tr>

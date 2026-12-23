@@ -6,7 +6,6 @@
 @section('content')
     <div class="w-full">
         <div class="mb-6">
-            <p class="eyebrow mb-1 text-muted">Integrasi · Monitoring Pengiriman</p>
             <p class="max-w-prose text-[13px] leading-relaxed text-muted">
                 Riwayat pengiriman WhatsApp (e-tiket &amp; pengingat H-1), Telegram, dan email cabang. Untuk pengiriman gagal, gunakan tautan fallback WhatsApp manual atau tombol coba kirim ulang.
             </p>
@@ -61,7 +60,7 @@
             </div>
         @else
             <div class="relative overflow-x-auto rounded-[5px] border border-line bg-white">
-                <table class="w-full text-left text-[13px]">
+                <table class="admin-records w-full text-left text-[13px]">
                     <caption class="sr-only">Daftar log notifikasi Nabe Coffee</caption>
                     <thead>
                         <tr class="border-b border-line text-[11px] uppercase tracking-wider text-muted">

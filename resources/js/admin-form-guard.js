@@ -37,6 +37,37 @@ function unlockForm(form) {
     });
 }
 
+// Dialog konfirmasi yang menyebut datanya, pengganti kotak bawaan peramban.
+function askFirst(form, message) {
+    const danger = form.hasAttribute('data-danger') || form.querySelector('[name="_method"]')?.value === 'DELETE';
+    const dialog = document.createElement('dialog');
+    dialog.className = 'ask';
+    dialog.setAttribute('aria-labelledby', 'ask-message');
+    const text = Object.assign(document.createElement('p'), { id: 'ask-message', textContent: message });
+    const cancel = Object.assign(document.createElement('button'), { type: 'button', className: 'act', textContent: 'Kembali' });
+    const confirm = Object.assign(document.createElement('button'), {
+        type: 'button',
+        className: danger ? 'act act-danger' : 'act act-main',
+        textContent: form.dataset.confirmLabel || (danger ? 'Hapus' : 'Lanjutkan'),
+    });
+    const row = document.createElement('div');
+    row.append(cancel, confirm);
+    dialog.append(text, row);
+    document.body.append(dialog);
+
+    return new Promise((resolve) => {
+        cancel.addEventListener('click', () => dialog.close());
+        confirm.addEventListener('click', () => dialog.close('yes'));
+        dialog.addEventListener('click', (event) => event.target === dialog && dialog.close());
+        dialog.addEventListener('close', () => {
+            dialog.remove();
+            resolve(dialog.returnValue === 'yes');
+        });
+        dialog.showModal();
+        (danger ? cancel : confirm).focus();
+    });
+}
+
 document.addEventListener('submit', (event) => {
     const form = event.target;
 
@@ -49,18 +80,42 @@ document.addEventListener('submit', (event) => {
     }
 
     const confirmMessage = form.getAttribute('data-confirm');
-    if (confirmMessage && !window.confirm(confirmMessage)) {
+    if (confirmMessage && !form.dataset.confirmed) {
         event.preventDefault();
+        askFirst(form, confirmMessage).then((yes) => {
+            if (!yes) return;
+            form.dataset.confirmed = 'true';
+            form.requestSubmit(event.submitter);
+        });
         return;
     }
+    delete form.dataset.confirmed;
 
     if (form.dataset.submitting === 'true') {
         event.preventDefault();
         return;
     }
 
+    if (form.hasAttribute('data-keep-scroll')) {
+        sessionStorage.setItem('admin-scroll', JSON.stringify([location.href, scrollY]));
+    }
+
     lockForm(form);
 });
+
+if (document.body.classList.contains('admin-app')) {
+    // Setelah menekan tombol di tengah daftar, halaman kembali ke posisi yang sama.
+    const [url, top] = JSON.parse(sessionStorage.getItem('admin-scroll') ?? '[]');
+    sessionStorage.removeItem('admin-scroll');
+    if (url === location.href && !document.querySelector('main [role="alert"]')) scrollTo({ top, behavior: 'instant' });
+
+    // Pilihan saringan langsung diterapkan; tombol Tampilkan tetap dipakai untuk pencarian.
+    document.querySelectorAll('main form[method="GET" i]').forEach((filter) => filter.addEventListener('change', (event) => {
+        if (event.target.matches('select') || (event.target.type === 'date' && event.target.value >= '2000')) filter.requestSubmit();
+    }));
+
+    document.querySelectorAll('[data-toast]').forEach((toast) => setTimeout(() => toast.classList.add('is-leaving'), 6000));
+}
 
 window.addEventListener('pageshow', (event) => {
     if (!event.persisted) {

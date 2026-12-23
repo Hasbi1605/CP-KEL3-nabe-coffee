@@ -27,28 +27,43 @@
         'logout' => '<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/>',
     ];
 
-    $menuOwner = [
-        ['label' => 'Dashboard', 'icon' => 'dashboard', 'route' => 'admin.dashboard', 'active' => ['admin.dashboard']],
-        ['label' => 'Cabang', 'icon' => 'cabang', 'route' => 'admin.branches.index', 'active' => ['admin.branches.*']],
-        ['label' => 'Menu', 'icon' => 'menu', 'route' => 'admin.menus.index', 'active' => ['admin.menus.*']],
-        ['label' => 'Kuota', 'icon' => 'kuota', 'route' => 'admin.capacity-slots.index', 'active' => ['admin.capacity-slots.*']],
-        ['label' => 'Reservasi', 'icon' => 'reservasi', 'route' => 'admin.reservations.index', 'active' => ['admin.reservations.*']],
-        ['label' => 'CMS', 'icon' => 'cms', 'route' => 'admin.promotions.index', 'active' => ['admin.promotions.*', 'admin.homepage-content.*']],
-        ['label' => 'Karier', 'icon' => 'karier', 'route' => 'admin.openings.index', 'active' => ['admin.openings.*', 'admin.applications.*']],
-        ['label' => 'Kerja Sama', 'icon' => 'kerjasama', 'route' => 'admin.inquiries.index', 'active' => ['admin.inquiries.*']],
-        ['label' => 'Analitik', 'icon' => 'analitik', 'route' => 'admin.analytics', 'active' => ['admin.analytics']],
-        ['label' => 'Pembayaran', 'icon' => 'pembayaran', 'route' => 'admin.payment-settings.edit', 'active' => ['admin.payment-settings.*']],
-        ['label' => 'Log Notifikasi', 'icon' => 'notifikasi', 'route' => 'admin.notifications.index', 'active' => ['admin.notifications.*']],
-        ['label' => 'Pengguna', 'icon' => 'pengguna', 'route' => 'admin.users.index', 'active' => ['admin.users.*']],
-    ];
-    $menuBranch = [
-        ['label' => 'Dashboard', 'icon' => 'dashboard', 'route' => 'admin.dashboard', 'active' => ['admin.dashboard']],
-        ['label' => 'Reservasi Hari Ini', 'icon' => 'reservasi', 'route' => 'admin.reservations.index', 'active' => ['admin.reservations.*']],
-        ['label' => 'Karier', 'icon' => 'karier', 'route' => 'admin.openings.index', 'active' => ['admin.openings.*', 'admin.applications.*']],
-        ['label' => 'Kerja Sama', 'icon' => 'kerjasama', 'route' => 'admin.inquiries.index', 'active' => ['admin.inquiries.*']],
-        ['label' => 'Log Notifikasi', 'icon' => 'notifikasi', 'route' => 'admin.notifications.index', 'active' => ['admin.notifications.*']],
-    ];
-    $menuItems = $role === 'owner' ? $menuOwner : $menuBranch;
+    $dashboard = ['label' => 'Dashboard', 'icon' => 'dashboard', 'route' => 'admin.dashboard', 'active' => ['admin.dashboard']];
+    $karier = ['label' => 'Karier', 'icon' => 'karier', 'route' => 'admin.openings.index', 'active' => ['admin.openings.*', 'admin.applications.*']];
+    $kerjaSama = ['label' => 'Kerja Sama', 'icon' => 'kerjasama', 'route' => 'admin.inquiries.index', 'active' => ['admin.inquiries.*']];
+    $log = ['label' => 'Log Notifikasi', 'icon' => 'notifikasi', 'route' => 'admin.notifications.index', 'active' => ['admin.notifications.*']];
+
+    // Dikelompokkan menurut seberapa sering dipakai: pekerjaan harian, isi website, lalu pengaturan.
+    $menuGroups = $role === 'owner'
+        ? [
+            'Harian' => [
+                $dashboard,
+                ['label' => 'Reservasi', 'icon' => 'reservasi', 'route' => 'admin.reservations.index', 'active' => ['admin.reservations.*']],
+                ['label' => 'Kuota', 'icon' => 'kuota', 'route' => 'admin.capacity-slots.index', 'active' => ['admin.capacity-slots.*']],
+                $kerjaSama,
+                $karier,
+            ],
+            'Isi website' => [
+                ['label' => 'Menu', 'icon' => 'menu', 'route' => 'admin.menus.index', 'active' => ['admin.menus.*']],
+                ['label' => 'Promo & Teks', 'icon' => 'cms', 'route' => 'admin.promotions.index', 'active' => ['admin.promotions.*', 'admin.homepage-content.*']],
+                ['label' => 'Cabang', 'icon' => 'cabang', 'route' => 'admin.branches.index', 'active' => ['admin.branches.*']],
+            ],
+            'Laporan & pengaturan' => [
+                ['label' => 'Analitik', 'icon' => 'analitik', 'route' => 'admin.analytics', 'active' => ['admin.analytics']],
+                ['label' => 'Pembayaran', 'icon' => 'pembayaran', 'route' => 'admin.payment-settings.edit', 'active' => ['admin.payment-settings.*']],
+                $log,
+                ['label' => 'Pengguna', 'icon' => 'pengguna', 'route' => 'admin.users.index', 'active' => ['admin.users.*']],
+            ],
+        ]
+        : [
+            'Harian' => [
+                $dashboard,
+                ['label' => 'Reservasi Hari Ini', 'icon' => 'reservasi', 'route' => 'admin.reservations.index', 'active' => ['admin.reservations.*']],
+                $kerjaSama,
+                $karier,
+                $log,
+            ],
+        ];
+    $navCounts = $navCounts ?? [];
 @endphp
 <!DOCTYPE html>
 <html lang="id">
@@ -59,7 +74,7 @@
     <link rel="icon" href="{{ asset('images/brand/favicon-64.png') }}">
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
-<body class="min-h-screen">
+<body class="admin-app min-h-screen">
 <div class="flex min-h-screen">
 
     {{-- Latar gelap saat sidebar terbuka di HP --}}
@@ -77,34 +92,29 @@
                 <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
             </button>
         </div>
-        <p class="px-5 pb-3 text-[11px] font-bold tracking-wider text-muted">RUANG KERJA ADMIN</p>
-
         {{-- Identitas user untuk layar kecil (di layar lebar ada di topbar) --}}
         <div class="mx-3 mb-3 rounded-[5px] border border-line bg-cream px-3 py-2.5 sm:hidden">
             <p class="text-sm font-bold leading-tight text-ink">{{ $userName }}</p>
             <p class="text-[13px] leading-tight text-muted">{{ $branchName }}</p>
         </div>
 
-        <nav class="flex-1 space-y-1 overflow-y-auto px-3 pb-4" aria-label="Menu admin">
-            @foreach ($menuItems as $item)
-                @php
-                    $aktif = Route::has($item['route']);
-                    $sedangAktif = request()->routeIs(...($item['active'] ?? [$item['route']]));
-                @endphp
-                @if ($aktif)
+        <nav class="flex-1 space-y-0.5 overflow-y-auto px-3 pb-4" aria-label="Menu admin">
+            @foreach ($menuGroups as $group => $menuItems)
+                @if (count($menuGroups) > 1)
+                    <p class="px-3 pb-1 pt-4 text-[13px] text-muted first:pt-1">{{ $group }}</p>
+                @endif
+                @foreach ($menuItems as $item)
+                    @php($sedangAktif = request()->routeIs(...$item['active']))
                     <a href="{{ route($item['route']) }}"
                        @if ($sedangAktif) aria-current="page" @endif
-                       class="flex items-center gap-3 rounded-[5px] px-3 py-2.5 text-sm font-bold {{ $sedangAktif ? 'bg-primary text-white' : 'text-ink hover:bg-soft' }}">
+                       class="nav-item">
                         <svg class="h-[18px] w-[18px] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{!! $icons[$item['icon']] !!}</svg>
                         {{ $item['label'] }}
+                        @if (($navCounts[$item['icon']] ?? 0) > 0)
+                            <span class="nav-count">{{ $navCounts[$item['icon']] }}<span class="sr-only"> menunggu</span></span>
+                        @endif
                     </a>
-                @else
-                    <span aria-disabled="true" title="Halaman ini belum tersedia"
-                          class="flex cursor-not-allowed items-center gap-3 rounded-[5px] px-3 py-2.5 text-sm font-bold text-muted/60">
-                        <svg class="h-[18px] w-[18px] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{!! $icons[$item['icon']] !!}</svg>
-                        {{ $item['label'] }}
-                    </span>
-                @endif
+                @endforeach
             @endforeach
         </nav>
 
@@ -143,10 +153,10 @@
         <main class="flex-1 px-5 py-6 lg:px-8">
             {{-- Pesan sukses/error dari CRUD (PR #61) dan ringkasan error validasi --}}
             @if (session('success'))
-                <p class="mb-4 rounded-[5px] border border-sage-ink/20 bg-sage px-4 py-3 text-sm text-sage-ink" role="status">{{ session('success') }}</p>
+                <p class="admin-toast" role="status" data-toast>{{ session('success') }}</p>
             @endif
             @if (session('status'))
-                <p class="mb-4 rounded-[5px] border border-sage-ink/20 bg-sage px-4 py-3 text-sm text-sage-ink" role="status">{{ session('status') }}</p>
+                <p class="admin-toast" role="status" data-toast>{{ session('status') }}</p>
             @endif
             @if (session('error'))
                 <p class="mb-4 rounded-[5px] border border-red/30 bg-blush px-4 py-3 text-sm text-blush-ink" role="alert">{{ session('error') }}</p>

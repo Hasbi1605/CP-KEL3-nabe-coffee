@@ -94,6 +94,7 @@ class DataMasterFilterTest extends TestCase
 
     public function test_kuota_bisa_difilter_cabang_dan_rentang_tanggal(): void
     {
+        $this->travelTo('2026-12-01 09:00:00');
         $a = Branch::factory()->create(['name' => 'Cabang A']);
         $b = Branch::factory()->create(['name' => 'Cabang B']);
 
@@ -251,6 +252,7 @@ class DataMasterFilterTest extends TestCase
 
     public function test_parameter_filter_tidak_valid_diabaikan_dengan_aman(): void
     {
+        $this->travelTo('2026-12-01 09:00:00');
         Menu::factory()->create(['name' => 'Es Kopi Nabe']);
         CapacitySlot::factory()->create(['date' => '2026-12-10']);
 

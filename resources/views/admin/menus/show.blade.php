@@ -9,7 +9,6 @@
 
         <div class="mb-6 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
             <div>
-                <p class="eyebrow mb-1 text-muted">Data master · Menu</p>
                 <h2 class="text-2xl font-bold text-ink">{{ $menu->name }}</h2>
                 <div class="mt-2 flex flex-wrap gap-1.5">
                     @if ($menu->is_available)

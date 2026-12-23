@@ -5,7 +5,6 @@
 
 @section('content')
     <div class="w-full py-8">
-        <span class="eyebrow text-muted mb-2">CMS PROMO</span>
         <h2 class="text-ink text-4xl font-display font-bold uppercase leading-none mb-4">{{ $promotion->title }}</h2>
 
         @if ($promotion->banner)

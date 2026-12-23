@@ -8,9 +8,11 @@ use App\Models\Branch;
 use App\Models\CapacitySlot;
 use App\Services\DeletionGuard;
 use App\Services\QuotaService;
+use Carbon\CarbonPeriod;
 use DateTimeImmutable;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
@@ -27,13 +29,19 @@ class CapacitySlotController extends Controller
             [$dateFrom, $dateTo] = [$dateTo, $dateFrom];
         }
 
+        // Tanpa filter tanggal, yang tampil hanya kuota mulai hari ini. Riwayat dibuka lewat ?past=1.
+        $showPast = $request->boolean('past');
+        $upcomingOnly = ! $showPast && $dateFrom === null && $dateTo === null;
+
         $slots = CapacitySlot::query()
             ->with('branch')
             ->withCount('reservations')
             ->when($branchId !== null, fn ($query) => $query->where('branch_id', $branchId))
+            ->when($upcomingOnly, fn ($query) => $query->whereDate('date', '>=', today()))
             ->when($dateFrom !== null, fn ($query) => $query->whereDate('date', '>=', $dateFrom))
             ->when($dateTo !== null, fn ($query) => $query->whereDate('date', '<=', $dateTo))
             ->orderBy('date')
+            ->orderBy('branch_id')
             ->orderBy('start_time')
             ->paginate(15)
             ->withQueryString();
@@ -43,10 +51,10 @@ class CapacitySlotController extends Controller
         $service = new QuotaService;
         $quota = $service->checkAvailabilityBatch($slots->getCollection());
 
-        $hasFilter = $branchId !== null || $dateFrom !== null || $dateTo !== null;
+        $hasFilter = $branchId !== null || $dateFrom !== null || $dateTo !== null || $showPast;
 
         return view('admin.capacity-slots.index', compact(
-            'slots', 'branches', 'branchId', 'dateFrom', 'dateTo', 'quota', 'hasFilter'
+            'slots', 'branches', 'branchId', 'dateFrom', 'dateTo', 'quota', 'hasFilter', 'upcomingOnly'
         ));
     }
 
@@ -59,11 +67,53 @@ class CapacitySlotController extends Controller
 
     public function store(CapacitySlotRequest $request): RedirectResponse
     {
-        $slot = CapacitySlot::create($request->validated());
+        $data = Arr::except($request->validated(), 'repeat_until');
+
+        if ($request->repeats()) {
+            return $this->storeRepeated($data, $request->validated('repeat_until'));
+        }
+
+        $slot = CapacitySlot::create($data);
 
         return redirect()
             ->route('admin.capacity-slots.show', $slot)
             ->with('success', 'Kuota berhasil ditambahkan.');
+    }
+
+    /**
+     * Buat sesi yang sama untuk setiap hari sampai tanggal akhir. Hari yang sudah
+     * punya sesi dengan jam itu dilewati, jadi kuota lama tidak pernah tertimpa.
+     *
+     * @param  array<string, mixed>  $data
+     */
+    private function storeRepeated(array $data, string $until): RedirectResponse
+    {
+        [$created, $skipped] = DB::transaction(function () use ($data, $until): array {
+            $existing = CapacitySlot::query()
+                ->where('branch_id', $data['branch_id'])
+                ->whereBetween(DB::raw('DATE(date)'), [$data['date'], $until])
+                ->whereRaw('TIME(start_time) = ?', [$data['start_time']])
+                ->whereRaw('TIME(end_time) = ?', [$data['end_time']])
+                ->pluck('date')
+                ->map(fn ($date): string => $date->toDateString())
+                ->flip();
+
+            $created = 0;
+            foreach (CarbonPeriod::create($data['date'], $until) as $day) {
+                if (! $existing->has($day->toDateString())) {
+                    CapacitySlot::create(['date' => $day->toDateString()] + $data);
+                    $created++;
+                }
+            }
+
+            return [$created, $existing->count()];
+        });
+
+        return redirect()
+            ->route('admin.capacity-slots.index', ['branch_id' => $data['branch_id'], 'date_from' => $data['date'], 'date_to' => $until])
+            ->with($created > 0 ? 'success' : 'error', $created > 0
+                ? "{$created} sesi kuota berhasil dibuat.".($skipped > 0 ? " {$skipped} tanggal dilewati karena sudah ada." : '')
+                : 'Semua tanggal pada rentang ini sudah punya sesi dengan jam yang sama.');
     }
 
     public function show(CapacitySlot $slot): View

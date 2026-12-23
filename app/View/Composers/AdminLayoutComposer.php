@@ -2,6 +2,12 @@
 
 namespace App\View\Composers;
 
+use App\Enums\ApplicationStatus;
+use App\Enums\InquiryStatus;
+use App\Models\Inquiry;
+use App\Models\JobApplication;
+use App\Models\Reservation;
+use App\Models\User;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\View\View;
 
@@ -34,7 +40,28 @@ class AdminLayoutComposer
             'userName' => $userName,
             'branchName' => $branchName,
             'initials' => $this->initialsFor($userName),
+            'navCounts' => $this->navCounts($user),
         ]);
+    }
+
+    /**
+     * Angka di menu samping: pekerjaan yang masih menunggu, sesuai cabang akun.
+     *
+     * @return array<string, int>
+     */
+    private function navCounts(?User $user): array
+    {
+        if ($user === null || (! $user->isOwner() && $user->branch_id === null)) {
+            return [];
+        }
+
+        return [
+            'reservasi' => Reservation::query()->needsAction()
+                ->when(! $user->isOwner(), fn ($query) => $query->where('branch_id', $user->branch_id))
+                ->count(),
+            'kerjasama' => Inquiry::query()->visibleTo($user)->where('status', InquiryStatus::New)->count(),
+            'karier' => JobApplication::query()->visibleTo($user)->where('status', ApplicationStatus::New)->count(),
+        ];
     }
 
     private function initialsFor(string $name): string

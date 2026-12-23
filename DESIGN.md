@@ -137,6 +137,15 @@ Gayanya di `resources/css/flow.css`, geraknya di `resources/js/motion/{menu,rese
 - Gerak tidak pernah menahan pengunjung: tidak ada animasi yang harus selesai sebelum tombol bisa ditekan, dan semuanya mati pada `prefers-reduced-motion`.
 - Deret tanggal, pilihan cepat, dan pemilih jam ditambahkan lewat JavaScript di atas input asli. Aturan formulir tetap di satu tempat, yaitu `reservations/partials/script.blade.php`.
 
+### Panel admin (tugas 7.5)
+
+Gayanya di `resources/css/admin.css` dan hanya berlaku di dalam `.admin-app`. Admin mengutamakan pekerjaan, jadi tidak ada animasi hiasan.
+
+- Tombol memakai `.act` dengan tiga tingkat: `.act-main` untuk keputusan utama, `.act-danger` untuk menolak, `.act-quiet` untuk menghapus. Satu baris hanya punya satu tombol utama.
+- Form yang butuh konfirmasi memakai `data-confirm` berisi nama datanya, `data-confirm-label` untuk teks tombol, dan `data-danger` bila tidak bisa diurungkan. Jangan memakai `onsubmit="return confirm(...)"`.
+- Tombol di tengah daftar memakai `data-keep-scroll` supaya posisi gulir tidak hilang.
+- Pesan berhasil tampil sebagai `.admin-toast`; pesan gagal tetap di atas isi halaman sampai dibaca.
+
 ## 5. Gambar & aset
 
 - **Logo resmi:**

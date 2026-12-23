@@ -4,6 +4,7 @@ namespace App\Http\Requests\Admin;
 
 use App\Models\CapacitySlot;
 use App\Services\QuotaService;
+use DateTimeImmutable;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Validator;
@@ -34,7 +35,23 @@ class CapacitySlotRequest extends FormRequest
             'end_time' => ['required', 'date_format:H:i', 'after:start_time'],
             'max_quota' => ['required', 'integer', 'min:1', 'max:1000'],
             'estimated_walk_in' => ['sometimes', 'integer', 'min:0', 'max:1000', 'lte:max_quota'],
+            'repeat_until' => $this->route('slot') instanceof CapacitySlot
+                ? ['prohibited']
+                : ['nullable', 'date_format:Y-m-d', 'after_or_equal:date', 'before_or_equal:'.$this->lastRepeatDate()],
         ];
+    }
+
+    /** Kuota paling banyak dibuat sekaligus untuk tiga bulan. */
+    private function lastRepeatDate(): string
+    {
+        $start = DateTimeImmutable::createFromFormat('Y-m-d', (string) $this->input('date')) ?: new DateTimeImmutable;
+
+        return $start->modify('+92 days')->format('Y-m-d');
+    }
+
+    public function repeats(): bool
+    {
+        return $this->filled('repeat_until') && (string) $this->input('repeat_until') > (string) $this->input('date');
     }
 
     public function withValidator(Validator $validator): void
@@ -59,7 +76,8 @@ class CapacitySlotRequest extends FormRequest
                 $query->where('id', '!=', $slot->id);
             }
 
-            if ($query->exists()) {
+            // Pada pembuatan berulang, tanggal yang sudah ada cukup dilewati oleh controller.
+            if (! $this->repeats() && $query->exists()) {
                 $validator->errors()->add('branch_id', 'Kuota untuk cabang, tanggal, dan jam ini sudah ada.');
             }
 
@@ -133,6 +151,9 @@ class CapacitySlotRequest extends FormRequest
             'branch_id.required' => 'Cabang wajib dipilih.',
             'branch_id.exists' => 'Cabang yang dipilih tidak ditemukan.',
             'date.required' => 'Tanggal wajib diisi.',
+            'repeat_until.date_format' => 'Tanggal akhir harus berupa tanggal yang valid.',
+            'repeat_until.after_or_equal' => 'Tanggal akhir tidak boleh sebelum tanggal mulai.',
+            'repeat_until.before_or_equal' => 'Kuota paling banyak dibuat untuk tiga bulan sekaligus.',
             'date.date' => 'Tanggal harus berupa tanggal yang valid.',
             'start_time.required' => 'Jam mulai wajib diisi.',
             'start_time.date_format' => 'Jam mulai harus dalam format jam:menit, contoh 09:00.',
@@ -159,6 +180,7 @@ class CapacitySlotRequest extends FormRequest
         return [
             'branch_id' => 'cabang',
             'date' => 'tanggal',
+            'repeat_until' => 'tanggal akhir',
             'start_time' => 'jam mulai',
             'end_time' => 'jam selesai',
             'max_quota' => 'kapasitas maksimal',
