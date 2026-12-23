@@ -17,7 +17,7 @@ if (dialog?.showModal) {
         image.onerror = () => caption.textContent = 'Foto belum bisa dimuat. Coba foto lainnya.';
         image.src = link.href;
         image.alt = link.dataset.photo;
-        caption.textContent = (index + 1) + ' dari ' + links.length + ' · ' + image.alt;
+        caption.textContent = (index + 1) + ' dari ' + links.length;
     }
 
     function open(button, position) {

@@ -217,9 +217,9 @@
         </div>
 
         <!-- Matahari terbit di belakang nama Nabe -->
-        <div class="footer-dawn relative mx-auto mt-10 max-w-[1600px]" aria-hidden="true">
+        <div class="footer-dawn relative mx-auto mt-14 max-w-[1600px]" aria-hidden="true">
             <span class="footer-sun"></span>
-            <img src="{{ asset('images/brand/wordmark-nabe.webp') }}" alt="" width="1600" height="441" loading="lazy" class="footer-wordmark relative mx-auto h-auto">
+            <img src="{{ asset('images/brand/wordmark-nabe.webp') }}" alt="" width="1600" height="441" loading="lazy" class="footer-wordmark relative h-auto">
         </div>
 
         <!-- Footer Bottom Bar -->

@@ -50,18 +50,20 @@
     z-index: 0;
     padding-top: calc(clamp(28px, 4vw, 56px) + 2.5rem);
     margin-top: calc(-1 * clamp(28px, 4vw, 56px));
-    background: linear-gradient(var(--color-cream) 25%, color-mix(in srgb, var(--color-gold) 55%, var(--color-cream)) 78%, var(--color-orange));
+    background: linear-gradient(var(--color-cream) 40%, color-mix(in srgb, var(--color-gold) 48%, var(--color-cream)));
 }
 .site-footer.is-revealed { position: sticky; bottom: 0; }
-.footer-wordmark { width: min(100%, 118svh); }
+/* Matahari mengikuti ukuran tulisan dan terbit dari garis bawahnya, jadi tidak pernah menyentuh info di atasnya. */
+.footer-dawn { width: min(100%, 104svh); overflow: clip; }
+.footer-wordmark { width: 100%; }
 .footer-sun {
     position: absolute;
     left: 50%;
     bottom: 0;
-    width: min(62vw, 74svh);
+    width: 42%;
     aspect-ratio: 2;
     border-radius: 999px 999px 0 0;
-    background: linear-gradient(var(--color-lime), var(--color-gold));
+    background: linear-gradient(var(--color-gold), var(--color-orange));
     translate: -50% 0;
 }
 
@@ -281,15 +283,6 @@
 .gallery-column { display: grid; gap: 12px; }
 .gallery-column a { position: relative; overflow: hidden; border-radius: 14px; background: var(--color-soft); outline-offset: -4px; }
 .gallery-column img { width: 100%; height: 100%; object-fit: cover; transition: scale 900ms cubic-bezier(.2, .8, .2, 1); }
-.gallery-column span {
-    position: absolute;
-    inset: auto 0 0;
-    padding: 46px 16px 13px;
-    background: linear-gradient(transparent, color-mix(in srgb, var(--color-ink) 80%, transparent));
-    color: white;
-    font-size: 13px;
-    font-weight: 700;
-}
 .gallery-column a:is(:hover, :focus-visible) img { scale: 1.07; }
 
 /* ---------- Ajakan dan stiker ---------- */
@@ -407,7 +400,7 @@
     /* Ruang gulir untuk perjalanan siang ke malam. */
     .home-hero { height: 210svh; }
     .hero-sun { display: block; }
-    .footer-sun { transform: translateY(70%); transition: transform 1.4s cubic-bezier(.2, .9, .3, 1); clip-path: inset(0); }
+    .footer-sun { transform: translateY(100%); transition: transform 1.5s .15s cubic-bezier(.2, .9, .3, 1); }
     .footer-wordmark { transform: translateY(45%); transition: transform 1.1s cubic-bezier(.2, 1, .3, 1); }
     .is-risen :is(.footer-sun, .footer-wordmark) { transform: none; }
 }
