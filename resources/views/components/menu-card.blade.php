@@ -2,18 +2,20 @@
 
 @php
     $imageUrl = $menu['image_url'] ?? \App\Models\Menu::resolvePhotoUrl($menu['image'] ?? null);
+    $cutoutUrl = $menu['cutout_url'] ?? null;
     $branchLabel = $menu['branch_label'] ?? $menu['branch_name'] ?? null;
 @endphp
 
 <article class="menu-card relative" data-menu-card data-category="{{ $menu['category'] }}" data-price="{{ $menu['price'] }}">
-    <div class="relative aspect-4/3 overflow-hidden bg-white">
+    <div class="menu-stage">
         @if ($imageUrl)
-            {{-- Foto menu resmi adalah foto studio latar putih; object-contain
-                 mencegah foto potret (mis. Cassava, Cheese Tea) terpotong. --}}
+            {{-- Unggahan admin belum tentu tanpa latar; latar putihnya dilebur ke warna panggung lewat CSS. --}}
             <img
-                src="{{ $imageUrl }}"
+                src="{{ $cutoutUrl ?? $imageUrl }}"
                 alt="{{ $menu['name'] }}"
-                class="size-full bg-white object-contain p-2"
+                width="800"
+                height="800"
+                @class(['menu-photo', 'is-cutout' => $cutoutUrl])
                 loading="lazy"
             >
         @else
@@ -67,7 +69,8 @@
             data-description="{{ $menu['description'] }}"
             data-variant="{{ $menu['variant'] ?? '' }}"
             data-price="Rp{{ number_format($menu['price'], 0, ',', '.') }}"
-            data-image="{{ $imageUrl ?? '' }}"
+            data-image="{{ $cutoutUrl ?? $imageUrl ?? '' }}"
+            data-cutout="{{ $cutoutUrl ? '1' : '' }}"
             data-branch-id="{{ $menu['branch_id'] ?? '' }}"
             data-best-seller="{{ $menu['best_seller'] ? 'Terlaris' : '' }}"
             data-promo="{{ $menu['promo'] ? 'Promo' : '' }}"

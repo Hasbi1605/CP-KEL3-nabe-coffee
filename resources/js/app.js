@@ -110,6 +110,7 @@ results?.addEventListener('click', event => {
         if (imageUrl !== '') {
             modalImage.setAttribute('src', imageUrl);
             modalImage.alt = button.dataset.name || '';
+            modalImage.classList.toggle('is-cutout', button.dataset.cutout === '1');
             modalImage.classList.remove('hidden');
         } else {
             modalImage.removeAttribute('src');
@@ -118,6 +119,7 @@ results?.addEventListener('click', event => {
         }
     }
 
+    document.querySelector('[data-modal-stage]')?.classList.toggle('hidden', imageUrl === '');
     if (modalImageFallback) {
         modalImageFallback.classList.toggle('hidden', imageUrl !== '');
         modalImageFallback.classList.toggle('grid', imageUrl === '');

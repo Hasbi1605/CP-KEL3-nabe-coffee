@@ -160,10 +160,10 @@ class MenuCatalogBackendTest extends TestCase
         $this->assertStringEndsWith('/images/menu-drive/affogato.jpg', (string) $seeded->photoUrl());
         $this->assertStringEndsWith('/storage/menus/custom-upload.jpg', (string) $uploaded->photoUrl());
 
-        // Storefront menampilkan kedua URL dengan benar.
+        // Storefront memakai versi tanpa latar untuk foto resmi dan foto apa adanya untuk unggahan admin.
         $this->get('/menu?branch_id='.$branch->id)
             ->assertOk()
-            ->assertSee('/images/menu-drive/affogato.jpg', false)
+            ->assertSee('/images/menu-cutout/affogato.webp', false)
             ->assertSee('/storage/menus/custom-upload.jpg', false);
 
         // Panel admin juga menampilkan kedua URL dengan benar (tidak lagi /storage/images/...).

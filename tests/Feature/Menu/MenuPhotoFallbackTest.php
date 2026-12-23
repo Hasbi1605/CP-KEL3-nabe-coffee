@@ -198,9 +198,34 @@ class MenuPhotoFallbackTest extends TestCase
 
             $this->blade('<x-menu-card :menu="$menu" />', ['menu' => $menu->toCatalogArray()])
                 ->assertSee($name)
-                ->assertSee('images/menu-drive/'.$file, false)
-                ->assertSee('bg-white object-contain p-2', false)
+                ->assertSee('images/menu-cutout/'.basename($file, '.jpg').'.webp', false)
+                ->assertSee('menu-photo is-cutout', false)
                 ->assertDontSee('size-full object-cover', false);
         }
+    }
+
+    public function test_every_official_photo_has_a_uniform_cutout(): void
+    {
+        $photos = glob(public_path('images/menu-cutout/*.webp'));
+        $this->assertCount(58, $photos);
+
+        foreach ($photos as $photo) {
+            [$width, $height] = getimagesize($photo);
+            $this->assertSame([800, 800], [$width, $height], basename($photo));
+            $this->assertFileExists(public_path('images/menu-drive/'.basename($photo, '.webp').'.jpg'));
+        }
+    }
+
+    public function test_admin_upload_keeps_its_own_photo_without_cutout(): void
+    {
+        $this->assertNull(Menu::resolveCutoutUrl(null));
+        $this->assertNull(Menu::resolveCutoutUrl('menus/espresso.jpg'));
+        $this->assertNull(Menu::resolveCutoutUrl('images/menu-drive/tidak-ada.jpg'));
+
+        $menu = Menu::factory()->create(['photo' => 'menus/espresso.jpg']);
+
+        $this->blade('<x-menu-card :menu="$menu" />', ['menu' => $menu->toCatalogArray()])
+            ->assertSee('storage/menus/espresso.jpg', false)
+            ->assertDontSee('is-cutout', false);
     }
 }

@@ -163,6 +163,43 @@
         flex-direction: column;
     }
 
+    /* Panggung foto menu: satu warna dan satu kubah untuk semua menu, supaya fotonya seragam. */
+    .menu-stage {
+        position: relative;
+        display: grid;
+        place-items: center;
+        overflow: hidden;
+        background: var(--color-soft);
+    }
+
+    .menu-card .menu-stage { aspect-ratio: 1; }
+
+    .menu-stage::before {
+        content: '';
+        position: absolute;
+        bottom: 0;
+        width: 84%;
+        aspect-ratio: 2;
+        border-radius: 999px 999px 0 0;
+        background: color-mix(in srgb, var(--color-primary) 13%, var(--color-soft));
+    }
+
+    .menu-photo {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        object-fit: contain;
+        mix-blend-mode: multiply;
+        padding: 8%;
+    }
+
+    .menu-photo.is-cutout {
+        mix-blend-mode: normal;
+        padding: 3%;
+        filter: drop-shadow(0 10px 12px rgb(21 62 67 / 0.2));
+    }
+
     #menu-detail-modal {
         position: fixed;
         inset: 0;
