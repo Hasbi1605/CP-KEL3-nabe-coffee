@@ -152,13 +152,13 @@
                     @foreach ($promotions as $promotion)
                         <article data-promo @class(['promo-panel', 'is-open' => $loop->first])>
                             @if ($promotion->banner)
-                                <img src="{{ asset('storage/' . ltrim($promotion->banner, '/')) }}" alt="" loading="lazy" class="promo-banner">
+                                <img src="{{ asset('storage/' . ltrim($promotion->banner, '/')) }}" alt="{{ $promotion->title }}" loading="lazy" class="promo-banner">
                             @endif
                             <h3><button type="button" aria-expanded="{{ $loop->first ? 'true' : 'false' }}" aria-controls="promo-{{ $loop->index }}">{{ $promotion->title }}</button></h3>
                             <div id="promo-{{ $loop->index }}" class="promo-detail wrap-anywhere">
                                 <p>{{ $promotion->description }}</p>
-                                @if ($promotion->terms)<p class="text-[13px] text-muted">Syarat: {{ $promotion->terms }}</p>@endif
-                                <p class="text-[13px] font-bold text-primary">{{ $promotion->branch?->name ?? 'Seluruh Cabang' }} &middot; {{ $promotion->starts_at->format('d/m/Y H:i') }} &ndash; {{ $promotion->ends_at->format('d/m/Y H:i') }}</p>
+                                @if ($promotion->terms)<p class="text-[13px]">Syarat: {{ $promotion->terms }}</p>@endif
+                                <p class="text-[13px] font-bold text-primary-dark">{{ $promotion->branch?->name ?? 'Seluruh Cabang' }} &middot; {{ $promotion->starts_at->format('d/m/Y H:i') }} &ndash; {{ $promotion->ends_at->format('d/m/Y H:i') }}</p>
                             </div>
                         </article>
                     @endforeach
