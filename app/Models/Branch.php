@@ -72,6 +72,30 @@ class Branch extends Model
         return self::formatOperatingHours($this->opens_at, $this->closes_at);
     }
 
+    /**
+     * Jam buka dan tutup dalam menit sejak 00.00. Tutup lewat tengah malam bernilai di atas 1440.
+     *
+     * @return array{0: int, 1: int}|null
+     */
+    public function operatingMinutes(): ?array
+    {
+        if (! $this->opens_at || ! $this->closes_at) {
+            return null;
+        }
+
+        [$opens, $closes] = array_map(function (string $time): int {
+            [$hour, $minute, $second] = array_map('intval', explode(':', $time.':0:0'));
+
+            // 23:59:59 dibaca sebagai tengah malam.
+            return (int) round(($hour * 3600 + $minute * 60 + $second) / 60);
+        }, [(string) $this->opens_at, (string) $this->closes_at]);
+
+        // Data lama menyimpan tengah malam sebagai 23:59.
+        $closes = $closes === 1439 ? 1440 : $closes;
+
+        return [$opens, $closes <= $opens ? $closes + 1440 : $closes];
+    }
+
     public function menus()
     {
         return $this->hasMany(Menu::class);

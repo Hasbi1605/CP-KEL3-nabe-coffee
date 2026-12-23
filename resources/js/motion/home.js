@@ -8,6 +8,7 @@
 import { gsap } from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { SplitText } from 'gsap/SplitText';
+import './charms';
 
 gsap.registerPlugin(ScrollTrigger, SplitText);
 
@@ -83,12 +84,28 @@ function story() {
 }
 
 function branches() {
-    const cards = all('.branch-photo');
-    if (!cards.length) return;
-    gsap.from(cards, {
-        y: 260, rotate: index => (index - 1.5) * 14, scale: 0.7, opacity: 0,
-        duration: 0.9, ease: 'back.out(1.5)', stagger: 0.12, clearProps: 'transform,opacity',
-        scrollTrigger: { trigger: cards[0].parentElement, start: 'top 82%', once: true },
+    const names = all('.branch-names > button');
+    if (!names.length) return;
+    gsap.from(names, {
+        xPercent: -18, opacity: 0, duration: 0.8, ease: 'power3.out', stagger: 0.09, clearProps: 'all',
+        scrollTrigger: { trigger: '.branch-names', start: 'top 80%', once: true },
+    });
+
+    // Foto miring mengikuti kursor.
+    media.add(mouse, () => {
+        const stop = new AbortController();
+        all('[data-tilt]').forEach(photo => {
+            photo.addEventListener('pointermove', event => {
+                const box = photo.getBoundingClientRect();
+                photo.style.setProperty('--ry', ((event.clientX - box.left) / box.width - 0.5) * 9 + 'deg');
+                photo.style.setProperty('--rx', (0.5 - (event.clientY - box.top) / box.height) * 7 + 'deg');
+            }, { signal: stop.signal });
+            photo.addEventListener('pointerleave', () => {
+                photo.style.removeProperty('--rx');
+                photo.style.removeProperty('--ry');
+            }, { signal: stop.signal });
+        });
+        return () => stop.abort();
     });
 }
 
@@ -161,57 +178,9 @@ function gallery() {
     });
 }
 
-function stickers() {
-    const board = document.querySelector('.sticker-board');
-    let top = 1;
-    all('[data-sticker]').forEach((sticker, index) => {
-        const tilt = Number(gsap.getProperty(sticker, 'rotate'));
-        gsap.from(sticker, {
-            scale: 2.2, opacity: 0, rotate: tilt + 40, duration: 0.45, ease: 'power3.in', delay: index * 0.13,
-            scrollTrigger: { trigger: board, start: 'top 60%', once: true },
-        });
-
-        let grab;
-        sticker.addEventListener('pointerdown', event => {
-            sticker.setPointerCapture(event.pointerId);
-            grab = {
-                x: event.clientX - gsap.getProperty(sticker, 'x'),
-                y: event.clientY - gsap.getProperty(sticker, 'y'),
-                last: event.clientX,
-            };
-            sticker.style.zIndex = ++top;
-            sticker.classList.add('is-held');
-            gsap.to(sticker, { scale: 1.12, duration: 0.25, ease: 'power2.out' });
-        });
-        sticker.addEventListener('pointermove', event => {
-            if (!grab) return;
-            const sway = gsap.utils.clamp(-22, 22, (event.clientX - grab.last) * 1.6);
-            grab.last = event.clientX;
-            gsap.set(sticker, { x: event.clientX - grab.x, y: event.clientY - grab.y });
-            gsap.to(sticker, { rotate: tilt + sway, duration: 0.3 });
-        });
-        const drop = () => {
-            if (!grab) return;
-            grab = null;
-            sticker.classList.remove('is-held');
-            // Kembalikan ke papan kalau dilepas di luar tepinya.
-            const area = board.getBoundingClientRect();
-            const box = sticker.getBoundingClientRect();
-            const [x, y] = [box.left + box.width / 2, box.top + box.height / 2];
-            gsap.to(sticker, {
-                x: '+=' + (gsap.utils.clamp(area.left, area.right, x) - x),
-                y: '+=' + (gsap.utils.clamp(area.top, area.bottom, y) - y),
-                scale: 1, rotate: tilt + gsap.utils.random(-10, 10), duration: 0.35, ease: 'back.out(2.5)',
-            });
-        };
-        sticker.addEventListener('pointerup', drop);
-        sticker.addEventListener('pointercancel', drop);
-    });
-}
-
 hero();
 document.fonts.ready.then(() => {
-    [story, branches, drinks, gallery, stickers].forEach(start => start());
+    [story, branches, drinks, gallery].forEach(start => start());
     ScrollTrigger.refresh();
     // Pengukuran di atas menghentikan gulir otomatis ke jangkar, mis. dari /menu ke /#outlet.
     document.getElementById(location.hash.slice(1))?.scrollIntoView({ behavior: 'instant' });

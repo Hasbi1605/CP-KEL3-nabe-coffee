@@ -9,12 +9,6 @@
     src: url('/fonts/caveat-brush.woff2') format('woff2');
 }
 
-@property --peel {
-    syntax: '<length>';
-    inherits: true;
-    initial-value: 0px;
-}
-
 /* ---------- Menu atas, tombol, footer ---------- */
 .header-pill {
     border-radius: 999px;
@@ -34,38 +28,76 @@
 .nav-pill ~ a, .nav-pill ~ .nav-more > button { background: transparent; color: var(--color-ink); }
 .nav-pill ~ a[data-on], .nav-pill ~ .nav-more > button[data-on] { color: white; }
 
-.has-roll { position: relative; overflow: hidden; }
-.btn-roll {
-    display: inline-flex;
-    align-items: center;
-    gap: .625rem;
-    transition: transform 420ms cubic-bezier(.65, 0, .2, 1);
-}
-.btn-roll + .btn-roll { position: absolute; inset: 0; justify-content: center; transform: translateY(100%); }
-.has-roll:is(:hover, :focus-visible) .btn-roll { transform: translateY(-160%); }
-.has-roll:is(:hover, :focus-visible) .btn-roll + .btn-roll { transform: none; }
+.btn-roll { display: grid; overflow: hidden; margin-block: -.2em; }
+.btn-roll > span { grid-area: 1 / 1; display: inline-flex; align-items: center; justify-content: center; gap: .625rem; padding-block: .2em; transition: translate 420ms cubic-bezier(.65, 0, .2, 1); }
+.btn-roll > span + span { translate: 0 101%; }
+.btn:is(:hover, :focus-visible) .btn-roll > span { translate: 0 -101%; }
+.btn:is(:hover, :focus-visible) .btn-roll > span + span { translate: 0 0; }
 
-.site-main { border-radius: 0 0 clamp(28px, 4vw, 56px) clamp(28px, 4vw, 56px); }
+.site-main { overflow: clip; border-radius: 0 0 clamp(28px, 4vw, 56px) clamp(28px, 4vw, 56px); }
+
+/* Langit footer mengikuti jam di Jogja. Teks ikut berganti supaya tetap terbaca. */
 .site-footer {
-    z-index: 0;
-    padding-top: calc(clamp(28px, 4vw, 56px) + 2.5rem);
+    --sky-top: var(--color-cream);
+    --sky-low: var(--color-gold);
+    --body-a: var(--color-gold);
+    --body-b: var(--color-orange);
+    --letter: var(--color-primary);
+    position: relative;
+    isolation: isolate;
+    overflow: clip;
     margin-top: calc(-1 * clamp(28px, 4vw, 56px));
-    background: linear-gradient(var(--color-cream) 40%, color-mix(in srgb, var(--color-gold) 48%, var(--color-cream)));
+    padding: calc(clamp(28px, 4vw, 56px) + clamp(3rem, 6vw, 6.5rem)) 22px 22px;
+    background: var(--sky-low);
+    color: var(--color-ink);
+    transition: color 500ms;
 }
-.site-footer.is-revealed { position: sticky; bottom: 0; }
-/* Matahari mengikuti ukuran tulisan dan terbit dari garis bawahnya, jadi tidak pernah menyentuh info di atasnya. */
-.footer-dawn { width: min(100%, 104svh); overflow: clip; }
-.footer-wordmark { width: 100%; }
-.footer-sun {
+.site-footer::before, .site-footer::after { content: ''; position: absolute; inset: 0; z-index: -1; transition: opacity 700ms; }
+.site-footer::before { background: linear-gradient(var(--sky-top) 25%, var(--sky-low)); }
+.site-footer::after { background: linear-gradient(var(--color-primary-dark), var(--color-ink)); opacity: 0; }
+.site-footer[data-sky="siang"] { --sky-top: var(--color-sky); --sky-low: color-mix(in srgb, var(--color-lime) 45%, var(--color-cream)); }
+.site-footer[data-sky="sore"] { --sky-top: var(--color-gold); --sky-low: var(--color-orange); --body-a: var(--color-red); --body-b: var(--color-orange); --letter: var(--color-primary-dark); }
+.site-footer[data-sky="malam"] { --body-a: var(--color-sky); --body-b: var(--color-primary); --letter: var(--color-lime); color: white; }
+.site-footer[data-sky="malam"]::after { opacity: 1; }
+.footer-inner { max-width: 1600px; margin-inline: auto; }
+.footer-now { font-family: var(--font-display); font-size: clamp(44px, 5.2vw, 92px); font-weight: 700; line-height: .92; letter-spacing: -.015em; text-transform: uppercase; }
+.footer-now span { font-variant-numeric: tabular-nums; }
+.footer-branches { align-self: end; }
+.footer-branches a { display: grid; grid-template-columns: 1fr auto 4.6em; align-items: center; gap: 14px; min-height: 58px; border-top: 1px solid color-mix(in srgb, currentColor 28%, transparent); font-size: 14px; transition: padding 300ms cubic-bezier(.3, 1.4, .5, 1); }
+.footer-branches a:hover { padding-left: 12px; }
+.footer-branches strong { font-family: var(--font-display); font-size: 28px; line-height: 1; text-transform: uppercase; }
+.footer-state { display: flex; align-items: center; justify-content: flex-end; gap: 8px; font-weight: 700; }
+/* Kubah kecil terbit saat cabangnya buka. */
+.footer-state::before { content: ''; width: 18px; height: 9px; border-radius: 18px 18px 0 0; background: currentColor; transform: scaleY(.22); transform-origin: bottom; transition: transform 400ms cubic-bezier(.3, 1.7, .5, 1); }
+.is-open > .footer-state::before { transform: none; }
+.footer-links { display: grid; gap: 40px; margin-top: clamp(2.5rem, 4vw, 4.5rem); font-size: 14px; line-height: 1.7; }
+.footer-links h2 { margin-bottom: 12px; font-family: var(--font-sans); font-size: 12px; letter-spacing: .06em; }
+.footer-links a { display: inline-flex; align-items: center; min-height: 34px; font-weight: 700; text-underline-offset: 4px; }
+.footer-links a:hover { text-decoration: underline; }
+.footer-dawn { position: relative; width: min(100%, 118svh); max-width: 1600px; margin: clamp(2.5rem, 4vw, 4rem) auto 0; aspect-ratio: 1600 / 441; clip-path: inset(-30% 0 0); touch-action: pan-y; }
+.footer-letter {
     position: absolute;
-    left: 50%;
-    bottom: 0;
-    width: 42%;
-    aspect-ratio: 2;
-    border-radius: 999px 999px 0 0;
-    background: linear-gradient(var(--color-gold), var(--color-orange));
-    translate: -50% 0;
+    inset: 0;
+    background: var(--letter);
+    clip-path: inset(-30% calc(100% - var(--to)) 0 var(--from));
+    mask: url('/images/brand/wordmark-nabe.webp') center / 100% 100% no-repeat;
+    transition: transform 520ms cubic-bezier(.3, 1.9, .5, 1), background-color 500ms;
 }
+.footer-letter:hover { transform: translateY(-7%); }
+/* --day 0..1 dari pagi ke pagi berikutnya, --lift 0..1 tinggi matahari atau bulan. */
+.footer-sun {
+    --size: 24%;
+    position: absolute;
+    left: calc(var(--day, .5) * (100% - var(--size)));
+    bottom: 0;
+    width: var(--size);
+    aspect-ratio: 1;
+    border-radius: 50%;
+    background: linear-gradient(var(--body-a), var(--body-b));
+    translate: 0 calc(62% - var(--lift, .6) * 62%);
+}
+.footer-dawn::after { content: ''; position: absolute; inset: auto 0 0; height: 2px; background: color-mix(in srgb, currentColor 30%, transparent); }
+.footer-base { max-width: 1600px; margin: 18px auto 0; font-size: 12px; }
 
 /* ---------- Hero: siang ke malam ---------- */
 .home-hero {
@@ -173,35 +205,20 @@
 .arch img { width: 100%; height: 100%; object-fit: cover; scale: 1.2; }
 .dome-edge { height: 11vw; margin-top: -4vw; border-radius: 50% 50% 0 0 / 100% 100% 0 0; background: currentColor; transform-origin: bottom; }
 
-/* ---------- Foto cabang ---------- */
-.branch-fan { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; margin: 2.5rem -6px 2rem; }
-.branch-fan[hidden] + * { margin-top: 2rem; }
-.branch-photo {
-    position: relative;
-    cursor: pointer;
-    text-align: left;
-    rotate: var(--lean);
-    transition: rotate 380ms cubic-bezier(.3, 1.5, .5, 1), translate 380ms cubic-bezier(.3, 1.5, .5, 1);
-}
-.branch-photo:nth-child(1) { --lean: -5deg; }
-.branch-photo:nth-child(2) { --lean: 3deg; translate: 0 14px; }
-.branch-photo:nth-child(3) { --lean: 2.5deg; }
-.branch-photo:nth-child(4) { --lean: -4deg; translate: 0 12px; }
-.branch-print {
-    display: block;
-    padding: 9px 9px 15px;
-    border-radius: 5px;
-    background: white;
-    box-shadow: 0 8px 26px color-mix(in srgb, var(--color-ink) 18%, transparent);
-    transition: background-color 250ms;
-}
-.branch-view { position: relative; display: block; aspect-ratio: 1; margin-bottom: 13px; overflow: hidden; background: var(--color-soft); }
-.branch-view img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
-.branch-night { opacity: 0; transition: opacity 600ms; }
-.branch-photo[aria-selected="true"] { z-index: 1; }
-.branch-photo[aria-selected="true"] .branch-print { background: var(--color-lime); }
-.branch-photo:is(:hover, :focus-visible) { z-index: 2; rotate: 0deg; }
-.branch-photo:is(:hover, :focus-visible) .branch-night { opacity: 1; }
+/* ---------- Cabang: nama besar memilih foto ---------- */
+.branch-stage { display: grid; gap: 26px; margin-top: 2.5rem; }
+.branch-names > button { display: block; width: 100%; padding: 9px 0; cursor: pointer; text-align: left; color: color-mix(in srgb, var(--color-ink) 72%, var(--color-soft)); border-bottom: 1px solid var(--color-line); outline-offset: -3px; transition: color 250ms; }
+.branch-name { position: relative; display: inline-block; font-family: var(--font-display); font-size: clamp(42px, 12vw, 60px); font-weight: 700; line-height: .95; letter-spacing: -.01em; text-transform: uppercase; transition: translate 420ms cubic-bezier(.3, 1.5, .5, 1); }
+.branch-name::before { content: ''; position: absolute; left: -.62em; bottom: .16em; width: .5em; height: .25em; border-radius: 1em 1em 0 0; background: var(--color-primary); transform: scaleY(0); transform-origin: bottom; transition: transform 420ms cubic-bezier(.3, 1.8, .5, 1); }
+.branch-names > [aria-selected="true"] { color: var(--color-primary); }
+.branch-names > [aria-selected="true"] .branch-name { translate: .62em 0; }
+.branch-names > [aria-selected="true"] .branch-name::before { transform: none; }
+.branch-panels { display: grid; gap: 40px; min-width: 0; }
+.branch-photo { position: relative; aspect-ratio: 3 / 2; overflow: hidden; border-radius: 24px; background: var(--color-lime); }
+.branch-info { display: grid; gap: 20px; padding-top: 22px; }
+.branch-stage [role="tabpanel"] h3 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.branch-map { position: relative; min-height: 180px; overflow: hidden; border-radius: 18px; background: var(--color-line); }
+.branch-map iframe { position: absolute; inset: 0; }
 
 /* ---------- Eskopsu ---------- */
 .signature {
@@ -285,37 +302,24 @@
 .gallery-column img { width: 100%; height: 100%; object-fit: cover; transition: scale 900ms cubic-bezier(.2, .8, .2, 1); }
 .gallery-column a:is(:hover, :focus-visible) img { scale: 1.07; }
 
-/* ---------- Ajakan dan stiker ---------- */
-.sticker-board { position: relative; padding: clamp(150px, 20vw, 260px) 22px clamp(190px, 21vw, 290px); }
+/* ---------- Ajakan dan gantungan akrilik 3D ---------- */
+.charm-board { --size: clamp(88px, 12.5vw, 190px); position: relative; overflow: clip; padding: clamp(70px, 9vw, 130px) 22px calc(var(--size) * 1.5 + clamp(50px, 6vw, 80px)); }
 #visit-title { font-size: clamp(66px, 14vw, 220px); line-height: .86; letter-spacing: -.02em; }
-.sticker {
-    --size: clamp(120px, 15vw, 210px);
-    --fold: calc(var(--size) * 2 - var(--peel));
-    position: absolute;
-    z-index: 1;
-    width: var(--size);
-    height: var(--size);
-    --peel: calc(var(--size) * .34);
-    filter: drop-shadow(0 5px 7px color-mix(in srgb, var(--color-ink) 35%, transparent));
-    transition: --peel 350ms ease-out, filter 200ms;
-    cursor: grab;
-    touch-action: none;
-    user-select: none;
-}
-.sticker svg { position: absolute; inset: 0; width: 100%; height: 100%; }
-.sticker-front { clip-path: polygon(0 0, 100% 0, 100% calc(100% - var(--peel)), calc(100% - var(--peel)) 100%, 0 100%); }
-/* Bagian yang terkelupas dicerminkan terhadap garis lipatnya. */
-.sticker-back {
-    clip-path: polygon(100% calc(100% - var(--peel)), 100% 100%, calc(100% - var(--peel)) 100%);
-    transform: translate(var(--fold), var(--fold)) matrix(0, -1, -1, 0, 0, 0);
-    transform-origin: 0 0;
-}
-.sticker:hover { --peel: calc(var(--size) * .52); }
-.sticker.is-held { --peel: calc(var(--size) * .2); cursor: grabbing; filter: drop-shadow(0 22px 20px color-mix(in srgb, var(--color-ink) 40%, transparent)); }
-.sticker-round { left: 6%; top: 7%; transform: rotate(-14deg); --size: clamp(140px, 19vw, 270px); }
-.sticker-cup { right: 9%; top: 7%; transform: rotate(13deg); }
-.sticker-domes { left: 13%; bottom: 9%; transform: rotate(9deg); }
-.sticker-note { right: 8%; bottom: 10%; transform: rotate(-8deg); --size: clamp(130px, 17vw, 240px); }
+/* Tanpa gerak, benda-bendanya berjajar rapi di dasar. */
+.charm-row { position: absolute; inset: auto 0 clamp(50px, 6vw, 80px); display: flex; flex-wrap: wrap; align-items: end; justify-content: center; gap: 1.5vw; padding-inline: 12px; }
+.charm { width: var(--size); height: var(--size); perspective: 900px; cursor: grab; touch-action: pan-y; user-select: none; -webkit-user-select: none; }
+.charm.is-held { cursor: grabbing; }
+.charm-body { position: relative; width: 100%; height: 100%; transform-style: preserve-3d; }
+.charm svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.charm-edge { color: var(--edge); transform: translateZ(var(--z)); }
+.charm-front { transform: translateZ(calc(var(--deep) + .5px)); }
+.charm-back { transform: rotateY(180deg) translateZ(calc(var(--deep) + .5px)); }
+.charm-front, .charm-back { backface-visibility: hidden; filter: brightness(var(--light, 1)); }
+.charm-shine { mix-blend-mode: soft-light; }
+.charm-shadow { display: none; }
+.charm-row.is-live { inset: 0; display: block; padding: 0; pointer-events: none; }
+.is-live .charm { position: absolute; top: 0; left: 0; pointer-events: auto; will-change: transform; }
+.is-live .charm-shadow { display: block; position: absolute; top: 0; left: 0; width: var(--size); height: calc(var(--size) * .13); border-radius: 50%; background: radial-gradient(closest-side, color-mix(in srgb, var(--color-ink) 75%, transparent), transparent); }
 
 @media (min-width: 48rem) {
     /* Foto dibesarkan dari bawah supaya jendela yang menyala tetap di atas judul. */
@@ -327,12 +331,7 @@
     .hero-with { margin: -.5em 6% 0 auto; font-size: min(6.4vw, 104px); }
     .hero-actions { margin-top: .5rem; }
 
-    .branch-fan { display: flex; justify-content: center; margin: 3.5rem 0 3.25rem; }
-    .branch-photo { flex: 0 1 26%; margin-inline: -.5%; }
-    .branch-photo:is(:hover, :focus-visible) { translate: 0 -20px; }
-    .branch-print { padding: 13px 13px 20px; }
-    .branch-print > span:not(.branch-view) { padding-left: 14%; }
-    .branch-view { aspect-ratio: 4 / 5; }
+    .branch-info { grid-template-columns: 1.6fr 1fr; gap: 28px; }
 
     .drink-row { gap: 1.5vw; padding-inline: 5%; overflow: visible; justify-content: center; }
     .drink-row > li { flex: 0 1 25%; }
@@ -357,13 +356,23 @@
 
 @media (min-width: 64rem) {
     .home-hero { margin-top: -80px; }
+    .branch-stage { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 5%; margin-top: 3.5rem; }
+    .branch-names { display: flex; flex-direction: column; justify-content: center; }
+    .branch-names[hidden] { display: none; }
+    .branch-names > button { padding: 14px 0; }
+    .branch-name { font-size: clamp(50px, 5.3vw, 80px); }
+    .site-footer { padding-inline: 7.1%; }
+    .footer-links { grid-template-columns: 1.25fr 1fr; gap: 80px; }
 }
 
-@media (max-width: 47.999rem) {
-    .sticker-round { left: 3%; top: 6%; }
-    .sticker-cup { right: 2%; top: 9%; }
-    .sticker-domes { left: 6%; bottom: 7%; }
-    .sticker-note { right: 5%; bottom: 6%; }
+@media (max-width: 380px) {
+    .footer-branches a { grid-template-columns: 1fr auto auto; gap: 8px; font-size: 13px; }
+    .footer-branches strong { font-size: 22px; }
+}
+
+@media (max-width: 639px) {
+    /* Di HP bendanya bertumpuk dua lapis; sisakan ruang supaya tidak menutupi tombol. */
+    .charm-board { padding-bottom: calc(var(--size) * 2.5 + 50px); }
 }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -396,11 +405,23 @@
     #mobile-nav-drawer > a:nth-child(n+5) { animation-delay: 140ms; }
 }
 
+@property --reveal {
+    syntax: '<percentage>';
+    inherits: true;
+    initial-value: 150%;
+}
+@media (prefers-reduced-motion: no-preference) {
+    /* Foto cabang terbit sebagai kubah dari tepi bawah. */
+    @keyframes dome-reveal { from { --reveal: 0%; } }
+    [role="tabpanel"] > .branch-photo { animation: dome-reveal 750ms cubic-bezier(.4, 0, .2, 1); }
+    [role="tabpanel"] > .branch-photo img { clip-path: circle(var(--reveal) at 50% 100%); }
+    [data-tilt] { transform: perspective(1100px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)); transition: transform 350ms ease-out; }
+}
+
 @media (prefers-reduced-motion: no-preference) and (scripting: enabled) {
     /* Ruang gulir untuk perjalanan siang ke malam. */
     .home-hero { height: 210svh; }
     .hero-sun { display: block; }
-    .footer-sun { transform: translateY(100%); transition: transform 1.5s .15s cubic-bezier(.2, .9, .3, 1); }
-    .footer-wordmark { transform: translateY(45%); transition: transform 1.1s cubic-bezier(.2, 1, .3, 1); }
-    .is-risen :is(.footer-sun, .footer-wordmark) { transform: none; }
+    .footer-dawn:not(.is-risen) .footer-letter { transform: translateY(105%); }
+    .footer-dawn.is-rising .footer-letter { transition: transform 900ms calc(var(--i) * 90ms) cubic-bezier(.2, 1.25, .4, 1); }
 }

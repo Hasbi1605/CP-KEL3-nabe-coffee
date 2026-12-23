@@ -8,21 +8,10 @@
     #mobile-nav-drawer { --distance: -10px; animation: enter 200ms ease-out; }
     #mobile-nav-backdrop, dialog::backdrop { animation: fade 180ms ease-out; }
 
-    .chat-panel {
-        transition: transform 240ms ease-out, opacity 200ms, visibility 0s;
-    }
-    .chat-panel[aria-hidden="true"] {
-        transform: translateY(12px) scale(.98);
-        opacity: 0;
-        transition: transform 160ms ease-out, opacity 160ms, visibility 0s 160ms;
-    }
-    .chat-messages > * { --distance: 6px; animation: enter 150ms ease-out; }
-
     [data-day-switch] button, .menu-category-tab {
         transition: color 180ms, background-color 180ms, border-color 180ms;
     }
     .night-photo { transition: opacity 520ms ease-in-out; }
-    [role="tabpanel"] > div:first-child { animation: fade 400ms ease-out; }
     [role="tabpanel"] > div:last-child { --distance: 8px; animation: enter 260ms ease-out; }
 
     @keyframes modal { from { opacity: .4; transform: scale(.98); } }

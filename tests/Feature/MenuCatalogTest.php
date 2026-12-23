@@ -45,7 +45,7 @@ class MenuCatalogTest extends TestCase
         $response = $this->get('/menu');
 
         $response->assertStatus(200);
-        $response->assertSee('GOOD COFFEE. GOOD COMPANY.');
+        $response->assertSee('data-site-footer', false);
         $response->assertSee('Beranda');
         $response->assertSee('HUBUNGI KAMI');
         $response->assertSee('JELAJAH');
