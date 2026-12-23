@@ -8,6 +8,7 @@ use App\Models\Promotion;
 use App\Models\User;
 use Database\Seeders\BranchSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Str;
 use Tests\TestCase;
 
 class VisualPolishAndA11yTest extends TestCase
@@ -45,7 +46,10 @@ class VisualPolishAndA11yTest extends TestCase
         $response->assertSee('Jelajahi Nabe ↓');
         $response->assertSee('<section id="about"', false);
         $response->assertSee('href="'.route('menu.index').'"', false);
-        $response->assertSee('Lihat Menu');
+        // Hero tanpa tombol; reservasi dan menu dibuka dari header (permintaan PM).
+        $hero = Str::betweenFirst($response->getContent(), 'data-hero', '</section>');
+        $this->assertStringNotContainsString(route('reservation.create'), $hero);
+        $this->assertStringNotContainsString(route('menu.index'), $hero);
 
         // Section #outlet mengintegrasikan <x-branch-card> dengan embed Google Maps.
         $response->assertSee('Peta Lokasi Google Maps', false);
