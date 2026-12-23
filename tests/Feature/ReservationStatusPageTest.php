@@ -116,13 +116,17 @@ class ReservationStatusPageTest extends TestCase
                 ->assertSee('13:00–15:00 WIB');
 
             $this->assertMatchesRegularExpression(
-                '/aria-current="step"\s*>\s*<span[^>]*><\/span>\s*'.preg_quote($status->label(), '/').'\s*<\/li>/',
+                '/aria-current="step"\s*>\s*<span[^>]*><\/span>\s*<small>'.preg_quote($status->label(), '/').'<\/small>\s*<\/li>/',
                 $response->getContent()
             );
 
             if ($index === 0) {
                 $response->assertSee('Prioritas tinggi');
             }
+
+            // Hitungan hari hanya untuk kunjungan yang masih akan terjadi.
+            $upcoming = ! in_array($status, [ReservationStatus::Canceled, ReservationStatus::Completed], true);
+            $this->assertSame($upcoming, str_contains($response->getContent(), 'class="ticket-soon"'));
         }
     }
 

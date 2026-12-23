@@ -23,6 +23,7 @@ Di akhir setiap sprint, PM memindahkan isi `[Unreleased]` ke versi baru dengan t
 ---
 
 ## [Unreleased]
+- Halaman Menu, Reservasi, dan Cek Status dirombak: kartu menu bergeser saat disaring dan fotonya membesar menjadi detail; reservasi memakai foto cabang, deret 14 tanggal, pilihan cepat jumlah tamu, dan tiket yang terisi langsung; hasil cek status menjadi tiket bercap dengan hitungan hari, dan jadwal baru dipilih per tanggal lalu jam untuk 42 slot ke depan (sebelumnya 20) (8.2)
 - Foto 58 menu dibuat seragam: latar dan sebagian besar bayangan bawaan dihapus, ukuran gelas dan mangkuk disamakan, lalu semuanya tampil di panggung berkubah yang sama pada kartu dan jendela detail. Foto unggahan admin tetap dipakai apa adanya (8.2)
 - Bagian cabang di beranda memakai nama besar yang mengganti foto, stiker "Kapan mampir?" menjadi enam benda 3D yang jatuh dan bisa dilempar, footer mengikuti jam Jogja beserta status buka tiap cabang, dan chatbot bertampilan baru dengan maskot Nabe Buddy. Bilah atas dan baris grup afiliasi dihapus. Perbaikan: teks tombol tidak lagi mengintip di tepi, footer tidak lagi muncul dari balik halaman pendek, dan error skrip saat kursor melewati kartu menu (8.1)
 - Halaman Career: papan poster lowongan dengan pencarian dan filter cabang, formulir lamaran dengan CV PDF privat, serta menu Karier di admin untuk menyusun pertanyaan per lowongan (template Barista, Kitchen, Kasir, salin, urutkan, pratinjau) dan menindaklanjuti pelamar (8.3, 8.4)

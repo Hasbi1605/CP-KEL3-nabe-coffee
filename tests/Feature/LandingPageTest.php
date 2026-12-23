@@ -134,14 +134,12 @@ class LandingPageTest extends TestCase
         $this->get(route('menu.index'))
             ->assertOk()
             ->assertDontSee('images/placeholders/', false)
-            ->assertSee('images/gallery/dscf3469x.jpg', false);
+            ->assertSee('images/menu-cutout/', false);
 
         $this->get(route('reservation.status'))
             ->assertOk()
-            ->assertDontSee('images/placeholders/', false)
-            ->assertSee('images/gallery/vy6_0547-1.jpg', false);
+            ->assertDontSee('images/placeholders/', false);
 
-        $this->assertFileExists(public_path('images/gallery/vy6_0547-1.jpg'));
         $this->assertDirectoryDoesNotExist(public_path('images/placeholders'));
     }
 }

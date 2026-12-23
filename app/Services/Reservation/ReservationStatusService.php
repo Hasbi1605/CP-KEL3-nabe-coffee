@@ -90,7 +90,7 @@ class ReservationStatusService
             })
             ->orderBy('date')
             ->orderBy('start_time')
-            ->limit(20)
+            ->limit(42)
             ->get()
             ->map(function (CapacitySlot $slot) use ($reservation): array {
                 $availability = $this->quotaService->checkAvailability($slot);
@@ -102,6 +102,8 @@ class ReservationStatusService
 
                 return [
                     'id' => $slot->id,
+                    'date' => Carbon::parse($slot->date)->toDateString(),
+                    'time' => str_replace(':', '.', $timeRange),
                     'label' => "{$dateLabel} · {$timeRange} WIB ({$suffix})",
                     'remaining_quota' => $remaining,
                     'enough' => $isCurrent || $remaining >= $reservation->guest_count,

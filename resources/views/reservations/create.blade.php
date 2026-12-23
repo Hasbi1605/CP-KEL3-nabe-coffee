@@ -1,6 +1,6 @@
 @extends('layouts.app')
 
-@section('title', 'Reservasi Multi-Cabang — Nabe Coffee')
+@section('title', 'Reservasi Nabe Coffee')
 
 @section('content')
     @php
@@ -62,24 +62,11 @@
         });
     @endphp
 
-    <section class="max-w-[1600px] mx-auto px-[22px] py-[40px] sm:px-[7.1%] sm:py-[60px]">
-        <a href="{{ url('/') }}" class="inline-flex items-center gap-1.5 text-[12px] font-bold text-primary hover:underline mb-6">
-            <span>&larr;</span>
-            <span>Kembali ke beranda</span>
-        </a>
-
-        <div class="mb-8">
-            <span class="eyebrow text-primary mb-2">Reservasi Nabe Coffee</span>
-            <h1 id="reservation-page-title" class="text-ink text-4xl sm:text-6xl lg:text-[72px] font-display font-bold uppercase leading-[0.95] tracking-tight">
-                {{ $ticket ? "YOU'RE ON THE LIST!" : 'A PLACE FOR YOUR PLANS.' }}
-            </h1>
-            <p class="text-muted text-[13px] sm:text-[14px] mt-3 max-w-2xl">
-                Pilih cabang, tanggal, jam kunjungan, dan kebutuhan tempatmu dalam beberapa langkah singkat.
-            </p>
-        </div>
+    <section class="flow-page">
+        <h1 id="reservation-page-title" class="flow-title">{{ $ticket ? "YOU'RE ON THE LIST!" : 'A PLACE FOR YOUR PLANS.' }}</h1>
 
         {{-- 6-Step Progress Bar --}}
-        <nav aria-label="Tahapan reservasi" class="reservation-progress grid grid-cols-6 gap-1 sm:gap-3 mb-5">
+        <nav aria-label="Tahapan reservasi" class="reservation-progress grid grid-cols-6">
             @foreach ($steps as $stepNumber => $stepLabel)
                 @php
                     $isDoneOrActive = $initialStep >= $stepNumber;
@@ -115,68 +102,65 @@
             </div>
         @endif
 
-        <div class="grid grid-cols-1 lg:grid-cols-[1.55fr_1fr] gap-8 items-start">
+        <div class="{{ $ticket ? 'mx-auto max-w-[880px]' : 'resv-grid' }}">
             {{-- Kolom Kiri: Form Multi-Step atau Tiket --}}
-            <div class="bg-white border border-line rounded-[5px] p-6 sm:p-8 shadow-xs">
-                <span id="step-eyebrow" class="eyebrow text-primary mb-1">Langkah {{ $initialStep }} dari 6</span>
-                <h2 id="step-heading" tabindex="-1" class="font-sans font-bold text-[22px] sm:text-[26px] text-ink normal-case leading-tight mb-6">
+            <div class="{{ $ticket ? '' : 'resv-card' }}">
+                <span id="step-eyebrow" class="sr-only">Langkah {{ $initialStep }} dari 6</span>
+                <h2 id="step-heading" tabindex="-1" class="resv-heading {{ $ticket ? 'sr-only' : '' }}">
                     {{ $stepHeadings[$initialStep] ?? $stepHeadings[1] }}
                 </h2>
 
                 @if ($ticket)
                     {{-- Step 6: Tiket Reservasi Pending --}}
-                    <div id="step-6-ticket" class="space-y-6">
-                        <div class="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-line">
-                            <div>
-                                <x-badge variant="pending">{{ $ticket['status_label'] }}</x-badge>
-                                <h3 class="font-display font-bold text-3xl text-ink uppercase tracking-tight mt-2">
-                                    {{ $ticket['code'] }}
-                                </h3>
-                            </div>
-                            <span class="text-[11px] font-mono text-muted">
-                                Dibuat {{ \Illuminate\Support\Carbon::parse($ticket['created_at'])->format('d/m/Y H:i') }}
-                            </span>
+                    @php $visit = \Illuminate\Support\Carbon::parse($ticket['reservation_date'])->locale('id'); @endphp
+                    <div id="step-6-ticket" class="ticket is-printed">
+                        <div class="ticket-top">
+                            <p class="ticket-code">{{ $ticket['code'] }}</p>
+                            <p class="ticket-when">{{ $visit->translatedFormat('l, j F') }} <span>{{ str_replace(':', '.', substr((string) $ticket['reservation_time_label'], 0, 5)) }}</span></p>
+                            <p class="ticket-where">{{ $ticket['branch_name'] }}, {{ $ticket['guests'] }} orang</p>
+                            <span class="ticket-stamp">{{ $ticket['status_label'] }}</span>
                         </div>
-
-                        <p class="text-[14px] text-ink">
-                            Hai <strong>{{ $ticket['customer_name'] }}</strong>, berikut ringkasan reservasimu. Status saat ini masih <strong>Pending</strong> dan akan dikonfirmasi oleh admin cabang.
+                        <div class="ticket-tear" aria-hidden="true"></div>
+                        <div class="ticket-body space-y-6">
+                        <p class="text-[16px] text-ink">
+                            Hai <strong>{{ $ticket['customer_name'] }}</strong>, simpan kode di atas. Admin cabang akan mengonfirmasi reservasimu.
                         </p>
 
-                        <dl class="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-4 bg-soft/50 border border-line rounded-[5px] p-5 text-[13px]">
+                        <dl class="ticket-facts">
                             <div>
-                                <dt class="text-[11px] font-bold uppercase tracking-wider text-muted mb-1">Cabang</dt>
+                                <dt>Cabang</dt>
                                 <dd class="font-semibold text-ink">{{ $ticket['branch_name'] }}</dd>
                             </div>
                             <div>
-                                <dt class="text-[11px] font-bold uppercase tracking-wider text-muted mb-1">Kunjungan</dt>
+                                <dt>Kunjungan</dt>
                                 <dd class="font-semibold text-ink">
-                                    {{ $ticket['reservation_date'] }} &middot; {{ $ticket['reservation_time_label'] }} &middot; {{ $ticket['guests'] }} orang
+                                    {{ $visit->translatedFormat('l, j F Y') }}, {{ $ticket['reservation_time_label'] }}
                                 </dd>
                             </div>
                             <div>
-                                <dt class="text-[11px] font-bold uppercase tracking-wider text-muted mb-1">Kontak</dt>
+                                <dt>Kontak</dt>
                                 <dd class="text-ink">
                                     {{ $ticket['customer_phone'] }}<br>
                                     <span class="text-muted">{{ $ticket['customer_email'] }}</span>
                                 </dd>
                             </div>
                             <div>
-                                <dt class="text-[11px] font-bold uppercase tracking-wider text-muted mb-1">Pre-order</dt>
+                                <dt>Pre-order</dt>
                                 <dd class="text-ink">{{ $ticket['preorder_pathway_label'] }}</dd>
                             </div>
                             <div>
-                                <dt class="text-[11px] font-bold uppercase tracking-wider text-muted mb-1">Acara &amp; Fasilitas</dt>
+                                <dt>Acara &amp; Fasilitas</dt>
                                 <dd class="text-ink">
                                     {{ $ticket['event_purpose'] ?: 'Kunjungan biasa' }} &middot;
                                     {{ !empty($ticket['facilities']) ? implode(', ', $ticket['facilities']) : 'Tidak ada permintaan' }}
                                 </dd>
                             </div>
                             <div>
-                                <dt class="text-[11px] font-bold uppercase tracking-wider text-muted mb-1">Catatan</dt>
+                                <dt>Catatan</dt>
                                 <dd class="text-ink">{{ $ticket['notes'] ?: '—' }}</dd>
                             </div>
                             <div class="sm:col-span-2">
-                                <dt class="text-[11px] font-bold uppercase tracking-wider text-muted mb-1">Skema Pembayaran</dt>
+                                <dt>Skema Pembayaran</dt>
                                 <dd class="text-ink">
                                     {{ $ticket['payment_scheme_label'] }} &middot;
                                     @if ($ticket['payment_scheme'] === 'outlet')
@@ -192,13 +176,13 @@
                         </dl>
 
                         @if (! empty($ticket['preorder_items']))
-                            <div id="ticket-preorder-summary" class="rounded-[5px] border border-line bg-white p-5 space-y-3">
+                            <div id="ticket-preorder-summary" class="border-t border-line pt-5 space-y-3">
                                 <div class="flex items-center justify-between gap-2 border-b border-line pb-2.5">
-                                    <h4 class="text-[12px] font-bold uppercase tracking-wider text-ink">Ringkasan Pre-Order Menu</h4>
+                                    <h4 class="font-sans normal-case text-[16px] font-bold tracking-normal text-ink">Ringkasan Pre-Order Menu</h4>
                                     <span class="text-[12px] font-semibold text-muted">{{ $ticket['preorder_item_count'] ?? 0 }} item</span>
                                 </div>
 
-                                <ul class="divide-y divide-line text-[13px]">
+                                <ul class="divide-y divide-line text-[15px]">
                                     @foreach ($ticket['preorder_items'] as $preorderItem)
                                         <li class="py-2.5 flex items-center justify-between gap-4">
                                             <div>
@@ -224,8 +208,8 @@
                         @endif
 
                         @if ($ticket['is_large_group'])
-                            <p class="rounded-[5px] border border-line bg-soft p-3.5 text-[13px] text-ink">
-                                Rombongan besar (&ge; 10 orang) ditandai prioritas tinggi agar tim cabang menyiapkan tempat &amp; fasilitas khusus.
+                            <p class="rounded-2xl bg-soft p-4 text-[14px] text-ink">
+                                Reservasi ini diprioritaskan supaya tim cabang sempat menyiapkan tempat dan fasilitasnya.
                             </p>
                         @endif
 
@@ -250,6 +234,7 @@
                                 Buat Reservasi Baru &rarr;
                             </a>
                         </div>
+                        </div>
                     </div>
                 @else
                     {{-- Form Multi-Step (Step 1 - 5) --}}
@@ -261,16 +246,12 @@
 
                         {{-- STEP 1: Pilih Cabang --}}
                         <div data-step-panel="1" class="step-panel space-y-4 {{ $initialStep === 1 ? '' : 'hidden' }}">
-                            <p class="text-[12px] text-muted">
-                                Pilih cabang Nabe Coffee tujuanmu.
-                            </p>
-
                             @if ($branches->isEmpty())
                                 <div class="rounded-[5px] border border-line bg-soft p-5 text-[13px] text-muted">
                                     Belum ada data cabang tersedia saat ini.
                                 </div>
                             @else
-                                <div class="grid grid-cols-1 gap-3" id="branch-choices-list">
+                                <div class="branch-choices" id="branch-choices-list">
                                     @foreach ($branches as $branch)
                                         @php
                                             $isSelected = (int) $selectedBranchId === (int) $branch->id;
@@ -286,11 +267,15 @@
                                             data-branch-choice="{{ $branch->id }}"
                                             data-branch-name="{{ $branch->name }}"
                                             data-branch-address="{{ $branch->address }}"
+                                            data-branch-photo="{{ $branch->imageUrl() }}"
                                             aria-pressed="{{ $isSelected ? 'true' : 'false' }}"
                                             class="branch-choice-btn w-full text-left flex items-center justify-between gap-4 p-4 rounded-[5px] border transition-colors cursor-pointer {{ $isSelected ? 'border-primary bg-sky/30' : 'border-line bg-white hover:border-primary/50' }}"
                                         >
+                                            @if ($branch->imageUrl())
+                                                <img src="{{ $branch->imageUrl() }}" alt="" loading="lazy">
+                                            @endif
                                             <div class="space-y-1 min-w-0">
-                                                <strong class="block text-[15px] font-bold text-ink">{{ $branch->name }}</strong>
+                                                <strong>{{ $branch->name }}</strong>
                                                 <small class="block text-[12px] text-muted">{{ $branch->address }}</small>
                                                 <span class="inline-block text-[11px] font-mono text-primary font-semibold">{{ $hours }} WIB</span>
                                             </div>
@@ -312,9 +297,9 @@
 
                         {{-- STEP 2: Tanggal, Jumlah Tamu & Slot Jam --}}
                         <div data-step-panel="2" class="step-panel space-y-5 {{ $initialStep === 2 ? '' : 'hidden' }}">
-                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                                <div>
-                                    <label for="input-reservation-date" class="block text-ink text-[12px] font-bold uppercase tracking-wider mb-2">
+                            <div class="space-y-7">
+                                <div class="date-field">
+                                    <label for="input-reservation-date" class="resv-label">
                                         Tanggal kunjungan <span class="text-red">*</span>
                                     </label>
                                     <input
@@ -323,54 +308,57 @@
                                         name="reservation_date"
                                         min="{{ now()->toDateString() }}"
                                         value="{{ $initialDate }}"
-                                        class="w-full bg-white text-ink text-[14px] rounded-[5px] px-4 py-3 border border-line focus:border-primary"
+                                        class="date-input"
                                         required
                                     />
+                                    <div id="date-strip" class="date-strip" role="group" aria-label="Pilih tanggal kunjungan" hidden></div>
                                     @error('reservation_date')
                                         <p class="text-red text-[12px] font-medium mt-1.5" role="alert">{{ $message }}</p>
                                     @enderror
                                 </div>
 
-                                <div>
-                                    <span class="block text-ink text-[12px] font-bold uppercase tracking-wider mb-2">
+                                <div class="guest-field">
+                                    <span class="resv-label">
                                         Jumlah tamu <span class="text-red">*</span>
                                     </span>
-                                    <div class="flex items-center justify-between border border-line rounded-[5px] bg-white px-3 py-2">
+                                    <div id="guest-crowd" class="guest-crowd" aria-hidden="true"></div>
+                                    <div class="guest-stepper">
                                         <button
                                             type="button"
                                             id="btn-guests-minus"
                                             aria-label="Kurangi tamu"
-                                            class="size-11 rounded-[4px] bg-soft text-ink font-bold hover:bg-line cursor-pointer"
+                                            class="size-11 round-btn"
                                         >
                                             &minus;
                                         </button>
-                                        <strong id="guests-display" class="text-[14px] font-bold text-ink">{{ $initialGuests }} orang</strong>
+                                        <strong id="guests-display" aria-live="polite">{{ $initialGuests }} orang</strong>
                                         <button
                                             type="button"
                                             id="btn-guests-plus"
                                             aria-label="Tambah tamu"
-                                            class="size-11 rounded-[4px] bg-soft text-ink font-bold hover:bg-line cursor-pointer"
+                                            class="size-11 round-btn"
                                         >
                                             +
                                         </button>
                                     </div>
+                                    <div id="guest-chips" class="guest-chips" hidden></div>
                                     @error('guests')
                                         <p class="text-red text-[12px] font-medium mt-1.5" role="alert">{{ $message }}</p>
                                     @enderror
                                 </div>
                             </div>
 
-                            <p id="large-group-notice" class="rounded-[5px] border border-line bg-soft p-3.5 text-[13px] text-ink {{ $initialGuests >= 10 ? '' : 'hidden' }}">
+                            <p id="large-group-notice" class="rounded-2xl bg-lime p-4 text-[14px] font-medium text-ink {{ $initialGuests >= 10 ? '' : 'hidden' }}">
                                 Rombongan besar — kami siapkan tempat &amp; fasilitas khusus.
                             </p>
 
                             <div>
                                 <div class="flex items-center justify-between mb-2">
-                                    <span class="text-ink text-[12px] font-bold uppercase tracking-wider">Pilih jam kunjungan</span>
+                                    <span class="resv-label">Pilih jam kunjungan</span>
                                     <span id="slots-loading-indicator" role="status" class="text-[11px] text-muted hidden">Memeriksa kuota...</span>
                                 </div>
 
-                                <div id="slot-grid" class="grid grid-cols-2 sm:grid-cols-3 gap-3 {{ empty($initialSlots) ? 'hidden' : '' }}">
+                                <div id="slot-grid" class="slot-grid {{ empty($initialSlots) ? 'hidden' : '' }}">
                                     @foreach ($initialSlots as $timeSlot)
                                         @php
                                             $isSlotSelected = $selectedTime === $timeSlot['time'];
@@ -414,10 +402,10 @@
                             @endphp
                             <div
                                 id="slot-alternatives-container"
-                                class="rounded-[5px] border border-red/40 bg-blush/30 p-4 space-y-3 {{ $isCurrentSlotFull ? '' : 'hidden' }}"
+                                class="rounded-2xl bg-blush/60 p-4 space-y-3 {{ $isCurrentSlotFull ? '' : 'hidden' }}"
                                 aria-live="polite"
                             >
-                                <h4 id="slot-alternatives-heading" class="text-[13px] font-bold text-blush-ink uppercase tracking-wider">
+                                <h4 id="slot-alternatives-heading" class="text-[15px] font-bold text-blush-ink">
                                     Slot penuh — alternatif untukmu
                                 </h4>
                                 <div id="slot-alternatives-list" class="space-y-2">
@@ -430,10 +418,6 @@
 
                         {{-- STEP 3: Pre-Order Pathway (Boundary untuk Modul 5.1) --}}
                         <div data-step-panel="3" class="step-panel space-y-4 {{ $initialStep === 3 ? '' : 'hidden' }}">
-                            <p class="text-[13px] text-muted">
-                                Pilih jalur menu: siapkan pre-order lebih awal, atau pesan langsung saat tiba di outlet.
-                            </p>
-
                             <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                                 <label class="flex items-start gap-3 p-4 rounded-[5px] border cursor-pointer transition-colors {{ $selectedPathway === 'preorder' ? 'border-primary bg-sky/30' : 'border-line bg-white hover:border-primary/50' }}" data-pathway-card="preorder">
                                     <input
@@ -514,7 +498,7 @@
                                     <p role="status">Tidak ada menu yang cocok dengan pencarian ini.</p>
                                     <button type="button" id="preorder-reset-search" class="min-h-11 cursor-pointer px-3 font-bold text-primary underline">Reset pencarian</button>
                                 </div>
-                                <div id="preorder-menu-list" class="space-y-3">
+                                <div id="preorder-menu-list" class="preorder-list">
                                     @foreach ($selectedBranchMenus as $menu)
                                         @php
                                             $qty = (int) ($oldPreorderItems[$menu['id']] ?? 0);
@@ -525,7 +509,7 @@
                                             data-menu-price="{{ $menu['price'] }}"
                                             data-menu-name="{{ $menu['name'] }}"
                                             data-menu-category="{{ $menu['category'] }}"
-                                            class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-[5px] border border-line bg-white p-3.5"
+                                            class="preorder-row {{ $qty > 0 ? 'is-picked' : '' }}"
                                         >
                                             <div class="flex items-center gap-3 min-w-0">
                                                 @php
@@ -533,9 +517,9 @@
                                                 @endphp
                                                 @if ($preorderImageUrl)
                                                     <img
-                                                        src="{{ $preorderImageUrl }}"
+                                                        src="{{ $menu['cutout_url'] ?? $preorderImageUrl }}"
                                                         alt="{{ $menu['name'] }}"
-                                                        class="w-14 h-14 rounded-[5px] bg-white object-contain p-1 shrink-0"
+                                                        class="preorder-thumb w-14 h-14 rounded-[5px] bg-white object-contain p-1 shrink-0"
                                                         loading="lazy"
                                                     />
                                                 @else
@@ -558,7 +542,7 @@
                                                             <span class="rounded-[4px] bg-blush px-2 py-0.5 text-[10px] font-bold text-blush-ink">Promo</span>
                                                         @endif
                                                     </div>
-                                                    <strong class="block text-[14px] text-ink truncate">{{ $menu['name'] }}</strong>
+                                                    <strong class="block text-[15px] text-ink leading-tight">{{ $menu['name'] }}</strong>
                                                     <small class="block text-[12px] text-muted">
                                                         Rp{{ number_format($menu['price'], 0, ',', '.') }}
                                                         @if (! empty($menu['variant']))
@@ -568,17 +552,17 @@
                                                 </div>
                                             </div>
 
-                                            <div class="flex flex-wrap items-center justify-between sm:justify-end gap-3 shrink-0">
+                                            <div class="preorder-qty">
                                                 <span data-item-subtotal class="text-[12px] font-semibold text-ink {{ $qty > 0 ? '' : 'hidden' }}">
                                                     Rp{{ number_format($itemSubtotal, 0, ',', '.') }}
                                                 </span>
 
-                                                <div class="flex items-center gap-2 border border-line rounded-[5px] bg-cream px-2 py-1">
+                                                <div class="preorder-stepper">
                                                     <button
                                                         type="button"
                                                         data-qty-minus="{{ $menu['id'] }}"
                                                         aria-label="Kurangi {{ $menu['name'] }}"
-                                                        class="size-11 rounded-[4px] bg-white border border-line text-ink font-bold hover:bg-soft cursor-pointer"
+                                                        class="size-11 round-btn"
                                                     >
                                                         &minus;
                                                     </button>
@@ -593,7 +577,7 @@
                                                         type="button"
                                                         data-qty-plus="{{ $menu['id'] }}"
                                                         aria-label="Tambah {{ $menu['name'] }}"
-                                                        class="size-11 rounded-[4px] bg-white border border-line text-ink font-bold hover:bg-soft cursor-pointer"
+                                                        class="size-11 round-btn"
                                                     >
                                                         +
                                                     </button>
@@ -607,7 +591,7 @@
                                     Belum ada menu tersedia untuk pre-order di cabang ini.
                                 </p>
 
-                                <div id="preorder-subtotal-bar" aria-live="polite" class="flex items-center justify-between gap-4 rounded-[5px] border border-line bg-soft/80 px-4 py-3 text-[13px]">
+                                <div id="preorder-subtotal-bar" aria-live="polite" class="flex items-center justify-between gap-4 rounded-2xl bg-soft px-5 py-4 text-[14px]">
                                     <span class="text-ink">
                                         Total dipilih: <strong id="preorder-item-count">{{ $initialPreorderCount }} item</strong>
                                     </span>
@@ -630,22 +614,25 @@
 
                         {{-- STEP 4: Acara & Fasilitas --}}
                         <div data-step-panel="4" class="step-panel space-y-5 {{ $initialStep === 4 ? '' : 'hidden' }}">
+                            <div>
                             <x-input
                                 name="event_purpose"
                                 label="Acara / tujuan kunjungan"
                                 placeholder="Nongkrong, meeting, atau acara komunitas?"
                             />
+                            <div id="purpose-chips" class="guest-chips" hidden></div>
+                            </div>
 
                             <div>
-                                <span class="block text-ink text-[12px] font-bold uppercase tracking-wider mb-1">
+                                <span class="resv-label">
                                     Fasilitas yang kamu butuhkan
                                 </span>
                                 <p class="text-[12px] text-muted mb-3">
                                     Permintaan fasilitas akan dikonfirmasi oleh admin cabang sesuai ketersediaan.
                                 </p>
-                                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                                <div class="flex flex-wrap gap-2.5">
                                     @foreach ($facilityOptions as $facility)
-                                        <label class="flex items-center gap-2.5 p-3 rounded-[5px] border border-line bg-white hover:border-primary/50 cursor-pointer text-[13px] text-ink">
+                                        <label class="chip">
                                             <input
                                                 type="checkbox"
                                                 name="facilities[]"
@@ -663,7 +650,7 @@
                             </div>
 
                             <div>
-                                <label for="input-notes" class="block text-ink text-[12px] font-bold uppercase tracking-wider mb-2">
+                                <label for="input-notes" class="resv-label">
                                     Catatan khusus
                                 </label>
                                 <textarea
@@ -708,7 +695,7 @@
                             />
 
                             <div>
-                                <label for="input-payment-scheme" class="block text-ink text-[12px] font-bold uppercase tracking-wider mb-2">
+                                <label for="input-payment-scheme" class="resv-label">
                                     Skema pembayaran <span class="text-red">*</span>
                                 </label>
                                 <select
@@ -737,7 +724,7 @@
                         <p id="client-step-error" tabindex="-1" class="hidden text-red text-[12px] font-medium mt-4" role="alert"></p>
 
                         {{-- Navigasi Antar Langkah --}}
-                        <div class="mt-8 pt-5 border-t border-line flex items-center justify-between gap-4">
+                        <div class="step-nav">
                             <button
                                 type="button"
                                 id="btn-step-prev"
@@ -746,6 +733,7 @@
                                 &larr; Kembali
                             </button>
 
+                            <p id="step-nav-summary" class="step-nav-summary" aria-hidden="true"></p>
                             <div class="flex items-center gap-3 ml-auto">
                                 <div id="btn-step-next-wrap" class="{{ $initialStep === 5 ? 'hidden' : '' }}">
                                     <x-button
@@ -774,69 +762,32 @@
                 @endif
             </div>
 
-            {{-- Kolom Kanan: Sticky Summary --}}
-            <aside class="bg-white border border-line rounded-[5px] p-6 lg:sticky lg:top-28 shadow-xs space-y-4">
-                <div>
-                    <span class="eyebrow text-primary mb-1">Ringkasan reservasi</span>
-                    <h3 id="summary-branch-name" class="font-display font-bold text-2xl text-ink uppercase leading-tight">
-                        {{ $ticket['branch_name'] ?? $selectedBranch?->name ?? 'Belum dipilih cabang' }}
-                    </h3>
-                    <p id="summary-branch-address" class="text-[12px] text-muted mt-1">
-                        {{ $ticket['branch_address'] ?? $selectedBranch?->address ?? 'Alamat cabang akan tampil di sini.' }}
-                    </p>
-                </div>
-
-                <hr class="border-line">
-
-                <div class="space-y-2 text-[13px] text-ink">
-                    <p class="flex items-center justify-between gap-2">
-                        <span class="text-muted">Waktu</span>
-                        <strong id="summary-datetime">
-                            {{ $ticket ? ($ticket['reservation_date'].' · '.$ticket['reservation_time_label']) : ($selectedTime !== '' ? $initialDate.' · '.str_replace(':', '.', $selectedTime) : 'Belum dipilih') }}
-                        </strong>
-                    </p>
-                    <p class="flex items-center justify-between gap-2">
-                        <span class="text-muted">Jumlah tamu</span>
-                        <strong id="summary-guests">{{ $ticket['guests'] ?? $initialGuests }} tamu</strong>
-                    </p>
-                    <p class="flex items-center justify-between gap-2">
-                        <span class="text-muted">Menu</span>
-                        <strong id="summary-pathway">
-                            {{ $ticket['preorder_pathway_label'] ?? ($selectedPathway === 'preorder' ? 'Pre-Order Menu' : ($selectedPathway === 'outlet' ? 'Order Langsung di Outlet' : 'Belum dipilih')) }}
-                        </strong>
-                    </p>
-                    <div
-                        id="summary-preorder-box"
-                        class="rounded-[5px] border border-line bg-soft/50 p-3 space-y-1.5 text-[12px] {{ ($ticket ? ! empty($ticket['preorder_items']) : ($selectedPathway === 'preorder' && $initialPreorderCount > 0)) ? '' : 'hidden' }}"
-                    >
-                        <div class="flex items-center justify-between gap-2">
-                            <span class="text-muted">Item pre-order</span>
-                            <strong id="summary-preorder-count" class="text-ink">
-                                {{ $ticket ? ($ticket['preorder_item_count'] ?? 0) : $initialPreorderCount }} item
-                            </strong>
+            {{-- Kolom kanan: tiket yang terisi mengikuti pilihan --}}
+            @unless ($ticket)
+                <aside class="resv-side">
+                    <div id="trip-ticket" class="ticket" data-guest-word="tamu">
+                        <div class="ticket-top trip-top">
+                            <h3 class="trip-label">Ringkasan reservasi</h3>
+                            <p id="summary-branch-name" class="trip-branch">{{ $selectedBranch?->name ?? 'Belum dipilih cabang' }}</p>
+                            <p id="summary-branch-address" class="trip-address">{{ $selectedBranch?->address }}</p>
+                            <div class="trip-window" aria-hidden="true">
+                                <img id="trip-photo" alt="" @if ($selectedBranch?->imageUrl()) src="{{ $selectedBranch->imageUrl() }}" @else hidden @endif>
+                            </div>
                         </div>
-                        <div class="flex items-center justify-between gap-2">
-                            <span class="text-muted">Total pre-order</span>
-                            <strong id="summary-preorder-total" class="text-primary">
-                                Rp{{ number_format($ticket ? ($ticket['preorder_total'] ?? 0) : $initialPreorderTotal, 0, ',', '.') }}
-                            </strong>
+                        <div class="ticket-tear" aria-hidden="true"></div>
+                        <div class="ticket-body trip-rows">
+                            <p><span>Waktu</span> <strong id="summary-datetime">{{ $selectedTime !== '' ? $initialDate.' · '.str_replace(':', '.', $selectedTime) : 'Belum dipilih' }}</strong></p>
+                            <p><span>Jumlah tamu</span> <strong id="summary-guests">{{ $initialGuests }} tamu</strong></p>
+                            <p><span>Menu</span> <strong id="summary-pathway">{{ $selectedPathway === 'preorder' ? 'Pre-Order Menu' : ($selectedPathway === 'outlet' ? 'Order Langsung di Outlet' : 'Belum dipilih') }}</strong></p>
+                            <div id="summary-preorder-box" class="{{ $selectedPathway === 'preorder' && $initialPreorderCount > 0 ? '' : 'hidden' }}">
+                                <div id="summary-picks" class="trip-picks" aria-hidden="true"></div>
+                                <p><span id="summary-preorder-count">{{ $initialPreorderCount }} item</span> <strong id="summary-preorder-total">Rp{{ number_format($initialPreorderTotal, 0, ',', '.') }}</strong></p>
+                            </div>
                         </div>
                     </div>
-                </div>
-
-                <hr class="border-line">
-
-                <div class="space-y-1.5">
-                    <h4 class="font-bold text-[14px] text-ink">Butuh bantuan?</h4>
-                    <p class="text-[12px] text-muted leading-relaxed">
-                        Butuh rekomendasi tempat atau penyesuaian rombongan? Hubungi cabang pilihanmu lewat halaman outlet.
-                    </p>
-                    <a href="{{ url('/#outlet') }}" class="inline-flex items-center gap-1 text-[12px] font-bold text-primary hover:underline">
-                        <span>Lihat Info Cabang</span>
-                        <span>&nearr;</span>
-                    </a>
-                </div>
-            </aside>
+                    <p class="trip-help">Bingung pilih tempat? <button type="button" data-open-chat>Tanya chatbot</button> atau <a href="{{ url('/#outlet') }}">lihat info cabang</a>.</p>
+                </aside>
+            @endunless
         </div>
     </section>
 
