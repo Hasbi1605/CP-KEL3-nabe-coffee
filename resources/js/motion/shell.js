@@ -5,7 +5,8 @@
  */
 const nav = document.querySelector('[data-nav-group="desktop"]');
 if (nav) {
-    const links = [...nav.querySelectorAll('a')];
+    // Tombol "Bareng Nabe" ikut jadi tujuan penanda, isi panelnya tidak.
+    const links = [...nav.querySelectorAll(':scope > a, .nav-more > button')];
     const pill = document.createElement('span');
     let hovered = null;
 
@@ -14,12 +15,12 @@ if (nav) {
     nav.prepend(pill);
 
     function movePill() {
-        const target = hovered ?? nav.querySelector('[aria-current]');
+        const target = hovered ?? links.findLast(link => link.hasAttribute('aria-current'));
         links.forEach(link => link.toggleAttribute('data-on', link === target));
         pill.style.opacity = target ? 1 : 0;
         if (!target) return;
         pill.style.width = target.offsetWidth + 'px';
-        pill.style.transform = 'translateX(' + target.offsetLeft + 'px)';
+        pill.style.transform = 'translateX(' + (target.getBoundingClientRect().left - nav.getBoundingClientRect().left) + 'px)';
     }
 
     links.forEach(link => link.addEventListener('pointerenter', () => {
@@ -36,6 +37,30 @@ if (nav) {
     document.fonts?.ready.then(movePill);
     movePill();
     requestAnimationFrame(() => nav.classList.add('has-pill'));
+
+    const more = nav.querySelector('.nav-more');
+    if (more) {
+        const button = more.querySelector('button');
+        const panel = more.querySelector('.nav-panel');
+        const open = state => {
+            button.setAttribute('aria-expanded', String(state));
+            panel.hidden = !state;
+        };
+        button.addEventListener('click', event => {
+            // Mouse sudah membuka panel lewat hover; klik tidak boleh langsung menutupnya.
+            open(event.pointerType === 'mouse' || panel.hidden);
+        });
+        more.addEventListener('pointerenter', event => event.pointerType === 'mouse' && open(true));
+        more.addEventListener('pointerleave', event => event.pointerType === 'mouse' && open(false));
+        more.addEventListener('focusout', event => {
+            if (!more.contains(event.relatedTarget)) open(false);
+        });
+        more.addEventListener('keydown', event => {
+            if (event.key !== 'Escape' || panel.hidden) return;
+            open(false);
+            button.focus();
+        });
+    }
 
     document.querySelectorAll('a.btn').forEach(button => {
         const front = document.createElement('span');

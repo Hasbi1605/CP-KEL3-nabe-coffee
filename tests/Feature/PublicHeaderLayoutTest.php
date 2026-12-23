@@ -51,6 +51,23 @@ class PublicHeaderLayoutTest extends TestCase
         );
     }
 
+    public function test_halaman_kerja_sama_ada_di_navbar_laci_dan_footer(): void
+    {
+        $html = $this->get(route('partnership.create'))->assertOk()->getContent();
+
+        preg_match('/<div id="nav-join"[^>]*>(.*?)<\/div>/s', $html, $panel);
+        preg_match('/<div id="mobile-nav-drawer"[^>]*>(.*?)<\/div>/s', $html, $drawer);
+        preg_match('/<footer.*<\/footer>/s', $html, $footer);
+
+        foreach ([$panel[1], $drawer[1], $footer[0]] as $area) {
+            $this->assertStringContainsString(route('partnership.create'), $area);
+            $this->assertStringContainsString(route('proposal.create'), $area);
+        }
+
+        $this->assertStringContainsString('aria-current="page"', $panel[1]);
+        $this->assertStringNotContainsString('data-nav-key', $panel[1]);
+    }
+
     public function test_beranda_ditandai_aktif_di_halaman_utama(): void
     {
         $html = $this->get('/')->assertOk()->getContent();
@@ -166,7 +183,9 @@ class PublicHeaderLayoutTest extends TestCase
     {
         $this->assertMatchesRegularExpression('/<nav aria-label="Navigasi utama"[^>]*>/', $html);
         preg_match('/<nav aria-label="Navigasi utama"[^>]*>(.*?)<\/nav>/s', $html, $nav);
-        preg_match_all('/<a\b[^>]*>(.*?)<\/a>/s', $nav[1], $links);
+        // Isi panel "Bareng Nabe" dites terpisah.
+        $main = preg_replace('/<div id="nav-join".*?<\/div>/s', '', $nav[1]);
+        preg_match_all('/<a\b[^>]*>(.*?)<\/a>/s', $main, $links);
 
         return $links[1];
     }

@@ -80,8 +80,8 @@ class DatabaseSeederTest extends TestCase
     {
         $this->assertTrue(Schema::hasColumn('branches', 'image'));
 
-        // Migrasi terakhir adalah penambah kolom foto cabang (106).
-        $this->artisan('migrate:rollback', ['--step' => 1])->assertSuccessful();
+        // Hanya migrasi penambah kolom foto cabang (106) yang di-rollback.
+        $this->artisan('migrate:rollback', ['--path' => 'database/migrations/2026_12_15_000001_add_image_to_branches_table.php'])->assertSuccessful();
         $this->assertFalse(Schema::hasColumn('branches', 'image'));
 
         $this->artisan('migrate')->assertSuccessful();

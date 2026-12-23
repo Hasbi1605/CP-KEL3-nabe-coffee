@@ -5,6 +5,7 @@ use App\Http\Controllers\Admin\BranchController;
 use App\Http\Controllers\Admin\CapacitySlotController;
 use App\Http\Controllers\Admin\DashboardController;
 use App\Http\Controllers\Admin\HomepageContentController;
+use App\Http\Controllers\Admin\InquiryController as AdminInquiryController;
 use App\Http\Controllers\Admin\MenuController;
 use App\Http\Controllers\Admin\NotificationLogController;
 use App\Http\Controllers\Admin\PaymentSettingsController;
@@ -16,6 +17,7 @@ use App\Http\Controllers\Auth\TwoFactorChallengeController;
 use App\Http\Controllers\Auth\TwoFactorResetController;
 use App\Http\Controllers\Auth\TwoFactorSetupController;
 use App\Http\Controllers\Chatbot\ChatbotController;
+use App\Http\Controllers\Inquiry\InquiryController;
 use App\Http\Controllers\Menu\MenuCatalogController;
 use App\Http\Controllers\Reservation\ReservationController as CustomerReservationController;
 use App\Http\Controllers\Reservation\ReservationStatusController;
@@ -101,6 +103,8 @@ Route::middleware(['auth', 'role:owner,branch_admin', 'two-factor'])->prefix('ad
     Route::post('reservations/{reservation}/reschedule', [AdminReservationController::class, 'reschedule'])->name('reservations.reschedule');
     Route::post('reservations/{reservation}/check-in', [AdminReservationController::class, 'checkIn'])->name('reservations.check-in');
     Route::post('reservations/{reservation}/payment', [AdminReservationController::class, 'markPayment'])->name('reservations.payment');
+    Route::resource('inquiries', AdminInquiryController::class)->only(['index', 'show', 'update', 'destroy']);
+    Route::get('inquiries/{inquiry}/attachment', [AdminInquiryController::class, 'attachment'])->name('inquiries.attachment');
     Route::get('notifications', [NotificationLogController::class, 'index'])->name('notifications.index');
     Route::post('notifications/{notificationLog}/retry', [NotificationLogController::class, 'retry'])->name('notifications.retry');
 });
@@ -110,6 +114,14 @@ Route::get('/admin/dashboard', [DashboardController::class, 'index'])
     ->name('admin.dashboard');
 
 Route::get('/menu', [MenuCatalogController::class, 'index'])->name('menu.index');
+// Partnership dan Proposal (8.5).
+Route::get('/partnership', [InquiryController::class, 'partnership'])->name('partnership.create');
+Route::get('/proposal', [InquiryController::class, 'proposal'])->name('proposal.create');
+Route::middleware('throttle:10,1')->group(function (): void {
+    Route::post('/partnership', [InquiryController::class, 'store'])->name('partnership.store');
+    Route::post('/proposal', [InquiryController::class, 'store'])->name('proposal.store');
+});
+
 Route::get('/status', [ReservationStatusController::class, 'index'])->name('reservation.status');
 Route::post('/status/cek', [ReservationStatusController::class, 'lookup'])
     ->middleware('throttle:20,1')

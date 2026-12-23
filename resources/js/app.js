@@ -11,6 +11,17 @@ if (document.querySelector('[data-hero]') && !matchMedia('(prefers-reduced-motio
     import('./motion/home');
 }
 
+if (document.querySelector('[data-poster]')) {
+    import('./motion/poster');
+}
+
+// Cek ukuran berkas sebelum dikirim supaya isian formulir tidak hilang karena ditolak server.
+document.querySelectorAll('input[type="file"][data-max-mb]').forEach(input => input.addEventListener('change', () => {
+    const tooBig = input.files[0]?.size > input.dataset.maxMb * 1024 * 1024;
+    input.setCustomValidity(tooBig ? `Ukuran berkas maksimal ${input.dataset.maxMb} MB.` : '');
+    if (tooBig) input.reportValidity();
+}));
+
 const filters = document.querySelector('#menu-filters');
 const results = document.querySelector('#menu-results');
 const detailModal = document.querySelector('#menu-detail-modal');

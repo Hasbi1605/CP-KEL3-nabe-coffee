@@ -1,6 +1,7 @@
 @import 'tailwindcss';
 @import './motion.css';
 @import './home.css';
+@import './join.css';
 
 @font-face {
     font-family: 'Barlow Condensed';
