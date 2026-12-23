@@ -47,6 +47,37 @@ def test_infer_all_9_intents(client: TestClient, text: str, expected_intent: str
     assert 0.25 <= data["confidence"] <= 1.0
 
 
+@pytest.mark.parametrize(
+    ("text", "expected_intents"),
+    [
+        ("minum", {"tanya_menu", "rekomendasi_menu"}),
+        ("makan", {"tanya_menu", "rekomendasi_menu"}),
+        ("ngopi", {"tanya_menu", "rekomendasi_menu"}),
+        ("eskopsu", {"tanya_menu", "rekomendasi_menu"}),
+        ("mau minum", {"tanya_menu", "rekomendasi_menu"}),
+        ("mau ngopi nih", {"tanya_menu", "rekomendasi_menu"}),
+        ("lagi laper", {"tanya_menu", "rekomendasi_menu"}),
+        ("reservasi", {"reservasi_baru"}),
+        ("reservasi buat makan malam besok", {"reservasi_baru"}),
+        ("booking tempat ngopi bareng temen", {"reservasi_baru"}),
+        ("ada promo minum ga", {"tanya_promo"}),
+        ("voucher", {"tanya_promo"}),
+        ("batal", {"batal_reservasi"}),
+    ],
+)
+def test_infer_short_everyday_phrases(
+    client: TestClient, text: str, expected_intents: set[str]
+) -> None:
+    data = client.post("/infer", json={"text": text}).json()
+    assert data["intent"] in expected_intents
+    assert data["is_fallback"] is False
+
+
+@pytest.mark.parametrize("text", ["halo", "makassar", "minyak goreng", "makna hidup", "ngoding"])
+def test_infer_similar_looking_words_stay_fallback(client: TestClient, text: str) -> None:
+    assert client.post("/infer", json={"text": text}).json()["intent"] == "fallback"
+
+
 def test_infer_extracts_all_entities(client: TestClient) -> None:
     response = client.post(
         "/infer",

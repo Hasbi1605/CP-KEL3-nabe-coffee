@@ -23,6 +23,7 @@ Di akhir setiap sprint, PM memindahkan isi `[Unreleased]` ke versi baru dengan t
 ---
 
 ## [Unreleased]
+- Chatbot memahami kata pendek sehari-hari seperti "minum", "makan", "ngopi", "eskopsu", "voucher", dan "batal" lewat tambahan contoh latih serta kata kunci cadangan Laravel, tanpa mengubah kontrak 9 intent (6.1)
 - Merapikan proporsi tombol aksi tabel (`h-8`, satu baris horizontal di desktop), keselarasan tinggi filter bar (`h-[38px]`), badge satu baris, serta mencegah kolom aksi tabel No-Show terpotong pada 8 halaman admin desktop (7.5)
 - Aksi hapus admin mengikuti riwayat reservasi, daftar reservasi menampilkan DP dan pre-order per slot, serta analitik membedakan status AI dan sampel risiko. Validasi kuota, jadwal ulang, pembayaran outlet, histori forecast dan alur chatbot diperbaiki (7.5, #128)
 - Beranda menampilkan Eskopsu transparan dengan animasi per rasa, galeri, foto siang/malam berasio asli dan peta langsung di keempat cabang. Navigasi seluler, chatbot, filter dan pilihan cabang katalog, langkah reservasi serta cek tiket ikut diperbarui (7.5, #127)

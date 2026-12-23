@@ -22,7 +22,20 @@
       "minuman signature nabe coffee apa aja",
       "menu favorit anak muda di sini apa",
       "rekomendasiin kopi dingin buat siang hari",
-      "kalau ke soragan enaknya pesan apa ya"
+      "kalau ke soragan enaknya pesan apa ya",
+      "mau minum",
+      "mau minum apa ya",
+      "mau makan",
+      "enaknya makan apa ya",
+      "pengen ngopi",
+      "ngopi enaknya apa",
+      "lagi haus nih",
+      "laper nih enaknya makan apa",
+      "minum yang seger apa",
+      "pengen yang manis manis",
+      "rekomendasi",
+      "saran dong",
+      "laper"
     ],
     "tanya_promo": [
       "ada promo apa hari ini",
@@ -40,7 +53,11 @@
       "cek promo yang lagi aktif sekarang dong",
       "ada promo minuman non kopi gak minggu ini",
       "kalau booking banyak dapat diskon gak ya",
-      "promo tanggal tua atau payday ada gak"
+      "promo tanggal tua atau payday ada gak",
+      "promo",
+      "diskon",
+      "voucher",
+      "ada promo gak"
     ],
     "reservasi_baru": [
       "mau reservasi meja besok jam 7 malam untuk 4 orang",
@@ -58,7 +75,14 @@
       "saya mau booking slot jam 19.00 untuk 3 orang",
       "reservasi baru cabang demangan besok sore ya",
       "mau amankan meja buat kerja kelompok 5 orang",
-      "bisa pesan tempat untuk rombongan 12 orang"
+      "bisa pesan tempat untuk rombongan 12 orang",
+      "reservasi",
+      "booking",
+      "booking meja",
+      "mau reservasi",
+      "pesan meja",
+      "pesan tempat",
+      "mau makan di tempat buat 4 orang, pesan meja"
     ],
     "cek_reservasi": [
       "cek status reservasi saya dong",
@@ -76,7 +100,11 @@
       "apakah meja saya sudah siap untuk nanti malam",
       "mau konfirmasi status reservasi yang barusan dibuat",
       "cek antrean atau status reservasi saya dong",
-      "bookingan saya udah masuk sistem belum"
+      "bookingan saya udah masuk sistem belum",
+      "cek reservasi",
+      "cek status",
+      "status reservasi",
+      "cek booking"
     ],
     "ubah_reservasi": [
       "mau ubah jadwal reservasi saya",
@@ -94,7 +122,11 @@
       "ganti jadwal reservasi besok ke akhir pekan",
       "ubah waktu reservasi saya karena ada acara mendadak",
       "bisa update reservasi saya jadi untuk 8 orang",
-      "mau reschedule tanggal kedatangan ke minggu depan"
+      "mau reschedule tanggal kedatangan ke minggu depan",
+      "ubah reservasi",
+      "ubah jadwal",
+      "ganti jam",
+      "reschedule"
     ],
     "batal_reservasi": [
       "mau batalkan reservasi saya",
@@ -112,7 +144,12 @@
       "cancel pesanan meja untuk 4 orang nanti malam",
       "mau ajukan pembatalan reservasi",
       "tolong batalkan booking saya yang tanggal 20",
-      "maaf harus cancel reservasi yang kemarin"
+      "maaf harus cancel reservasi yang kemarin",
+      "batal",
+      "cancel",
+      "batal reservasi",
+      "batalkan booking",
+      "batalin dong"
     ],
     "tanya_jam": [
       "jam buka nabe coffee jam berapa",
@@ -130,7 +167,11 @@
       "hari libur nasional tetap buka jam normal gak",
       "last order atau jam tutupnya jam berapa",
       "jam 7 pagi apakah sudah buka",
-      "operasional kafe dari pagi sampai tengah malam ya"
+      "operasional kafe dari pagi sampai tengah malam ya",
+      "jam buka",
+      "jam tutup",
+      "buka jam berapa",
+      "masih buka gak"
     ],
     "tanya_lokasi": [
       "lokasi nabe coffee di mana aja",
@@ -148,7 +189,13 @@
       "daftar alamat keempat cabang nabe coffee",
       "kafe nabe di bantul ada di mana",
       "lokasi cabang sleman di jalan apa",
-      "tempatnya di umbulharjo sebelah mana ya"
+      "tempatnya di umbulharjo sebelah mana ya",
+      "lokasi",
+      "alamat",
+      "cabang",
+      "cabangnya di mana",
+      "lokasinya di mana",
+      "cabangnya dimana aja"
     ],
     "tanya_menu": [
       "daftar menu nabe coffee apa aja",
@@ -166,7 +213,26 @@
       "menu teh atau mocktail ada apa aja",
       "lihat daftar menu yang tersedia hari ini",
       "ada menu sarapan atau brunch gak",
-      "kopi manual brew atau v60 tersedia gak"
+      "kopi manual brew atau v60 tersedia gak",
+      "minum",
+      "makan",
+      "ngopi",
+      "menu",
+      "kopi",
+      "minuman",
+      "makanan",
+      "camilan",
+      "snack",
+      "eskopsu",
+      "eskopsu ada varian apa aja",
+      "ada nasi atau mie gak",
+      "mau pesan kopi",
+      "matcha",
+      "cokelat",
+      "teh",
+      "jus",
+      "cemilan",
+      "coklat"
     ]
   }
 }
