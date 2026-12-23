@@ -1,0 +1,76 @@
+@extends('layouts.admin')
+
+@section('title', 'Pengajuan '.$inquiry->code)
+@section('page_title', 'Kerja Sama')
+
+@php
+    $approvedProposal = $inquiry->type === App\Enums\InquiryType::Proposal && $inquiry->status === App\Enums\InquiryStatus::Approved;
+    $greeting = 'Halo '.$inquiry->name.', kami dari Nabe Coffee. Terima kasih atas pengajuan '.($inquiry->event_name ?? $inquiry->category).' ('.$inquiry->code.').';
+    if ($approvedProposal && $inquiry->branch_id) {
+        $greeting .= ' Proposalmu kami setujui. Lanjutkan pemesanan tempat di '.route('reservation.create', ['branch' => $inquiry->branch_id]);
+    }
+    $details = array_filter([
+        'Jenis' => $inquiry->category,
+        'Cabang' => $inquiry->branch?->name,
+        'Tanggal acara' => $inquiry->event_date?->translatedFormat('l, d F Y'),
+        'Jumlah orang' => $inquiry->guests,
+        'Kebutuhan' => implode(', ', $inquiry->facilities ?? []),
+        'Nama' => $inquiry->name,
+        'WhatsApp' => $inquiry->whatsapp,
+        'Email' => $inquiry->email,
+    ]);
+@endphp
+
+@section('content')
+    <div class="w-full">
+        <a href="{{ route('admin.inquiries.index', ['type' => $inquiry->type->value]) }}" class="inline-flex min-h-11 items-center text-[13px] font-bold text-primary hover:underline">Kembali ke daftar</a>
+        <div class="mb-6 mt-2 flex flex-wrap items-center gap-3">
+            <h2 class="text-2xl font-bold text-ink [overflow-wrap:anywhere]">{{ $inquiry->event_name ?? $inquiry->organization }}</h2>
+            <x-badge :variant="$inquiry->status->badge()">{{ $inquiry->status->label() }}</x-badge>
+            <p class="w-full text-[13px] text-muted">{{ $inquiry->type->label() }} dari {{ $inquiry->organization }}, masuk {{ $inquiry->created_at->translatedFormat('d F Y H:i') }}. Kode {{ $inquiry->code }}.</p>
+        </div>
+
+        <div class="grid items-start gap-6 lg:grid-cols-[1.6fr_1fr]">
+            <div class="rounded-[5px] border border-line bg-white p-5">
+                <dl class="grid gap-x-6 gap-y-4 text-sm sm:grid-cols-2">
+                    @foreach ($details as $label => $value)
+                        <div class="min-w-0"><dt class="text-[12px] text-muted">{{ $label }}</dt><dd class="font-bold text-ink [overflow-wrap:anywhere]">{{ $value }}</dd></div>
+                    @endforeach
+                </dl>
+                <h3 class="mt-6 border-t border-line pt-5 text-[12px] text-muted">Pesan</h3>
+                <p class="mt-1 max-w-prose whitespace-pre-line text-sm leading-relaxed text-ink [overflow-wrap:anywhere]">{{ $inquiry->message }}</p>
+                <div class="mt-6 flex flex-wrap gap-3">
+                    <x-button :href="App\Services\WhatsApp\WaMeLink::url($inquiry->whatsapp, $greeting)" target="_blank" rel="noopener" class="min-h-11">Balas di WhatsApp</x-button>
+                    @if ($inquiry->attachment)
+                        <x-button variant="outline" :href="route('admin.inquiries.attachment', $inquiry)" class="min-h-11">Unduh PDF</x-button>
+                    @endif
+                </div>
+            </div>
+
+            <form method="POST" action="{{ route('admin.inquiries.update', $inquiry) }}" data-submit-guard class="grid gap-4 rounded-[5px] border border-line bg-white p-5">
+                @csrf
+                @method('PATCH')
+                <div>
+                    <label for="status" class="mb-2 block text-[12px] font-bold uppercase tracking-wider text-ink">Status</label>
+                    <select id="status" name="status" class="min-h-11 w-full rounded-[5px] border border-line bg-white px-3 text-sm text-ink">
+                        @foreach ($statuses as $option)
+                            <option value="{{ $option->value }}" @selected(old('status', $inquiry->status->value) === $option->value)>{{ $option->label() }}</option>
+                        @endforeach
+                    </select>
+                </div>
+                <x-textarea name="note" label="Catatan tim" :value="$inquiry->note" maxlength="2000" rows="5" hint="Hanya terlihat di halaman admin." />
+                <x-button type="submit" class="min-h-11" data-loading-text="Menyimpan…">Simpan</x-button>
+            </form>
+        </div>
+
+        @can('delete', $inquiry)
+            @include('admin.partials.delete-zone', [
+                'title' => 'Hapus pengajuan',
+                'explanation' => 'Data pengirim dan berkas PDF ikut terhapus permanen.',
+                'action' => route('admin.inquiries.destroy', $inquiry),
+                'confirm' => 'Hapus pengajuan '.$inquiry->code.'? Tindakan ini tidak dapat dibatalkan.',
+                'buttonLabel' => 'Hapus Pengajuan',
+            ])
+        @endcan
+    </div>
+@endsection

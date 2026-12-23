@@ -1,0 +1,116 @@
+/* Halaman Partnership dan Proposal (8.5). Komponen formulirnya dipakai ulang di Career. */
+
+/* ---------- Partnership: dua foto bertemu jadi satu kubah ---------- */
+.merge-hero { padding: clamp(24px, 4vw, 60px) 22px 0; text-align: center; overflow: clip; }
+.merge-hero h1 { display: flex; flex-wrap: wrap; justify-content: center; gap: 0 .22em; font-size: clamp(74px, 12.4vw, 236px); line-height: .84; letter-spacing: -.02em; color: var(--color-primary); }
+.merge-dome { display: grid; grid-template-columns: 1fr 1fr; width: min(100%, 1120px); margin: clamp(26px, 3vw, 52px) auto 0; aspect-ratio: 2; }
+.merge-dome img { width: 100%; height: 100%; min-height: 0; object-fit: cover; }
+.merge-dome img:first-child { border-radius: 100% 0 0 0; }
+.merge-dome img:last-child { border-radius: 0 100% 0 0; }
+.merge-lead { max-width: 640px; margin: 34px auto 0; font-size: clamp(19px, 2vw, 27px); font-weight: 500; line-height: 1.4; }
+
+/* ---------- Komponen formulir ---------- */
+.form-card { display: grid; gap: 1.5rem; min-width: 0; padding: clamp(22px, 3vw, 44px); border: 1px solid var(--color-line); border-radius: 28px; background: white; }
+.pick {
+    position: relative;
+    display: grid;
+    gap: 2px;
+    padding: 20px 60px 20px 0;
+    border-top: 1px solid var(--color-line);
+    cursor: pointer;
+    transition: padding 320ms cubic-bezier(.3, 1.2, .4, 1), background-color 200ms, border-color 200ms;
+}
+.pick:last-of-type { border-bottom: 1px solid var(--color-line); }
+.pick input, .chip input { position: absolute; opacity: 0; }
+.pick-name { font-family: var(--font-display); font-size: clamp(32px, 3.6vw, 54px); font-weight: 700; line-height: 1; text-transform: uppercase; }
+.pick-detail { color: var(--color-muted); }
+/* Kubah kecil terbit di pilihan yang aktif. */
+.pick::after { content: ''; position: absolute; right: 16px; bottom: 24px; width: 40px; height: 20px; border-radius: 40px 40px 0 0; background: var(--color-primary-dark); transform: scaleY(0); transform-origin: bottom; transition: transform 320ms cubic-bezier(.3, 1.7, .5, 1); }
+.pick:hover { padding-left: 14px; }
+.pick:has(:checked) { padding-left: 20px; border-color: transparent; border-radius: 18px; background: var(--color-lime); }
+.pick:has(:checked) .pick-detail { color: var(--color-ink); }
+.pick:has(:checked)::after { transform: none; }
+.pick:has(:focus-visible), .chip:has(:focus-visible) { outline: 3px solid var(--color-red); outline-offset: 3px; }
+.chip { position: relative; display: inline-flex; align-items: center; min-height: 44px; padding: 0 18px; border: 1px solid var(--color-line); border-radius: 99px; font-size: 14px; font-weight: 600; cursor: pointer; transition: background-color 180ms, color 180ms, border-color 180ms; }
+.chip:hover { border-color: var(--color-primary); }
+.chip:has(:checked) { border-color: var(--color-primary-dark); background: var(--color-primary-dark); color: white; }
+
+.receipt { padding: clamp(28px, 5vw, 70px); border-radius: 28px; background: var(--color-lime); }
+.receipt :is(h1, h2) { font-size: clamp(44px, 6vw, 92px); line-height: .9; letter-spacing: 0; overflow-wrap: anywhere; }
+.receipt-code { margin: 28px 0 22px; padding-top: 22px; border-top: 2px dashed var(--color-primary); font-family: var(--font-display); font-size: clamp(38px, 4.4vw, 62px); font-weight: 700; line-height: 1.15; letter-spacing: .03em; }
+
+/* ---------- Proposal: poster yang ikut terisi ---------- */
+.proposal { display: grid; gap: 34px; padding-top: clamp(24px, 4vw, 56px); }
+.proposal-intro h1 { font-size: clamp(68px, 9.4vw, 156px); line-height: .84; letter-spacing: -.02em; }
+.proposal-intro h1 span { display: block; color: var(--color-primary); }
+.poster-wrap { display: grid; justify-items: center; }
+.poster {
+    container-type: inline-size;
+    display: flex;
+    flex-direction: column;
+    width: min(100%, 470px);
+    aspect-ratio: 4 / 5;
+    overflow: clip; /* clip, bukan hidden: poster boleh memanjang bila judulnya sangat panjang */
+    border-radius: 10px;
+    background: var(--sky, var(--color-primary));
+    color: white;
+    rotate: 2deg;
+    box-shadow: 0 26px 60px color-mix(in srgb, var(--color-ink) 26%, transparent);
+    transition: background-color 500ms;
+}
+.poster-top, .poster-bottom { display: flex; justify-content: space-between; gap: 16px; font-size: clamp(12px, 3.6cqw, 17px); font-weight: 700; }
+.poster-top { padding: 6.5% 7% 0; }
+.poster-name { padding: 4% 7% 0; font-family: var(--font-display); font-size: calc(var(--fit, 25) * 1cqw); font-weight: 700; line-height: .86; letter-spacing: -.01em; text-transform: uppercase; overflow-wrap: anywhere; }
+/* Matahari hanya mengisi ruang di antara judul dan pita bawah, jadi tidak pernah menutupi tulisan. */
+.poster-sky { position: relative; flex: 1; min-height: 9cqw; margin-top: 5%; overflow: hidden; }
+.poster-sun { position: absolute; left: 50%; bottom: 0; height: 100%; max-width: 90%; aspect-ratio: 2; border-radius: 999px 999px 0 0; background: linear-gradient(var(--color-gold), var(--color-orange)); translate: -50% var(--set, 50%); transition: translate 900ms cubic-bezier(.3, 1.2, .4, 1); }
+.poster-foot { padding: 5% 7% 6%; background: var(--color-cream); color: var(--color-ink); }
+.poster-date { font-family: var(--font-hand); font-size: 10cqw; line-height: 1; }
+.poster-bottom { margin-top: 4%; overflow-wrap: anywhere; }
+.poster-bottom span:last-child { flex-shrink: 0; text-align: right; }
+
+/* ---------- Menu "Bareng Nabe" di header ---------- */
+.nav-more { position: relative; }
+.nav-more > button { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+.nav-more svg { transition: rotate 250ms; }
+.nav-more [aria-expanded="true"] svg { rotate: 180deg; }
+.nav-panel {
+    position: absolute;
+    top: calc(100% + 18px);
+    left: 50%;
+    width: 330px;
+    padding: 10px;
+    border-radius: 24px;
+    background: var(--color-cream);
+    box-shadow: 0 18px 50px color-mix(in srgb, var(--color-ink) 22%, transparent);
+    translate: -50% 0;
+}
+.nav-panel::before { content: ''; position: absolute; inset: -20px 0 auto; height: 20px; }
+.nav-panel a { display: block; padding: 12px 16px; border-radius: 16px; }
+.nav-panel a:is(:hover, :focus-visible, [aria-current]) { background: var(--color-lime); }
+.nav-panel strong { display: block; font-family: var(--font-display); font-size: 27px; line-height: 1; text-transform: uppercase; }
+.nav-panel span { font-size: 13px; color: var(--color-muted); }
+.nav-panel a:is(:hover, :focus-visible, [aria-current]) span { color: var(--color-ink); }
+
+@media (min-width: 64rem) {
+    .proposal { grid-template: auto 1fr / minmax(0, 1.12fr) minmax(0, 1fr); column-gap: 7%; }
+    .poster-wrap { grid-area: 1 / 2 / span 2; align-content: start; }
+    .poster { position: sticky; top: 112px; width: min(100%, 470px, 62svh); aspect-ratio: 3 / 4; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    @keyframes meet-left { from { transform: translateX(-46%) rotate(-9deg); } }
+    @keyframes meet-right { from { transform: translateX(46%) rotate(9deg); } }
+    @keyframes bump { 45% { transform: scale(1.025, .97); } }
+    .merge-hero h1 span { animation: meet-left 1s cubic-bezier(.7, 0, .2, 1) backwards; }
+    .merge-hero h1 span:last-child { animation-name: meet-right; }
+    .merge-dome { transform-origin: bottom; animation: bump 420ms 1.02s ease-out; }
+    .merge-dome img { animation: meet-left 1.1s cubic-bezier(.75, 0, .2, 1) backwards; }
+    .merge-dome img:last-child { animation-name: meet-right; }
+    .merge-lead, .proposal-intro p { animation: rise 700ms 900ms cubic-bezier(.2, .9, .2, 1) backwards; }
+    .proposal-intro h1 { animation: rise 700ms cubic-bezier(.2, .9, .2, 1) backwards; }
+    @keyframes pin-up { from { opacity: 0; transform: translateY(-60px) rotate(-12deg) scale(1.08); } }
+    .poster { animation: pin-up 800ms 250ms cubic-bezier(.3, 1.4, .5, 1) backwards; }
+    .receipt { animation: rise 600ms cubic-bezier(.2, .9, .2, 1); }
+    .nav-panel { animation: rise 260ms cubic-bezier(.2, .9, .2, 1); }
+}

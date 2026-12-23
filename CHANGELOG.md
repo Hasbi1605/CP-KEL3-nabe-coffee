@@ -23,6 +23,7 @@ Di akhir setiap sprint, PM memindahkan isi `[Unreleased]` ke versi baru dengan t
 ---
 
 ## [Unreleased]
+- Halaman Partnership dan Proposal: formulir pengajuan dengan lampiran PDF privat, poster acara yang terisi saat diketik, menu "Bareng Nabe" di header, dan kotak masuk Kerja Sama di admin (Owner melihat semua, Admin Cabang hanya proposal cabangnya) (8.5)
 - Keterangan di atas foto galeri dihapus (tetap tersedia untuk pembaca layar) dan matahari di footer tidak lagi menutupi tautan kontak (8.1)
 - Foto promo di beranda tampil utuh di samping teksnya, tidak lagi terpotong saat promonya hanya satu (8.1)
 - Tombol "Reservasi Sekarang" dan "Lihat Menu" di hero beranda dihapus; keduanya tetap ada di header (8.1)

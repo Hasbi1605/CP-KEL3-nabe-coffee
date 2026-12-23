@@ -34,7 +34,14 @@
             'menu' => request()->routeIs('menu.index'),
             'status' => request()->routeIs('reservation.status*'),
         ];
-        $navLink = 'relative rounded-full px-4 py-2.5 text-[11px] font-bold tracking-wider uppercase whitespace-nowrap transition-colors';
+        // Halaman kerja sama; tautan muncul begitu rutenya tersedia.
+        $joinLinks = collect([
+            ['route' => 'career.index', 'match' => 'career.*', 'label' => 'Career', 'detail' => 'Kerja bareng tim Nabe'],
+            ['route' => 'partnership.create', 'match' => 'partnership.*', 'label' => 'Partnership', 'detail' => 'Kolaborasi brand dan supplier'],
+            ['route' => 'proposal.create', 'match' => 'proposal.*', 'label' => 'Proposal', 'detail' => 'Acara, komunitas, dan sponsorship'],
+        ])->filter(fn (array $link): bool => Route::has($link['route']));
+        $joinActive = request()->routeIs(...$joinLinks->pluck('match'));
+        $navLink = 'relative rounded-full px-2.5 xl:px-4 py-2.5 text-[11px] font-bold tracking-wider uppercase whitespace-nowrap transition-colors';
         $navLinkActive = 'bg-primary text-white';
         $drawerLink = 'font-display text-[34px] leading-none font-bold uppercase hover:text-primary py-2.5 flex items-center justify-between';
         // Route awal untuk skrip penanda aktif client-side (#112): home | menu | status | '' (tidak ada).
@@ -56,6 +63,20 @@
                 <a href="{{ url('/#outlet') }}" data-nav-key="outlet" @class([$navLink, 'text-ink'])>Cabang</a>
                 <a href="{{ route('menu.index') }}" data-nav-key="menu" @class([$navLink, $navActive['menu'] ? $navLinkActive : 'text-ink']) @if ($navActive['menu']) aria-current="page" @endif>Menu</a>
                 <a href="{{ route('reservation.status') }}" data-nav-key="status" @class([$navLink, $navActive['status'] ? $navLinkActive : 'text-ink']) @if ($navActive['status']) aria-current="page" @endif>Cek Status</a>
+                <div class="nav-more">
+                    <button type="button" aria-expanded="false" aria-controls="nav-join" @class([$navLink, $joinActive ? $navLinkActive : 'text-ink']) @if ($joinActive) aria-current="true" @endif>
+                        Bareng Nabe
+                        <svg class="size-3" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m2.5 4.5 3.5 3.5 3.5-3.5" /></svg>
+                    </button>
+                    <div id="nav-join" class="nav-panel" hidden>
+                        @foreach ($joinLinks as $link)
+                            <a href="{{ route($link['route']) }}" @if (request()->routeIs($link['match'])) aria-current="page" @endif>
+                                <strong>{{ $link['label'] }}</strong>
+                                <span>{{ $link['detail'] }}</span>
+                            </a>
+                        @endforeach
+                    </div>
+                </div>
                 <a href="#contact" data-nav-key="contact" @class([$navLink, 'text-ink'])>Kontak</a>
             </nav>
 
@@ -117,6 +138,11 @@
             <span>Kontak</span>
             <span class="font-sans text-base text-muted" aria-hidden="true">↗</span>
         </a>
+        <p class="mt-3 flex flex-wrap gap-2 border-t border-line pt-5">
+            @foreach ($joinLinks as $link)
+                <a href="{{ route($link['route']) }}" @class(['inline-flex min-h-11 items-center rounded-full border px-5 text-sm font-bold', request()->routeIs($link['match']) ? 'border-primary bg-primary text-white' : 'border-line text-ink'])>{{ $link['label'] }}</a>
+            @endforeach
+        </p>
         <a href="{{ route('login') }}" class="mt-2 text-[12px] font-bold tracking-wider uppercase text-primary py-2 flex items-center justify-between">
             <span>Login Admin</span>
             <span class="text-primary text-[10px]">↗</span>
@@ -199,7 +225,7 @@
             <!-- Col 3: Explore Navigation -->
             <div>
                 <span class="eyebrow text-primary-dark mb-3">JELAJAH</span>
-                <ul class="space-y-2.5 text-[12px]">
+                <ul class="columns-2 gap-8 text-[12px] [&>li]:pb-2.5">
                     <li>
                         <a href="{{ url('/#outlet') }}" class="text-ink hover:text-primary transition-colors">Cabang</a>
                     </li>
@@ -212,6 +238,11 @@
                     <li>
                         <a href="{{ url('/status') }}" class="text-ink hover:text-primary transition-colors">Cek Status Reservasi</a>
                     </li>
+                    @foreach ($joinLinks as $link)
+                        <li>
+                            <a href="{{ route($link['route']) }}" class="text-ink hover:text-primary transition-colors">{{ $link['label'] }}</a>
+                        </li>
+                    @endforeach
                 </ul>
             </div>
         </div>
