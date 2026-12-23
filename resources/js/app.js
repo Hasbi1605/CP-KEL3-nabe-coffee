@@ -33,3 +33,11 @@ document.querySelectorAll('input[type="file"][data-max-mb]').forEach(input => in
 if (document.querySelector('#menu-results')) {
     import('./motion/menu');
 }
+
+if (document.querySelector('#reservation-form')) {
+    import('./motion/reservation');
+}
+
+if (document.querySelector('[data-lookup-ticket], #slot-picker')) {
+    import('./motion/status');
+}

@@ -126,6 +126,17 @@ Ide besarnya **"dari pagi sampai malam"**: tiga kubah logo adalah matahari terbi
 - Font tulisan tangan `font-hand` (Caveat Brush, OFL) dipakai sedikit, untuk sapaan dan label pendek.
 - Benda 3D di "Kapan mampir?" (`charm.blade.php`, `resources/js/motion/charms.js`) dan ilustrasi lain dibuat sendiri dari bentuk Nabe dengan CSS, tanpa pustaka 3D, bukan mengambil aset merek lain. Saat diam, benda tidak boleh menutupi tombol.
 
+### Menu, reservasi, dan cek status (tugas 8.2)
+
+Gayanya di `resources/css/flow.css`, geraknya di `resources/js/motion/{menu,reservation,status}.js`.
+
+- **Kepala halaman** hanya judul besar `.flow-title`, tanpa foto latar, supaya isi langsung terlihat di layar pertama.
+- **Tiket** (`.ticket`) memakai kepala biru, garis sobek, dan badan putih. Dipakai di ringkasan reservasi, tiket terbit, dan hasil cek status. Statusnya ditulis sebagai cap `.ticket-stamp`.
+- **Tahapan** digambar sebagai kubah di garis cakrawala; yang sedang berjalan berwarna oranye seperti matahari (`.reservation-progress`, `.stage-line`).
+- Pilihan aktif memakai lime, tanggal aktif memakai biru.
+- Gerak tidak pernah menahan pengunjung: tidak ada animasi yang harus selesai sebelum tombol bisa ditekan, dan semuanya mati pada `prefers-reduced-motion`.
+- Deret tanggal, pilihan cepat, dan pemilih jam ditambahkan lewat JavaScript di atas input asli. Aturan formulir tetap di satu tempat, yaitu `reservations/partials/script.blade.php`.
+
 ## 5. Gambar & aset
 
 - **Logo resmi:**

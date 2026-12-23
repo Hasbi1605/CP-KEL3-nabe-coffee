@@ -59,6 +59,12 @@ document.addEventListener('DOMContentLoaded', function () {
         return 'Rp' + Number(amount || 0).toLocaleString('id-ID');
     }
 
+    // 2026-12-26 menjadi "Sab, 26 Des" di tiket dan daftar alternatif.
+    const shortDate = new Intl.DateTimeFormat('id-ID', { weekday: 'short', day: 'numeric', month: 'short' });
+    function formatDate(value) {
+        return value ? shortDate.format(new Date(value + 'T00:00')) : '';
+    }
+
     function currentPathway() {
         const checked = document.querySelector('input[name="preorder_pathway"]:checked');
         // '' berarti pembeli belum memilih jalur (issue #104) — tidak ada
@@ -86,6 +92,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 const subEl = row.querySelector('[data-item-subtotal]');
                 if (input) input.value = String(qty);
                 if (display) display.textContent = String(qty);
+                row.classList.toggle('is-picked', qty > 0);
                 if (subEl) {
                     subEl.textContent = formatRupiah(subtotal);
                     subEl.classList.toggle('hidden', qty <= 0);
@@ -108,6 +115,7 @@ document.addEventListener('DOMContentLoaded', function () {
             }
             summaryPreorderTotal.textContent = total;
         }
+        document.dispatchEvent(new CustomEvent('reservation:picks'));
     }
 
     function bindPreorderRowButtons() {
@@ -163,19 +171,19 @@ document.addEventListener('DOMContentLoaded', function () {
             row.setAttribute('data-menu-price', String(menu.price));
             row.setAttribute('data-menu-name', String(menu.name));
             row.setAttribute('data-menu-category', String(menu.category || ''));
-            row.className = 'flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-[5px] border border-line bg-white p-3.5';
+            row.className = 'preorder-row';
 
             const left = document.createElement('div');
             left.className = 'flex items-center gap-3 min-w-0';
 
             let thumb;
-            const resolvedImageUrl = menu.image_url || (menu.image ? assetBaseUrl + String(menu.image).replace(/^\/+/, '') : '');
+            const resolvedImageUrl = menu.cutout_url || menu.image_url || (menu.image ? assetBaseUrl + String(menu.image).replace(/^\/+/, '') : '');
             if (resolvedImageUrl) {
                 const img = document.createElement('img');
                 img.src = resolvedImageUrl;
                 img.alt = String(menu.name);
                 img.loading = 'lazy';
-                img.className = 'w-14 h-14 rounded-[5px] bg-white object-contain p-1 shrink-0';
+                img.className = 'preorder-thumb w-14 h-14 rounded-[5px] bg-white object-contain p-1 shrink-0';
                 thumb = img;
             } else {
                 thumb = document.createElement('div');
@@ -214,7 +222,7 @@ document.addEventListener('DOMContentLoaded', function () {
             }
 
             const title = document.createElement('strong');
-            title.className = 'block text-[14px] text-ink truncate';
+            title.className = 'block text-[15px] text-ink leading-tight';
             title.textContent = String(menu.name);
 
             const price = document.createElement('small');
@@ -229,7 +237,7 @@ document.addEventListener('DOMContentLoaded', function () {
             left.appendChild(meta);
 
             const right = document.createElement('div');
-            right.className = 'flex flex-wrap items-center justify-between sm:justify-end gap-3 shrink-0';
+            right.className = 'preorder-qty';
 
             const sub = document.createElement('span');
             sub.setAttribute('data-item-subtotal', '');
@@ -237,13 +245,13 @@ document.addEventListener('DOMContentLoaded', function () {
             sub.textContent = formatRupiah(0);
 
             const stepper = document.createElement('div');
-            stepper.className = 'flex items-center gap-2 border border-line rounded-[5px] bg-cream px-2 py-1';
+            stepper.className = 'preorder-stepper';
 
             const minus = document.createElement('button');
             minus.type = 'button';
             minus.setAttribute('data-qty-minus', String(menu.id));
             minus.setAttribute('aria-label', 'Kurangi ' + String(menu.name));
-            minus.className = 'size-11 rounded-[4px] bg-white border border-line text-ink font-bold hover:bg-soft cursor-pointer';
+            minus.className = 'size-11 round-btn';
             minus.textContent = '−';
 
             const input = document.createElement('input');
@@ -261,7 +269,7 @@ document.addEventListener('DOMContentLoaded', function () {
             plus.type = 'button';
             plus.setAttribute('data-qty-plus', String(menu.id));
             plus.setAttribute('aria-label', 'Tambah ' + String(menu.name));
-            plus.className = 'size-11 rounded-[4px] bg-white border border-line text-ink font-bold hover:bg-soft cursor-pointer';
+            plus.className = 'size-11 round-btn';
             plus.textContent = '+';
 
             stepper.appendChild(minus);
@@ -366,7 +374,7 @@ document.addEventListener('DOMContentLoaded', function () {
             // Placeholder netral sampai pembeli benar-benar mengklik jam
             // kunjungan (issue #104), bukan jadwal yang terisi sendiri.
             summaryDatetime.textContent = timeVal
-                ? (dateVal || 'Pilih tanggal') + ' · ' + timeVal
+                ? (formatDate(dateVal) || 'Pilih tanggal') + ' · ' + timeVal
                 : 'Belum dipilih';
         }
         if (summaryGuests) {
@@ -422,28 +430,29 @@ document.addEventListener('DOMContentLoaded', function () {
 
         alternatives.forEach(function (alt) {
             const row = document.createElement('div');
-            row.className = 'flex items-center justify-between gap-3 rounded-[5px] border border-line bg-white p-3';
+            row.className = 'flex items-center justify-between gap-3 rounded-2xl bg-white p-3.5';
 
             const info = document.createElement('div');
             const title = document.createElement('strong');
-            title.className = 'block text-[13px] text-ink';
+            title.className = 'block text-[14px] text-ink';
             title.textContent = alt.title || 'Alternatif tersedia';
             const meta = document.createElement('small');
-            meta.className = 'block text-[11px] text-muted';
-            const datePart = alt.date ? alt.date + ' · ' : '';
+            meta.className = 'block text-[13px] text-muted';
+            const datePart = alt.date ? formatDate(alt.date) + ' · ' : '';
             meta.textContent = (alt.branch_name || '') + ' · ' + datePart + (alt.label || alt.time || '') + ' · tersisa ' + (alt.remaining ?? 0) + ' kursi';
             info.appendChild(title);
             info.appendChild(meta);
 
             const pickBtn = document.createElement('button');
             pickBtn.type = 'button';
-            pickBtn.className = 'px-3 py-1.5 rounded-[4px] bg-primary text-white text-[11px] font-bold cursor-pointer';
+            pickBtn.className = 'min-h-11 shrink-0 px-5 rounded-full bg-primary text-white text-[13px] font-bold cursor-pointer';
             pickBtn.textContent = 'Pilih';
             pickBtn.addEventListener('click', function () {
                 if (alt.branch_id) {
                     selectBranch(alt.branch_id, alt.branch_name);
                 }
                 if (alt.date && dateInput) dateInput.value = alt.date;
+                document.dispatchEvent(new CustomEvent('reservation:date'));
                 if (alt.time && timeInput) timeInput.value = alt.time;
                 showError('');
                 updateSummary();
@@ -535,7 +544,7 @@ document.addEventListener('DOMContentLoaded', function () {
                     strong.textContent = slot.label;
 
                     const small = document.createElement('small');
-                    small.className = 'block text-[11px] text-muted mt-0.5';
+                    small.className = 'block text-[12px] text-muted mt-0.5';
                     small.textContent = slot.density + ' · tersisa ' + slot.remaining + ' kursi';
 
                     const bar = document.createElement('span');
@@ -568,6 +577,14 @@ document.addEventListener('DOMContentLoaded', function () {
                     slotGrid.removeAttribute('aria-busy');
                 }
             });
+    }
+
+    // Ketukan beruntun pada jumlah tamu cukup memicu satu pemeriksaan kuota.
+    let slotsTimer;
+    function refreshSlotsSoon() {
+        if (branchInput?.value && dateInput?.value) slotGrid?.setAttribute('aria-busy', 'true');
+        clearTimeout(slotsTimer);
+        slotsTimer = setTimeout(refreshSlots, 300);
     }
 
     function selectBranch(branchId, fallbackName) {
@@ -617,7 +634,7 @@ document.addEventListener('DOMContentLoaded', function () {
             guestsInput.value = String(nextVal);
             if (guestsDisplay) guestsDisplay.textContent = nextVal + ' orang';
             updateSummary();
-            refreshSlots();
+            refreshSlotsSoon();
         });
     }
 
@@ -627,7 +644,7 @@ document.addEventListener('DOMContentLoaded', function () {
             guestsInput.value = String(nextVal);
             if (guestsDisplay) guestsDisplay.textContent = nextVal + ' orang';
             updateSummary();
-            refreshSlots();
+            refreshSlotsSoon();
         });
     }
 

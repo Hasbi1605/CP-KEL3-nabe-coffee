@@ -104,6 +104,8 @@ class MenuCatalogBackendTest extends TestCase
     {
         $branchA = Branch::factory()->create(['name' => 'Nabe Coffee A']);
         $branchB = Branch::factory()->create(['name' => 'Nabe Coffee B']);
+        // Label cabang hanya tampil bila menunya tidak ada di semua cabang.
+        $branchC = Branch::factory()->create(['name' => 'Nabe Coffee C']);
 
         Menu::factory()->create([
             'branch_id' => $branchA->id,
@@ -135,6 +137,9 @@ class MenuCatalogBackendTest extends TestCase
             ->assertDontSee('/#menu', false);
 
         $this->assertSame(1, substr_count($response->getContent(), 'data-menu-card'));
+
+        Menu::factory()->create(['branch_id' => $branchC->id, 'name' => 'Signature Latte', 'category' => 'coffee', 'price' => 35000]);
+        $this->get('/menu')->assertOk()->assertDontSee('Tersedia di 3 cabang');
 
         // Pencarian server-side kosong: empty state langsung tampil (tanpa class hidden).
         $emptyResponse = $this->get('/menu?search=TIDAKADA999');

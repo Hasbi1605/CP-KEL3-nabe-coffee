@@ -135,18 +135,6 @@
 }
 
 @layer components {
-    .menu-hero {
-        @apply relative flex h-[220px] items-center overflow-hidden bg-primary-dark text-white md:h-[290px];
-    }
-
-    .menu-hero-overlay {
-        @apply absolute inset-0 bg-linear-to-r from-primary-dark/95 to-primary-dark/45;
-    }
-
-    .menu-hero-content {
-        @apply relative mx-auto w-full max-w-[1600px] px-[22px] sm:px-[7.1%];
-    }
-
     .menu-section {
         @apply mx-auto max-w-[1600px] px-[22px] py-6 sm:px-[7.1%] sm:py-10;
     }
@@ -265,7 +253,6 @@ select:not([multiple]):not([size]):disabled {
     .night-photo[aria-hidden="true"] { opacity: 0; }
 
     @media (max-width: 47.999rem) {
-        .status-hero { height: 195px; }
         .menu-card .card-extra { display: none; }
         .menu-card { overflow-wrap: anywhere; }
         .menu-card .card-heading { flex-direction: column; }
