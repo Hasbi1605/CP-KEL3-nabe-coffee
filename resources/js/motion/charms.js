@@ -14,6 +14,8 @@ const board = document.querySelector('.charm-board');
 const row = board?.querySelector('.charm-row');
 const GRAVITY = 2600;
 const STEP = 1 / 120;
+/** Langkah hitungan per bingkai animasi: 30 bingkai sedetik, sisanya dihaluskan browser. */
+const STRIDE = 4;
 const STATE = ['x', 'y', 'vx', 'vy', 'z', 'vz', 'spin', 'vspin', 'tip', 'vtip'];
 
 if (row) {
@@ -32,6 +34,7 @@ if (row) {
     let fallen = false;
     let flat = false;
     let cursor = '';
+    let scrolled = 0;
 
     const charms = [...row.querySelectorAll('[data-charm]')].map((node, index) => {
         const shadow = document.createElement('span');
@@ -84,12 +87,11 @@ if (row) {
         drop();
         const frames = [];
         stir();
-        while (!settled(STEP * 2) && frames.length < 300) {
+        while (!settled(STEP * STRIDE) && frames.length < 150) {
             frames.push(charms.map(charm => ({ ...pose(charm), state: STATE.map(key => charm[key]) })));
-            step();
-            step();
+            for (let turn = 0; turn < STRIDE; turn++) step();
         }
-        const timing = { duration: (frames.length - 1) * STEP * 2000, fill: 'both' };
+        const timing = { duration: (frames.length - 1) * STEP * STRIDE * 1000, fill: 'both' };
         fall = {
             frames,
             done: settled(0),
@@ -111,7 +113,7 @@ if (row) {
         if (!fall) return;
         const { frames, animations, done } = fall;
         fall = null;
-        const now = Math.round((animations[0].currentTime ?? 0) / (STEP * 2000));
+        const now = Math.round((animations[0].currentTime ?? 0) / (STEP * STRIDE * 1000));
         charms.forEach((charm, index) => {
             STATE.forEach((key, slot) => { charm[key] = frames[Math.min(now, frames.length - 1)][index].state[slot]; });
         });
@@ -287,9 +289,11 @@ if (row) {
         frame = requestAnimationFrame(tick);
     }
 
-    /** Browser juga mengirim gerakan kursor saat halaman digulir di bawah kursor yang diam. */
+    ['wheel', 'scroll'].forEach(type => addEventListener(type, () => { scrolled = performance.now(); }, { passive: true }));
+
+    /** Kursor yang diam atau sedikit bergeser selama halaman digulir tidak membangunkan bendanya. */
     function moved(event) {
-        return cursor !== `${event.clientX},${event.clientY}`;
+        return performance.now() - scrolled > 250 && cursor !== `${event.clientX},${event.clientY}`;
     }
 
     charms.forEach(charm => {

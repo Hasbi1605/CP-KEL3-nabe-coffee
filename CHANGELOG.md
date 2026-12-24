@@ -23,6 +23,7 @@ Di akhir setiap sprint, PM memindahkan isi `[Unreleased]` ke versi baru dengan t
 ---
 
 ## [Unreleased]
+- Gulir di sekitar "Kapan mampir?" lebih ringan di desktop: sudut membulat halaman tidak lagi memaksa layar digambar dua kali, maskot disiapkan sebelum halaman digulir, dan kursor yang bergeser saat menggulir tidak membangunkannya (8.1)
 - Pembuka beranda lebih mulus: tiga kubah logo terbit lalu menjadi jendela tanpa menggambar ulang layar di setiap bingkai, dan sisa halaman baru disiapkan setelah pembukanya selesai (8.1)
 - Halaman reservasi di desktop lebih ringkas: keempat cabang dan tombol Lanjut terlihat dalam satu layar tanpa digulir, dan warna sorot kartu cabang penuh sampai tepi (8.2)
 - Gulir di bagian "Kapan mampir?" tidak lagi tersendat di HP: maskot yang sudah diam berhenti dihitung dan digambar sebagai gambar biasa, dan jari yang lewat untuk menggulir tidak lagi menariknya (8.1)
