@@ -23,6 +23,7 @@ Di akhir setiap sprint, PM memindahkan isi `[Unreleased]` ke versi baru dengan t
 ---
 
 ## [Unreleased]
+- Perjalanan siang ke malam di hero beranda lebih mulus saat digulir di HP: animasinya menempel langsung ke gulir di kartu grafis dan tidak lagi menggambar ulang seluruh hero di setiap bingkai (8.1)
 - Reservasi di HP lebih ringkas: pilih cabang serta pilih tanggal, tamu, dan jam masing-masing muat dalam satu layar, dan saringan serta kartu menu lebih padat (8.2)
 - Detail menu membuka dan menutup lebih ringan di HP karena browser tidak lagi memotret seluruh halaman untuk animasinya (8.2)
 - Tanda promo di katalog menu dihapus karena promo berlaku per cabang, bukan per menu, sehingga semua menu ikut tertulis promo (8.2)

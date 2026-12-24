@@ -16,30 +16,25 @@ const all = selector => gsap.utils.toArray(selector);
 const media = gsap.matchMedia();
 const mouse = '(hover: hover) and (pointer: fine)';
 
+/** Siang ke malam digerakkan CSS yang menempel ke gulir (home.css). Di sini hanya jamnya,
+ *  dan untuk browser tanpa view-timeline, posisi animasinya. */
 function hero() {
     const stage = document.querySelector('.hero-stage');
-    const sun = stage.querySelector('.hero-sun');
-    const clock = sun.querySelector('span');
+    const clock = stage.querySelector('.hero-sun span');
     const [opens, closes] = [stage.dataset.opens, stage.dataset.closes].map(Number);
+    const byScroll = CSS.supports('animation-timeline', '--day');
+    const moves = byScroll ? [] : stage.getAnimations({ subtree: true }).filter(move => move.animationName?.startsWith('day-'));
 
     function setTime(progress) {
-        const width = stage.clientWidth;
-        const x = width * (0.1 + progress * 0.8);
-        const [horizon, height] = width < 768 ? [0.43, 0.25] : [0.5, 0.32];
-        const y = stage.clientHeight * (horizon - Math.sin(progress * Math.PI) * height);
         const minutes = Math.round((opens + progress * (closes - opens)) / 10) * 10;
-        stage.style.setProperty('--time', progress.toFixed(4));
-        sun.style.transform = `translate(${x}px, ${y}px)`;
-        clock.textContent = [Math.floor(minutes / 60) % 24, minutes % 60]
-            .map(part => String(part).padStart(2, '0')).join('.');
+        const time = [Math.floor(minutes / 60) % 24, minutes % 60].map(part => String(part).padStart(2, '0')).join('.');
+        if (clock.textContent !== time) clock.textContent = time;
+        moves.forEach(move => { move.currentTime = progress * 1000; });
     }
 
     ScrollTrigger.create({
-        trigger: '.home-hero', start: 'top top', end: 'bottom bottom', scrub: 0.6,
-        animation: gsap.to({ value: 0 }, {
-            value: 1, ease: 'none',
-            onUpdate() { setTime(this.targets()[0].value); },
-        }),
+        trigger: '.home-hero', start: 'top top', end: 'bottom bottom',
+        onUpdate: self => setTime(self.progress),
         onRefresh: self => setTime(self.progress),
     });
 }
