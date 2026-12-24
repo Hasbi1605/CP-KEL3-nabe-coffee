@@ -5,7 +5,7 @@ import './public-motion';
 import './home-gallery';
 import './motion/shell';
 
-// GSAP hanya diunduh di beranda dan hanya bila pengunjung tidak meminta gerakan dikurangi.
+// Gerak beranda hanya diunduh di beranda dan hanya bila pengunjung tidak meminta gerakan dikurangi.
 if (document.querySelector('[data-hero]') && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
     import('./motion/home');
 }
