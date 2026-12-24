@@ -19,7 +19,7 @@
 @endphp
 
 <div data-charm data-radius="{{ $radius }}" data-foot="{{ $foot }}" class="charm" style="--edge: var(--color-{{ $edge }})">
-    <div class="charm-body" style="--deep: 15px">
+    <div class="charm-body">
         @foreach (range(-14, 14, 2) as $depth)
             <svg viewBox="0 0 200 200" fill="currentColor" class="charm-edge" style="--z: {{ $depth }}px">{!! $outline !!}</svg>
         @endforeach

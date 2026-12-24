@@ -3,11 +3,15 @@
  *
  * Benda jatuh, memantul, saling dorong, bisa dilempar, dan berputar sesuai arah
  * lemparannya. Perhitungannya berhenti begitu semua benda diam atau keluar layar.
+ *
+ * Jatuhnya dihitung lebih dulu lalu diputar sebagai animasi browser. Bagian ini jatuh tepat saat
+ * halaman digulir, jadi menghitung dan menggambar ulang tiap bingkai membuat gulirannya tersendat.
  */
 const board = document.querySelector('.charm-board');
 const row = board?.querySelector('.charm-row');
 const GRAVITY = 2600;
 const STEP = 1 / 120;
+const STATE = ['x', 'y', 'vx', 'vy', 'z', 'vz', 'spin', 'vspin', 'tip', 'vtip'];
 
 if (row) {
     let width;
@@ -19,6 +23,8 @@ if (row) {
     let calm = 0;
     let gaze = 0;
     let front = 1;
+    let fall = null;
+    let fallen = false;
 
     const charms = [...row.querySelectorAll('[data-charm]')].map((node, index) => {
         const shadow = document.createElement('span');
@@ -42,6 +48,7 @@ if (row) {
 
     function measure() {
         const oldFloor = floor;
+        land();
         width = board.clientWidth;
         floor = board.clientHeight - 26;
         size = charms[0].node.offsetWidth;
@@ -49,7 +56,7 @@ if (row) {
             charm.x = Math.min(charm.x, width - size / 2);
             charm.y += floor - oldFloor;
         });
-        wake();
+        if (fallen) wake(); else rehearse();
     }
 
     function drop() {
@@ -61,7 +68,48 @@ if (row) {
             charm.vspin = (Math.random() - 0.5) * 900;
             charm.vtip = (Math.random() - 0.5) * 500;
             charm.z = (Math.random() - 0.5) * 120;
+            charm.vy = charm.vz = charm.spin = charm.tip = 0;
         });
+    }
+
+    /** Hitung seluruh jatuhnya sampai diam, lalu siapkan sebagai animasi yang tinggal diputar. */
+    function rehearse() {
+        drop();
+        const frames = [];
+        for (let still = 0; still < 0.2 && frames.length < 300; still = moving() ? 0 : still + STEP * 2) {
+            frames.push(charms.map(charm => ({ ...pose(charm), state: STATE.map(key => charm[key]) })));
+            step();
+            step();
+        }
+        const timing = { duration: (frames.length - 1) * STEP * 2000, fill: 'both' };
+        fall = {
+            frames,
+            animations: charms.flatMap((charm, index) => {
+                const poses = frames.map(frame => frame[index]);
+                shade(charm);
+                return [
+                    charm.node.animate({ transform: poses.map(item => item.node) }, timing),
+                    charm.body.animate({ transform: poses.map(item => item.body) }, timing),
+                    charm.shadow.animate({ transform: poses.map(item => item.shadow), opacity: poses.map(item => item.dark) }, timing),
+                ];
+            }),
+        };
+        fall.animations.forEach(animation => animation.pause());
+        fall.animations[0].onfinish = land;
+    }
+
+    /** Serahkan benda dari animasi ke perhitungan langsung, persis di posisi yang sedang terlihat. */
+    function land() {
+        if (!fall) return;
+        const { frames, animations } = fall;
+        fall = null;
+        const now = Math.round((animations[0].currentTime ?? 0) / (STEP * 2000));
+        charms.forEach((charm, index) => {
+            STATE.forEach((key, slot) => { charm[key] = frames[Math.min(now, frames.length - 1)][index].state[slot]; });
+        });
+        draw();
+        animations.forEach(animation => animation.cancel());
+        if (fallen) wake();
     }
 
     function step() {
@@ -134,21 +182,38 @@ if (row) {
         }
     }
 
+    function pose(charm) {
+        const height = Math.max(0, floor - charm.foot * size - charm.y) / size;
+        return {
+            node: `translate3d(${(charm.x - size / 2).toFixed(2)}px, ${(charm.y - size / 2).toFixed(2)}px, 0) rotate(${charm.z.toFixed(2)}deg)`,
+            body: `rotateX(${charm.tip.toFixed(2)}deg) rotateY(${charm.spin.toFixed(2)}deg)`,
+            shadow: `translate(${(charm.x - size / 2).toFixed(2)}px, ${floor - size * 0.065}px) scale(${Math.max(0.35, 1 - height * 0.22).toFixed(3)})`,
+            dark: Math.max(0.08, 0.6 - height * 0.28).toFixed(3),
+        };
+    }
+
+    /** Cahaya hanya dipasang di dua sisinya, bukan diwariskan ke semua lapisan tebalnya. */
+    function shade(charm) {
+        const light = (1 - Math.sin(charm.spin * Math.PI / 180) * 0.16).toFixed(2);
+        if (light === charm.light) return;
+        charm.light = light;
+        charm.faces.forEach(face => { face.style.filter = `brightness(${light})`; });
+    }
+
     function draw() {
         charms.forEach(charm => {
-            const turn = Math.sin(charm.spin * Math.PI / 180);
-            charm.node.style.transform = `translate3d(${charm.x - size / 2}px, ${charm.y - size / 2}px, 0) rotate(${charm.z}deg)`;
-            charm.body.style.transform = `rotateX(${charm.tip}deg) rotateY(${charm.spin}deg)`;
-            // Cahaya hanya dipasang di dua sisinya, bukan diwariskan ke semua lapisan tebalnya.
-            const light = (1 - turn * 0.16).toFixed(2);
-            if (light !== charm.light) {
-                charm.light = light;
-                charm.faces.forEach(face => { face.style.filter = `brightness(${light})`; });
-            }
-            const height = Math.max(0, floor - charm.foot * size - charm.y) / size;
-            charm.shadow.style.transform = `translate(${charm.x - size / 2}px, ${floor - size * 0.065}px) scale(${Math.max(0.35, 1 - height * 0.22)})`;
-            charm.shadow.style.opacity = Math.max(0.08, 0.6 - height * 0.28);
+            const next = pose(charm);
+            charm.node.style.transform = next.node;
+            charm.body.style.transform = next.body;
+            charm.shadow.style.transform = next.shadow;
+            charm.shadow.style.opacity = next.dark;
+            shade(charm);
         });
+    }
+
+    function moving() {
+        return charms.some(charm => charm.hold || Math.abs(charm.vx) > 4 || Math.abs(charm.vy) > 26
+            || Math.abs(charm.vspin) > 2 || Math.abs(charm.vtip) > 2 || Math.abs(charm.vz) > 2);
     }
 
     function tick(now) {
@@ -156,15 +221,13 @@ if (row) {
         last = now;
         for (let time = 0; time < passed; time += STEP) step();
         draw();
-        const moving = charms.some(charm => charm.hold || Math.abs(charm.vx) > 4 || Math.abs(charm.vy) > 26
-            || Math.abs(charm.vspin) > 2 || Math.abs(charm.vtip) > 2 || Math.abs(charm.vz) > 2);
-        calm = moving ? 0 : calm + passed;
+        calm = moving() ? 0 : calm + passed;
         frame = visible && calm < 0.5 ? requestAnimationFrame(tick) : 0;
     }
 
     function wake() {
         calm = 0;
-        if (frame || !visible) return;
+        if (frame || fall || !visible) return;
         last = performance.now();
         frame = requestAnimationFrame(tick);
     }
@@ -175,6 +238,7 @@ if (row) {
             return { x: event.clientX - box.left, y: event.clientY - box.top };
         };
         charm.node.addEventListener('pointerdown', event => {
+            land();
             const point = local(event);
             charm.node.setPointerCapture(event.pointerId);
             charm.grab = { x: point.x - charm.x, y: point.y - charm.y, fromX: event.clientX, fromY: event.clientY };
@@ -223,15 +287,13 @@ if (row) {
     });
 
     row.classList.add('is-live');
-    measure();
-    drop();
-    draw();
     new ResizeObserver(measure).observe(board);
-    let fallen = false;
     new IntersectionObserver(([entry]) => {
         // Mulai jatuh setelah lantainya hampir terlihat, bukan saat bagian ini baru mengintip.
         visible = entry.isIntersecting && (fallen || entry.intersectionRatio > 0.45);
-        fallen ||= visible;
-        if (visible) wake();
+        if (!visible) return;
+        if (!fallen) fall?.animations.forEach(animation => animation.play());
+        fallen = true;
+        wake();
     }, { threshold: [0, 0.46] }).observe(board);
 }
