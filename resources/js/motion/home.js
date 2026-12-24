@@ -4,179 +4,208 @@
  * Berkas ini hanya dimuat di beranda dan hanya tanpa prefers-reduced-motion.
  * Semua keadaan awal dipasang dari sini, jadi tanpa JavaScript isi halaman
  * tetap tampil lengkap.
+ *
+ * Tidak ada yang dihitung per bingkai selama halaman digulir: gerak yang mengikuti gulir
+ * dipegang CSS (home.css), dan gerak yang muncul sekali cukup dipicu dengan satu nama class.
  */
-import { gsap } from 'gsap';
-import { ScrollTrigger } from 'gsap/ScrollTrigger';
-import { SplitText } from 'gsap/SplitText';
 import './charms';
 
-gsap.registerPlugin(ScrollTrigger, SplitText);
+const all = (selector, root = document) => [...root.querySelectorAll(selector)];
 
-const all = selector => gsap.utils.toArray(selector);
-const media = gsap.matchMedia();
-const mouse = '(hover: hover) and (pointer: fine)';
+/** Sembunyikan dulu (is-due), lalu mainkan sekali (is-in) saat tepi atasnya melewati `line` tinggi layar. */
+function enter(node, line, length) {
+    if (!node) return;
+    node.classList.add('is-due');
+    // Batas atas dibuat sangat jauh supaya bagian yang terlompati tetap dianggap sudah tampil.
+    new IntersectionObserver(([entry], observer) => {
+        if (!entry.isIntersecting) return;
+        observer.disconnect();
+        node.classList.replace('is-due', 'is-in');
+        setTimeout(() => node.classList.remove('is-in'), length);
+    }, { rootMargin: `99999px 0px -${100 - line}% 0px` }).observe(node);
+}
 
-/** Siang ke malam digerakkan CSS yang menempel ke gulir (home.css). Di sini hanya jamnya,
- *  dan untuk browser tanpa view-timeline, posisi animasinya. */
+/** Bungkus tiap kata dengan elemen baru. `fill` mengisi pembungkusnya. */
+function wrapWords(root, className, fill) {
+    const texts = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    const nodes = [];
+    while (texts.nextNode()) nodes.push(texts.currentNode);
+    nodes.forEach(node => node.replaceWith(...node.data.split(/(\s+)/).filter(Boolean).map(part => {
+        if (!part.trim()) return part;
+        const word = document.createElement('div');
+        word.className = className;
+        fill(word, part);
+        return word;
+    })));
+}
+
 function hero() {
-    const stage = document.querySelector('.hero-stage');
+    const section = document.querySelector('.home-hero');
+    const stage = section.querySelector('.hero-stage');
     const clock = stage.querySelector('.hero-sun span');
     const [opens, closes] = [stage.dataset.opens, stage.dataset.closes].map(Number);
-    const byScroll = CSS.supports('animation-timeline', '--day');
-    const moves = byScroll ? [] : stage.getAnimations({ subtree: true }).filter(move => move.animationName?.startsWith('day-'));
 
-    function setTime(progress) {
+    function setTime() {
+        const room = section.offsetHeight - innerHeight;
+        const progress = Math.max(0, Math.min(1, (scrollY - section.offsetTop) / room));
         const minutes = Math.round((opens + progress * (closes - opens)) / 10) * 10;
         const time = [Math.floor(minutes / 60) % 24, minutes % 60].map(part => String(part).padStart(2, '0')).join('.');
         if (clock.textContent !== time) clock.textContent = time;
-        moves.forEach(move => { move.currentTime = progress * 1000; });
     }
-
-    ScrollTrigger.create({
-        trigger: '.home-hero', start: 'top top', end: 'bottom bottom',
-        onUpdate: self => setTime(self.progress),
-        onRefresh: self => setTime(self.progress),
-    });
+    // Jamnya hanya berjalan selama hero terlihat.
+    new IntersectionObserver(entries => {
+        const seen = entries.at(-1).isIntersecting;
+        (seen ? addEventListener : removeEventListener)('scroll', setTime, { passive: true });
+        if (seen) setTime();
+    }).observe(section);
 }
 
 function story() {
+    // Judul naik huruf demi huruf dari balik barisnya.
     all('[data-rise]').forEach(title => {
-        SplitText.create(title, {
-            type: 'lines,chars', mask: 'lines', autoSplit: true,
-            onSplit: split => gsap.from(split.chars, {
-                yPercent: 110, rotate: 8, duration: 0.8, ease: 'power4.out', stagger: 0.018,
-                scrollTrigger: { trigger: title, start: 'top 85%', once: true },
-            }),
+        let count = 0;
+        title.setAttribute('aria-label', title.textContent.replace(/\s+/g, ' ').trim());
+        wrapWords(title, 'rise-word', (word, text) => {
+            word.setAttribute('aria-hidden', 'true');
+            word.append(...[...text].map(letter => {
+                const char = document.createElement('div');
+                char.style.setProperty('--n', count++);
+                char.textContent = letter;
+                return char;
+            }));
         });
+        enter(title, 85, 900 + count * 18);
     });
 
+    // Kalimat cerita menyala kata demi kata.
     const text = document.querySelector('[data-light]');
-    SplitText.create(text, {
-        type: 'words', autoSplit: true,
-        onSplit: () => gsap.fromTo(text.querySelectorAll('div, img'),
-            { opacity: 0.13 },
-            {
-                opacity: 1, stagger: 0.5, ease: 'none',
-                scrollTrigger: { trigger: text, start: 'top 80%', end: 'bottom 50%', scrub: 0.4 },
-            }),
+    wrapWords(text, 'light-word', (word, part) => { word.textContent = part; });
+    const parts = all('.light-word, img', text);
+    parts.forEach((part, index) => {
+        part.style.setProperty('--from', (index / parts.length).toFixed(3));
+        part.style.setProperty('--to', ((index + 1) / parts.length).toFixed(3));
     });
 
-    all('.arch').forEach(arch => {
-        gsap.from(arch, {
-            clipPath: 'inset(100% 0% 0% 0%)', duration: 1.2, ease: 'power4.inOut',
-            scrollTrigger: { trigger: arch.parentElement, start: 'top 80%', once: true },
-        });
-        gsap.fromTo(arch.querySelector('img'), { yPercent: -9 }, {
-            yPercent: 9, ease: 'none', scrollTrigger: { trigger: arch.parentElement, scrub: true },
-        });
-    });
-
-    // Tepi bagian berikutnya terbit sebagai kubah, lalu mendatar saat digulir.
-    all('.dome-edge').forEach(edge => gsap.fromTo(edge, { scaleY: 1 }, {
-        scaleY: 0, ease: 'none',
-        scrollTrigger: { trigger: edge, start: 'top bottom', end: 'top 15%', scrub: true },
-    }));
+    all('.arch').forEach(arch => enter(arch, 80, 1300));
 }
 
 function branches() {
-    const names = all('.branch-names > button');
-    if (!names.length) return;
-    gsap.from(names, {
-        xPercent: -18, opacity: 0, duration: 0.8, ease: 'power3.out', stagger: 0.09, clearProps: 'all',
-        scrollTrigger: { trigger: '.branch-names', start: 'top 80%', once: true },
-    });
+    const names = document.querySelector('.branch-names');
+    if (!names) return;
+    all('button', names).forEach((name, index) => name.style.setProperty('--n', index));
+    enter(names, 80, 1300);
 
     // Foto miring mengikuti kursor.
-    media.add(mouse, () => {
-        const stop = new AbortController();
-        all('[data-tilt]').forEach(photo => {
-            photo.addEventListener('pointermove', event => {
-                const box = photo.getBoundingClientRect();
-                photo.style.setProperty('--ry', ((event.clientX - box.left) / box.width - 0.5) * 9 + 'deg');
-                photo.style.setProperty('--rx', (0.5 - (event.clientY - box.top) / box.height) * 7 + 'deg');
-            }, { signal: stop.signal });
-            photo.addEventListener('pointerleave', () => {
-                photo.style.removeProperty('--rx');
-                photo.style.removeProperty('--ry');
-            }, { signal: stop.signal });
+    if (matchMedia('(hover: hover) and (pointer: fine)').matches) all('[data-tilt]').forEach(photo => {
+        photo.addEventListener('pointermove', event => {
+            const box = photo.getBoundingClientRect();
+            photo.style.setProperty('--ry', ((event.clientX - box.left) / box.width - 0.5) * 9 + 'deg');
+            photo.style.setProperty('--rx', (0.5 - (event.clientY - box.top) / box.height) * 7 + 'deg');
         });
-        return () => stop.abort();
+        photo.addEventListener('pointerleave', () => {
+            photo.style.removeProperty('--rx');
+            photo.style.removeProperty('--ry');
+        });
     });
 }
 
 function drinks() {
     const section = document.querySelector('#signature');
     if (!section) return;
-    const items = all('.drink');
-    gsap.from('.drink-cup', {
-        yPercent: 70, scale: 0.6, opacity: 0, duration: 1, ease: 'back.out(1.6)',
-        stagger: { each: 0.12, from: 'center' },
-        scrollTrigger: { trigger: '.drink-row', start: 'top 72%', once: true },
-    });
-    gsap.from('.drink-dome', {
-        scaleY: 0, duration: 0.8, ease: 'power3.out', stagger: { each: 0.12, from: 'center' },
-        scrollTrigger: { trigger: '.drink-row', start: 'top 78%', once: true },
-    });
+    const items = all('.drink', section);
+    items.forEach((item, index) => item.style.setProperty('--n', Math.abs(index - (items.length - 1) / 2)));
+    enter(section.querySelector('.drink-row'), 75, 1600);
+    if (!matchMedia('(hover: hover) and (pointer: fine)').matches) return;
 
-    media.add(mouse, () => {
-        const lens = section.querySelector('.lens');
-        const glass = lens.querySelector('.lens-glass');
-        const [name, price] = lens.querySelectorAll('[data-lens]');
-        const moveX = gsap.quickTo(lens, 'x', { duration: 0.35, ease: 'power3' });
-        const moveY = gsap.quickTo(lens, 'y', { duration: 0.35, ease: 'power3' });
-        const zoom = 1.7;
-
-        const cleanups = items.map(item => {
-            const cup = item.querySelector('.drink-stage');
-            const image = cup.querySelector('img');
-            const enter = event => {
-                const box = section.getBoundingClientRect();
-                glass.style.backgroundImage = `url("${image.currentSrc || image.src}")`;
-                name.textContent = item.dataset.name;
-                price.textContent = item.dataset.price;
-                section.dataset.flavor = item.dataset.flavor;
-                if (!gsap.getProperty(lens, 'scale')) {
-                    gsap.set(lens, { x: event.clientX - box.left, y: event.clientY - box.top });
-                }
-                gsap.to(lens, { scale: 1, duration: 0.45, ease: 'back.out(1.8)', overwrite: 'auto' });
-            };
-            const move = event => {
-                const box = section.getBoundingClientRect();
-                const photo = image.getBoundingClientRect();
-                const radius = glass.offsetWidth / 2;
-                moveX(event.clientX - box.left);
-                moveY(event.clientY - box.top);
-                glass.style.backgroundSize = `${photo.width * zoom}px ${photo.height * zoom}px`;
-                glass.style.backgroundPosition = `${radius - (event.clientX - photo.left) * zoom}px ${radius - (event.clientY - photo.top) * zoom}px`;
-            };
-            const leave = () => {
-                gsap.to(lens, { scale: 0, duration: 0.25, ease: 'power2.in', overwrite: 'auto' });
-                delete section.dataset.flavor;
-            };
-            const stop = new AbortController();
-            cup.addEventListener('pointerenter', enter, { signal: stop.signal });
-            cup.addEventListener('pointermove', move, { signal: stop.signal });
-            cup.addEventListener('pointerleave', leave, { signal: stop.signal });
-            return () => stop.abort();
+    // Kaca pembesar mengikuti kursor di atas gelas.
+    const lens = section.querySelector('.lens');
+    const glass = lens.querySelector('.lens-glass');
+    const [name, price] = lens.querySelectorAll('[data-lens]');
+    const zoom = 1.7;
+    items.forEach(item => {
+        const cup = item.querySelector('.drink-stage');
+        const image = cup.querySelector('img');
+        const place = event => {
+            const box = section.getBoundingClientRect();
+            const photo = image.getBoundingClientRect();
+            const radius = glass.offsetWidth / 2;
+            lens.style.translate = `${event.clientX - box.left}px ${event.clientY - box.top}px`;
+            glass.style.backgroundSize = `${photo.width * zoom}px ${photo.height * zoom}px`;
+            glass.style.backgroundPosition = `${radius - (event.clientX - photo.left) * zoom}px ${radius - (event.clientY - photo.top) * zoom}px`;
+        };
+        cup.addEventListener('pointerenter', event => {
+            glass.style.backgroundImage = `url("${image.currentSrc || image.src}")`;
+            name.textContent = item.dataset.name;
+            price.textContent = item.dataset.price;
+            section.dataset.flavor = item.dataset.flavor;
+            if (!lens.classList.contains('is-on')) {
+                // Terbit di bawah kursor, bukan meluncur dari tempat terakhirnya.
+                lens.style.transition = 'none';
+                place(event);
+                lens.getBoundingClientRect();
+                lens.style.transition = '';
+            }
+            lens.classList.add('is-on');
         });
-        gsap.set(lens, { scale: 0, autoAlpha: 1 });
-        return () => cleanups.forEach(cleanup => cleanup());
-    });
-}
-
-function gallery() {
-    all('.gallery-column').forEach((column, index) => {
-        const shift = [70, -60, 110, -30][index];
-        gsap.fromTo(column, { y: shift }, {
-            y: -shift, ease: 'none', scrollTrigger: { trigger: '#gallery', scrub: 0.5 },
+        cup.addEventListener('pointermove', place);
+        cup.addEventListener('pointerleave', () => {
+            lens.classList.remove('is-on');
+            delete section.dataset.flavor;
         });
     });
 }
 
-hero();
-document.fonts.ready.then(() => {
-    [story, branches, drinks, gallery].forEach(start => start());
-    ScrollTrigger.refresh();
-    // Pengukuran di atas menghentikan gulir otomatis ke jangkar, mis. dari /menu ke /#outlet.
-    document.getElementById(location.hash.slice(1))?.scrollIntoView({ behavior: 'instant' });
-});
+/** Foto diunduh dan dibuka sebelum bagiannya terlihat, supaya tidak menyela gulirannya. */
+function preparePhotos() {
+    const ahead = new IntersectionObserver(entries => entries.filter(entry => entry.isIntersecting).forEach(({ target }) => {
+        ahead.unobserve(target);
+        all('img[loading="lazy"]', target).forEach(photo => {
+            if (!photo.checkVisibility()) return;
+            photo.loading = 'eager';
+            photo.decode().catch(() => {});
+        });
+    }), { rootMargin: '900px 0px' });
+    all('.arch, .drink-row, .gallery-column, .branch-photo').forEach(node => ahead.observe(node));
+}
+
+/** Browser tanpa animation-timeline: posisi animasinya dihitung dari letak bagiannya di layar. */
+function followByHand() {
+    // [bagian yang dipantau, elemen yang bergerak, mulai saat tepi atasnya di …, selesai saat tepi bawahnya di …]
+    const tracks = [
+        ['.home-hero', '.hero-stage, .hero-stage *', 0, 1],
+        ['.story-text', '.light-word, img', 0.8, 0.5],
+        ['.arch', 'img', 1, 0],
+        ['.dome-edge', '', 1, 0.15],
+        ['#gallery', '.gallery-column', 1, 0],
+    ].flatMap(([subject, moving, start, end]) => all(subject).map(node => ({
+        node, start, end,
+        moves: node.getAnimations({ subtree: Boolean(moving) }).filter(move => /^(day|follow)-/.test(move.animationName)),
+    })));
+    let waiting = false;
+    const update = () => {
+        waiting = false;
+        const boxes = tracks.map(({ node }) => node.getBoundingClientRect());
+        tracks.forEach(({ node, start, end, moves }, index) => {
+            // Tinggi asli, karena kubah tepi bagian ikut memipih selama digulir.
+            const height = node.offsetHeight;
+            const top = boxes[index].bottom - height;
+            const progress = (start * innerHeight - top) / ((start - end) * innerHeight + height);
+            moves.forEach(move => {
+                const style = move.effect.target.style;
+                const from = Number(style.getPropertyValue('--from') || 0);
+                const to = Number(style.getPropertyValue('--to') || 1);
+                move.currentTime = Math.max(0, Math.min(1, (progress - from) / (to - from))) * 1000;
+            });
+        });
+    };
+    const request = () => {
+        if (!waiting) requestAnimationFrame(update);
+        waiting = true;
+    };
+    addEventListener('scroll', request, { passive: true });
+    addEventListener('resize', request);
+    update();
+}
+
+[hero, story, branches, drinks, preparePhotos].forEach(start => start());
+if (!CSS.supports('animation-timeline', '--day')) followByHand();

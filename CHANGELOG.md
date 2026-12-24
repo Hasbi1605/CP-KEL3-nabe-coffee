@@ -23,6 +23,7 @@ Di akhir setiap sprint, PM memindahkan isi `[Unreleased]` ke versi baru dengan t
 ---
 
 ## [Unreleased]
+- Gulir halaman publik lebih ringan di HP dan desktop: animasi beranda menempel ke gulir tanpa JavaScript per bingkai, bilah atas tanpa blur, dan peta Google dimuat saat diminta (8.1)
 - Teks pembuka cerita di beranda jadi satu kalimat pendek tanpa foto kecil di sela kata, dan ukurannya tidak lagi bersaing dengan judul (8.1)
 - Halaman Partnership di HP lebih ringkas: empat pilihan kerja sama menjadi kisi 2×2 sehingga formulirnya terlihat lebih cepat (8.5)
 - Perjalanan siang ke malam di hero beranda lebih mulus saat digulir di HP: animasinya menempel langsung ke gulir di kartu grafis dan tidak lagi menggambar ulang seluruh hero di setiap bingkai (8.1)
