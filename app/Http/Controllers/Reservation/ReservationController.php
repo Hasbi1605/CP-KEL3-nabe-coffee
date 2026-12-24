@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Reservation;
 
+use App\Enums\MenuCategory;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Reservation\StoreReservationRequest;
 use App\Models\Branch;
@@ -86,8 +87,11 @@ class ReservationController extends Controller
             'admin_whatsapp' => $branch->admin_whatsapp,
         ])->values()->all();
 
+        // Urut per kategori supaya kopi, non-kopi, dan makanan tidak tercampur di daftar pre-order.
+        $categoryOrder = array_flip(array_values(MenuCategory::options()));
         $menusByBranch = $this->menuCatalog
             ->catalog()
+            ->sortBy(fn (array $menu): int => $categoryOrder[$menu['category']] ?? count($categoryOrder))
             ->groupBy('branch_id')
             ->map(fn ($items) => $items->values()->all())
             ->all();

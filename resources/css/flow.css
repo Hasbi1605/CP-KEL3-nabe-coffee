@@ -24,6 +24,9 @@
 
 /* ---------- Menu: kartu ---------- */
 #menu-grid { gap: clamp(26px, 3vw, 44px) clamp(12px, 1.7vw, 26px); }
+.menu-group { grid-column: 1 / -1; display: flex; align-items: center; gap: 22px; margin-top: 26px; font-size: clamp(38px, 4.6vw, 72px); line-height: .95; color: var(--color-primary); }
+.menu-group:first-child { margin-top: 0; }
+.menu-group::after { content: ''; flex: 1; height: 3px; border-radius: 3px; background: var(--color-line); }
 .menu-card.menu-card { overflow: visible; border: 0; border-radius: 26px; background: none; }
 .menu-card .menu-stage { border-radius: 26px; }
 .menu-card > div:last-child { padding: 14px 4px 0; border: 0; }
@@ -159,6 +162,21 @@ button.chip[aria-pressed="true"] { border-color: var(--color-primary-dark); back
 .ticket-facts dt { font-size: 14px; color: var(--color-muted); }
 .ticket-facts dd { margin-top: 2px; font-size: 16px; font-weight: 500; color: var(--color-ink); overflow-wrap: anywhere; }
 
+/* Tiket terbit: rincian ringkas, dan di layar lebar mendatar supaya terlihat utuh tanpa menggulir. */
+.is-issued .reservation-progress { display: none; }
+.ticket.is-wide .ticket-body, .ticket-columns { display: grid; gap: 24px; align-content: start; }
+.ticket-facts .is-full { grid-column: 1 / -1; }
+.ticket-order h3 { font-family: var(--font-sans); font-size: 14px; font-weight: 400; letter-spacing: 0; text-transform: none; color: var(--color-muted); }
+.ticket-order :is(li, p) { display: flex; align-items: baseline; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--color-line); font-size: 15px; line-height: 1.35; }
+.ticket-order :is(li, p) span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.ticket-order li strong { font-weight: 500; }
+.ticket-order p { border: 0; font-weight: 700; }
+.ticket-order p strong { font-size: 18px; color: var(--color-primary); }
+.ticket-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 18px; }
+
+/* Pesanan panjang dan layar pendek memakai jarak lebih rapat supaya tiket tetap muat satu layar. */
+.ticket-order:has(li:nth-child(7)) li { padding-block: 4px; font-size: 14px; }
+
 /* ---------- Reservasi ---------- */
 .resv-grid { display: grid; gap: 28px; align-items: start; }
 .resv-card { min-width: 0; padding: clamp(20px, 2.8vw, 44px); padding-bottom: 0; border: 1px solid var(--color-line); border-radius: 28px; background: white; }
@@ -235,7 +253,17 @@ div:not(.date-field) > .date-open { width: 100%; }
 [data-pathway-card]:has(:checked) small { color: var(--color-ink); }
 [data-pathway-card]:has(:focus-visible) { outline: 3px solid var(--color-red); outline-offset: 3px; }
 
+.preorder-bar { position: sticky; top: 88px; z-index: 8; margin-inline: -6px; }
+.preorder-bar::before { content: ''; position: absolute; inset: -60px 0 -14px; z-index: -1; background: linear-gradient(white calc(100% - 14px), transparent); opacity: 0; pointer-events: none; }
+.preorder-bar.is-stuck::before { opacity: 1; }
+.preorder-tabs { display: flex; gap: 8px; padding: 8px 6px; overflow-x: auto; scrollbar-width: none; }
+.preorder-tabs .chip { flex-shrink: 0; }
 .preorder-list { display: grid; }
+/* Nama kategori memisahkan kopi, non-kopi, dan makanan. */
+.preorder-group { display: flex; align-items: center; gap: 16px; margin-top: 30px; font-family: var(--font-display); font-size: clamp(28px, 2.6vw, 38px); font-weight: 700; line-height: 1; text-transform: uppercase; color: var(--color-primary); }
+.preorder-group:first-child { margin-top: 8px; }
+.preorder-group::after { content: ''; flex: 1; height: 3px; border-radius: 3px; background: var(--color-line); }
+.preorder-group.hidden { display: none; }
 .preorder-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--color-line); }
 .preorder-row.hidden { display: none; }
 .preorder-row > div:first-child > :first-child { position: relative; }
@@ -337,6 +365,20 @@ div:not(.date-field) > .date-open { width: 100%; }
     .status-result { grid-template-columns: minmax(0, 1.8fr) minmax(330px, 1fr); gap: 5%; }
     .status-side { position: sticky; top: 104px; }
     /* Setinggi layar, jadi footer baru terlihat setelah digulir. */
+    .is-issued { padding-top: 14px; padding-bottom: 72px; }
+    .is-issued .flow-title { margin-bottom: 24px; }
+    .ticket.is-wide { display: grid; grid-template-columns: minmax(300px, 33%) 0 minmax(0, 1fr); min-height: min(520px, calc(100svh - 260px)); }
+    .is-wide .ticket-top { display: flex; flex-direction: column; border-radius: 28px 0 0 28px; padding: 36px 34px; }
+    .is-wide .ticket-stamp { position: static; order: -1; align-self: flex-start; margin: 0 0 26px -4px; font-size: 26px; }
+    .is-wide .ticket-when { font-size: clamp(44px, 4.5vw, 72px); }
+    .is-wide .ticket-top::after { content: ''; position: absolute; left: 50%; bottom: 0; z-index: -1; width: 62%; aspect-ratio: 2; border-radius: 999px 999px 0 0; background: linear-gradient(var(--color-gold), var(--color-orange)); translate: -50% 46%; }
+    .is-wide .ticket-tear { height: auto; margin: 24px 0; border-top: 0; border-left: 3px dotted var(--color-line); }
+    .is-wide .ticket-tear::before { left: -17px; top: -40px; }
+    .is-wide .ticket-tear::after { right: auto; left: -17px; top: auto; bottom: -40px; }
+    .is-wide .ticket-body { grid-template-rows: auto 1fr auto; padding: 34px 40px; }
+    .is-wide .ticket-columns:has(.ticket-order) { grid-template-columns: 1fr 1fr; gap: 40px; }
+    .is-wide .ticket-columns:has(.ticket-order) .ticket-facts { grid-template-columns: 1fr; gap: 16px; }
+    .is-wide .ticket-actions a { min-height: 44px; }
     .is-lookup { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 520px); gap: 0 7%; align-items: start; align-content: center; min-height: calc(100svh - 80px); }
     .is-lookup > div { display: contents; }
     .is-lookup .flow-title { font-size: clamp(80px, 8.6vw, 150px); }
@@ -370,4 +412,13 @@ div:not(.date-field) > .date-open { width: 100%; }
     .ticket-stamp { animation: stamp 420ms 850ms cubic-bezier(.3, 1.2, .4, 1) backwards; }
     .ticket-soon::before { animation: sunrise 900ms 700ms cubic-bezier(.2, 1.1, .4, 1) backwards; }
     .stage-line li[aria-current] > span { animation: sprout 520ms 500ms cubic-bezier(.3, 1.6, .5, 1) backwards; }
+}
+@media (min-width: 64rem) and (max-height: 820px) {
+    .is-issued { padding-top: 4px; }
+    .is-issued .flow-title { margin-bottom: 14px; font-size: 46px; }
+    .is-wide .ticket-top.ticket-top { padding-block: 26px; }
+    .is-wide .ticket-body.ticket-body { gap: 16px; padding-block: 22px; }
+    .is-wide .ticket-stamp.ticket-stamp { margin-bottom: 16px; }
+    .is-wide .ticket-facts.ticket-facts { gap: 11px 24px; }
+    .is-wide .ticket-order li { padding-block: 5px; }
 }
