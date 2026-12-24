@@ -1,4 +1,4 @@
-@props(['menu', 'showPromo' => true, 'branchTotal' => null])
+@props(['menu', 'branchTotal' => null])
 
 @php
     $imageUrl = $menu['image_url'] ?? \App\Models\Menu::resolvePhotoUrl($menu['image'] ?? null);
@@ -37,10 +37,6 @@
             @if ($menu['best_seller'])
                 <span class="rounded bg-gold px-1 py-0.5 md:px-2.5 md:py-1 text-[10px] font-bold tracking-wider text-gold-ink">Terlaris</span>
             @endif
-
-            @if ($menu['promo'] && $showPromo)
-                <span class="rounded bg-blush px-1 py-0.5 md:px-2.5 md:py-1 text-[10px] font-bold tracking-wider text-blush-ink">Promo</span>
-            @endif
         </div>
     </div>
 
@@ -78,7 +74,6 @@
             data-cutout="{{ $cutoutUrl ? '1' : '' }}"
             data-branch-id="{{ $menu['branch_id'] ?? '' }}"
             data-best-seller="{{ $menu['best_seller'] ? 'Terlaris' : '' }}"
-            data-promo="{{ $menu['promo'] ? 'Promo' : '' }}"
         >
             Lihat detail <span aria-hidden="true">↗</span>
         </button>

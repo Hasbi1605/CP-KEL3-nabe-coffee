@@ -66,30 +66,27 @@ class MenuCatalogBackendTest extends TestCase
             ->assertDontSee('Kopi Murah A');
     }
 
-    public function test_catalog_marks_promo_when_active_promotion_exists(): void
+    public function test_promo_cabang_tidak_membuat_semua_menu_ditandai_promo(): void
     {
+        // Data promo hanya menyebut cabang, bukan menu, jadi katalog tidak boleh mengaku menunya promo.
         $branch = Branch::factory()->create();
-        Menu::factory()->create(['branch_id' => $branch->id, 'name' => 'Menu Promo Unik', 'category' => 'coffee']);
+        Menu::factory()->create(['branch_id' => $branch->id, 'name' => 'Menu Biasa Unik', 'category' => 'coffee']);
+        Menu::factory()->create(['branch_id' => $branch->id, 'name' => 'Menu Kedua Unik', 'category' => 'snack']);
         Promotion::factory()->create([
             'branch_id' => null,
+            'title' => 'Paket Uji Hemat',
             'starts_at' => now()->subDay(),
             'ends_at' => now()->addDay(),
         ]);
 
         $this->get('/menu')
             ->assertOk()
-            ->assertSee('Menu Promo Unik')
-            ->assertSee('Promo');
+            ->assertSee('Menu Biasa Unik')
+            ->assertDontSee('Promo berlaku untuk semua menu')
+            ->assertDontSee('data-promo=', false)
+            ->assertDontSee('>Promo<', false);
 
-        // Promo yang sudah lewat tidak menandai menu.
-        Promotion::query()->delete();
-        Promotion::factory()->create([
-            'branch_id' => null,
-            'starts_at' => now()->subDays(10),
-            'ends_at' => now()->subDay(),
-        ]);
-
-        $this->get('/menu')->assertOk()->assertDontSee('>Promo<', false);
+        $this->get('/')->assertOk()->assertSee('Paket Uji Hemat');
     }
 
     public function test_catalog_rejects_invalid_filter_values(): void
@@ -239,7 +236,7 @@ class MenuCatalogBackendTest extends TestCase
             ->assertSee('Pilihan varian: Chicken Rp32.000 / Beef Rp35.000');
     }
 
-    public function test_catalog_shows_best_seller_and_promo_badges_together_when_both_active(): void
+    public function test_catalog_shows_best_seller_badge(): void
     {
         $branch = Branch::factory()->create();
         Menu::factory()->create([
@@ -247,18 +244,11 @@ class MenuCatalogBackendTest extends TestCase
             'name' => 'Menu Badge Lengkap',
             'is_best_seller' => true,
         ]);
-        Promotion::factory()->create([
-            'branch_id' => $branch->id,
-            'starts_at' => now()->subDay(),
-            'ends_at' => now()->addDay(),
-        ]);
 
         $this->get('/menu?branch_id='.$branch->id)
             ->assertOk()
             ->assertSee('Menu Badge Lengkap')
             ->assertSee('bg-gold', false)
-            ->assertSee('Terlaris')
-            ->assertSee('bg-blush', false)
-            ->assertSee('>Promo<', false);
+            ->assertSee('Terlaris');
     }
 }

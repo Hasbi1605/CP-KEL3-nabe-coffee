@@ -6,8 +6,6 @@
     @php
         // Satu wakil per kategori supaya isi menu langsung terbayang.
         $lineup = collect($menus)->whereNotNull('cutout_url')->groupBy('category')->map->first()->take(4)->values();
-        // Kalau semua menu sedang promo, tanda "Promo" di setiap kartu tidak memberi tahu apa-apa.
-        $promoEverywhere = count($menus) > 1 && collect($menus)->every('promo');
     @endphp
 
     <section class="menu-top">
@@ -22,10 +20,10 @@
     </section>
 
     <section class="menu-section">
-        <form id="menu-filters" method="GET" action="{{ route('menu.index') }}" class="grid gap-3 min-[370px]:grid-cols-2 lg:grid-cols-[1fr_1.25fr_220px_auto]">
+        <form id="menu-filters" method="GET" action="{{ route('menu.index') }}" class="grid gap-3 grid-cols-2 lg:grid-cols-[1fr_1.25fr_220px_auto]">
             <input type="hidden" name="category" value="{{ $filters['category'] ?? '' }}">
             <label class="flex min-w-0 flex-col gap-2 text-[11px] font-bold tracking-wider text-ink">
-                Pilih cabang
+                <span>Pilih cabang</span>
                 <select id="branch_id" name="branch_id" class="w-full h-[46px] rounded-[5px] border border-line bg-white px-3 text-sm font-normal text-ink" aria-label="Pilih cabang">
                     <option value="">Semua cabang</option>
                     @foreach ($branchModels as $branch)
@@ -34,11 +32,11 @@
                 </select>
             </label>
             <label class="flex min-w-0 flex-col gap-2 text-[11px] font-bold tracking-wider text-ink">
-                Cari menu
-                <input id="menu-search" name="search" value="{{ $filters['search'] ?? '' }}" maxlength="100" type="search" placeholder="Misal, latte" class="w-full h-[46px] rounded-[5px] border border-line bg-white px-3 text-sm font-normal text-ink placeholder:text-muted">
+                <span>Cari menu</span>
+                <input id="menu-search" name="search" value="{{ $filters['search'] ?? '' }}" maxlength="100" type="search" placeholder="Cari menu, misal latte" class="w-full h-[46px] rounded-[5px] border border-line bg-white px-3 text-sm font-normal text-ink placeholder:text-muted">
             </label>
             <label class="flex min-w-0 flex-col gap-2 text-[11px] font-bold tracking-wider text-ink">
-                Rentang harga
+                <span>Rentang harga</span>
                 <select id="menu-price-filter" name="max_price" class="w-full h-[46px] rounded-[5px] border border-line bg-white px-3 text-sm font-normal text-ink">
                     <option value="">Semua harga</option>
                     @foreach ([20000 => 'Sampai Rp20.000', 25000 => 'Sampai Rp25.000', 30000 => 'Sampai Rp30.000', 40000 => 'Sampai Rp40.000', 50000 => 'Sampai Rp50.000'] as $price => $label)
@@ -63,7 +61,7 @@
         </div>
 
         <div class="flex items-center justify-between border-b border-line text-sm">
-            <p><span role="status" id="menu-count">{{ count($menus) }} menu ditemukan</span>@if ($promoEverywhere)<span class="menu-promo-note">Promo berlaku untuk semua menu</span>@endif</p>
+            <p><span role="status" id="menu-count">{{ count($menus) }} menu ditemukan</span></p>
             <a class="py-3 font-bold text-primary hover:underline" href="{{ route('menu.index') }}">Reset filter</a>
         </div>
 
@@ -79,7 +77,7 @@
                         <h2 class="menu-group">{{ $category }}</h2>
                     @endif
                     @foreach ($group as $menu)
-                    <x-menu-card :menu="$menu" :show-promo="! $promoEverywhere" :branch-total="count($branchModels)" />
+                    <x-menu-card :menu="$menu" :branch-total="count($branchModels)" />
                     @endforeach
                 @endforeach
             </div>

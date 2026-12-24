@@ -20,8 +20,8 @@ class MenuCatalogService
      */
     public function catalog(array $filters = [], bool $deduplicateAcrossBranches = false): Collection
     {
-        // Penanda promo per menu: ada promo aktif untuk cabang menu itu
-        // atau promo global. Cukup satu kueri agregat di sini, bukan per menu.
+        // Menandai cabang yang sedang punya promo, untuk catatan di langkah pre-order.
+        // Bukan berarti menunya ikut promo: data promo tidak menyebut menu tertentu.
         $promotionBranchIds = Promotion::query()
             ->activeNow()
             ->pluck('branch_id')
@@ -77,7 +77,6 @@ class MenuCatalogService
                 $branchNames = $branches->pluck('branch_name')->filter()->values()->all();
                 $representative['branch_id'] = $branches->count() === 1 ? $branches->first()['branch_id'] : null;
                 $representative['branch_names'] = $branchNames;
-                $representative['promo'] = $group->contains(fn (array $item): bool => (bool) $item['promo']);
                 $representative['best_seller'] = $group->contains(fn (array $item): bool => (bool) $item['best_seller']);
                 $representative['branch_count'] = count($branchNames);
                 $representative['branch_label'] = count($branchNames) > 1

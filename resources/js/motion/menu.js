@@ -223,42 +223,80 @@ function fillDetail(button) {
         badges.insertAdjacentHTML('beforeend', '<span class="rounded bg-gold px-2.5 py-1 text-[10px] font-bold tracking-wider text-gold-ink">Terlaris</span>');
     }
 
-    if (button.dataset.promo) {
-        badges.insertAdjacentHTML('beforeend', '<span class="rounded bg-blush px-2.5 py-1 text-[10px] font-bold tracking-wider text-blush-ink">Promo</span>');
-    }
-
     detailModal.scrollTop = 0;
 }
 
-/** Memindahkan foto antara kartu dan jendela detail. Browser lama langsung membuka tanpa gerakan. */
-async function morph(button, change) {
-    const small = photoOf(button.closest('[data-menu-card]'));
+/** Kotak gambar yang benar-benar terlihat: foto memakai object-fit contain di dalam bingkai berjarak. */
+function drawnBox(photo) {
+    const box = photo.getBoundingClientRect();
+    const style = getComputedStyle(photo);
+    const [top, right, bottom, left] = ['Top', 'Right', 'Bottom', 'Left'].map(side => parseFloat(style['padding' + side]));
+    const [width, height] = [box.width - left - right, box.height - top - bottom];
+    const scale = Math.min(width / photo.naturalWidth, height / photo.naturalHeight);
+    const [w, h] = [photo.naturalWidth * scale, photo.naturalHeight * scale];
+    const down = parseFloat(style.objectPosition.split(' ')[1]) / 100;
+    return { left: box.left + left + (width - w) / 2, top: box.top + top + (height - h) * down, width: w, height: h };
+}
+
+/** Salinan foto terbang antara kartu dan jendela detail. Aslinya disembunyikan selama terbang. */
+function fly(card, opening, timing) {
+    const small = photoOf(card);
     const large = document.querySelector('#menu-modal-image');
-    if (!document.startViewTransition || calm.matches || !small || !onScreen(small.getBoundingClientRect())) return change();
-    const [from, to] = detailModal.open ? [large, small] : [small, large];
-    from.style.viewTransitionName = 'menu-photo';
-    const transition = document.startViewTransition(async () => {
-        from.style.viewTransitionName = '';
-        change();
-        to.style.viewTransitionName = 'menu-photo';
-        await to.decode?.().catch(() => {});
-    });
-    await transition.finished;
-    to.style.viewTransitionName = '';
+    if (!HTMLElement.prototype.showPopover || !small?.naturalWidth || !large.naturalWidth) return;
+    if (![small, large].every(photo => onScreen(photo.getBoundingClientRect()))) return;
+    const [near, far] = [drawnBox(large), drawnBox(small)];
+    const ghost = Object.assign(document.createElement('img'), { src: small.currentSrc, alt: '', popover: 'manual', className: 'menu-ghost' });
+    Object.assign(ghost.style, { left: near.left + 'px', top: near.top + 'px', width: near.width + 'px', height: near.height + 'px' });
+    ghost.classList.toggle('is-cutout', large.classList.contains('is-cutout'));
+    document.body.append(ghost);
+    ghost.showPopover();
+    small.style.visibility = large.style.visibility = 'hidden';
+    const away = { transform: `translate(${far.left - near.left}px, ${far.top - near.top}px) scale(${far.width / near.width})` };
+    const flight = ghost.animate(opening ? [away, { transform: 'none' }] : [{ transform: 'none' }, away], timing);
+    return () => {
+        flight.cancel();
+        ghost.remove();
+        small.style.visibility = large.style.visibility = '';
+    };
+}
+
+/* Hanya transform dan opacity yang bergerak. Pekerjaan berat (membuka dan menutup dialog, yang membuat
+   browser menghitung ulang seluruh halaman) dilakukan sebelum atau sesudah gerakan, tidak pernah di tengahnya. */
+const away = () => (matchMedia('(max-width: 47.99rem)').matches
+    ? { transform: 'translateY(100%)' }
+    : { transform: 'translateY(28px) scale(.97)', opacity: 0 });
+let moving = false;
+
+async function slide(opening) {
+    const timing = opening
+        ? { duration: 380, easing: 'cubic-bezier(.2, .9, .25, 1)', fill: 'both' }
+        : { duration: 260, easing: 'cubic-bezier(.4, 0, .6, 1)', fill: 'both' };
+    const land = current?.isConnected && fly(current.closest('[data-menu-card]'), opening, { ...timing, duration: timing.duration + 40 });
+    const sheet = detailModal.animate(opening ? [away(), { transform: 'none' }] : [{ transform: 'none' }, away()], timing);
+    detailModal.classList.toggle('is-closing', !opening);
+    moving = true;
+    await sheet.finished;
+    if (!opening) detailModal.close();
+    await new Promise(resolve => setTimeout(resolve, 40));
+    land?.();
+    sheet.cancel();
+    detailModal.classList.remove('is-closing');
+    moving = false;
 }
 
 results.addEventListener('click', event => {
     const button = event.target.closest('[data-menu-detail]');
-    if (!button || results.hasAttribute('aria-busy')) return;
-    morph(button, () => {
-        fillDetail(button);
-        detailModal.showModal();
-    });
+    if (!button || moving || results.hasAttribute('aria-busy')) return;
+    fillDetail(button);
+    detailModal.showModal();
+    detailModal.scrollTop = 0;
+    if (!calm.matches) slide(true);
 });
 
 function closeDetail() {
-    if (current?.isConnected) morph(current, () => detailModal.close());
-    else detailModal.close();
+    if (moving) return;
+    if (calm.matches) detailModal.close();
+    else slide(false);
 }
 
 function stepDetail(direction) {
