@@ -119,6 +119,7 @@
         </nav>
 
         <div class="border-t border-line p-4">
+            <a href="{{ route('admin.account.edit') }}" class="mb-2 block text-sm font-bold text-primary hover:underline" @if (request()->routeIs('admin.account.*')) aria-current="page" @endif>Akun saya</a>
             <a href="{{ url('/') }}" class="block text-sm font-bold text-primary hover:underline">Lihat website</a>
             <form method="POST" action="{{ route('logout') }}" class="mt-3">
                 @csrf
@@ -141,13 +142,13 @@
 
             <h1 class="min-w-0 flex-1 truncate text-3xl sm:text-4xl">@yield('page_title', 'Dashboard')</h1>
 
-            <div class="flex items-center gap-3">
+            <a href="{{ route('admin.account.edit') }}" title="Akun saya" class="flex items-center gap-3">
                 <div class="sr-only text-right sm:not-sr-only sm:block">
                     <p class="text-sm font-bold leading-tight text-ink">{{ $userName }}</p>
                     <p class="text-[13px] leading-tight text-muted">{{ $branchName }}</p>
                 </div>
                 <span class="grid h-10 w-10 place-items-center rounded-full bg-primary text-xs font-bold text-white" title="{{ $userName }}, {{ $branchName }}" aria-hidden="true">{{ $initials }}</span>
-            </div>
+            </a>
         </header>
 
         <main class="flex-1 px-5 py-6 lg:px-8">

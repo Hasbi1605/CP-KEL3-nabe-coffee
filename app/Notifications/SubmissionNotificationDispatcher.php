@@ -90,7 +90,7 @@ class SubmissionNotificationDispatcher
             ];
         }
 
-        $owners = User::query()->where('role', UserRole::Owner)->orderBy('id')->pluck('email')->filter()->unique();
+        $owners = User::query()->where('role', UserRole::Owner)->whereNull('disabled_at')->orderBy('id')->pluck('email')->filter()->unique();
 
         return $owners->isEmpty()
             ? [[$email, '']]
