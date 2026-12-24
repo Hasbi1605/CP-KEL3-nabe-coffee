@@ -376,6 +376,48 @@
     .footer-links { grid-template-columns: 1.25fr 1fr; gap: 80px; }
 }
 
+@media (max-width: 47.99rem) {
+    /* Di HP foto dan teksnya berdampingan, bergantian kiri dan kanan. */
+    .story-title { font-size: clamp(44px, 13.2vw, 88px); }
+    .story-text { margin-top: 26px; font-size: clamp(25px, 6.6vw, 40px); }
+    .story-pair > figure { display: grid; grid-template-columns: 38% minmax(0, 1fr); align-items: center; gap: 18px; }
+    .story-pair > figure:nth-child(2) { grid-template-columns: minmax(0, 1fr) 38%; }
+    .story-pair > figure:nth-child(2) > .arch { order: 1; }
+    .story-pair .arch { aspect-ratio: 5 / 7; }
+    .story-pair figcaption { margin: 0; font-size: 14px; line-height: 1.6; }
+    .story-pair h3 { margin: 2px 0 6px; font-size: 27px; }
+    .branch-stage { gap: 18px; margin-top: 1.25rem; }
+    .branch-names { display: grid; grid-template-columns: 1.3fr 1fr; column-gap: 14px; scroll-margin-top: 84px; }
+    .branch-names[hidden] { display: none; }
+    .branch-names > button { min-height: 48px; padding: 6px 0; }
+    .branch-name { font-size: clamp(23px, 6.9vw, 44px); }
+    .branch-info { gap: 14px; padding-top: 16px; }
+    .branch-map { min-height: 150px; }
+    .promo-row { margin-top: 1.5rem; }
+    /* Bannernya tetap utuh, hanya tidak lagi memenuhi layar. */
+    .promo-banner { width: auto; max-width: calc(100% - 24px); max-height: 230px; margin-inline: auto; }
+    .promo-panel h3 { padding-top: 16px; }
+    .promo-panel:is(:only-child, .is-open:not(:has(img))) h3 { font-size: 32px; }
+    .promo-detail { padding: 10px 22px 20px; line-height: 1.55; }
+
+    .site-footer { padding-top: calc(clamp(28px, 4vw, 56px) + 2.25rem); }
+    .footer-now { font-size: 36px; }
+    .footer-inner > .grid { gap: 20px; }
+    .footer-branches a { min-height: 46px; }
+    .footer-branches strong { font-size: 23px; }
+    .footer-links { gap: 22px; margin-top: 26px; line-height: 1.6; }
+    .footer-links h2 { margin-bottom: 6px; }
+    .footer-links p.mt-3 { margin-top: 4px; }
+    .footer-links nav ul { columns: 3; column-gap: 12px; }
+    .footer-dawn { margin-top: 26px; }
+    .footer-base { margin-top: 12px; }
+}
+
+@media (max-width: 47.99rem) and (scripting: enabled) {
+    /* Lima foto cukup di halaman; sisanya ada di "Lihat semua foto". */
+    .gallery-pair:nth-child(2) { display: none; }
+}
+
 @media (max-width: 380px) {
     .footer-branches a { grid-template-columns: 1fr auto auto; gap: 8px; font-size: 13px; }
     .footer-branches strong { font-size: 22px; }
