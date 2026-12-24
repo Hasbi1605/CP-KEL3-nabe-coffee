@@ -26,6 +26,18 @@ if (document.querySelector('[data-question-builder]')) {
     import('./question-builder');
 }
 
+// Salin kata sandi sementara atau kode cadangan; bila clipboard ditolak, teksnya diseleksi.
+document.querySelectorAll('[data-copy]').forEach(button => button.addEventListener('click', async () => {
+    const source = document.getElementById(button.dataset.copy);
+    try {
+        await navigator.clipboard.writeText(source.textContent.trim());
+        button.textContent = 'Tersalin';
+    } catch {
+        getSelection().selectAllChildren(source);
+        button.textContent = 'Salin manual';
+    }
+}));
+
 // Cek ukuran berkas sebelum dikirim supaya isian formulir tidak hilang karena ditolak server.
 document.querySelectorAll('input[type="file"][data-max-mb]').forEach(input => input.addEventListener('change', () => {
     const tooBig = input.files[0]?.size > input.dataset.maxMb * 1024 * 1024;

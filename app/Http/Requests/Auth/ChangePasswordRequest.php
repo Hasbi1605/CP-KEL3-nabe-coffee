@@ -1,0 +1,41 @@
+<?php
+
+namespace App\Http\Requests\Auth;
+
+use Illuminate\Foundation\Http\FormRequest;
+
+class ChangePasswordRequest extends FormRequest
+{
+    public function authorize(): bool
+    {
+        return true;
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function rules(): array
+    {
+        return [
+            'current_password' => ['required', 'string', 'current_password'],
+            // 72 adalah batas panjang bcrypt.
+            'password' => ['required', 'string', 'min:10', 'max:72', 'confirmed', 'different:current_password'],
+        ];
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public function messages(): array
+    {
+        return [
+            'current_password.required' => 'Kata sandi saat ini wajib diisi.',
+            'current_password.current_password' => 'Kata sandi saat ini salah.',
+            'password.required' => 'Kata sandi baru wajib diisi.',
+            'password.min' => 'Kata sandi baru minimal 10 karakter.',
+            'password.max' => 'Kata sandi baru maksimal 72 karakter.',
+            'password.confirmed' => 'Ulangan kata sandi baru tidak sama.',
+            'password.different' => 'Kata sandi baru harus berbeda dari yang lama.',
+        ];
+    }
+}
