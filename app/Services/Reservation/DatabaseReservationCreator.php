@@ -106,6 +106,18 @@ class DatabaseReservationCreator implements ReservationCreatorInterface
                 ]);
             }
 
+            $alreadyBooked = Reservation::query()
+                ->where('customer_id', $customer->id)
+                ->where('capacity_slot_id', $slot->id)
+                ->whereNotIn('status', [ReservationStatus::Canceled, ReservationStatus::Completed])
+                ->exists();
+
+            if ($alreadyBooked) {
+                throw ValidationException::withMessages([
+                    'customer_phone' => 'Nomor ini sudah punya reservasi di jam yang sama. Buka Cek Status untuk melihat atau mengubahnya.',
+                ]);
+            }
+
             $reservation = Reservation::create([
                 'customer_id' => $customer->id,
                 'branch_id' => (int) $data['branch_id'],
@@ -116,6 +128,8 @@ class DatabaseReservationCreator implements ReservationCreatorInterface
                 'event_purpose' => $eventPurpose,
                 'facilities' => $facilities !== [] ? $facilities : null,
                 'notes' => $notes,
+                'contact_name' => $data['customer_name'],
+                'contact_email' => $data['customer_email'],
             ]);
 
             foreach ($preorder['items'] as $item) {

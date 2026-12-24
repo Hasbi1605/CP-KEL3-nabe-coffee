@@ -4,10 +4,12 @@ namespace App\Services\Telegram;
 
 use App\Enums\ReservationStatus;
 use App\Jobs\SendReservationEticket;
+use App\Jobs\SendReservationNotice;
 use App\Models\Branch;
 use App\Models\Reservation;
 use App\Notifications\BranchNotificationDispatcher;
 use App\Services\Payment\PaymentService;
+use App\Services\WhatsApp\WhatsAppNotificationService;
 use Throwable;
 
 class TelegramBotCommandHandler
@@ -49,8 +51,8 @@ class TelegramBotCommandHandler
         $reply = match ($command) {
             '/hariini' => $this->today($branch),
             '/konfirmasi' => $this->confirm($branch, $argument),
-            '/batal' => $this->cancel($branch, $argument),
-            default => 'Perintah tidak dikenali. Gunakan /hariini, /konfirmasi <kode reservasi>, atau /batal <kode reservasi>.',
+            '/batal' => $this->cancel($branch, $argument, implode(' ', array_slice($parts, 2))),
+            default => 'Perintah tidak dikenali. Gunakan /hariini, /konfirmasi <kode reservasi>, atau /batal <kode reservasi> <alasan>.',
         };
 
         return ['handled' => true, 'branch_id' => $branch->id, 'reply' => $reply];
@@ -82,10 +84,10 @@ class TelegramBotCommandHandler
                 : '-';
             $payment = $reservation->payment?->status->label() ?? 'Belum ada catatan pembayaran';
             $lines[] = '- '.$reservation->reservation_code.' · '.$time.' · '.$reservation->guest_count.' tamu · '
-                .$reservation->status->label().' · Pembayaran: '.$payment.' · '.($reservation->customer?->name ?? '-');
+                .$reservation->status->label().' · Pembayaran: '.$payment.' · '.$reservation->contactName();
         }
 
-        $lines[] = 'Gunakan /konfirmasi <kode reservasi> atau /batal <kode reservasi>.';
+        $lines[] = 'Gunakan /konfirmasi <kode reservasi> atau /batal <kode reservasi> <alasan>.';
 
         return implode("\n", $lines);
     }
@@ -122,7 +124,7 @@ class TelegramBotCommandHandler
         return 'Reservasi '.$reservation->reservation_code.' berhasil dikonfirmasi untuk '.$branch->name.'.';
     }
 
-    private function cancel(Branch $branch, string $argument): string
+    private function cancel(Branch $branch, string $argument, string $reason): string
     {
         $reservation = $this->findForBranch($branch, $argument);
 
@@ -139,8 +141,12 @@ class TelegramBotCommandHandler
         }
 
         $previousStatus = $reservation->status->label();
-        $reservation->update(['status' => ReservationStatus::Canceled]);
+        $reservation->update([
+            'status' => ReservationStatus::Canceled,
+            'cancel_reason' => $reason !== '' ? mb_substr($reason, 0, 200) : null,
+        ]);
         app(PaymentService::class)->cancelForReservation($reservation);
+        SendReservationNotice::notify($reservation, WhatsAppNotificationService::KIND_REJECTED);
         $this->notifyCanceled($reservation, $previousStatus);
 
         return 'Reservasi '.$reservation->reservation_code.' berhasil dibatalkan untuk '.$branch->name.'.';

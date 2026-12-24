@@ -3,6 +3,8 @@
 namespace App\Models;
 
 use App\Enums\NotificationStatus;
+use App\Enums\ReservationStatus;
+use App\Services\WhatsApp\WhatsAppNotificationService;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 
@@ -24,6 +26,14 @@ class NotificationLog extends Model
     public function reservation()
     {
         return $this->belongsTo(Reservation::class);
+    }
+
+    public function isRetryable(): bool
+    {
+        return $this->isFailed() && $this->reservation !== null
+            && ($this->channel === 'whatsapp'
+                ? $this->reservation->status === WhatsAppNotificationService::statusFor($this->kind)
+                : $this->reservation->status !== ReservationStatus::Canceled);
     }
 
     public function isSent(): bool

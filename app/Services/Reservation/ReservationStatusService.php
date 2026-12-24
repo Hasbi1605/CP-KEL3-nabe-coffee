@@ -2,6 +2,7 @@
 
 namespace App\Services\Reservation;
 
+use App\Enums\RefundStatus;
 use App\Enums\ReservationStatus;
 use App\Models\CapacitySlot;
 use App\Models\Reservation;
@@ -18,6 +19,8 @@ use Throwable;
 
 class ReservationStatusService
 {
+    public const STARTED_MESSAGE = 'Jadwal reservasi ini sudah lewat. Hubungi admin cabang bila ada yang perlu diurus.';
+
     public function __construct(
         private readonly QuotaService $quotaService,
         private readonly SlotAlternativeService $alternativeService,
@@ -129,6 +132,10 @@ class ReservationStatusService
             ];
         }
 
+        if ($reservation->hasStarted()) {
+            return ['ok' => false, 'message' => self::STARTED_MESSAGE, 'alternatives' => []];
+        }
+
         $previousStatus = $reservation->status->label();
 
         $outcome = DB::transaction(function () use ($reservation, $targetSlot): array {
@@ -203,7 +210,7 @@ class ReservationStatusService
 
     public function cancel(Reservation $reservation): bool
     {
-        if (! $reservation->status->canTransitionTo(ReservationStatus::Canceled)) {
+        if ($reservation->hasStarted() || ! $reservation->status->canTransitionTo(ReservationStatus::Canceled)) {
             return false;
         }
 
@@ -247,6 +254,14 @@ class ReservationStatusService
 
         if ($payment === null) {
             return 'Belum ada catatan pembayaran; selesaikan melalui WhatsApp admin cabang.';
+        }
+
+        if ($reservation->status === ReservationStatus::Canceled && (int) $payment->paid_amount > 0) {
+            return 'Rp'.number_format($payment->paid_amount, 0, ',', '.').match ($payment->refund_status) {
+                RefundStatus::Refunded => ' sudah dikembalikan',
+                RefundStatus::Forfeited => ' tidak dikembalikan',
+                null => ' sudah kami terima. Admin cabang akan menghubungimu soal pengembaliannya.',
+            };
         }
 
         $summary = $payment->status->label().' · Total Rp'.number_format((int) $payment->total_amount, 0, ',', '.');

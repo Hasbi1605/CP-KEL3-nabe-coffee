@@ -113,7 +113,9 @@ class ReservationStatusController extends Controller
         if (! $this->statusService->cancel($reservation)) {
             return redirect()
                 ->route('reservation.status')
-                ->with('status_error', 'Reservasi dengan status '.$reservation->status->label().' tidak dapat dibatalkan.');
+                ->with('status_error', $reservation->hasStarted()
+                    ? ReservationStatusService::STARTED_MESSAGE
+                    : 'Reservasi dengan status '.$reservation->status->label().' tidak dapat dibatalkan.');
         }
 
         return redirect()

@@ -109,6 +109,8 @@ Route::middleware(['auth', 'role:owner,branch_admin', 'two-factor'])->prefix('ad
     Route::post('reservations/{reservation}/reject', [AdminReservationController::class, 'reject'])->name('reservations.reject');
     Route::post('reservations/{reservation}/reschedule', [AdminReservationController::class, 'reschedule'])->name('reservations.reschedule');
     Route::post('reservations/{reservation}/check-in', [AdminReservationController::class, 'checkIn'])->name('reservations.check-in');
+    Route::post('reservations/{reservation}/no-show', [AdminReservationController::class, 'noShow'])->name('reservations.no-show');
+    Route::post('reservations/{reservation}/refund', [AdminReservationController::class, 'settleRefund'])->name('reservations.refund');
     Route::post('reservations/{reservation}/payment', [AdminReservationController::class, 'markPayment'])->name('reservations.payment');
     Route::resource('inquiries', AdminInquiryController::class)->only(['index', 'show', 'update', 'destroy']);
     Route::get('inquiries/{inquiry}/attachment', [AdminInquiryController::class, 'attachment'])->name('inquiries.attachment');

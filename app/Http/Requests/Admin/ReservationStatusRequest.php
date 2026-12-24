@@ -25,14 +25,14 @@ class ReservationStatusRequest extends FormRequest
     }
 
     /**
-     * Aksi status tidak membawa input dari form; yang divalidasi adalah
-     * transisi statusnya (state machine UC-11).
+     * Yang divalidasi terutama transisi statusnya (state machine UC-11).
+     * Alasan hanya dibawa saat menolak dan ikut dikirim ke pelanggan.
      *
      * @return array<string, ValidationRule|array<mixed>|string>
      */
     public function rules(): array
     {
-        return [];
+        return ['reason' => ['nullable', 'string', 'max:200']];
     }
 
     public function withValidator(Validator $validator): void
@@ -50,6 +50,12 @@ class ReservationStatusRequest extends FormRequest
                     'status',
                     'Status reservasi tidak dapat diubah dari '.$reservation->status->label().' ke '.$target->label().'.'
                 );
+
+                return;
+            }
+
+            if ($this->isNoShow() && ($reservation->status !== ReservationStatus::Confirmed || ! $reservation->hasStarted())) {
+                $validator->errors()->add('status', 'Tidak datang hanya bisa dicatat setelah jam reservasi yang sudah dikonfirmasi dimulai.');
             }
         });
     }
@@ -61,10 +67,15 @@ class ReservationStatusRequest extends FormRequest
     {
         return match ($this->route()->getName()) {
             'admin.reservations.accept' => ReservationStatus::Confirmed,
-            'admin.reservations.reject' => ReservationStatus::Canceled,
+            'admin.reservations.reject', 'admin.reservations.no-show' => ReservationStatus::Canceled,
             'admin.reservations.check-in' => ReservationStatus::Completed,
             default => null,
         };
+    }
+
+    private function isNoShow(): bool
+    {
+        return $this->routeIs('admin.reservations.no-show');
     }
 
     /**
@@ -73,7 +84,7 @@ class ReservationStatusRequest extends FormRequest
     public function messages(): array
     {
         return [
-            'status.in' => 'Status reservasi tidak valid.',
+            'reason.max' => 'Alasan maksimal 200 karakter.',
         ];
     }
 }

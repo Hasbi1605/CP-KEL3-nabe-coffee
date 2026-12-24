@@ -131,7 +131,9 @@ class PromotionOrderTest extends TestCase
             ]]);
             $this->order(["promo:{$bundle->id}" => 3])->assertSessionHasNoErrors();
 
-            $items = Reservation::query()->latest('id')->first()->items;
+            $reservation = Reservation::query()->latest('id')->first();
+            $items = $reservation->items;
+            $reservation->update(['status' => 'canceled']);
             $this->assertSame(3 * $price, (int) $items->sum('subtotal'));
             $this->assertGreaterThanOrEqual(0, $items->min('subtotal'));
         }

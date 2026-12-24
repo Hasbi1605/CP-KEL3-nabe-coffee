@@ -23,6 +23,7 @@ Di akhir setiap sprint, PM memindahkan isi `[Unreleased]` ke versi baru dengan t
 ---
 
 ## [Unreleased]
+- Pelanggan dikabari lewat WhatsApp (atau email) saat reservasinya ditolak atau dipindah admin, lengkap dengan alasannya. Admin bisa mencatat tamu yang tidak datang, menandai uang reservasi batal sudah dikembalikan atau hangus, dan melihat yang tertinggal di tab Belum beres. Nomor yang sama tidak bisa memesan dua kali di jam yang sama, dan reservasi yang jamnya sudah lewat tidak bisa diubah pelanggan; jalankan `php artisan migrate` (5.2, 5.3, 4.4)
 - Halaman Partnership di HP lebih ringkas: empat pilihan kerja sama menjadi kisi 2×2 sehingga formulirnya terlihat lebih cepat (8.5)
 - Perjalanan siang ke malam di hero beranda lebih mulus saat digulir di HP: animasinya menempel langsung ke gulir di kartu grafis dan tidak lagi menggambar ulang seluruh hero di setiap bingkai (8.1)
 - Reservasi di HP lebih ringkas: pilih cabang serta pilih tanggal, tamu, dan jam masing-masing muat dalam satu layar, dan saringan serta kartu menu lebih padat (8.2)

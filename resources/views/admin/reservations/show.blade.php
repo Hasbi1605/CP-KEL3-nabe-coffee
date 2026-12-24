@@ -10,10 +10,10 @@
     <div class="rounded-[5px] border border-line bg-white p-5">
         <div class="mb-5 flex flex-wrap items-start justify-between gap-3 border-b border-line pb-5">
             <div>
-                <h2 class="text-4xl leading-none">{{ $reservation->customer->name }}</h2>
+                <h2 class="text-4xl leading-none">{{ $reservation->contactName() }}</h2>
                 <p class="mt-2 flex flex-wrap items-center gap-2 text-[15px] text-muted">
                     {{ $reservation->reservation_code }}
-                    <x-badge :variant="$reservation->status->value">{{ $reservation->status->label() }}</x-badge>
+                    <x-badge :variant="$reservation->status->value">{{ $reservation->statusLabel() }}</x-badge>
                 </p>
             </div>
             @if ($customerWhatsappUrl !== '')
@@ -25,10 +25,10 @@
                 <dt class="text-[13px] font-bold text-muted">Nomor HP</dt>
                 <dd>{{ $reservation->customer->phone }}</dd>
             </div>
-            @if ($reservation->customer->email)
+            @if ($reservation->contactEmail())
                 <div>
                     <dt class="text-[13px] font-bold text-muted">Email</dt>
-                    <dd>{{ $reservation->customer->email }}</dd>
+                    <dd>{{ $reservation->contactEmail() }}</dd>
                 </div>
             @endif
             <div>
@@ -73,6 +73,12 @@
                 <div>
                     <dt class="text-[13px] font-bold text-muted">Catatan</dt>
                     <dd>{{ $reservation->notes }}</dd>
+                </div>
+            @endif
+            @if ($reservation->cancel_reason)
+                <div>
+                    <dt class="text-[13px] font-bold text-muted">Alasan ditolak</dt>
+                    <dd class="wrap-anywhere">{{ $reservation->cancel_reason }}</dd>
                 </div>
             @endif
         </dl>
@@ -133,7 +139,7 @@
         @endif
 
         @if (! $reservation->status->canTransitionTo(\App\Enums\ReservationStatus::Confirmed) && ! $reservation->status->canTransitionTo(\App\Enums\ReservationStatus::Completed) && ! $reservation->status->canTransitionTo(\App\Enums\ReservationStatus::Canceled) && ! $reservation->status->canTransitionTo(\App\Enums\ReservationStatus::Rescheduled))
-            <p class="text-muted">Reservasi ini sudah {{ $reservation->status->label() }} dan tidak bisa diubah lagi.</p>
+            <p class="text-muted">{{ $reservation->no_show_at ? 'Tamu ini tidak datang.' : 'Reservasi ini sudah '.Str::lower($reservation->status->label()).'.' }} Statusnya tidak bisa diubah lagi.</p>
         @endif
     </div>
 
@@ -168,6 +174,32 @@
 
         @if ($expiredPromotions !== [])
             <p class="mb-4 rounded-[5px] bg-blush px-4 py-3 text-[13px] text-blush-ink">Jadwal kunjungan di luar periode promo {{ implode(', ', $expiredPromotions) }}. Pastikan harga promonya tetap boleh dipakai sebelum mengonfirmasi.</p>
+        @endif
+
+        @if ($soldOutMenus !== [])
+            <p class="mb-4 rounded-[5px] bg-blush px-4 py-3 text-[13px] text-blush-ink">{{ implode(', ', $soldOutMenus) }} sedang habis. Hubungi pelanggan untuk mengganti pesanannya.</p>
+        @endif
+
+        @if ($reservation->status === \App\Enums\ReservationStatus::Canceled && (int) ($reservation->payment?->paid_amount ?? 0) > 0)
+            @php
+                $refund = $reservation->payment->refund_status;
+            @endphp
+            <div class="mb-4 rounded-[5px] px-4 py-3 text-[14px] {{ $refund ? 'bg-soft text-ink' : 'bg-blush text-blush-ink' }}">
+                <p class="font-bold">{{ $refund ? $refund->label() : 'Belum diurus' }}: Rp{{ number_format($reservation->payment->paid_amount, 0, ',', '.') }}</p>
+                @unless ($refund)
+                    <p class="mt-1">Uang ini sudah diterima, tetapi reservasinya batal.</p>
+                @endunless
+                <div class="mt-3 flex flex-wrap gap-2">
+                    @foreach (\App\Enums\RefundStatus::cases() as $outcome)
+                        @continue($refund === $outcome)
+                        <form method="POST" action="{{ route('admin.reservations.refund', $reservation) }}" data-submit-guard>
+                            @csrf
+                            <input type="hidden" name="refund_status" value="{{ $outcome->value }}">
+                            <button type="submit" data-loading-text="Menyimpan..." class="act">{{ $refund ? 'Ubah ke '.Str::lower($outcome->label()) : $outcome->label() }}</button>
+                        </form>
+                    @endforeach
+                </div>
+            </div>
         @endif
 
         @php
@@ -296,7 +328,7 @@
                                                 Kirim manual WA &nearr;
                                             </a>
                                         @endif
-                                        @if ($log->isFailed() && $reservation->status !== \App\Enums\ReservationStatus::Canceled)
+                                        @if ($log->isRetryable())
                                             <form method="POST" action="{{ route('admin.notifications.retry', $log) }}" class="inline" data-submit-guard>
                                                 @csrf
                                                 <button type="submit" data-loading-text="Menjadwalkan..." class="rounded-[5px] bg-primary px-2.5 py-1 text-[12px] font-bold text-white hover:brightness-95">

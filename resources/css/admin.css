@@ -66,6 +66,11 @@ a.stat-card:hover { border-color: var(--color-primary); }
 .ask p { font-size: 17px; font-weight: 500; line-height: 1.45; }
 .ask div { display: flex; justify-content: flex-end; gap: 8px; margin-top: 22px; }
 .ask .act { min-height: 46px; padding-inline: 20px; }
+.ask .ask-reason { flex-wrap: wrap; justify-content: flex-start; }
+.ask-reason label { width: 100%; font-size: 14px; font-weight: 700; }
+.ask-reason textarea { width: 100%; padding: 10px 14px; border: 1px solid var(--color-line); border-radius: 14px; font-size: 16px; }
+.ask-reason textarea:focus-visible { outline-color: var(--color-primary); }
+.ask .ask-reason .act { min-height: 40px; padding-inline: 14px; font-weight: 500; }
 
 @media (max-width: 47.99rem) {
     .admin-app main { padding-inline: 16px; }

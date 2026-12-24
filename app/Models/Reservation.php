@@ -19,6 +19,7 @@ class Reservation extends Model
         'reservation_code', 'guest_count', 'status',
         'is_large_group', 'reservation_date',
         'event_purpose', 'facilities', 'notes',
+        'contact_name', 'contact_email', 'cancel_reason', 'no_show_at',
     ];
 
     protected $casts = [
@@ -26,6 +27,7 @@ class Reservation extends Model
         'is_large_group' => 'boolean',
         'reservation_date' => 'date',
         'facilities' => 'array',
+        'no_show_at' => 'datetime',
     ];
 
     protected static function booted(): void
@@ -85,6 +87,56 @@ class Reservation extends Model
     public function customer()
     {
         return $this->belongsTo(Customer::class);
+    }
+
+    /** Nama yang ditulis untuk reservasi ini. Satu nomor bisa dipakai beberapa orang. */
+    public function contactName(): string
+    {
+        return $this->contact_name ?? $this->customer?->name ?? 'Pelanggan';
+    }
+
+    public function contactEmail(): string
+    {
+        return $this->contact_name !== null ? (string) $this->contact_email : (string) $this->customer?->email;
+    }
+
+    public function statusLabel(): string
+    {
+        return $this->no_show_at !== null ? 'Tidak datang' : $this->status->label();
+    }
+
+    /** Jam kunjungannya sudah dimulai atau lewat. */
+    public function hasStarted(): bool
+    {
+        if ($this->capacitySlot === null) {
+            return $this->reservation_date->lt(today());
+        }
+
+        return Carbon::parse($this->reservation_date->toDateString().' '.$this->capacitySlot->start_time)->isPast();
+    }
+
+    /** Reservasi batal yang uangnya sudah masuk tetapi belum dicatat dikembalikan atau hangus. */
+    public function hasUnsettledMoney(): bool
+    {
+        return $this->status === ReservationStatus::Canceled
+            && (int) ($this->payment?->paid_amount ?? 0) > 0
+            && $this->payment->refund_status === null;
+    }
+
+    /** Tanggalnya lewat tanpa dicatat hasilnya, atau uangnya belum diurus. */
+    public function scopeUnfinished(Builder $query): void
+    {
+        $query->where(fn (Builder $open) => $open
+            ->where(fn (Builder $past) => $past
+                ->whereIn($past->qualifyColumn('status'), [
+                    ReservationStatus::Pending->value,
+                    ReservationStatus::Confirmed->value,
+                    ReservationStatus::Rescheduled->value,
+                ])
+                ->whereDate($past->qualifyColumn('reservation_date'), '<', today()))
+            ->orWhere(fn (Builder $money) => $money
+                ->where($money->qualifyColumn('status'), ReservationStatus::Canceled->value)
+                ->whereHas('payment', fn (Builder $payment) => $payment->where('paid_amount', '>', 0)->whereNull('refund_status'))));
     }
 
     /** Masih perlu keputusan admin: baru masuk atau baru dijadwal ulang, dan tanggalnya belum lewat. */
