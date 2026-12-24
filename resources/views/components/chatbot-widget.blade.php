@@ -1,5 +1,5 @@
 <div
-    class="chat-widget fixed bottom-4 right-4 sm:bottom-6 sm:right-6 z-40 flex flex-col items-end gap-3"
+    class="chat-widget is-moving fixed bottom-4 right-4 sm:bottom-6 sm:right-6 z-40 flex flex-col items-end gap-3"
     data-chatbot-widget
     data-endpoint="{{ route('chatbot.message') }}"
 >
@@ -8,6 +8,7 @@
         id="nabe-chatbot-panel"
         class="chat-panel"
         aria-label="Chat Nabe Buddy"
+        tabindex="-1"
         aria-hidden="true" inert
     >
         <header class="chat-head">
@@ -25,6 +26,8 @@
                         @endforeach
                     @endif
                 </select>
+                {{-- Pengganti <select> selama panel bergerak di HP, lihat chat.css. --}}
+                <span data-chatbot-branch-now class="chat-branch-now" aria-hidden="true"></span>
             </div>
             <button
                 type="button"
