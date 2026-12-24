@@ -3,6 +3,7 @@
 namespace App\Services\Reservation;
 
 use App\Models\Menu;
+use App\Models\ReservationItem;
 use Illuminate\Validation\ValidationException;
 
 class PreorderService
@@ -12,13 +13,13 @@ class PreorderService
      * lalu hitung harga satuan, subtotal tiap item, dan total di backend.
      *
      * @param  array<int|string, mixed>  $rawItems
-     * @return array{items: list<array{menu_id: int, name: string, quantity: int, unit_price: int, subtotal: int, image: string|null}>, total: int}
+     * @return array{items: list<array{menu_id: int, name: string, variant: string, label: string, quantity: int, unit_price: int, subtotal: int, image: string|null}>, total: int}
      */
     public function resolveAndValidateItems(int $branchId, array $rawItems): array
     {
-        $quantitiesByMenuId = $this->normalizeRawItems($rawItems);
+        $picks = $this->normalizeRawItems($rawItems);
 
-        if ($quantitiesByMenuId === []) {
+        if ($picks === []) {
             return [
                 'items' => [],
                 'total' => 0,
@@ -26,14 +27,14 @@ class PreorderService
         }
 
         $menus = Menu::query()
-            ->whereIn('id', array_keys($quantitiesByMenuId))
+            ->whereIn('id', array_unique(array_column($picks, 'menu_id')))
             ->get()
             ->keyBy('id');
 
         $items = [];
         $total = 0;
 
-        foreach ($quantitiesByMenuId as $menuId => $quantity) {
+        foreach ($picks as ['menu_id' => $menuId, 'variant' => $variant, 'quantity' => $quantity]) {
             $menu = $menus->get($menuId);
 
             if ($menu === null) {
@@ -54,13 +55,15 @@ class PreorderService
                 ]);
             }
 
-            $unitPrice = (int) $menu->price;
+            $unitPrice = $this->unitPrice($menu, $variant);
             $subtotal = $unitPrice * $quantity;
             $total += $subtotal;
 
             $items[] = [
                 'menu_id' => $menu->id,
                 'name' => $menu->name,
+                'variant' => $variant,
+                'label' => ReservationItem::labelFor($menu->name, $variant),
                 'quantity' => $quantity,
                 'unit_price' => $unitPrice,
                 'subtotal' => $subtotal,
@@ -74,12 +77,30 @@ class PreorderService
         ];
     }
 
+    /** Harga selalu diambil dari data menu; pilihan yang tidak dikenal ditolak. */
+    private function unitPrice(Menu $menu, string $variant): int
+    {
+        if ($variant === '') {
+            return (int) $menu->price;
+        }
+
+        foreach ($menu->priceOptions() as $option) {
+            if ($option['label'] === $variant) {
+                return $option['price'];
+            }
+        }
+
+        throw ValidationException::withMessages([
+            'preorder_items' => "Pilihan ukuran untuk \"{$menu->name}\" sudah berubah. Silakan pilih lagi.",
+        ]);
+    }
+
     /**
-     * Normalisasi input pre-order baik berbentuk peta [menu_id => qty]
-     * maupun daftar [['menu_id' => ..., 'quantity' => ...]].
+     * Normalisasi input pre-order baik berbentuk peta [menu_id => qty] atau ["menu_id:pilihan" => qty]
+     * maupun daftar [['menu_id' => ..., 'variant' => ..., 'quantity' => ...]].
      *
      * @param  array<int|string, mixed>  $rawItems
-     * @return array<int, int>
+     * @return array<string, array{menu_id: int, variant: string, quantity: int}>
      */
     private function normalizeRawItems(array $rawItems): array
     {
@@ -88,6 +109,7 @@ class PreorderService
         foreach ($rawItems as $key => $value) {
             if (is_array($value)) {
                 $menuId = $this->parsePositiveInt($value['menu_id'] ?? null);
+                $variant = is_string($value['variant'] ?? null) ? trim($value['variant']) : '';
                 $rawQty = $value['quantity'] ?? 0;
 
                 if ($menuId === null) {
@@ -102,7 +124,8 @@ class PreorderService
                     continue;
                 }
 
-                $menuId = $this->parsePositiveInt($key);
+                [$id, $variant] = explode(':', (string) $key, 2) + [1 => ''];
+                $menuId = $this->parsePositiveInt($id);
                 if ($menuId === null) {
                     throw ValidationException::withMessages([
                         'preorder_items' => 'Pilihan menu pre-order tidak valid.',
@@ -116,14 +139,15 @@ class PreorderService
                 continue;
             }
 
-            $combined = ($normalized[$menuId] ?? 0) + $quantity;
+            $pick = $menuId.':'.$variant;
+            $combined = ($normalized[$pick]['quantity'] ?? 0) + $quantity;
             if ($combined > 100) {
                 throw ValidationException::withMessages([
                     'preorder_items' => 'Jumlah per item pre-order maksimal 100 porsi.',
                 ]);
             }
 
-            $normalized[$menuId] = $combined;
+            $normalized[$pick] = ['menu_id' => $menuId, 'variant' => $variant, 'quantity' => $combined];
         }
 
         return $normalized;

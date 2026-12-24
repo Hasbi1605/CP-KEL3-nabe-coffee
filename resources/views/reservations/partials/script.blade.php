@@ -72,30 +72,50 @@ document.addEventListener('DOMContentLoaded', function () {
         return checked ? checked.value : '';
     }
 
+    // Setiap pilihan yang bisa dipesan dari satu menu. Kuncinya ID menu, atau "ID:pilihan" kalau ada beberapa ukuran.
+    function orderUnits(menu) {
+        const options = menu.price_options || [];
+        return options.length > 1
+            ? options.map(option => ({ key: menu.id + ':' + option.label, label: option.label, price: Number(option.price) }))
+            : [{ key: String(menu.id), label: '', price: Number(menu.price || 0) }];
+    }
+
+    function quantityOf(key) {
+        return Math.max(0, Number(preorderQuantities[key] || 0));
+    }
+
     function recalculatePreorderSummary() {
         const branchMenus = menusByBranch[String(currentPreorderBranchId)] || [];
         let totalCount = 0;
         let totalAmount = 0;
 
         branchMenus.forEach(function (menu) {
-            const qty = Math.max(0, Number(preorderQuantities[menu.id] || 0));
-            const subtotal = qty * Number(menu.price || 0);
-            totalCount += qty;
-            totalAmount += subtotal;
-
             const row = preorderMenuList
                 ? preorderMenuList.querySelector('[data-preorder-item-row="' + menu.id + '"]')
                 : null;
+            const steppers = row ? [...row.querySelectorAll('[data-stepper]')] : [];
+            let picked = 0;
+            let subtotal = 0;
+
+            orderUnits(menu).forEach(function (unit) {
+                const qty = quantityOf(unit.key);
+                picked += qty;
+                subtotal += qty * unit.price;
+                const stepper = steppers.find(node => node.dataset.stepper === unit.key);
+                if (!stepper) return;
+                stepper.querySelector('[data-qty-input]').value = String(qty);
+                stepper.querySelector('[data-qty-display]').textContent = String(qty);
+                stepper.classList.toggle('is-on', qty > 0);
+            });
+            totalCount += picked;
+            totalAmount += subtotal;
+
             if (row) {
-                const input = row.querySelector('[data-qty-input]');
-                const display = row.querySelector('[data-qty-display]');
+                row.classList.toggle('is-picked', picked > 0);
                 const subEl = row.querySelector('[data-item-subtotal]');
-                if (input) input.value = String(qty);
-                if (display) display.textContent = String(qty);
-                row.classList.toggle('is-picked', qty > 0);
                 if (subEl) {
                     subEl.textContent = formatRupiah(subtotal);
-                    subEl.classList.toggle('hidden', qty <= 0);
+                    subEl.classList.toggle('hidden', picked <= 0);
                 }
             }
         });
@@ -120,23 +140,51 @@ document.addEventListener('DOMContentLoaded', function () {
 
     function bindPreorderRowButtons() {
         if (!preorderMenuList) return;
-        preorderMenuList.querySelectorAll('[data-qty-minus]').forEach(function (btn) {
-            btn.addEventListener('click', function () {
-                const menuId = btn.getAttribute('data-qty-minus');
-                const current = Math.max(0, Number(preorderQuantities[menuId] || 0));
-                preorderQuantities[menuId] = Math.max(0, current - 1);
-                recalculatePreorderSummary();
+        [['data-qty-minus', -1], ['data-qty-plus', 1]].forEach(function ([attribute, change]) {
+            preorderMenuList.querySelectorAll('[' + attribute + ']').forEach(function (btn) {
+                btn.addEventListener('click', function () {
+                    const key = btn.getAttribute(attribute);
+                    preorderQuantities[key] = Math.min(100, Math.max(0, quantityOf(key) + change));
+                    recalculatePreorderSummary();
+                });
             });
         });
 
-        preorderMenuList.querySelectorAll('[data-qty-plus]').forEach(function (btn) {
+        // Menu dengan beberapa ukuran membuka pilihannya di baris yang sama.
+        preorderMenuList.querySelectorAll('[data-options-toggle]').forEach(function (btn) {
             btn.addEventListener('click', function () {
-                const menuId = btn.getAttribute('data-qty-plus');
-                const current = Math.max(0, Number(preorderQuantities[menuId] || 0));
-                preorderQuantities[menuId] = Math.min(100, current + 1);
-                recalculatePreorderSummary();
+                const open = btn.closest('.preorder-row').classList.toggle('is-open');
+                btn.setAttribute('aria-expanded', String(open));
             });
         });
+    }
+
+    function buildStepper(key, name) {
+        const stepper = document.createElement('div');
+        stepper.className = 'preorder-stepper';
+        stepper.setAttribute('data-stepper', key);
+
+        const button = function (attribute, label, text) {
+            const node = document.createElement('button');
+            node.type = 'button';
+            node.setAttribute(attribute, key);
+            node.setAttribute('aria-label', label + ' ' + name);
+            node.className = 'size-11 round-btn';
+            node.textContent = text;
+            return node;
+        };
+        const input = document.createElement('input');
+        input.type = 'hidden';
+        input.name = 'preorder_items[' + key + ']';
+        input.value = '0';
+        input.setAttribute('data-qty-input', key);
+        const display = document.createElement('b');
+        display.setAttribute('data-qty-display', key);
+        display.className = 'min-w-[20px] text-center text-[13px] font-bold text-ink';
+        display.textContent = '0';
+
+        stepper.append(button('data-qty-minus', 'Kurangi', '−'), input, display, button('data-qty-plus', 'Tambah', '+'));
+        return stepper;
     }
 
     function renderPreorderCatalog(branchId, branchName) {
@@ -245,51 +293,35 @@ document.addEventListener('DOMContentLoaded', function () {
             left.appendChild(thumb);
             left.appendChild(meta);
 
-            const right = document.createElement('div');
-            right.className = 'preorder-qty';
-
-            const sub = document.createElement('span');
-            sub.setAttribute('data-item-subtotal', '');
-            sub.className = 'text-[12px] font-semibold text-ink hidden';
-            sub.textContent = formatRupiah(0);
-
-            const stepper = document.createElement('div');
-            stepper.className = 'preorder-stepper';
-
-            const minus = document.createElement('button');
-            minus.type = 'button';
-            minus.setAttribute('data-qty-minus', String(menu.id));
-            minus.setAttribute('aria-label', 'Kurangi ' + String(menu.name));
-            minus.className = 'size-11 round-btn';
-            minus.textContent = '−';
-
-            const input = document.createElement('input');
-            input.type = 'hidden';
-            input.name = 'preorder_items[' + menu.id + ']';
-            input.value = '0';
-            input.setAttribute('data-qty-input', String(menu.id));
-
-            const qtyDisplay = document.createElement('b');
-            qtyDisplay.setAttribute('data-qty-display', String(menu.id));
-            qtyDisplay.className = 'min-w-[20px] text-center text-[13px] font-bold text-ink';
-            qtyDisplay.textContent = '0';
-
-            const plus = document.createElement('button');
-            plus.type = 'button';
-            plus.setAttribute('data-qty-plus', String(menu.id));
-            plus.setAttribute('aria-label', 'Tambah ' + String(menu.name));
-            plus.className = 'size-11 round-btn';
-            plus.textContent = '+';
-
-            stepper.appendChild(minus);
-            stepper.appendChild(input);
-            stepper.appendChild(qtyDisplay);
-            stepper.appendChild(plus);
-            right.appendChild(sub);
-            right.appendChild(stepper);
-
             row.appendChild(left);
-            row.appendChild(right);
+            const units = orderUnits(menu);
+            if (units.length > 1) {
+                const toggle = document.createElement('button');
+                toggle.type = 'button';
+                toggle.className = 'size-11 round-btn';
+                toggle.setAttribute('data-options-toggle', '');
+                toggle.setAttribute('aria-expanded', 'false');
+                toggle.setAttribute('aria-label', 'Pilihan ' + menu.name);
+                toggle.textContent = '+';
+                const list = document.createElement('ul');
+                list.className = 'preorder-options';
+                units.forEach(function (unit) {
+                    const line = document.createElement('li');
+                    addText(line, 'span', unit.label);
+                    addText(line, 'b', formatRupiah(unit.price));
+                    line.appendChild(buildStepper(unit.key, menu.name + ' ' + unit.label));
+                    list.appendChild(line);
+                });
+                row.append(toggle, list);
+            } else {
+                const right = document.createElement('div');
+                right.className = 'preorder-qty';
+                const sub = addText(right, 'span', formatRupiah(0));
+                sub.setAttribute('data-item-subtotal', '');
+                sub.className = 'text-[12px] font-semibold text-ink hidden';
+                right.appendChild(buildStepper(units[0].key, String(menu.name)));
+                row.appendChild(right);
+            }
             preorderMenuList.appendChild(row);
         });
 
@@ -795,7 +827,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 const branchMenus = menusByBranch[String(currentPreorderBranchId)] || [];
                 if (branchMenus.length > 0) {
                     const selectedQty = branchMenus.reduce(function (sum, menu) {
-                        return sum + Math.max(0, Number(preorderQuantities[menu.id] || 0));
+                        return sum + orderUnits(menu).reduce((count, unit) => count + quantityOf(unit.key), 0);
                     }, 0);
                     if (selectedQty <= 0) {
                         showError('Pilih minimal 1 menu untuk pre-order, atau pilih opsi Order Langsung di Outlet.');

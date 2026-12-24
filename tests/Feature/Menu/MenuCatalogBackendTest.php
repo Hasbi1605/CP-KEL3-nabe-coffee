@@ -215,7 +215,7 @@ class MenuCatalogBackendTest extends TestCase
         $cases = [
             'Menu Ukuran Uji' => ['Varian: R 27000 / L 32000', ['Regular' => 27000, 'Large' => 32000], null],
             'Menu Suhu Uji' => ['Varian: Hot/Ice R 22000 / 24000; Ice L 28000', ['Hot' => 22000, 'Ice' => 24000, 'Ice Large' => 28000], null],
-            'Menu Suhu Sama Uji' => ['Varian: Hot/Ice R 20000 / 20000; Ice L 24000', ['Hot/Ice' => 20000, 'Ice Large' => 24000], null],
+            'Menu Suhu Sama Uji' => ['Varian: Hot/Ice R 20000 / 20000; Ice L 24000', ['Hot' => 20000, 'Ice' => 20000, 'Ice Large' => 24000], null],
             'Menu Protein Uji' => ['Varian: Chicken 32000 / Beef 35000', ['Chicken' => 32000, 'Beef' => 35000], null],
             'Menu Regular Uji' => ['Varian: R 27000', ['Regular' => 27000], null],
             'Menu Panas Uji' => ['Varian: Hot 20000', ['Hot' => 20000], 'Hot'],
@@ -226,6 +226,7 @@ class MenuCatalogBackendTest extends TestCase
             $catalog = Menu::factory()->create([
                 'branch_id' => $branch->id,
                 'name' => $name,
+                'price' => reset($options) ?: 15000,
                 'tags' => ['Kategori Uji', $tag],
             ])->toCatalogArray();
 
