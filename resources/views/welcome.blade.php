@@ -12,7 +12,8 @@
             <div class="hero-photo" role="img" aria-label="Nabe Coffee Kusumanegara, dari siang sampai lampunya menyala malam hari">
                 <img src="{{ asset('images/branches/kusumanegara.jpg') }}" fetchpriority="high" width="1600" height="1067" alt="">
                 <span class="hero-dusk"></span>
-                <img src="{{ asset('images/branches/kusumanegara-night.jpg') }}" width="1600" height="1067" alt="" fetchpriority="low" class="hero-night">
+                <img src="{{ asset('images/branches/kusumanegara-night.jpg') }}" width="1600" height="1067" alt="" fetchpriority="low" class="hero-blue">
+                <img src="{{ asset('images/branches/kusumanegara-late.webp') }}" width="1600" height="1067" alt="" fetchpriority="low" class="hero-night">
             </div>
             <div class="hero-sun" aria-hidden="true"><span>{{ sprintf('%02d.%02d', intdiv($heroOpens, 60), $heroOpens % 60) }}</span></div>
 

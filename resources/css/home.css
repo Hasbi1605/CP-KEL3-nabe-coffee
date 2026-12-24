@@ -105,7 +105,9 @@
 }
 .hero-stage {
     --time: 0;
-    --night: clamp(0, (var(--time) - .5) * 3, 1);
+    /* Senja sekitar 17.30, gelap penuh sebelum pukul 20.00. */
+    --blue: clamp(0, (var(--time) - .54) * 8, 1);
+    --night: clamp(0, (var(--time) - .64) * 9, 1);
     position: sticky;
     top: 0;
     isolation: isolate;
@@ -123,13 +125,18 @@
     position: absolute;
     inset: 60% 0 -1px;
     background: linear-gradient(transparent, var(--color-primary-dark) 97%);
+    opacity: calc(1 - var(--night));
 }
 .hero-dusk {
     background: linear-gradient(var(--color-orange), var(--color-red));
     mix-blend-mode: multiply;
-    opacity: clamp(0, 1 - max(var(--time) - .5, .5 - var(--time)) * 3.4, .75);
+    opacity: clamp(0, 1 - max(var(--time) - .56, .56 - var(--time)) * 4.5, .75);
 }
+.hero-blue { opacity: var(--blue); }
 .hero-night { opacity: var(--night); }
+/* Bagian bawah hero ikut menggelap supaya langit malamnya tidak kalah terang. */
+.hero-stage::before { content: ''; position: absolute; inset: 0; z-index: -2; background: var(--color-night); opacity: var(--night); }
+.hero-photo::before { content: ''; position: absolute; inset: 60% 0 -1px; z-index: 1; background: linear-gradient(transparent, var(--color-night) 97%); opacity: var(--night); }
 .hero-sun {
     position: absolute;
     top: 0;
@@ -145,7 +152,7 @@
     height: 68px;
     border-radius: 50%;
     background: color-mix(in srgb, var(--color-cream) calc(var(--night) * 100%), var(--color-gold));
-    box-shadow: 0 0 70px 26px color-mix(in srgb, var(--color-gold) calc(75% - var(--night) * 45%), transparent);
+    box-shadow: 0 0 70px 26px color-mix(in srgb, var(--color-gold) calc(75% - var(--night) * 45%), transparent), inset calc(var(--night) * -15px) calc(var(--night) * 7px) 0 color-mix(in srgb, var(--color-sky) 16%, var(--color-night));
 }
 .hero-sun span {
     position: absolute;

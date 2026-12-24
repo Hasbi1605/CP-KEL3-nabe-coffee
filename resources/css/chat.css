@@ -57,7 +57,6 @@
     outline-offset: 2px;
     cursor: pointer;
 }
-.chat-branch option { background: white; color: var(--color-ink); }
 
 .chat-messages { display: flex; flex: 1; flex-direction: column; gap: 10px; min-height: 0; padding: 22px 18px 14px; overflow-y: auto; overscroll-behavior: contain; overflow-wrap: anywhere; }
 .chat-hello { margin-block: auto; padding: 0 6px; }

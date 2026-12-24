@@ -30,6 +30,10 @@ document.querySelectorAll('input[type="file"][data-max-mb]').forEach(input => in
     if (tooBig) input.reportValidity();
 }));
 
+if (document.querySelector('[data-public-header]') && document.querySelector('input[type="date"]')) {
+    import('./motion/calendar');
+}
+
 if (document.querySelector('#menu-results')) {
     import('./motion/menu');
 }
