@@ -41,7 +41,8 @@
 #menu-detail-modal.menu-detail-modal, #menu-detail-modal { border-radius: 28px; }
 #menu-detail-modal > div { border-radius: inherit; }
 #menu-detail-modal .menu-stage { min-height: 250px; }
-#menu-detail-modal h2 { font-size: clamp(38px, 4.4vw, 62px); line-height: .92; }
+#menu-detail-modal h2 { font-size: clamp(36px, 3.6vw, 50px); line-height: .95; overflow-wrap: anywhere; color: var(--color-ink); }
+#menu-detail-modal .menu-photo { object-position: 50% 100%; padding-bottom: 16%; }
 #menu-detail-modal #menu-modal-reserve-link { min-height: 52px; border-radius: 99px; font-size: 15px; }
 .menu-step { position: absolute; left: 14px; top: 14px; z-index: 10; display: flex; gap: 8px; }
 .menu-step button { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: white; font-size: 17px; cursor: pointer; }
@@ -179,6 +180,26 @@ button.chip[aria-pressed="true"] { border-color: var(--color-primary-dark); back
 .date-field { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 10px 16px; }
 .date-field .resv-label { margin: 0; }
 .date-input { width: auto; padding: 0 14px; border: 1px solid var(--color-line); background: white; color: var(--color-ink); }
+/* Kalender: input aslinya tersembunyi di belakang tombol supaya pesan "wajib diisi" tetap muncul di tempatnya. */
+.date-field, div:has(> .date-open) { position: relative; }
+.date-native.date-native { position: absolute; z-index: -1; right: 0; width: 190px; height: 50px; min-height: 0; opacity: 0; pointer-events: none; }
+.date-open { display: inline-flex; align-items: center; justify-content: space-between; gap: 14px; min-height: 50px; padding: 0 16px; border: 1px solid var(--color-line); border-radius: 14px; background: white; color: var(--color-ink); font-size: 16px; font-weight: 500; white-space: nowrap; cursor: pointer; transition: border-color 160ms; }
+.date-open:is(:hover, [aria-expanded="true"]) { border-color: var(--color-primary); }
+.date-open::after { content: ''; width: 20px; height: 20px; background: var(--color-primary); mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 24 24' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3.5' y='5' width='17' height='15.5' rx='4'/%3E%3Cpath d='M3.5 10h17M8 3v4M16 3v4'/%3E%3C/svg%3E") center / contain; }
+.date-open.is-empty { color: var(--color-muted); }
+div:not(.date-field) > .date-open { width: 100%; }
+.calendar { position: absolute; inset: auto; width: 348px; max-width: calc(100vw - 24px); margin: 0; padding: 16px; scroll-margin: 92px 0 16px; border: 0; border-radius: 26px; background: white; box-shadow: 0 18px 50px color-mix(in srgb, var(--color-ink) 24%, transparent); color: var(--color-ink); }
+.calendar-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+.calendar-head strong { font-family: var(--font-display); font-size: 27px; line-height: 1; text-transform: uppercase; }
+.calendar-head button:disabled { opacity: .35; cursor: default; background: var(--color-soft); }
+.calendar-week, .calendar-days { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; text-align: center; }
+.calendar-week { margin-bottom: 4px; font-size: 13px; color: var(--color-muted); }
+.calendar-days button { position: relative; aspect-ratio: 1; border-radius: 50%; font-size: 15px; font-weight: 600; cursor: pointer; transition: background-color 140ms; }
+.calendar-days button:hover { background: var(--color-lime); }
+.calendar-days button:disabled { background: none; color: var(--color-muted); font-weight: 400; opacity: .5; cursor: default; }
+/* Hari ini ditandai kubah kecil, tanggal terpilih lingkaran penuh. */
+.calendar-days [aria-current]::after { content: ''; position: absolute; left: 50%; bottom: 5px; width: 10px; height: 5px; border-radius: 10px 10px 0 0; background: var(--color-orange); translate: -50% 0; }
+.calendar-days button[aria-pressed="true"] { background: var(--color-primary); color: white; }
 .date-strip { grid-column: 1 / -1; display: flex; gap: 8px; min-width: 0; margin-inline: -6px; padding: 6px; overflow-x: auto; scrollbar-width: none; }
 .date-strip[hidden] { display: none; }
 .date-tile { flex: 0 0 76px; display: grid; justify-items: center; gap: 1px; padding: 11px 4px 12px; border-radius: 18px; background: var(--color-soft); color: var(--color-ink); cursor: pointer; transition: background-color 180ms, translate 260ms cubic-bezier(.3, 1.6, .5, 1); }
@@ -336,6 +357,8 @@ button.chip[aria-pressed="true"] { border-color: var(--color-primary-dark); back
     @keyframes sprout { from { transform: scaleY(0); } }
     @keyframes stamp { from { opacity: 0; transform: scale(2.4) rotate(10deg); } 60% { opacity: 1; transform: scale(.94); } }
     @keyframes print { from { clip-path: inset(0 -40px 100% -40px); transform: translateY(26px); } to { clip-path: inset(0 -40px -60px -40px); transform: none; } }
+    @keyframes unfold { from { opacity: 0; transform: translateY(-8px) scale(.97); } }
+    .calendar:popover-open { transform-origin: top; animation: unfold 200ms cubic-bezier(.2, .8, .2, 1); }
     .flow-title { animation: rise 700ms cubic-bezier(.2, .9, .2, 1) backwards; }
     .guest-crowd i { transform-origin: bottom; animation: sprout 320ms cubic-bezier(.3, 1.8, .5, 1); }
     .slot-grid.is-fresh .slot-choice-btn { animation: rise 420ms cubic-bezier(.2, .9, .2, 1) backwards; }
