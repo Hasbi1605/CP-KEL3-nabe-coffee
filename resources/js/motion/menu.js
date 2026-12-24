@@ -14,24 +14,45 @@ const onScreen = box => box.bottom > -200 && box.top < innerHeight + 200;
 function riseIn(card, delay = 0) {
     if (calm.matches) return;
     photoOf(card)?.animate(
-        [{ transform: 'translateY(75%)', opacity: 0 }, { opacity: 1, offset: .35 }, { transform: 'none' }],
-        { duration: 620, delay, easing: 'cubic-bezier(.25, 1.2, .4, 1)', fill: 'backwards' },
+        [{ transform: 'translateY(40%)', opacity: 0 }, { opacity: 1, offset: .35 }, { transform: 'none' }],
+        { duration: 560, delay, easing: 'cubic-bezier(.2, .8, .2, 1)', fill: 'backwards' },
     );
 }
 
-if (!calm.matches) {
-    // Hanya kartu yang belum terlihat saat halaman dibuka; yang sudah tampil tidak perlu berkedip.
-    const waiting = new IntersectionObserver(entries => entries.filter(entry => entry.isIntersecting).forEach((entry, order) => {
-        waiting.unobserve(entry.target);
-        riseIn(entry.target, order * 60);
-    }), { rootMargin: '0px 0px -12% 0px' });
-    cards().filter(card => card.getBoundingClientRect().top > innerHeight).forEach(card => waiting.observe(card));
+// Foto disiapkan jauh sebelum kartunya masuk layar supaya tidak muncul mendadak saat digulir.
+const ahead = new IntersectionObserver(entries => entries.filter(entry => entry.isIntersecting).forEach(({ target }) => {
+    ahead.unobserve(target);
+    target.loading = 'eager';
+    target.decode().catch(() => {});
+}), { rootMargin: '1600px 0px' });
+const prepare = () => results.querySelectorAll('.menu-photo').forEach(photo => ahead.observe(photo));
+
+if (results) {
+    prepare();
+
+    // Selama digulir, kartu yang kebetulan lewat di bawah kursor tidak ikut bergerak.
+    const bar = document.querySelector('.menu-bar');
+    let pointer = '';
+    const onScroll = () => {
+        results.classList.add('is-gliding');
+        bar.classList.toggle('is-stuck', bar.getBoundingClientRect().top <= parseFloat(getComputedStyle(bar).top) + 1);
+    };
+    addEventListener('scroll', onScroll, { passive: true });
+    onScroll();
+    results.classList.remove('is-gliding');
+    addEventListener('pointermove', event => {
+        // Browser mengirim pointermove palsu saat halaman bergeser; posisinya di layar tetap sama.
+        const at = event.clientX + ',' + event.clientY;
+        if (at !== pointer) results.classList.remove('is-gliding');
+        pointer = at;
+    }, { passive: true });
 }
 
 /** Kartu yang tetap ada bergeser ke tempat barunya, yang baru muncul terbit dari panggung. */
 function swapResults(html) {
     const before = new Map(cards().map(card => [card.dataset.menuCard, card.getBoundingClientRect()]));
     results.innerHTML = html;
+    prepare();
     if (calm.matches) return;
     let fresh = 0;
     cards().forEach(card => {

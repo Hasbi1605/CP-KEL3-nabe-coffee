@@ -14,7 +14,10 @@
     /* Daftar langsung berubah saat pilihan diganti, jadi tombolnya hanya perlu tanpa JavaScript. */
     #menu-filters > div:has(> [type="submit"]) { display: none; }
 }
-.menu-bar { position: sticky; top: 82px; z-index: 20; margin-inline: -10px; padding-inline: 10px; border-radius: 24px; background: color-mix(in srgb, var(--color-cream) 92%, transparent); backdrop-filter: blur(12px); }
+.menu-bar { position: sticky; top: 82px; z-index: 20; }
+/* Saat menempel, tirai polos menutup kartu yang lewat di belakang header dan saringan. */
+.menu-bar::before { content: ''; position: absolute; inset: -90px calc(50% - 50vw) -14px; z-index: -1; background: linear-gradient(var(--color-cream) calc(100% - 14px), transparent); opacity: 0; pointer-events: none; }
+.menu-bar.is-stuck::before { opacity: 1; }
 .menu-bar nav { scrollbar-width: none; }
 .menu-category-tab.menu-category-tab { min-height: 44px; padding: 0 20px; display: inline-flex; align-items: center; border-radius: 99px; font-size: 14px; }
 .menu-promo-note { margin-left: 12px; padding: 4px 12px; border-radius: 99px; background: var(--color-blush); color: var(--color-blush-ink); font-size: 12px; font-weight: 700; }
@@ -32,6 +35,7 @@
 .menu-card .menu-detail-trigger > span { position: absolute; right: 12px; top: 12px; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: white; font-size: 16px; }
 .menu-card .menu-detail-trigger::after { content: none; }
 .menu-stage::before { transform-origin: bottom; }
+.menu-float { position: absolute; inset: 0; }
 
 /* ---------- Menu: detail ---------- */
 #menu-detail-modal.menu-detail-modal, #menu-detail-modal { border-radius: 28px; }
@@ -58,25 +62,33 @@
     #menu-detail-modal .menu-stage { min-height: 470px; }
 }
 @media (hover: hover) and (pointer: fine) {
-    .menu-card .menu-photo { transition: translate 420ms cubic-bezier(.3, 1.6, .5, 1), rotate 420ms cubic-bezier(.3, 1.6, .5, 1); }
-    .menu-card .menu-stage::before { transition: transform 420ms cubic-bezier(.3, 1.4, .5, 1), background-color 300ms; }
-    .menu-card:hover .menu-photo.menu-photo { translate: 0 -5%; rotate: -2.5deg; transform: none; }
-    .menu-card:hover .menu-stage::before { transform: scale(1.12, 1.36); background: var(--color-lime); }
-    .menu-card .menu-detail-trigger > span { opacity: 0; scale: .6; transition: opacity 200ms, scale 320ms cubic-bezier(.3, 1.6, .5, 1); }
-    .menu-card:hover .menu-detail-trigger > span, .menu-card .menu-detail-trigger:focus-visible > span { opacity: 1; scale: 1; }
+    .menu-card .menu-photo { transition: translate 480ms cubic-bezier(.2, .8, .2, 1), rotate 480ms cubic-bezier(.2, .8, .2, 1); }
+    .menu-card .menu-stage::before { transition: transform 480ms cubic-bezier(.2, .8, .2, 1), background-color 300ms; }
+    #menu-results:not(.is-gliding) .menu-card:hover .menu-photo { translate: 0 -4%; rotate: -2deg; }
+    #menu-results:not(.is-gliding) .menu-card:hover .menu-stage::before { transform: scale(1.08, 1.22); background: var(--color-lime); }
+    .menu-card .menu-detail-trigger > span { opacity: 0; scale: .8; transition: opacity 200ms, scale 320ms cubic-bezier(.2, .8, .2, 1); }
+    #menu-results:not(.is-gliding) .menu-card:hover .menu-detail-trigger > span, .menu-card .menu-detail-trigger:focus-visible > span { opacity: 1; scale: 1; }
 }
 @media (prefers-reduced-motion: no-preference) {
     @keyframes sunrise { from { transform: translateY(105%); } }
     .menu-top h1 { animation: rise 700ms cubic-bezier(.2, .9, .2, 1) backwards; }
     .menu-lineup::before { animation: sunrise 900ms cubic-bezier(.2, .9, .2, 1) backwards; }
     .menu-lineup img { animation: sunrise 900ms calc(220ms + var(--i) * 90ms) cubic-bezier(.25, 1.25, .4, 1) backwards; }
+    /* Foto dan kubah naik seiring gulungan, jadi berhenti dan berbalik persis mengikuti jari. */
+    @supports (animation-timeline: view()) {
+        @keyframes lift { from { transform: translateY(17%) scale(.93); } }
+        @keyframes dawn { from { translate: 0 46%; } }
+        .menu-card { view-timeline: --card; }
+        .menu-float, .menu-card .menu-stage::before { animation: lift linear both; animation-timeline: --card; animation-range: entry 0% cover 42%; }
+        .menu-card .menu-stage::before { animation-name: dawn; }
+    }
     /* Foto kartu membesar jadi foto detail. */
     ::view-transition-group(menu-photo) { animation-duration: 480ms; animation-timing-function: cubic-bezier(.3, 1.15, .4, 1); }
     ::view-transition-old(root), ::view-transition-new(root) { animation-duration: 220ms; }
 }
 
 /* ---------- Bersama: reservasi dan cek status ---------- */
-.flow-page { max-width: 1600px; margin-inline: auto; padding: clamp(20px, 2.6vw, 44px) 22px 70px; }
+.flow-page { max-width: 1600px; margin-inline: auto; padding: clamp(20px, 2.6vw, 44px) 22px clamp(84px, 9vw, 150px); }
 .flow-title { font-size: clamp(56px, 7.5vw, 132px); line-height: .86; letter-spacing: -.015em; color: var(--color-primary); text-wrap: balance; }
 .flow-page :is(input[type="text"], input[type="tel"], input[type="email"], input[type="search"], input[type="date"], select, textarea) { min-height: 50px; border-radius: 14px; font-size: 16px; }
 .flow-page .btn { min-height: 50px; padding-inline: 26px; border-radius: 99px; font-size: 15px; }
@@ -303,7 +315,8 @@ button.chip[aria-pressed="true"] { border-color: var(--color-primary-dark); back
     .resv-side { position: sticky; top: 104px; }
     .status-result { grid-template-columns: minmax(0, 1.8fr) minmax(330px, 1fr); gap: 5%; }
     .status-side { position: sticky; top: 104px; }
-    .is-lookup { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 520px); gap: 0 7%; align-items: start; }
+    /* Setinggi layar, jadi footer baru terlihat setelah digulir. */
+    .is-lookup { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 520px); gap: 0 7%; align-items: start; align-content: center; min-height: calc(100svh - 80px); }
     .is-lookup > div { display: contents; }
     .is-lookup .flow-title { font-size: clamp(80px, 8.6vw, 150px); }
     .lookup-form { grid-area: 1 / 2 / span 2; margin-top: 10px; }

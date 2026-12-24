@@ -23,6 +23,7 @@ Di akhir setiap sprint, PM memindahkan isi `[Unreleased]` ke versi baru dengan t
 ---
 
 ## [Unreleased]
+- Perbaikan tampilan publik: foto menu naik mengikuti gulungan tanpa berkedip, kartu tidak lagi memantul saat lewat di bawah kursor, saringan menu punya latar polos saat menempel, dropdown Bareng Nabe hanya menyorot satu pilihan, dan Cek Status punya jarak yang jelas dari footer (8.2)
 - Panel admin dipoles: dashboard berisi antrean yang perlu dikonfirmasi dan tamu hari ini, daftar reservasi punya tab Hari ini/Besok/Perlu dikonfirmasi/Semua, menu samping berkelompok dengan angka pekerjaan, kuota bisa dibuat berulang sampai tiga bulan dan daftarnya mulai dari hari ini, setiap menu punya sakelar tersedia, konfirmasi menyebut nama tamunya, dan halaman kembali ke posisi semula setelah tombol ditekan (7.5)
 - Halaman Menu, Reservasi, dan Cek Status dirombak: kartu menu bergeser saat disaring dan fotonya membesar menjadi detail; reservasi memakai foto cabang, deret 14 tanggal, pilihan cepat jumlah tamu, dan tiket yang terisi langsung; hasil cek status menjadi tiket bercap dengan hitungan hari, dan jadwal baru dipilih per tanggal lalu jam untuk 42 slot ke depan (sebelumnya 20) (8.2)
 - Foto 58 menu dibuat seragam: latar dan sebagian besar bayangan bawaan dihapus, ukuran gelas dan mangkuk disamakan, lalu semuanya tampil di panggung berkubah yang sama pada kartu dan jendela detail. Foto unggahan admin tetap dipakai apa adanya (8.2)
