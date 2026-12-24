@@ -98,12 +98,12 @@ if (tabs) {
         });
         button.addEventListener('pointerleave', () => clearTimeout(wait));
     });
-    // Di HP foto ada di bawah daftar nama; bawa ke layar kalau belum terlihat.
+    // Di HP foto ada di bawah daftar nama; bawa ke layar bersama namanya kalau belum terlihat.
     tabs.addEventListener('click', event => {
         const card = event.target.closest('button');
         const panel = card && document.getElementById(card.getAttribute('aria-controls'));
         if (!panel || panel.getBoundingClientRect().top < innerHeight * 0.55) return;
-        panel.scrollIntoView({ block: 'center', behavior: reducedMotion.matches ? 'instant' : 'smooth' });
+        tabs.scrollIntoView({ block: 'start', behavior: reducedMotion.matches ? 'instant' : 'smooth' });
     });
     selectBranch(0);
 }

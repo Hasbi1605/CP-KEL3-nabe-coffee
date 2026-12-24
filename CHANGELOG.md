@@ -23,6 +23,7 @@ Di akhir setiap sprint, PM memindahkan isi `[Unreleased]` ke versi baru dengan t
 ---
 
 ## [Unreleased]
+- Halaman publik di HP lebih proporsional: beranda lebih pendek (cerita berdampingan dengan fotonya, nama cabang dua kolom, banner promo dan galeri lebih kecil), footer lebih ringkas, poster Proposal menjadi spanduk pendek, dan halaman login muat satu layar (8.1, 8.5, 1.2)
 - Halaman Career di HP lebih ringkas: kartu lowongan menjadi tiket pendek sehingga beberapa posisi terlihat sekaligus, kartu nama berdampingan dengan kalimat pembuka, dan pilihan cabang satu baris yang bisa digeser (8.3)
 - Foto menu dan banner promo yang diunggah admin otomatis diperkecil, diubah ke WebP, dan punya ukuran kecil untuk HP; foto HP di atas 2 MB tidak lagi ditolak. Unggahan lama diubah dengan `php artisan photos:webp`, dan galeri beranda membuka versi WebP (3.4)
 - Nama cabang di Nabe Buddy tidak lagi menampilkan pilihan lama sekejap saat panel ditutup (6.2)

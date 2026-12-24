@@ -56,7 +56,7 @@
             Ada hari untuk bertemu teman lama. <x-photo src="images/gallery/previews/008-nabe-meandpartners.webp" sizes="120px" width="800" height="534" alt="" loading="lazy" class="story-photo" />
             Di empat sudut Jogja, Nabe hadir untuk keduanya.
         </p>
-        <div class="mt-20 grid gap-14 md:mt-32 md:grid-cols-12 md:gap-6">
+        <div class="story-pair mt-10 grid gap-9 md:mt-32 md:grid-cols-12 md:gap-6">
             <figure class="md:col-span-6 lg:col-span-5">
                 <div class="arch aspect-4/5"><x-photo src="images/gallery/vy6_7728-2.jpg" sizes="(min-width: 48rem) 80vw, 200vw" alt="Meja komunal di bawah langit-langit tinggi Nabe Coffee" loading="lazy" /></div>
                 <figcaption class="mt-6 max-w-md leading-[1.7] text-muted">
@@ -178,7 +178,7 @@
         ];
     @endphp
     <section id="gallery" class="home-section">
-        <div class="mb-10 flex flex-wrap items-end justify-between gap-4 md:mb-16">
+        <div class="mb-6 flex flex-wrap items-end justify-between gap-x-4 gap-y-1 md:mb-16">
             <h2 class="section-title" data-rise>THE EVERYDAY, BUT BETTER.</h2>
             <div class="flex items-center gap-6">
                 <p class="font-hand text-3xl text-primary">Suasana Nabe</p>
