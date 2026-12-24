@@ -23,6 +23,7 @@ Di akhir setiap sprint, PM memindahkan isi `[Unreleased]` ke versi baru dengan t
 ---
 
 ## [Unreleased]
+- Kuota dan stok cabang: Admin Cabang bisa menandai menu cabangnya habis (dengan peringatan bila menu itu sudah dipesan reservasi mendatang), Owner dan Admin Cabang bisa menutup cabang pada tanggal tertentu lewat halaman Tutup cabang sehingga tidak bisa dipesan atau dijadwal ulang ke sana, serta dashboard Owner memperingatkan cabang yang kuotanya hampir habis dengan tombol Perpanjang kuota. Perlu `php artisan migrate` (2.2, 4.1)
 - Halaman Partnership di HP lebih ringkas: empat pilihan kerja sama menjadi kisi 2×2 sehingga formulirnya terlihat lebih cepat (8.5)
 - Perjalanan siang ke malam di hero beranda lebih mulus saat digulir di HP: animasinya menempel langsung ke gulir di kartu grafis dan tidak lagi menggambar ulang seluruh hero di setiap bingkai (8.1)
 - Reservasi di HP lebih ringkas: pilih cabang serta pilih tanggal, tamu, dan jam masing-masing muat dalam satu layar, dan saringan serta kartu menu lebih padat (8.2)

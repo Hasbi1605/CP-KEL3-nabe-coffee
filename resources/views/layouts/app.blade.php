@@ -174,7 +174,7 @@
                 <ul class="footer-branches">
                     @foreach ($footerBranches as $row)
                         <li>
-                            <a href="{{ url('/#outlet') }}" data-footer-branch="{{ implode(',', $row['minutes']) }}" @class(['is-open' => $row['open']])>
+                            <a href="{{ url('/#outlet') }}" data-footer-branch="{{ implode(',', $row['minutes']) }}" @if ($row['closed_today']) data-footer-closed @endif @class(['is-open' => $row['open']])>
                                 <strong>{{ $row['name'] }}</strong>
                                 <span>{{ $row['hours'] }}</span>
                                 <span class="footer-state">{{ $row['open'] ? 'Buka' : 'Tutup' }}</span>

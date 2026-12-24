@@ -351,11 +351,12 @@
                                             type="button"
                                             data-slot-time="{{ $timeSlot['time'] }}"
                                             data-slot-available="{{ $timeSlot['is_available'] ? '1' : '0' }}"
+                                            data-slot-closed="{{ ($timeSlot['is_closed'] ?? false) ? '1' : '0' }}"
                                             class="slot-choice-btn p-3.5 rounded-[5px] border text-left transition-colors cursor-pointer {{ $isSlotSelected ? 'border-primary bg-sky/30' : 'border-line bg-white hover:border-primary/50' }}"
                                         >
                                             <strong class="block text-[15px] font-bold text-ink">{{ $timeSlot['label'] }}</strong>
                                             <small class="block text-[11px] text-muted mt-0.5">
-                                                {{ $timeSlot['density'] }} &middot; tersisa {{ $timeSlot['remaining'] }} kursi
+                                                {{ ($timeSlot['is_closed'] ?? false) ? 'Tutup' : $timeSlot['density'].' · tersisa '.$timeSlot['remaining'].' kursi' }}
                                             </small>
                                             <span class="block size-2 rounded-full mt-2 {{ $timeSlot['is_available'] ? 'bg-primary' : 'bg-red' }}"></span>
                                         </button>
@@ -390,11 +391,11 @@
                                 aria-live="polite"
                             >
                                 <h4 id="slot-alternatives-heading" class="text-[15px] font-bold text-blush-ink">
-                                    Slot penuh — alternatif untukmu
+                                    {{ ($currentSlot['is_closed'] ?? false) ? 'Cabang tutup, ini pilihan lain' : 'Slot penuh — alternatif untukmu' }}
                                 </h4>
                                 <div id="slot-alternatives-list" class="space-y-2">
                                     <p class="text-[12px] text-ink">
-                                        Slot yang dipilih tidak mencukupi untuk jumlah tamu saat ini. Silakan pilih jam lain yang tersedia atau hubungi admin cabang untuk penyesuaian rombongan.
+                                        {{ ($currentSlot['is_closed'] ?? false) ? 'Silakan pilih tanggal atau cabang lain.' : 'Slot yang dipilih tidak mencukupi untuk jumlah tamu saat ini. Silakan pilih jam lain yang tersedia atau hubungi admin cabang untuk penyesuaian rombongan.' }}
                                     </p>
                                 </div>
                             </div>

@@ -71,14 +71,14 @@ class ReservationStatusService
      * Daftar slot kuota mendatang di cabang reservasi beserta sisa kuotanya (4.1)
      * untuk ditampilkan di form ubah jadwal.
      *
-     * @return Collection<int, array{id: int, label: string, remaining_quota: int, enough: bool, is_current: bool}>
+     * @return Collection<int, array{id: int, label: string, remaining_quota: int, enough: bool, is_current: bool, closed: bool}>
      */
     public function upcomingBranchSlots(Reservation $reservation): Collection
     {
         $today = today()->format('Y-m-d');
         $nowTime = now()->format('H:i:s');
 
-        return CapacitySlot::query()
+        $slots = CapacitySlot::query()
             ->where('branch_id', $reservation->branch_id)
             ->where(function ($query) use ($today, $nowTime, $reservation): void {
                 $query->whereDate('date', '>', $today)
@@ -90,15 +90,27 @@ class ReservationStatusService
             })
             ->orderBy('date')
             ->orderBy('start_time')
-            ->limit(42)
-            ->get()
-            ->map(function (CapacitySlot $slot) use ($reservation): array {
-                $availability = $this->quotaService->checkAvailability($slot);
+            ->get();
+
+        $quota = $this->quotaService->checkAvailabilityBatch($slots);
+        $open = 0;
+
+        return $slots
+            // Maksimal 42 slot buka; slot di tanggal tutup tidak ikut menghabiskan jatah itu.
+            ->takeUntil(function (CapacitySlot $slot) use ($quota, &$open): bool {
+                return ! $quota[$slot->id]['is_closed'] && ++$open > 42;
+            })
+            ->map(function (CapacitySlot $slot) use ($reservation, $quota): array {
+                $availability = $quota[$slot->id];
                 $isCurrent = $slot->id === $reservation->capacity_slot_id;
                 $remaining = (int) $availability['remaining_quota'];
                 $dateLabel = Carbon::parse($slot->date)->translatedFormat('d M Y');
                 $timeRange = substr((string) $slot->start_time, 0, 5).'–'.substr((string) $slot->end_time, 0, 5);
-                $suffix = $isCurrent ? 'slot saat ini' : 'sisa '.$remaining.' tamu';
+                $suffix = match (true) {
+                    $isCurrent => 'slot saat ini',
+                    $availability['is_closed'] => 'Tutup',
+                    default => 'sisa '.$remaining.' tamu',
+                };
 
                 return [
                     'id' => $slot->id,
@@ -108,6 +120,7 @@ class ReservationStatusService
                     'remaining_quota' => $remaining,
                     'enough' => $isCurrent || $remaining >= $reservation->guest_count,
                     'is_current' => $isCurrent,
+                    'closed' => $availability['is_closed'],
                 ];
             })
             ->values();
@@ -150,6 +163,10 @@ class ReservationStatusService
 
             $availability = $this->quotaService->checkAvailability($lockedSlot);
 
+            if ($availability['is_closed']) {
+                return ['ok' => false, 'reason' => 'closed', 'slot' => $lockedSlot];
+            }
+
             if (! $availability['is_available'] || $availability['remaining_quota'] < $lockedReservation->guest_count) {
                 return ['ok' => false, 'reason' => 'quota', 'slot' => $lockedSlot];
             }
@@ -164,6 +181,14 @@ class ReservationStatusService
         });
 
         if (! $outcome['ok']) {
+            if (($outcome['reason'] ?? null) === 'closed') {
+                return [
+                    'ok' => false,
+                    'message' => 'Cabang tutup pada tanggal itu. Silakan pilih tanggal lain.',
+                    'alternatives' => [],
+                ];
+            }
+
             if (($outcome['reason'] ?? 'quota') === 'status') {
                 return [
                     'ok' => false,

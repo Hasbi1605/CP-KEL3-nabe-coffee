@@ -299,6 +299,7 @@
                                                             data-time="{{ $slotOption['time'] }}"
                                                             data-left="{{ $slotOption['remaining_quota'] }}"
                                                             data-enough="{{ $slotOption['enough'] ? '1' : '0' }}"
+                                                            data-closed="{{ $slotOption['closed'] ? '1' : '0' }}"
                                                             @selected((string) old('capacity_slot_id') === (string) $slotOption['id'])
                                                             @disabled($slotOption['is_current'])
                                                         >

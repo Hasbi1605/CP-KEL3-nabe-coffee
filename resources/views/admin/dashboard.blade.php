@@ -28,6 +28,20 @@
         <span class="text-[15px] text-muted">{{ now()->translatedFormat('l, j F Y') }}</span>
     </div>
 
+    @if ($runningOut->isNotEmpty())
+        <div class="mb-5 rounded-[5px] border border-gold bg-white px-4 py-3 text-[14px] text-ink" role="alert">
+            <p class="font-bold">Kuota hampir habis. Pelanggan tidak bisa reservasi sesudah tanggal terakhir.</p>
+            <ul class="mt-1">
+                @foreach ($runningOut as $branch)
+                    <li class="flex flex-wrap items-center gap-x-3">
+                        <span>{{ $branch->name }}: {{ $branch->last_slot_date ? 'kuota terakhir '.\Carbon\Carbon::parse($branch->last_slot_date)->translatedFormat('j M Y') : 'belum ada kuota' }}</span>
+                        <a href="{{ route('admin.capacity-slots.index', ['extend' => $branch->id]) }}#perpanjang" class="inline-block py-1.5 font-bold text-primary underline">Perpanjang<span class="sr-only"> kuota {{ $branch->name }}</span></a>
+                    </li>
+                @endforeach
+            </ul>
+        </div>
+    @endif
+
     <div class="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
         @foreach ($stats as $stat)
             <x-stat-card :label="$stat['label']" :value="$stat['value']" :detail="$stat['detail']" :href="$statLinks[$loop->index] ?? null" />

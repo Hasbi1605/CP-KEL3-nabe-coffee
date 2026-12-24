@@ -7,6 +7,7 @@ use App\Http\Controllers\Controller;
 use App\Models\CapacitySlot;
 use App\Models\Reservation;
 use App\Services\Admin\AnalyticsDashboardService;
+use App\Services\QuotaExtensionService;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 
@@ -15,7 +16,7 @@ class DashboardController extends Controller
     /**
      * Tampilkan ringkasan operasional utama untuk Owner atau Admin Cabang.
      */
-    public function index(Request $request, AnalyticsDashboardService $analytics): View
+    public function index(Request $request, AnalyticsDashboardService $analytics, QuotaExtensionService $extension): View
     {
         $user = $request->user();
 
@@ -40,6 +41,7 @@ class DashboardController extends Controller
             'todo' => $reservations()->needsAction()->limit(6)->get(),
             'todayVisits' => $reservations()->whereDate('reservation_date', today())
                 ->where('status', ReservationStatus::Confirmed)->limit(8)->get(),
+            'runningOut' => $user?->isOwner() ? $extension->branchesRunningOut() : collect(),
             'role' => $role,
             'userName' => $user?->name,
             'branchName' => $user?->isOwner()

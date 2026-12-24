@@ -68,9 +68,15 @@ class DatabaseReservationCreator implements ReservationCreatorInterface
                 ]);
             }
 
-            $remaining = (int) $this->quotaService->checkAvailability($slot)['remaining_quota'];
+            $availability = $this->quotaService->checkAvailability($slot);
 
-            if ($remaining < (int) $data['guests']) {
+            if ($availability['is_closed']) {
+                throw ValidationException::withMessages([
+                    'reservation_time' => 'Cabang tutup pada tanggal itu. Silakan pilih tanggal atau cabang lain.',
+                ]);
+            }
+
+            if ($availability['remaining_quota'] < (int) $data['guests']) {
                 throw ValidationException::withMessages([
                     'reservation_time' => 'Slot jam yang dipilih sudah penuh atau sisa kuota tidak mencukupi untuk jumlah tamu. Silakan pilih jam atau cabang lain.',
                 ]);

@@ -9,7 +9,7 @@ const clock = footer.querySelector('[data-footer-clock]');
 const summary = footer.querySelector('[data-footer-open]');
 const branches = [...footer.querySelectorAll('[data-footer-branch]')].map(node => {
     const [opens, closes] = node.dataset.footerBranch.split(',').map(Number);
-    return { node, state: node.querySelector('.footer-state'), opens, closes };
+    return { node, state: node.querySelector('.footer-state'), opens, closes, closed: 'footerClosed' in node.dataset };
 });
 const DAWN = 5 * 60;
 const DUSK = 18 * 60 + 15;
@@ -32,7 +32,7 @@ function show(minutes) {
 
     let open = 0;
     branches.forEach(branch => {
-        const isOpen = (minutes >= branch.opens && minutes < branch.closes) || minutes + DAY < branch.closes;
+        const isOpen = !branch.closed && ((minutes >= branch.opens && minutes < branch.closes) || minutes + DAY < branch.closes);
         open += isOpen;
         branch.node.classList.toggle('is-open', isOpen);
         branch.state.textContent = isOpen ? 'Buka' : 'Tutup';
