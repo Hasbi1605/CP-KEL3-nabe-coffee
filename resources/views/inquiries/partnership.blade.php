@@ -17,17 +17,19 @@
         @if (session('inquiry'))
             <x-receipt :receipt="session('inquiry')" :again="route('partnership.create').'#form'" />
         @else
-            <form method="POST" action="{{ route('partnership.store') }}" enctype="multipart/form-data" data-submit-guard class="grid gap-10 lg:grid-cols-[1fr_1.05fr] lg:gap-16">
+            <form method="POST" action="{{ route('partnership.store') }}" enctype="multipart/form-data" data-submit-guard class="grid gap-7 md:gap-10 lg:grid-cols-[1fr_1.05fr] lg:gap-16">
                 @csrf
                 <fieldset class="min-w-0">
-                    <legend class="section-title mb-6 font-display font-bold uppercase leading-[0.97]">Mau kerja sama apa?</legend>
-                    @foreach ($categories as $category => $detail)
-                        <label class="pick">
-                            <input type="radio" name="category" value="{{ $category }}" required @checked(old('category') === $category)>
-                            <span class="pick-name">{{ $category }}</span>
-                            <span class="pick-detail">{{ $detail }}</span>
-                        </label>
-                    @endforeach
+                    <legend class="section-title mb-4 md:mb-6 font-display font-bold uppercase leading-[0.97]">Mau kerja sama apa?</legend>
+                    <div class="picks">
+                        @foreach ($categories as $category => $detail)
+                            <label class="pick">
+                                <input type="radio" name="category" value="{{ $category }}" required @checked(old('category') === $category)>
+                                <span class="pick-name">{{ $category }}</span>
+                                <span class="pick-detail">{{ $detail }}</span>
+                            </label>
+                        @endforeach
+                    </div>
                     @error('category')<p class="mt-3 text-[12px] font-medium text-red" role="alert">{{ $message }}</p>@enderror
                 </fieldset>
                 <div class="form-card">

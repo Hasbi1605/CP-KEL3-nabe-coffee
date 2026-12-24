@@ -70,6 +70,19 @@
 .poster-bottom span:last-child { flex-shrink: 0; text-align: right; }
 
 @media (max-width: 47.99rem) {
+    /* Partnership: judul dan kubah lebih pendek, empat pilihan jadi kisi 2×2, formulirnya langsung terlihat. */
+    .merge-hero { padding-top: 18px; }
+    .merge-hero h1 { gap: 0 .16em; font-size: clamp(44px, 14.4vw, 104px); }
+    .merge-dome { margin-top: 16px; aspect-ratio: 2.3; }
+    .merge-lead { margin-top: 18px; font-size: 16px; }
+    .picks { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .pick, .pick:last-of-type { align-content: start; padding: 14px 14px 16px; border: 1px solid var(--color-line); border-radius: 18px; background: white; }
+    .pick:hover, .pick:has(:checked) { padding-left: 14px; }
+    .pick:has(:checked) { border-color: var(--color-lime); background: var(--color-lime); }
+    .pick-name { font-size: clamp(22px, 6.4vw, 32px); }
+    .pick-detail { font-size: 13px; line-height: 1.4; }
+    .pick::after { top: 14px; right: 12px; bottom: auto; width: 24px; height: 12px; }
+
     /* Di HP posternya menjadi spanduk pendek supaya formulirnya cepat terlihat. */
     .proposal { gap: 22px; }
     .proposal-intro h1 { font-size: clamp(56px, 16vw, 96px); }
