@@ -219,9 +219,9 @@ button.chip[aria-pressed="true"] { border-color: var(--color-primary-dark); back
 .resv-card label > .sr-only { margin: 0; }
 
 .branch-choices { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
-.branch-choice-btn.branch-choice-btn { position: relative; display: flex; flex-direction: column; align-items: stretch; justify-content: flex-start; gap: 0; overflow: hidden; padding: 0 0 18px; border: 0; border-radius: 22px; background: var(--color-soft); transition: background-color 220ms; }
-.branch-choice-btn > img { width: 100%; aspect-ratio: 16 / 10; object-fit: cover; border-radius: 22px 22px 0 0; transition: scale 600ms cubic-bezier(.2, .9, .2, 1); }
-.branch-choice-btn > div { position: relative; padding: 14px 16px 0; background: inherit; }
+.branch-choice-btn.branch-choice-btn { position: relative; display: flex; flex-direction: column; align-items: stretch; justify-content: flex-start; gap: 0; overflow: hidden; padding: 0; border: 0; border-radius: 22px; background: var(--color-soft); transition: background-color 220ms; }
+.branch-choice-btn > img { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 22px 22px 0 0; transition: scale 600ms cubic-bezier(.2, .9, .2, 1); }
+.branch-choice-btn > div { position: relative; flex: 1; padding: 14px 16px 18px; background: inherit; }
 .branch-choice-btn strong { display: block; font-family: var(--font-display); font-size: clamp(23px, 2.2vw, 34px); line-height: 1; text-transform: uppercase; color: var(--color-ink); }
 .branch-choice-btn > div > span { font-family: var(--font-sans); font-size: 13px; }
 .branch-choice-btn[aria-pressed="true"] { background: var(--color-lime); }
@@ -393,9 +393,9 @@ div:not(.date-field) > .date-open { width: 100%; }
     .resv-heading { margin-bottom: 14px; font-size: 31px; }
     .resv-label, .resv-card label:not(.chip, [data-pathway-card], .sr-only) { margin-bottom: 6px; }
     .branch-choices { gap: 10px; }
-    .branch-choice-btn.branch-choice-btn { padding-bottom: 12px; border-radius: 18px; }
+    .branch-choice-btn.branch-choice-btn { border-radius: 18px; }
     .branch-choice-btn > img { aspect-ratio: 2; border-radius: 18px 18px 0 0; }
-    .branch-choice-btn > div { padding: 10px 12px 0; }
+    .branch-choice-btn > div { padding: 10px 12px 12px; }
     .branch-choice-btn strong { font-size: 21px; }
     .branch-choice-btn small { display: -webkit-box; overflow: hidden; -webkit-line-clamp: 2; -webkit-box-orient: vertical; line-height: 1.4; }
     .branch-choice-btn [data-branch-radio] { right: 9px; top: 9px; width: 30px; height: 30px; }
@@ -461,6 +461,29 @@ div:not(.date-field) > .date-open { width: 100%; }
 @media (min-width: 64rem) {
     .resv-grid { grid-template-columns: minmax(0, 1.75fr) minmax(320px, 1fr); }
     .resv-side { position: sticky; top: 104px; }
+    /* Ukurannya mengikuti tinggi layar, supaya empat cabang dan tombol Lanjut terlihat tanpa digulir. */
+    .flow-page:has(#reservation-form) { padding-top: 2.4svh; }
+    .flow-page:has(#reservation-form) .flow-title { font-size: clamp(52px, min(6.4vw, 9.5svh), 116px); }
+    .reservation-progress { margin: clamp(10px, 1.8svh, 32px) 0 clamp(12px, 1.8svh, 28px); }
+    .resv-card { padding-top: clamp(18px, 3svh, 40px); }
+    .resv-heading { margin-bottom: clamp(12px, 1.8svh, 22px); font-size: clamp(34px, min(4vw, 5.6svh), 60px); }
+    .step-nav { margin-top: clamp(14px, 2.2svh, 28px); }
+    .branch-choice-btn.branch-choice-btn { flex-direction: row; height: clamp(114px, 37svh - 125px, 200px); container-type: inline-size; }
+    /* Digeser ke kiri supaya papan nama Nabe tetap masuk potongan. */
+    .branch-choice-btn > img { width: 40%; height: 100%; object-position: 12% 50%; aspect-ratio: auto; border-radius: 0; }
+    .branch-choice-btn > div { display: flex; flex-direction: column; justify-content: center; gap: 6px; min-width: 0; padding: 10px 12px 10px 16px; }
+    .branch-choice-btn > div > * { flex-shrink: 0; margin: 0; }
+    .branch-choice-btn > div > span { white-space: nowrap; }
+    /* Nama terpanjang, Kusumanegara, selebar hampir 6 huruf besar. */
+    .branch-choice-btn strong { font-size: clamp(17px, (60cqi - 28px) / 6, 32px); }
+    .branch-choice-btn small { display: -webkit-box; overflow: hidden; -webkit-line-clamp: 3; -webkit-box-orient: vertical; line-height: 1.4; }
+    .branch-choice-btn [data-branch-radio] { right: auto; left: 10px; top: 10px; width: 32px; height: 32px; }
+    .trip-top { padding-top: clamp(16px, 2.8svh, 26px); }
+    .trip-window { width: min(100%, 320px, 34svh); margin-top: clamp(8px, 2svh, 20px); }
+    .trip-rows { padding-block: clamp(12px, 2.4svh, 24px); }
+    .trip-rows p { padding-block: clamp(4px, .8svh, 7px); }
+    /* Sisakan tempat untuk tombol chat di pojok kanan bawah. */
+    .trip-help { max-width: min(290px, 100% - 80px); padding-right: 0; }
     .status-result { grid-template-columns: minmax(0, 1.8fr) minmax(330px, 1fr); gap: 5%; }
     .status-side { position: sticky; top: 104px; }
     /* Setinggi layar, jadi footer baru terlihat setelah digulir. */
@@ -488,6 +511,10 @@ div:not(.date-field) > .date-open { width: 100%; }
     .lookup-ticket [data-lookup-code] { font-family: var(--font-display); font-size: min(50px, 9.6cqw); font-weight: 700; line-height: 1; white-space: nowrap; }
     .lookup-ticket .is-sample { opacity: .45; }
     .lookup-ticket .ticket-body { min-height: 74px; padding: 22px 32px; font-size: 18px; font-weight: 600; }
+}
+@media (min-width: 64rem) and (max-height: 720px) {
+    .branch-choice-btn > div { gap: 4px; }
+    .branch-choice-btn small { -webkit-line-clamp: 2; }
 }
 @media (hover: hover) and (pointer: fine) {
     .branch-choice-btn:hover > img { scale: 1.05; }

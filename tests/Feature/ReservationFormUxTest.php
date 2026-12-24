@@ -610,7 +610,7 @@ class ReservationFormUxTest extends TestCase
         // ringkasan kanan menampilkan placeholder netral.
         $response->assertSee('name="branch_id" id="input-branch-id" value=""', false)
             ->assertSee('name="reservation_time" id="input-reservation-time" value=""', false)
-            ->assertSee('Belum dipilih cabang')
+            ->assertSee('Cabang belum dipilih')
             ->assertSee('Belum dipilih')
             ->assertDontSee('aria-pressed="true"', false);
         // \schecked membedakan atribut HTML dari teks :checked di script.
@@ -653,7 +653,7 @@ class ReservationFormUxTest extends TestCase
         $this->get(route('reservation.create', ['branch' => 99999]))
             ->assertOk()
             ->assertSee('name="branch_id" id="input-branch-id" value=""', false)
-            ->assertSee('Belum dipilih cabang');
+            ->assertSee('Cabang belum dipilih');
     }
 
     /**

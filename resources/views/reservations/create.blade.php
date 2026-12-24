@@ -256,10 +256,10 @@
                                             class="branch-choice-btn w-full text-left flex items-center justify-between gap-4 p-4 rounded-[5px] border transition-colors cursor-pointer {{ $isSelected ? 'border-primary bg-sky/30' : 'border-line bg-white hover:border-primary/50' }}"
                                         >
                                             @if ($branch->imageUrl())
-                                                <x-photo :src="$branch->imageUrl()" sizes="(min-width: 48rem) 400px, 45vw" alt="" loading="lazy" />
+                                                <x-photo :src="$branch->imageUrl()" sizes="(min-width: 64rem) 300px, 45vw" alt="" loading="lazy" />
                                             @endif
                                             <div class="space-y-1 min-w-0">
-                                                <strong>@if (str_starts_with($branch->name, 'Nabe Coffee '))<span class="max-md:hidden">Nabe Coffee </span>@endif{{ Str::after($branch->name, 'Nabe Coffee ') }}</strong>
+                                                <strong>@if (str_starts_with($branch->name, 'Nabe Coffee '))<span class="sr-only">Nabe Coffee </span>@endif{{ Str::after($branch->name, 'Nabe Coffee ') }}</strong>
                                                 <small class="block text-[12px] text-muted">{{ $branch->address }}</small>
                                                 <span class="inline-block text-[11px] font-mono text-primary font-semibold">{{ $hours }} WIB</span>
                                             </div>
@@ -733,7 +733,7 @@
                     <div id="trip-ticket" class="ticket" data-guest-word="tamu">
                         <div class="ticket-top trip-top">
                             <h3 class="trip-label">Ringkasan reservasi</h3>
-                            <p id="summary-branch-name" class="trip-branch">{{ $selectedBranch?->name ?? 'Belum dipilih cabang' }}</p>
+                            <p id="summary-branch-name" class="trip-branch">{{ $selectedBranch?->name ?? 'Cabang belum dipilih' }}</p>
                             <p id="summary-branch-address" class="trip-address">{{ $selectedBranch?->address }}</p>
                             <div class="trip-window" aria-hidden="true">
                                 <img id="trip-photo" alt="" @if ($selectedBranch?->imageUrl()) src="{{ \App\Services\Media\ImageVariants::url($selectedBranch->imageUrl(), 1000) }}" @else hidden @endif>
