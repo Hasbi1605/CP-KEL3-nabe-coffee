@@ -3,7 +3,7 @@
 @section('title', 'Cek Status Reservasi — Nabe Coffee')
 
 @section('content')
-    <section class="flow-page {{ $reservation ? '' : 'is-lookup' }}">
+    <section class="flow-page {{ $reservation || $submission ? '' : 'is-lookup' }}">
         @php
             $hasRescheduleErrors = $errors->has('capacity_slot_id')
                 || $errors->has('reservation_date')
@@ -31,10 +31,10 @@
             };
         @endphp
 
-        <h1 class="flow-title {{ $reservation ? 'is-small' : '' }}">YOUR PLANS, AT A GLANCE.</h1>
+        <h1 class="flow-title {{ $reservation || $submission ? 'is-small' : '' }}">YOUR PLANS, AT A GLANCE.</h1>
 
         <div>
-            @if ($reservation === null)
+            @if ($reservation === null && $submission === null)
             {{-- Tiket contoh ikut terisi saat kode diketik --}}
             <div class="lookup-ticket" aria-hidden="true" data-lookup-ticket>
                 <div class="ticket">
@@ -47,7 +47,7 @@
             <div class="form-card lookup-form">
                 <div><h2 class="text-ink text-[clamp(36px,4vw,60px)] mb-3">LET'S FIND YOUR TICKET.</h2>
                 <p class="text-[16px] text-muted">
-                    Masukkan kode reservasi dan nomor WhatsApp yang kamu pakai saat memesan.
+                    Masukkan kode dan nomor WhatsApp yang kamu pakai.
                 </p></div>
 
                 @if (session('lookup_error'))
@@ -61,7 +61,7 @@
 
                     <x-input
                         name="reservation_code"
-                        label="Kode reservasi"
+                        label="Kode reservasi, lamaran, atau pengajuan"
                         placeholder="NABE-20261201-0001"
                         :value="old('reservation_code', $reservation?->reservation_code ?? '')"
                         required
@@ -84,10 +84,14 @@
                 </form>
 
                 <p class="text-[14px] text-muted">
-                    Kodenya ada di tiket yang muncul setelah kamu memesan.
+                    Kodenya muncul setelah kamu memesan atau mengirim formulir.
                 </p>
             </div>
 
+            @endif
+
+            @if ($submission !== null)
+                @include('reservations.partials.submission')
             @endif
 
             {{-- Detail Tiket Terverifikasi --}}
@@ -396,7 +400,7 @@
 
     <script>
         document.addEventListener('DOMContentLoaded', function () {
-            const result = document.getElementById('lookup-error') || document.getElementById('reservation-result');
+            const result = document.getElementById('lookup-error') || document.getElementById('reservation-result') || document.getElementById('submission-result');
             if (result) {
                 result.focus({ preventScroll: true });
                 result.scrollIntoView({ block: 'start' });

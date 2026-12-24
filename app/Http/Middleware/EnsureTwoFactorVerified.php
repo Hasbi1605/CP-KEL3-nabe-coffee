@@ -31,6 +31,11 @@ class EnsureTwoFactorVerified
             return redirect()->guest(route('two-factor.login'));
         }
 
+        // Sandi sementara harus diganti dulu; logout tidak lewat middleware ini.
+        if ($user->must_change_password && ! $request->routeIs('admin.account.edit', 'admin.account.password')) {
+            return redirect()->route('admin.account.edit');
+        }
+
         return $next($request);
     }
 }

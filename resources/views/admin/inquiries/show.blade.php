@@ -4,11 +4,6 @@
 @section('page_title', 'Kerja Sama')
 
 @php
-    $approvedProposal = $inquiry->type === App\Enums\InquiryType::Proposal && $inquiry->status === App\Enums\InquiryStatus::Approved;
-    $greeting = 'Halo '.$inquiry->name.', kami dari Nabe Coffee. Terima kasih atas pengajuan '.($inquiry->event_name ?? $inquiry->category).' ('.$inquiry->code.').';
-    if ($approvedProposal && $inquiry->branch_id) {
-        $greeting .= ' Proposalmu kami setujui. Lanjutkan pemesanan tempat di '.route('reservation.create', ['branch' => $inquiry->branch_id]);
-    }
     $details = array_filter([
         'Jenis' => $inquiry->category,
         'Cabang' => $inquiry->branch?->name,
@@ -40,7 +35,7 @@
                 <h3 class="mt-6 border-t border-line pt-5 text-[12px] text-muted">Pesan</h3>
                 <p class="mt-1 max-w-prose whitespace-pre-line text-sm leading-relaxed text-ink [overflow-wrap:anywhere]">{{ $inquiry->message }}</p>
                 <div class="mt-6 flex flex-wrap gap-3">
-                    <x-button :href="App\Services\WhatsApp\WaMeLink::url($inquiry->whatsapp, $greeting)" target="_blank" rel="noopener" class="min-h-11">Balas di WhatsApp</x-button>
+                    <x-button :href="App\Services\WhatsApp\WaMeLink::url($inquiry->whatsapp, $inquiry->whatsappMessage())" target="_blank" rel="noopener" class="min-h-11">Hubungi lewat WhatsApp</x-button>
                     @if ($inquiry->attachment)
                         <x-button variant="outline" :href="route('admin.inquiries.attachment', $inquiry)" class="min-h-11">Unduh PDF</x-button>
                     @endif

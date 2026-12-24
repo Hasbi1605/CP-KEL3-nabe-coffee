@@ -65,6 +65,7 @@ class JobApplicationController extends Controller
     public function destroy(JobApplication $application): RedirectResponse
     {
         Gate::authorize('delete', $application);
+        $application->notificationLogs()->delete();
         $application->delete();
         Storage::disk('local')->delete($application->cv);
 

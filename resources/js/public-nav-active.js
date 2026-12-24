@@ -34,6 +34,9 @@ const ACTIVATION_RATIO = 0.35;
 // Jeda tanpa scroll sebelum gulir otomatis (klik anchor) dianggap selesai.
 const SETTLE_DELAY_MS = 200;
 
+// Jarak antar pemeriksaan letak bagian selama halaman digulir.
+const SPY_INTERVAL_MS = 150;
+
 function splitClasses(value) {
     return (value ?? '').split(/\s+/).filter(Boolean);
 }
@@ -75,7 +78,7 @@ function initPublicNavActive() {
     let pinnedKey = null;
     let settling = false;
     let settleTimer = null;
-    let frameRequested = false;
+    let updateQueued = false;
 
     function setActive(key) {
         if (key === currentKey) return;
@@ -134,7 +137,7 @@ function initPublicNavActive() {
     }
 
     function updateFromScroll() {
-        frameRequested = false;
+        updateQueued = false;
 
         if (pinnedKey !== null || isDrawerOpen()) return;
 
@@ -142,9 +145,10 @@ function initPublicNavActive() {
     }
 
     function scheduleScrollUpdate() {
-        if (frameRequested) return;
-        frameRequested = true;
-        window.requestAnimationFrame(updateFromScroll);
+        if (updateQueued) return;
+        updateQueued = true;
+        // Mengukur letak bagian memaksa browser menata halaman, jadi cukup beberapa kali per detik.
+        window.setTimeout(updateFromScroll, SPY_INTERVAL_MS);
     }
 
     function restartSettleTimer() {
