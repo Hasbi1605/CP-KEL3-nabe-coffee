@@ -23,6 +23,7 @@ Di akhir setiap sprint, PM memindahkan isi `[Unreleased]` ke versi baru dengan t
 ---
 
 ## [Unreleased]
+- Foto hero beranda tajam di layar besar dan layar rapat: foto siang diambil ulang dari foto resmi 4500 piksel, detailnya dipakai juga untuk foto senja dan malam, dan browser memilih ukuran sesuai layarnya (8.1)
 - Gulir di halaman menu lebih ringan: kubah dan foto terbit di dalam panggungnya tanpa menggeser dan memudarkan seluruh kartu, dan letak bilah kategori tidak lagi diukur di setiap guliran (8.2)
 - Gulir di sekitar "Kapan mampir?" lebih ringan di desktop: sudut membulat halaman tidak lagi memaksa layar digambar dua kali, maskot disiapkan sebelum halaman digulir, dan kursor yang bergeser saat menggulir tidak membangunkannya (8.1)
 - Pembuka beranda lebih mulus: tiga kubah logo terbit lalu menjadi jendela tanpa menggambar ulang layar di setiap bingkai, dan sisa halaman baru disiapkan setelah pembukanya selesai (8.1)
