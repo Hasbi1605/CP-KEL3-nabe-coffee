@@ -100,8 +100,12 @@
 
 /* ---------- Hero: siang ke malam ---------- */
 .home-hero {
+    /* Selisih tinggi layar saat bilah alamat browser HP mengecil. */
+    --bar: calc(100lvh - 100svh);
     margin-top: -76px;
 }
+/* Dipotong per bagian, bukan di induknya, karena hero menempel (sticky). Lihat catatan di layouts/app. */
+.home-hero ~ * { overflow-x: clip; }
 .hero-stage {
     position: sticky;
     top: 0;
@@ -109,11 +113,12 @@
     display: flex;
     flex-direction: column;
     justify-content: flex-end;
-    height: 100svh;
+    /* Setinggi layar saat bilah alamat mengecil, supaya tidak ada celah di bawahnya. */
+    height: 100lvh;
     min-height: 560px;
     overflow: hidden;
 }
-.hero-photo { position: absolute; inset: 0 0 25%; z-index: -1; }
+.hero-photo { position: absolute; inset: 0 0 calc(25% + .75 * var(--bar)); z-index: -1; }
 .hero-photo img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 22% 50%; }
 .hero-photo::after {
     content: '';
@@ -165,7 +170,7 @@ html:not(.is-loaded) .hero-later { display: none; }
     width: 100%;
     max-width: 1600px;
     margin-inline: auto;
-    padding: 0 22px 54px;
+    padding: 0 22px calc(54px + var(--bar));
 }
 .hero-copy h1 { position: relative; }
 .hero-line {
@@ -197,8 +202,8 @@ html:not(.is-loaded) .hero-later { display: none; }
 .hero-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 1.25rem 2.5rem; margin-top: 1.25rem; }
 .hero-intro { --fit: 1; display: none; position: absolute; inset: 0; z-index: 2; overflow: hidden; pointer-events: none; }
 /* Lebih besar dari layar, supaya tepinya tetap tertutup saat logonya dikecilkan di HP. */
-.intro-cover { position: absolute; left: -25%; top: -25%; width: 150%; height: 150%; transform: scale(var(--fit)); will-change: transform; }
-.intro-logo { position: absolute; left: 50%; top: 50%; transform: scale(var(--fit)); transform-origin: 0 0; }
+.intro-cover { position: absolute; left: -25%; top: calc(-25% - var(--bar) / 2); width: 150%; height: 150%; transform: scale(var(--fit)); will-change: transform; }
+.intro-logo { position: absolute; left: 50%; top: calc(50% - var(--bar) / 2); transform: scale(var(--fit)); transform-origin: 0 0; }
 /* Menutup lubangnya sampai ketiga kubah tiba di tempatnya. */
 .intro-logo::before { content: ''; position: absolute; left: -245px; top: -80px; width: 490px; height: 290px; background: var(--color-cream); will-change: opacity; }
 .intro-dome { position: absolute; left: -113px; top: -69px; width: 226px; height: 126px; max-width: none; will-change: transform, opacity; }
@@ -375,7 +380,7 @@ html:not(.is-loaded) .hero-later { display: none; }
     .hero-photo { inset: -13% -7% 0; }
     .hero-photo img { object-position: 50% 100%; }
     .hero-photo::after { inset: 52% 0 0; background: linear-gradient(transparent, color-mix(in srgb, var(--color-primary-dark) 90%, transparent) 72%); }
-    .hero-copy { padding: 0 7.1% 44px; }
+    .hero-copy { padding: 0 7.1% calc(44px + var(--bar)); }
     .hero-line { font-size: min(11.6vw, 190px); white-space: nowrap; }
     .hero-sun { transform: translateY(50svh); }
     .hero-with { margin: -.5em 6% 0 auto; font-size: min(6.4vw, 104px); }
@@ -519,7 +524,7 @@ html:not(.is-loaded) .hero-later { display: none; }
 
 @media (prefers-reduced-motion: no-preference) and (scripting: enabled) {
     /* Ruang gulir untuk perjalanan siang ke malam. */
-    .home-hero { height: 210svh; view-timeline: --day; view-timeline-inset: 0px; }
+    .home-hero { height: calc(110svh + 100lvh); view-timeline: --day; view-timeline-inset: 0px; }
     .hero-sun { display: block; }
 
     /* Perjalanan siang ke malam: hanya posisi dan transparansi, menempel langsung ke gulir di kartu grafis.

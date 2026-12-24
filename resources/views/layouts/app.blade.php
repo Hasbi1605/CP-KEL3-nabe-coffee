@@ -161,7 +161,8 @@
     </div>
 
     <!-- Main Content Slot -->
-    <main class="site-main relative z-10 flex-1 w-full overflow-x-clip bg-cream">
+    {{-- Jangan beri overflow di sini: di iPhone, elemen sticky di dalam induk yang memotong isinya bergetar saat digulir. --}}
+    <main class="site-main relative z-10 flex-1 w-full bg-cream">
         @isset($slot)
             {{ $slot }}
         @else
