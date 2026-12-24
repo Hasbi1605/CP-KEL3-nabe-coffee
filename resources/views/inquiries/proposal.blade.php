@@ -1,6 +1,7 @@
 @extends('layouts.app')
 
 @section('title', 'Proposal Acara — Nabe Coffee')
+@section('description', 'Ajukan acara, kegiatan komunitas, atau sponsorship di Nabe Coffee.')
 
 @section('content')
     <section id="form" class="proposal home-section scroll-mt-24">

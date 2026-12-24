@@ -1,6 +1,7 @@
 @extends('layouts.app')
 
 @section('title', 'Reservasi Nabe Coffee')
+@section('description', 'Pilih cabang, tanggal, dan jam, lalu pesan menunya sekalian.')
 
 @section('content')
     @php

@@ -1,6 +1,7 @@
 @extends('layouts.app')
 
 @section('title', 'Partnership — Nabe Coffee')
+@section('description', 'Ajak Nabe Coffee bekerja sama untuk brand, supplier, atau komunitasmu.')
 
 @section('content')
     <section class="merge-hero">

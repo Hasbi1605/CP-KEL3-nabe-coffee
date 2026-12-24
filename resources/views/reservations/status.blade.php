@@ -1,6 +1,7 @@
 @extends('layouts.app')
 
 @section('title', 'Cek Status Reservasi — Nabe Coffee')
+@section('description', 'Cek, ubah jadwal, atau batalkan reservasimu dengan kode reservasi dan nomor WhatsApp.')
 
 @section('content')
     <section class="flow-page {{ $reservation || $submission ? '' : 'is-lookup' }}">

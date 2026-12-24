@@ -23,6 +23,7 @@ Di akhir setiap sprint, PM memindahkan isi `[Unreleased]` ke versi baru dengan t
 ---
 
 ## [Unreleased]
+- Tautan situs yang dibagikan di WhatsApp dan media sosial kini menampilkan gambar, judul, dan deskripsi; slogan di judul tab menjadi "Light Up Your Day" (8.1)
 - Maskot yang jatuh di bagian "Kapan mampir?" jauh lebih ringan, terutama di desktop: tiap benda kini digambar tiga lapis, bukan sembilan, dengan ketebalan yang sama (8.1)
 - Owner bisa mengunggah, mengganti, dan menghapus foto cabang; memilih sampai 4 menu di beranda beserta keterangannya; mengatur alamat Instagram dan cabang utama; serta menerapkan harga menu ke cabang lain sekaligus. Halaman Privasi baru di `/privasi` ditautkan dari footer dan formulir publik (3.4, 2.2)
 - Kuota dan stok cabang: Admin Cabang bisa menandai menu cabangnya habis (dengan peringatan bila menu itu sudah dipesan reservasi mendatang), Owner dan Admin Cabang bisa menutup cabang pada tanggal tertentu lewat halaman Tutup cabang sehingga tidak bisa dipesan atau dijadwal ulang ke sana, serta dashboard Owner memperingatkan cabang yang kuotanya hampir habis dengan tombol Perpanjang kuota. Perlu `php artisan migrate` (2.2, 4.1)

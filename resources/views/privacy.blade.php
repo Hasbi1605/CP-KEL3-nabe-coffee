@@ -1,6 +1,7 @@
 @extends('layouts.app')
 
 @section('title', 'Privasi — Nabe Coffee')
+@section('description', 'Data yang diminta situs Nabe Coffee, gunanya, dan siapa yang bisa melihatnya.')
 
 @section('content')
     <section class="home-section">

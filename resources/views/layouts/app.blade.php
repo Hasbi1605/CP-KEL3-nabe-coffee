@@ -4,7 +4,21 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="csrf-token" content="{{ csrf_token() }}">
-    <title>@yield('title', $title ?? 'Nabe Coffee — Good Coffee. Good Company.')</title>
+    <title>@yield('title', 'Nabe Coffee — Light Up Your Day')</title>
+    <meta name="description" content="@yield('description', 'Lihat menu, cari cabang terdekat, dan reservasi meja di empat cabang Nabe Coffee di Jogja.')">
+
+    <!-- Pratinjau saat tautan dibagikan (WhatsApp, Instagram, Facebook, X) -->
+    <meta property="og:type" content="website">
+    <meta property="og:site_name" content="Nabe Coffee">
+    <meta property="og:locale" content="id_ID">
+    <meta property="og:url" content="{{ url()->current() }}">
+    <meta property="og:title" content="@yield('title', 'Nabe Coffee — Light Up Your Day')">
+    <meta property="og:description" content="@yield('description', 'Lihat menu, cari cabang terdekat, dan reservasi meja di empat cabang Nabe Coffee di Jogja.')">
+    <meta property="og:image" content="{{ asset('images/brand/pratinjau-nabe.jpg') }}">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
+    <meta property="og:image:alt" content="Light up your day with Nabe. Matahari tersenyum di belakang segelas Eskopsu Nabe.">
+    <meta name="twitter:card" content="summary_large_image">
 
     <!-- Favicon -->
     <link rel="icon" type="image/png" href="{{ asset('images/brand/favicon-64.png') }}">

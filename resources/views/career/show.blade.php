@@ -1,6 +1,7 @@
 @extends('layouts.app')
 
 @section('title', $opening->title.' — Career Nabe Coffee')
+@section('description', 'Lowongan '.$opening->title.' di Nabe Coffee. Lihat syaratnya dan kirim lamaranmu.')
 
 @section('content')
     @if ($preview)

@@ -1,6 +1,6 @@
 @extends('layouts.app')
 
-@section('title', 'Nabe Coffee — Good Coffee. Good Company.')
+@section('title', 'Nabe Coffee — Light Up Your Day')
 
 @section('content')
     @php
