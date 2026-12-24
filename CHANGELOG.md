@@ -23,6 +23,7 @@ Di akhir setiap sprint, PM memindahkan isi `[Unreleased]` ke versi baru dengan t
 ---
 
 ## [Unreleased]
+- Tautan situs yang dibagikan di WhatsApp dan media sosial kini menampilkan gambar, judul, dan deskripsi; slogan di judul tab menjadi "Light Up Your Day" (8.1)
 - Pelamar dan pengaju bisa mengecek status di halaman Cek Status memakai kode dan nomor WhatsApp, staf mendapat kabar Telegram/email untuk lamaran dan pengajuan baru, dan lowongan yang sudah ditutup menampilkan halaman yang ramah; jalankan `php artisan migrate` (8.4, 8.5)
 - Gulir halaman publik lebih ringan di HP dan desktop: animasi beranda menempel ke gulir tanpa JavaScript per bingkai, bilah atas tanpa blur, dan peta Google dimuat saat diminta (8.1)
 - Teks pembuka cerita di beranda jadi satu kalimat pendek tanpa foto kecil di sela kata, dan ukurannya tidak lagi bersaing dengan judul (8.1)

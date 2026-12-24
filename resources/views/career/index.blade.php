@@ -1,6 +1,7 @@
 @extends('layouts.app')
 
 @section('title', 'Career — Nabe Coffee')
+@section('description', 'Lihat lowongan yang sedang dibuka di Nabe Coffee dan kirim lamaranmu.')
 
 @section('content')
     <section class="career-hero home-section">
