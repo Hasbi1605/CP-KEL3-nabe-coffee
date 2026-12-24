@@ -141,8 +141,12 @@ if (promos.length > 1) {
 // Peta Google berat dan menyendat gulirannya, jadi dimuat hanya saat diketuk atau kursor berhenti di atasnya.
 document.querySelectorAll('[data-map]').forEach(map => {
     const button = map.querySelector('.map-open');
-    const load = () => { map.innerHTML = map.querySelector('noscript').textContent; };
     let pause;
+    const load = () => {
+        clearTimeout(pause);
+        const frame = map.querySelector('noscript');
+        if (frame) map.innerHTML = frame.textContent;
+    };
     button.hidden = false;
     button.addEventListener('click', load);
     button.addEventListener('pointermove', event => {
