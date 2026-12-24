@@ -120,6 +120,7 @@ Komponen Blade disimpan di `resources/views/components/`. Yang membuat pertama k
 Ide besarnya **"dari pagi sampai malam"**: tiga kubah logo adalah matahari terbit. Kubah dipakai sebagai pembuka, bingkai foto, alas minuman, dan batas antarbagian.
 
 - Gerak yang mengikuti gulir memakai **GSAP** (`resources/js/motion/`), dimuat hanya di halaman yang butuh. Gerak sederhana cukup CSS di `resources/css/home.css`. Halaman Partnership, Proposal, dan Career memakai `resources/css/join.css`; komponen formulirnya (`.form-card`, `.pick`, `.chip`, `.receipt`) dipakai ulang untuk formulir publik lain.
+- Penjelasan lowongan ditulis sebagai teks biasa di admin dan ditampilkan per bagian: baris di atas daftar menjadi judul, baris berawalan tanda hubung menjadi daftar (`JobOpening::sections()`). Jangan menampilkannya sebagai satu blok teks.
 - Setiap bagian punya gerak sendiri. Jangan memakai satu efek muncul yang sama untuk semua bagian.
 - Isi harus tetap lengkap tanpa JavaScript dan dengan `prefers-reduced-motion`. Keadaan awal animasi dipasang dari JavaScript, bukan disembunyikan di CSS.
 - Efek kursor (lensa, kartu terangkat) hanya tambahan. Informasinya harus tetap terbaca di layar sentuh.

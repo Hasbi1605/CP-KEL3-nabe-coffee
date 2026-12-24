@@ -31,7 +31,15 @@
             @endif
         </div>
         <x-input name="summary" label="Ringkasan di poster" :value="$opening->summary" required maxlength="200" />
-        <x-textarea name="description" label="Penjelasan" :value="$opening->description" required maxlength="5000" rows="10" hint="Tugas, syarat, jam kerja, dan hal lain yang perlu diketahui pelamar." />
+        <x-textarea name="description" label="Penjelasan" :value="$opening->description" required maxlength="5000" rows="14" hint="Tulis judul bagian di satu baris, lalu isinya di bawahnya dengan awalan tanda hubung. Di website tampil sebagai judul dan daftar." />
+        <div data-section-adder hidden>
+            <p class="mb-2 text-[13px] font-bold text-ink">Tambah bagian penjelasan</p>
+            <div class="flex flex-wrap gap-2">
+                @foreach (['Yang akan kamu kerjakan', 'Yang kami cari', 'Jam kerja', 'Gaji', 'Yang kamu dapat'] as $heading)
+                    <button type="button" data-add-section="{{ $heading }}" class="inline-flex min-h-10 cursor-pointer items-center rounded-[5px] border border-line bg-white px-3 text-[13px] font-bold text-primary hover:border-primary disabled:cursor-default disabled:opacity-40">{{ $heading }}</button>
+                @endforeach
+            </div>
+        </div>
         <div class="grid gap-5 sm:grid-cols-2">
             <x-input name="closes_at" type="date" label="Tutup tanggal" :value="$opening->closes_at?->toDateString()" hint="Boleh dikosongkan." />
             <div>

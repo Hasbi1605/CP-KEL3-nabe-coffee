@@ -19,6 +19,10 @@ if (document.querySelector('[data-name-badge]')) {
     import('./motion/badge');
 }
 
+if (document.querySelector('[data-section-adder]')) {
+    import('./opening-sections');
+}
+
 if (document.querySelector('[data-question-builder]')) {
     import('./question-builder');
 }

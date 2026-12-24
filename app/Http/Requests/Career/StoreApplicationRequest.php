@@ -100,6 +100,12 @@ class StoreApplicationRequest extends FormRequest
         ];
     }
 
+    /** Isian yang salah kembali ke formulir, bukan ke atas halaman. */
+    protected function getRedirectUrl(): string
+    {
+        return parent::getRedirectUrl().'#lamar';
+    }
+
     /** @return array<string, string> */
     public function attributes(): array
     {
