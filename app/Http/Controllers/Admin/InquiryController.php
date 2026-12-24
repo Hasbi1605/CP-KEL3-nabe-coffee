@@ -70,6 +70,7 @@ class InquiryController extends Controller
     public function destroy(Inquiry $inquiry): RedirectResponse
     {
         Gate::authorize('delete', $inquiry);
+        $inquiry->notificationLogs()->delete();
         $inquiry->delete();
 
         if ($inquiry->attachment) {
