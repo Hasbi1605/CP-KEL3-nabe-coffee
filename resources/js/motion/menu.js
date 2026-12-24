@@ -199,11 +199,10 @@ function fillDetail(button) {
     }
     document.querySelector('#menu-modal-category').textContent = button.dataset.category || '';
     document.querySelector('#menu-modal-name').textContent = button.dataset.name || '';
-    const variant = button.dataset.variant || '';
-    document.querySelector('#menu-modal-description').textContent = variant
-        ? `${button.dataset.description || ''} Pilihan varian: ${variant}.`
-        : (button.dataset.description || '');
-    document.querySelector('#menu-modal-price').textContent = button.dataset.price || '';
+    document.querySelector('#menu-modal-description').textContent = button.dataset.description || '';
+    const prices = button.closest('[data-menu-card]').querySelector('.price-options').cloneNode(true);
+    prices.className = 'price-options';
+    document.querySelector('#menu-modal-price').replaceChildren(prices);
 
     const reserveLink = document.querySelector('#menu-modal-reserve-link');
     if (reserveLink && reserveLink.dataset.baseUrl) {

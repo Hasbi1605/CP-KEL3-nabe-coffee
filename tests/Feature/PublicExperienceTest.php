@@ -79,19 +79,21 @@ class PublicExperienceTest extends TestCase
     public function test_preorder_uses_full_size_touch_controls_and_catalog_variants(): void
     {
         $menu = Menu::factory()->create([
+            'price' => 20000,
             'tags' => ['Varian: R 20000 / L 24000'],
             'photo' => 'images/menu-drive/affogato.jpg',
         ]);
 
         $response = $this->get(route('reservation.create', ['branch' => $menu->branch_id]))
             ->assertOk()
-            ->assertSee('Pilihan varian: R Rp20.000 / L Rp24.000')
-            ->assertSee('if (menu.variant)', false)
+            ->assertSeeInOrder(['Regular', 'Rp20.000', 'Large', 'Rp24.000'])
+            ->assertDontSee('Pilihan varian')
+            ->assertSee('menu.price_options', false)
             ->assertSee('stepHeading', false);
 
         foreach (['minus', 'plus'] as $action) {
             $this->assertMatchesRegularExpression(
-                '/data-qty-'.$action.'="'.$menu->id.'"[^>]+class="size-11 /',
+                '/data-qty-'.$action.'="'.$menu->id.':Large"[^>]+class="size-11 /',
                 $response->getContent()
             );
         }

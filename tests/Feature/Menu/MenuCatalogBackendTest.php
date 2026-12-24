@@ -207,33 +207,39 @@ class MenuCatalogBackendTest extends TestCase
             ->assertDontSee('Menu Dua Puluh Enam Ribu');
     }
 
-    public function test_catalog_variant_label_is_formatted_for_size_temperature_and_protein(): void
+    public function test_catalog_splits_variants_into_labelled_prices(): void
     {
         $branch = Branch::factory()->create();
 
+        // [tag, pilihan => harga, keterangan di samping harga tunggal]
         $cases = [
-            'Menu Ukuran Uji' => ['Varian: R 27000 / L 32000', 'R Rp27.000 / L Rp32.000'],
-            'Menu Suhu Uji' => ['Varian: Hot/Ice R 22000 / 24000; Ice L 28000', 'Hot/Ice R Rp22.000 / Rp24.000; Ice L Rp28.000'],
-            'Menu Protein Uji' => ['Varian: Chicken 32000 / Beef 35000', 'Chicken Rp32.000 / Beef Rp35.000'],
+            'Menu Ukuran Uji' => ['Varian: R 27000 / L 32000', ['Regular' => 27000, 'Large' => 32000], null],
+            'Menu Suhu Uji' => ['Varian: Hot/Ice R 22000 / 24000; Ice L 28000', ['Hot' => 22000, 'Ice' => 24000, 'Ice Large' => 28000], null],
+            'Menu Suhu Sama Uji' => ['Varian: Hot/Ice R 20000 / 20000; Ice L 24000', ['Hot' => 20000, 'Ice' => 20000, 'Ice Large' => 24000], null],
+            'Menu Protein Uji' => ['Varian: Chicken 32000 / Beef 35000', ['Chicken' => 32000, 'Beef' => 35000], null],
+            'Menu Regular Uji' => ['Varian: R 27000', ['Regular' => 27000], null],
+            'Menu Panas Uji' => ['Varian: Hot 20000', ['Hot' => 20000], 'Hot'],
+            'Menu Bebas Uji' => ['Varian: tanya barista', [], 'tanya barista'],
         ];
 
-        foreach ($cases as $name => [$tag, $expectedVariant]) {
-            $menu = Menu::factory()->create([
+        foreach ($cases as $name => [$tag, $options, $note]) {
+            $catalog = Menu::factory()->create([
                 'branch_id' => $branch->id,
                 'name' => $name,
+                'price' => reset($options) ?: 15000,
                 'tags' => ['Kategori Uji', $tag],
-            ]);
+            ])->toCatalogArray();
 
-            $catalog = $menu->toCatalogArray();
-            $this->assertSame($expectedVariant, $catalog['variant']);
-            $this->assertStringNotContainsString($expectedVariant, $catalog['description']);
+            $this->assertSame($options, array_column($catalog['price_options'], 'price', 'label'), $name);
+            $this->assertSame($note, $catalog['variant'], $name);
+            $this->assertSame('Kategori Uji.', $catalog['description']);
         }
 
         $this->get('/menu?branch_id='.$branch->id)
             ->assertOk()
-            ->assertSee('Pilihan varian: R Rp27.000 / L Rp32.000')
-            ->assertSee('Pilihan varian: Hot/Ice R Rp22.000 / Rp24.000; Ice L Rp28.000')
-            ->assertSee('Pilihan varian: Chicken Rp32.000 / Beef Rp35.000');
+            ->assertSeeInOrder(['Ice Large', 'Rp28.000'])
+            ->assertSee('tanya barista')
+            ->assertDontSee('Pilihan varian');
     }
 
     public function test_catalog_shows_best_seller_badge(): void

@@ -196,20 +196,13 @@
 /* ---------- Cerita ---------- */
 .story-title { font-size: clamp(52px, 11.4vw, 178px); line-height: .88; letter-spacing: -.02em; color: var(--color-primary); }
 .story-text {
-    max-width: 1100px;
-    margin: clamp(48px, 9vw, 130px) 0 0 auto;
-    font-size: clamp(29px, 4.5vw, 66px);
+    max-width: 24em;
+    margin-top: clamp(28px, 3vw, 44px);
+    font-size: clamp(23px, 2.3vw, 34px);
     font-weight: 500;
-    line-height: 1.16;
-    letter-spacing: -.025em;
-}
-.story-photo {
-    display: inline-block;
-    width: 1.7em;
-    height: .85em;
-    border-radius: 99px 99px 0 0;
-    object-fit: cover;
-    vertical-align: -.06em;
+    line-height: 1.35;
+    letter-spacing: -.015em;
+    text-wrap: balance;
 }
 .arch { overflow: hidden; border-radius: 999px 999px 0 0; }
 .arch-lift { display: block; height: 100%; overflow: hidden; }
@@ -402,7 +395,7 @@
 @media (max-width: 47.99rem) {
     /* Di HP foto dan teksnya berdampingan, bergantian kiri dan kanan. */
     .story-title { font-size: clamp(44px, 13.2vw, 88px); }
-    .story-text { margin-top: 26px; font-size: clamp(25px, 6.6vw, 40px); }
+    .story-text { margin-top: 18px; font-size: clamp(19px, 5vw, 26px); }
     .story-pair > figure { display: grid; grid-template-columns: 38% minmax(0, 1fr); align-items: center; gap: 18px; }
     .story-pair > figure:nth-child(2) { grid-template-columns: minmax(0, 1fr) 38%; }
     .story-pair > figure:nth-child(2) > .arch { order: 1; }
@@ -556,13 +549,13 @@
     .dome-edge { view-timeline: --dome; view-timeline-inset: 0px; --move: follow-dome; --track: --dome; }
     #gallery { view-timeline: --gallery; view-timeline-inset: 0px; }
     .arch img { --move: follow-arch; --track: --arch; }
-    .light-word, .story-photo[style] { --move: follow-light; --track: --light; }
+    .light-word { --move: follow-light; --track: --light; }
     .gallery-column { --move: follow-column; --track: --gallery; --shift: 70px; }
     .gallery-pair .gallery-column:nth-child(2) { --shift: -60px; }
     .gallery-pair + .gallery-pair .gallery-column { --shift: 110px; }
     .gallery-pair + .gallery-pair .gallery-column:nth-child(2) { --shift: -30px; }
     .light-word { display: inline-block; }
-    .light-word, .story-photo[style], .arch img, .dome-edge, .gallery-column {
+    .light-word, .arch img, .dome-edge, .gallery-column {
         animation-name: var(--move);
         animation-duration: 1s;
         animation-timing-function: linear;
@@ -572,12 +565,12 @@
         animation-range: cover;
     }
     .dome-edge { animation-range-end: cover calc(100% - 15svh); }
-    .light-word, .story-photo[style] {
+    .light-word {
         animation-range-start: cover calc(20svh + (100% - 70svh) * var(--from));
         animation-range-end: cover calc(20svh + (100% - 70svh) * var(--to));
     }
     @supports (animation-timeline: --day) {
-        .light-word, .story-photo[style], .arch img, .dome-edge, .gallery-column { animation-play-state: running; animation-duration: auto; }
+        .light-word, .arch img, .dome-edge, .gallery-column { animation-play-state: running; animation-duration: auto; }
     }
 
     /* Gerak yang muncul sekali: is-due menunggu, is-in bergerak ke tempatnya. */

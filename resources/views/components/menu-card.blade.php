@@ -50,10 +50,7 @@
         </div>
         <h3 class="mt-2 text-base leading-tight sm:text-xl font-bold text-ink">{{ $menu['name'] }}</h3>
         <p class="mt-2 text-sm leading-6 text-muted card-extra">{{ $menu['description'] }}</p>
-        @if (! empty($menu['variant']))
-            <p class="mt-2 text-[13px] font-medium leading-6 text-ink card-extra">Pilihan varian: {{ $menu['variant'] }}</p>
-        @endif
-        <strong class="mt-auto pt-3 text-sm sm:text-base text-ink">Rp{{ number_format($menu['price'], 0, ',', '.') }}</strong>
+        <x-price-options :menu="$menu" class="mt-auto pt-3" />
 
         <noscript>
             <a class="py-3 text-sm font-bold text-primary" href="{{ route('reservation.create', array_filter(['branch' => $menu['branch_id'] ?? null])) }}">Pesan lewat Reservasi</a>
@@ -68,8 +65,6 @@
             data-name="{{ $menu['name'] }}"
             data-category="{{ $menu['category'] }}"
             data-description="{{ $menu['description'] }}"
-            data-variant="{{ $menu['variant'] ?? '' }}"
-            data-price="Rp{{ number_format($menu['price'], 0, ',', '.') }}"
             data-image="{{ $cutoutUrl ?? $imageUrl ?? '' }}"
             data-cutout="{{ $cutoutUrl ? '1' : '' }}"
             data-branch-id="{{ $menu['branch_id'] ?? '' }}"

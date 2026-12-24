@@ -42,24 +42,18 @@
         }
         $selectedBranch = $branches->firstWhere('id', $selectedBranchId);
         $selectedBranchMenus = $selectedBranchId ? ($menusByBranch[$selectedBranchId] ?? []) : [];
+        // Kuncinya ID menu, atau "ID:pilihan" untuk menu dengan beberapa ukuran.
         $oldPreorderItems = collect(old('preorder_items', []))
-            ->mapWithKeys(function ($qty, $menuId) {
-                if (is_array($qty)) {
-                    $id = (int) ($qty['menu_id'] ?? 0);
-                    $amount = max(0, (int) ($qty['quantity'] ?? 0));
-
-                    return $id > 0 ? [$id => $amount] : [];
-                }
-
-                return [(int) $menuId => max(0, (int) $qty)];
-            })
+            ->reject(fn ($qty) => is_array($qty))
+            ->map(fn ($qty) => max(0, (int) $qty))
             ->all();
-        $initialPreorderTotal = collect($selectedBranchMenus)->sum(function (array $menu) use ($oldPreorderItems): int {
-            return ((int) $menu['price']) * ((int) ($oldPreorderItems[$menu['id']] ?? 0));
-        });
-        $initialPreorderCount = collect($selectedBranchMenus)->sum(function (array $menu) use ($oldPreorderItems): int {
-            return (int) ($oldPreorderItems[$menu['id']] ?? 0);
-        });
+        // Setiap pilihan yang bisa dipesan dari satu menu. Bentuknya sama dengan orderUnits() di script.blade.php.
+        $orderUnits = fn (array $menu): array => count($menu['price_options']) > 1
+            ? array_map(fn (array $option): array => ['key' => $menu['id'].':'.$option['label'], ...$option], $menu['price_options'])
+            : [['key' => (string) $menu['id'], 'label' => '', 'price' => $menu['price']]];
+        $initialUnits = collect($selectedBranchMenus)->flatMap($orderUnits);
+        $initialPreorderTotal = $initialUnits->sum(fn (array $unit): int => $unit['price'] * ($oldPreorderItems[$unit['key']] ?? 0));
+        $initialPreorderCount = $initialUnits->sum(fn (array $unit): int => $oldPreorderItems[$unit['key']] ?? 0);
     @endphp
 
     <section class="flow-page {{ $ticket ? 'is-issued' : '' }}">
@@ -177,7 +171,7 @@
                                     @foreach ($ticket['preorder_items'] as $preorderItem)
                                         <li>
                                             <b>{{ $preorderItem['quantity'] }}&times;</b>
-                                            <span>{{ $preorderItem['name'] }}</span>
+                                            <span>{{ $preorderItem['label'] ?? $preorderItem['name'] }}</span>
                                             <strong>Rp{{ number_format($preorderItem['subtotal'], 0, ',', '.') }}</strong>
                                         </li>
                                     @endforeach
@@ -440,7 +434,6 @@
                                 <div class="flex flex-wrap items-center justify-between gap-2">
                                     <div>
                                         <strong class="block text-[13px] text-ink">Pilih Menu Cabang (<span id="preorder-branch-label">{{ $selectedBranch?->name ?? 'Cabang terpilih' }}</span>)</strong>
-                                        <small class="block text-[12px] text-muted">Harga pre-order mengikuti harga dasar. Tulis pilihan ukuran atau suhu di Catatan khusus pada langkah berikutnya.</small>
                                     </div>
                                     <a
                                         id="preorder-catalog-link"
@@ -481,8 +474,8 @@
                                 <div id="preorder-menu-list" class="preorder-list">
                                     @foreach ($selectedBranchMenus as $menu)
                                         @php
-                                            $qty = (int) ($oldPreorderItems[$menu['id']] ?? 0);
-                                            $itemSubtotal = ((int) $menu['price']) * $qty;
+                                            $units = $orderUnits($menu);
+                                            $qty = array_sum(array_map(fn (array $unit): int => $oldPreorderItems[$unit['key']] ?? 0, $units));
                                         @endphp
                                         @if ($loop->first || $selectedBranchMenus[$loop->index - 1]['category'] !== $menu['category'])
                                             <h3 class="preorder-group" data-preorder-group="{{ $menu['category'] }}">{{ $menu['category'] }}</h3>
@@ -492,7 +485,7 @@
                                             data-menu-price="{{ $menu['price'] }}"
                                             data-menu-name="{{ $menu['name'] }}"
                                             data-menu-category="{{ $menu['category'] }}"
-                                            class="preorder-row {{ $qty > 0 ? 'is-picked' : '' }}"
+                                            class="preorder-row {{ $qty > 0 ? 'is-picked is-open' : '' }}"
                                         >
                                             <div class="flex items-center gap-3 min-w-0">
                                                 @php
@@ -522,46 +515,29 @@
                                                             <span class="ml-1 inline-block rounded-[4px] bg-gold px-2 py-0.5 text-[11px] font-bold text-gold-ink">Terlaris</span>
                                                         @endif
                                                     </strong>
-                                                    <small class="block text-[12px] text-muted">
-                                                        Rp{{ number_format($menu['price'], 0, ',', '.') }}
-                                                        @if (! empty($menu['variant']))
-                                                            · Pilihan varian: {{ $menu['variant'] }}
-                                                        @endif
-                                                    </small>
+                                                    <x-price-options :menu="$menu" class="mt-1" />
                                                 </div>
                                             </div>
 
-                                            <div class="preorder-qty">
-                                                <span data-item-subtotal class="text-[12px] font-semibold text-ink {{ $qty > 0 ? '' : 'hidden' }}">
-                                                    Rp{{ number_format($itemSubtotal, 0, ',', '.') }}
-                                                </span>
-
-                                                <div class="preorder-stepper">
-                                                    <button
-                                                        type="button"
-                                                        data-qty-minus="{{ $menu['id'] }}"
-                                                        aria-label="Kurangi {{ $menu['name'] }}"
-                                                        class="size-11 round-btn"
-                                                    >
-                                                        &minus;
-                                                    </button>
-                                                    <input
-                                                        type="hidden"
-                                                        name="preorder_items[{{ $menu['id'] }}]"
-                                                        value="{{ $qty }}"
-                                                        data-qty-input="{{ $menu['id'] }}"
-                                                    />
-                                                    <b data-qty-display="{{ $menu['id'] }}" class="min-w-[20px] text-center text-[13px] font-bold text-ink">{{ $qty }}</b>
-                                                    <button
-                                                        type="button"
-                                                        data-qty-plus="{{ $menu['id'] }}"
-                                                        aria-label="Tambah {{ $menu['name'] }}"
-                                                        class="size-11 round-btn"
-                                                    >
-                                                        +
-                                                    </button>
+                                            @if (count($units) > 1)
+                                                <button type="button" data-options-toggle class="size-11 round-btn" aria-expanded="{{ $qty > 0 ? 'true' : 'false' }}" aria-label="Pilihan {{ $menu['name'] }}">+</button>
+                                                <ul class="preorder-options">
+                                                    @foreach ($units as $unit)
+                                                        <li>
+                                                            <span>{{ $unit['label'] }}</span>
+                                                            <b>Rp{{ number_format($unit['price'], 0, ',', '.') }}</b>
+                                                            <x-qty-stepper :key="$unit['key']" :name="$menu['name'].' '.$unit['label']" :qty="$oldPreorderItems[$unit['key']] ?? 0" />
+                                                        </li>
+                                                    @endforeach
+                                                </ul>
+                                            @else
+                                                <div class="preorder-qty">
+                                                    <span data-item-subtotal class="text-[12px] font-semibold text-ink {{ $qty > 0 ? '' : 'hidden' }}">
+                                                        Rp{{ number_format($menu['price'] * $qty, 0, ',', '.') }}
+                                                    </span>
+                                                    <x-qty-stepper :key="$menu['id']" :name="$menu['name']" :qty="$qty" />
                                                 </div>
-                                            </div>
+                                            @endif
                                         </div>
                                     @endforeach
                                 </div>

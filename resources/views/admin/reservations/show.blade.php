@@ -156,7 +156,7 @@
                     <tbody>
                         @foreach ($reservation->items as $item)
                             <tr class="border-b border-line/70">
-                                <td class="py-2 pr-3">{{ $item->menu?->name ?? 'Menu' }}</td>
+                                <td class="py-2 pr-3">{{ $item->label() }}</td>
                                 <td class="py-2 pr-3">{{ $item->quantity }}</td>
                                 <td class="py-2 text-right">Rp{{ number_format((int) $item->subtotal, 0, ',', '.') }}</td>
                             </tr>
