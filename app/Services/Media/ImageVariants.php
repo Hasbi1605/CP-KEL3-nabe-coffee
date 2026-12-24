@@ -2,20 +2,23 @@
 
 namespace App\Services\Media;
 
+use Illuminate\Support\Facades\Storage;
+
 /**
- * Ukuran kecil dari foto di public/images, disimpan sebagai WebP di subfolder lebarnya:
+ * Ukuran kecil dari foto di public/images dan unggahan admin (PhotoStore), disimpan sebagai
+ * WebP di subfolder lebarnya:
  * images/branches/batikan.jpg punya images/branches/w640/batikan.webp.
  */
 class ImageVariants
 {
     private const WIDTHS = [200, 320, 540, 640, 1000, 1280, 1600];
 
-    /** @return array<int, string> URL per lebar; kosong untuk unggahan admin yang tidak punya ukuran kecil. */
+    /** @return array<int, string> URL per lebar; kosong bila foto tidak punya ukuran kecil. */
     public static function for(?string $image): array
     {
         $path = self::path($image);
 
-        if (! preg_match('#^(images/(?:[a-z-]+/)+)([a-z0-9_-]+)\.(?:jpg|png|webp)$#', $path, $match)) {
+        if (! preg_match('#^(images/(?:[a-z-]+/)+|storage/(?:menus|promotions)/)([A-Za-z0-9_-]+)\.(?:jpg|png|webp)$#', $path, $match)) {
             return [];
         }
 
@@ -24,7 +27,7 @@ class ImageVariants
         foreach (self::WIDTHS as $width) {
             $variant = "{$match[1]}w{$width}/{$match[2]}.webp";
 
-            if (is_file(public_path($variant))) {
+            if (self::exists($variant)) {
                 $urls[$width] = asset($variant);
             }
         }
@@ -53,11 +56,22 @@ class ImageVariants
             return null;
         }
 
+        if (str_starts_with(self::path($image), 'storage/')) {
+            $originalWidth = PhotoStore::MAX_WIDTH;
+        }
+
         if ($originalWidth !== null && str_ends_with((string) $image, '.webp')) {
             $urls[$originalWidth] ??= asset(self::path($image));
         }
 
         return collect($urls)->map(fn (string $url, int $width): string => "{$url} {$width}w")->implode(', ');
+    }
+
+    private static function exists(string $path): bool
+    {
+        return str_starts_with($path, 'storage/')
+            ? Storage::disk('public')->exists(substr($path, strlen('storage/')))
+            : is_file(public_path($path));
     }
 
     private static function path(?string $image): string

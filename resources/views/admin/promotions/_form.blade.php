@@ -35,7 +35,7 @@
         </select>
     </div>
     <div>
-        <label for="banner" class="block text-ink text-[12px] font-bold uppercase tracking-wider mb-2">Banner (JPG/PNG/WebP, maks 2 MB)</label>
+        <label for="banner" class="block text-ink text-[12px] font-bold uppercase tracking-wider mb-2">Banner (JPG, PNG, atau WebP; otomatis diperkecil)</label>
         <div class="mb-3 flex items-center gap-3 @if (! $hasBanner) hidden @endif" data-image-preview-wrapper="promo-banner">
             <img
                 src="{{ $hasBanner ? asset('storage/'.$promotion->banner) : '' }}"

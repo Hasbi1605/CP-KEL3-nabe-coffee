@@ -198,6 +198,11 @@ sempit. Simpan `.env` hanya di server, aktifkan `SESSION_SECURE_COOKIE=true` &
 secret, gunakan HTTPS untuk webhook Telegram, dan pantau RAM/log. Backup
 database dan konfigurasi dilakukan di luar repository.
 
+Foto unggahan admin diubah ke WebP oleh PHP, jadi server butuh ekstensi `gd`
+(dengan dukungan WebP) dan `exif`. Tanpa `gd`, foto tetap tersimpan dalam format
+aslinya. Untuk mengubah unggahan lama, cadangkan database lalu jalankan sekali
+`php artisan photos:webp` (aman diulang).
+
 Panduan ini menyiapkan deployment, tetapi tidak mengklaim server
 produksi sudah dipasang. Status UAT dan pemeriksaan manual ada di
 `docs/uat-akhir.md`.

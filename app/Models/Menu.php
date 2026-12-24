@@ -113,7 +113,7 @@ class Menu extends Model
             'image' => $this->photo ?: null,
             'image_url' => $this->photoUrl(),
             'cutout_url' => $cutout = self::resolveCutoutUrl($this->photo),
-            'thumb_url' => ImageVariants::url($cutout, 200),
+            'thumb_url' => ImageVariants::url($cutout ?? $this->photoUrl(), 200),
             'best_seller' => (bool) $this->is_best_seller,
             'promo' => $hasActivePromotion,
         ];

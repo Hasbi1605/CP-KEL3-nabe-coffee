@@ -6,9 +6,9 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\PromotionRequest;
 use App\Models\Branch;
 use App\Models\Promotion;
+use App\Services\Media\PhotoStore;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\View\View;
 
 class PromotionController extends Controller
@@ -79,7 +79,7 @@ class PromotionController extends Controller
         $data = $request->promotionData();
 
         if ($request->hasFile('banner')) {
-            $bannerPath = $request->file('banner')->store('promotions', 'public');
+            $bannerPath = PhotoStore::store($request->file('banner'), 'promotions');
 
             if ($bannerPath === false) {
                 return back()->withErrors(['banner' => 'Banner promo gagal diunggah. Silakan coba lagi.'])->withInput();
@@ -118,7 +118,7 @@ class PromotionController extends Controller
         $newBannerPath = null;
 
         if ($request->hasFile('banner')) {
-            $newBannerPath = $request->file('banner')->store('promotions', 'public');
+            $newBannerPath = PhotoStore::store($request->file('banner'), 'promotions');
 
             if ($newBannerPath === false) {
                 return back()->withErrors(['banner' => 'Banner promo gagal diunggah. Silakan coba lagi.'])->withInput();
@@ -133,14 +133,14 @@ class PromotionController extends Controller
             $promotion->update($data);
         } catch (\Throwable $exception) {
             if ($newBannerPath !== null) {
-                Storage::disk('public')->delete($newBannerPath);
+                PhotoStore::delete($newBannerPath);
             }
 
             throw $exception;
         }
 
         if (($newBannerPath !== null || ($request->boolean('remove_banner') && $oldBanner !== null)) && $oldBanner !== null) {
-            Storage::disk('public')->delete($oldBanner);
+            PhotoStore::delete($oldBanner);
         }
 
         return redirect()->route('admin.promotions.show', $promotion)
@@ -153,7 +153,7 @@ class PromotionController extends Controller
         abort_unless($promotion->delete(), 500, 'Promo gagal dihapus.');
 
         if ($promotion->banner !== null) {
-            Storage::disk('public')->delete($promotion->banner);
+            PhotoStore::delete($promotion->banner);
         }
 
         return redirect()->route('admin.promotions.index')

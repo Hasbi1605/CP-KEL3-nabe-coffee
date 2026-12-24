@@ -72,7 +72,7 @@
     </div>
 
     <div>
-        <label for="photo" class="{{ $labelClass }}">{{ $menu ? 'Foto Menu (kosongkan jika tidak diganti, maksimal 2 MB)' : 'Foto Menu (maksimal 2 MB)' }}</label>
+        <label for="photo" class="{{ $labelClass }}">{{ $menu ? 'Foto Menu (kosongkan jika tidak diganti)' : 'Foto Menu' }}</label>
         <div class="mb-3 flex items-center gap-3 @if (! $menu?->photoUrl()) hidden @endif" data-image-preview-wrapper="menu-photo">
             <img
                 @if ($menu?->photoUrl()) src="{{ $menu->photoUrl() }}" @endif
@@ -88,7 +88,7 @@
             class="{{ $controlClass }} {{ $stateClass('photo') }} file:mr-3 file:cursor-pointer file:rounded-[5px] file:border-0 file:bg-cream file:px-3 file:py-1.5 file:text-[12px] file:font-bold file:text-primary"
             aria-describedby="photo-hint @error('photo') photo-error @enderror"
             @error('photo') aria-invalid="true" @enderror>
-        <p id="photo-hint" class="{{ $hintClass }}">File gambar (JPG, PNG, atau WebP) maksimal 2 MB. Foto persegi tampil paling rapi di katalog.</p>
+        <p id="photo-hint" class="{{ $hintClass }}">JPG, PNG, atau WebP. Foto besar otomatis diperkecil. Foto persegi tampil paling rapi di katalog.</p>
         @include('admin.partials.field-error', ['errorKey' => 'photo', 'errorId' => 'photo-error'])
     </div>
 
