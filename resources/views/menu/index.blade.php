@@ -108,7 +108,7 @@
                 <p id="menu-modal-category" class="mt-3 text-[11px] font-bold tracking-wider text-primary"></p>
                 <h2 id="menu-modal-name" class="mt-2 text-[42px]"></h2>
                 <p id="menu-modal-description" class="mt-3 text-sm leading-7 text-muted"></p>
-                <strong id="menu-modal-price" class="mt-3 block text-lg text-primary"></strong>
+                <div id="menu-modal-price" class="mt-4"></div>
                 <p class="mt-4 border-t border-line pt-4 text-[13px] leading-6">
                     <strong class="block">Tersedia di</strong>
                     <span id="menu-modal-branches"></span>
