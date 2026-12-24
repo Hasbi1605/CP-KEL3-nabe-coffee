@@ -152,8 +152,38 @@
 .job-wall li:nth-child(3n+2) .poster { --sky: var(--color-primary-dark); rotate: 1.4deg; }
 .job-wall li:nth-child(3n) .poster { --sky: var(--color-red); rotate: -.8deg; }
 .job-wall .poster:is(:hover, :focus-visible) { rotate: 0deg; translate: 0 -8px; --set: 0%; }
+.job-wall .poster-head { display: contents; }
 .job-wall .poster-name { display: block; }
 .job-wall .poster-foot { font-size: 15px; }
+
+@media (min-width: 40rem) and (max-width: 63.999rem) {
+    .career-hero { grid-template-columns: 1.6fr 1fr; gap: 32px; }
+}
+@media (max-width: 39.999rem) {
+    /* Kartu nama berdampingan dengan kalimat pembuka, supaya lowongan cepat terlihat. */
+    .career-hero { grid-template-columns: 1fr minmax(0, 38vw); gap: 0 20px; align-items: start; padding-bottom: 26px; }
+    .career-hero > div:first-child { display: contents; }
+    .career-hero h1 { grid-column: 1 / -1; }
+    .career-hero .badge-hang { margin-top: 12px; }
+    .career-hero .name-badge { width: 100%; }
+    .career-hero .badge-card { border-radius: 16px; }
+    /* Di HP poster menjadi tiket pendek: matahari terbit di sebelah nama posisi. */
+    .job-wall { gap: 18px; padding: 0; }
+    .job-wall li:nth-child(3n+2) { margin-top: 0; }
+    .job-wall .poster { position: relative; aspect-ratio: auto; rotate: -.5deg; border-radius: 18px; box-shadow: 0 10px 26px color-mix(in srgb, var(--color-ink) 18%, transparent); --set: 0%; }
+    .job-wall li:nth-child(3n+2) .poster { rotate: .5deg; }
+    .job-wall li:nth-child(3n) .poster { rotate: -.3deg; }
+    .job-wall .poster-top { justify-content: start; gap: 6px 14px; flex-wrap: wrap; padding: 16px 20px 0; font-size: 13px; }
+    .job-wall .poster-head { display: grid; grid-template-columns: minmax(0, 1fr) 30cqw; align-items: end; gap: 12px; padding-right: 20px; }
+    .job-wall .poster-name { padding: 8px 0 16px 20px; font-size: min(calc(var(--fit, 25) * .62cqw), 54px); line-height: .9; }
+    .job-wall .poster-sky { flex: none; height: 15cqw; min-height: 0; margin: 0; }
+    .job-wall .poster-sun { max-width: 100%; }
+    .job-wall .poster-foot { padding: 13px 20px 15px; }
+    .job-wall .poster-bottom { margin-top: 8px; font-size: 14px; }
+    /* Pilihan cabang satu baris yang bisa digeser sampai tepi layar. */
+    .job-branches { flex-basis: calc(100% + 44px); flex-wrap: nowrap; min-width: 0; margin-inline: -22px; padding: 3px 22px; overflow-x: auto; scrollbar-width: none; }
+    .job-branches .chip { flex-shrink: 0; }
+}
 
 .job-page { display: grid; gap: 50px; padding-top: clamp(20px, 3vw, 44px); }
 .job-page h1 { font-size: clamp(68px, 9vw, 150px); line-height: .86; letter-spacing: -.02em; color: var(--color-primary); overflow-wrap: anywhere; }
@@ -189,8 +219,6 @@
 @media (max-width: 63.99rem) {
     /* Di HP kartu nama hanya tampil di papan lowongan, supaya formulir lamaran cepat terlihat. */
     .job-page .badge-hang { display: none; }
-    .career-hero .badge-hang { margin-top: 12px; }
-    .career-hero .name-badge { width: 56vw; max-width: 300px; }
     .badge-strap { height: 64px; }
 }
 @media (min-width: 64rem) {
