@@ -75,6 +75,12 @@
                     <dd>{{ $reservation->notes }}</dd>
                 </div>
             @endif
+            @if ($reservation->inquiry)
+                <div>
+                    <dt class="text-[13px] font-bold text-muted">Dari proposal</dt>
+                    <dd>@can('view', $reservation->inquiry)<a href="{{ $reservation->inquiry->adminUrl() }}" class="font-bold text-primary underline">{{ $reservation->inquiry->code }}</a>@else{{ $reservation->inquiry->code }}@endcan</dd>
+                </div>
+            @endif
             @if ($reservation->cancel_reason)
                 <div>
                     <dt class="text-[13px] font-bold text-muted">Alasan ditolak</dt>

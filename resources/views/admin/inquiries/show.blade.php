@@ -58,6 +58,46 @@
             </form>
         </div>
 
+        @if ($booked->isNotEmpty() || $sessions !== null)
+            <section class="mt-6 rounded-[5px] border border-line bg-white p-5" aria-labelledby="event-booking-title">
+                <h3 id="event-booking-title" class="text-xl font-bold text-ink">Tempat untuk acara</h3>
+                @if ($booked->isNotEmpty())
+                    <ul class="mt-3 grid gap-2 text-sm">
+                        @foreach ($booked as $reservation)
+                            <li><a href="{{ route('admin.reservations.show', $reservation) }}" class="inline-flex min-h-11 items-center font-bold text-primary underline">Pukul {{ $reservation->capacitySlot?->timeLabel() ?? '-' }}, {{ $reservation->guest_count }} kursi</a></li>
+                        @endforeach
+                    </ul>
+                    @if ($inquiry->status !== \App\Enums\InquiryStatus::Approved)
+                        <p class="mt-3 rounded-[5px] bg-blush px-4 py-3 text-[13px] text-blush-ink">Proposal ini tidak lagi disetujui, tetapi tempatnya masih dipesan. Batalkan dari detail reservasinya bila acaranya tidak jadi.</p>
+                    @endif
+                @endif
+                @if ($sessions?->isNotEmpty())
+                    <form method="POST" action="{{ route('admin.inquiries.book', $inquiry) }}" data-submit-guard class="mt-3 grid gap-4">
+                        @csrf
+                        <fieldset class="grid gap-2">
+                            <legend class="mb-2 text-[13px] text-muted">Pilih sesi pada {{ $inquiry->event_date->translatedFormat('l, j F Y') }}. Kursinya langsung dipotong dari kuota.</legend>
+                            @foreach ($sessions as $session)
+                                <label class="flex min-h-11 items-center gap-3 rounded-[5px] border border-line px-4 py-2 text-sm {{ $session['seats'] > 0 ? 'cursor-pointer' : 'text-muted' }}">
+                                    <input type="checkbox" name="slots[]" value="{{ $session['slot']->id }}" class="h-4 w-4 rounded-[3px] border-line text-primary" @checked(in_array((string) $session['slot']->id, old('slots', []))) @disabled($session['seats'] < 1)>
+                                    <span><b class="tabular-nums">{{ $session['slot']->timeLabel() }}</b><span class="block text-[13px] text-muted">{{ match (true) {
+                                        $session['seats'] < 1 => 'Penuh',
+                                        $session['seats'] < $inquiry->guests => 'Memakai semua '.$session['seats'].' kursi yang tersisa',
+                                        default => $session['seats'].' dari '.$session['remaining'].' kursi yang tersisa',
+                                    } }}</span></span>
+                                </label>
+                            @endforeach
+                        </fieldset>
+                        @error('slots')<p class="text-[13px] text-red" role="alert">{{ $message }}</p>@enderror
+                        @if ($sessions->max('seats') > 0)
+                            <x-button type="submit" class="min-h-11 w-full sm:w-auto sm:justify-self-start" data-loading-text="Memesan…">Pesan tempatnya</x-button>
+                        @endif
+                    </form>
+                @elseif ($sessions !== null && $booked->isEmpty())
+                    <p class="mt-3 text-sm text-muted">Belum ada kuota di tanggal acara ini.@if (auth()->user()->isOwner()) <a href="{{ route('admin.capacity-slots.create') }}" class="font-bold text-primary underline">Buat kuotanya</a>@else Minta Owner membuatnya.@endif</p>
+                @endif
+            </section>
+        @endif
+
         @can('delete', $inquiry)
             @include('admin.partials.delete-zone', [
                 'title' => 'Hapus pengajuan',

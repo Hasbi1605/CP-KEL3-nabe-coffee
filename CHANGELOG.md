@@ -23,6 +23,7 @@ Di akhir setiap sprint, PM memindahkan isi `[Unreleased]` ke versi baru dengan t
 ---
 
 ## [Unreleased]
+- Proposal acara yang disetujui bisa langsung dipesankan tempat dari halaman admin, sehingga kuota sesinya terpotong dan jamnya terlihat di Cek Status; jalankan `php artisan migrate` (8.5)
 - Pelanggan dikabari lewat WhatsApp (atau email) saat reservasinya ditolak atau dipindah admin, lengkap dengan alasannya. Admin bisa mencatat tamu yang tidak datang, menandai uang reservasi batal sudah dikembalikan atau hangus, dan melihat yang tertinggal di tab Belum beres. Nomor yang sama tidak bisa memesan dua kali di jam yang sama, dan reservasi yang jamnya sudah lewat tidak bisa diubah pelanggan; jalankan `php artisan migrate` (5.2, 5.3, 4.4)
 - Pelamar dan pengaju bisa mengecek status di halaman Cek Status memakai kode dan nomor WhatsApp, staf mendapat kabar Telegram/email untuk lamaran dan pengajuan baru, dan lowongan yang sudah ditutup menampilkan halaman yang ramah; jalankan `php artisan migrate` (8.4, 8.5)
 - Halaman Partnership di HP lebih ringkas: empat pilihan kerja sama menjadi kisi 2×2 sehingga formulirnya terlihat lebih cepat (8.5)
