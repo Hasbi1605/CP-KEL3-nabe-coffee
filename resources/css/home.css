@@ -270,6 +270,7 @@
     scrollbar-width: none;
 }
 .drink-row > li { flex: 0 0 66%; scroll-snap-align: center; }
+:where(.drink) { --tint: var(--color-lime); }
 .drink { display: block; border-radius: 5px; }
 .drink-stage { position: relative; display: block; aspect-ratio: 1; }
 .drink-dome {
@@ -281,6 +282,9 @@
     transform-origin: bottom;
 }
 .drink-cup { position: relative; width: 100%; height: 100%; object-fit: contain; translate: 0 -7%; transition: translate 450ms cubic-bezier(.3, 1.6, .5, 1); }
+/* Menu pilihan tanpa gambar khusus: fotonya tampil utuh, tanpa dipotong. */
+.drink-cup.is-framed { position: absolute; inset: auto 0 7%; margin-inline: auto; width: auto; height: auto; max-width: 74%; max-height: 74%; border-radius: 18px; }
+.drink-cup.is-empty { padding: 24%; }
 .drink-info { display: block; padding: 1.25rem .5rem 0; text-align: center; }
 .lens { position: absolute; top: 0; left: 0; z-index: 3; visibility: hidden; pointer-events: none; scale: 0; transition: translate 350ms cubic-bezier(.17, .84, .44, 1), scale 220ms ease-in, visibility 0s 220ms; }
 .lens.is-on { visibility: visible; scale: 1; transition: translate 350ms cubic-bezier(.17, .84, .44, 1), scale 450ms cubic-bezier(.3, 1.6, .5, 1), visibility 0s; }

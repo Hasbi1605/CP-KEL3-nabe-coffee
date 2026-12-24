@@ -11,7 +11,7 @@
                 <p class="mt-1 max-w-prose text-[13px] leading-relaxed text-muted">Kelola promo yang tampil di katalog dan halaman utama. Promo tanpa cabang berlaku untuk semua cabang.</p>
             </div>
             <div class="flex flex-wrap items-center gap-3">
-                <x-button variant="outline" :href="route('admin.homepage-content.edit')" class="min-h-11 w-full sm:w-auto">Teks Halaman Utama</x-button>
+                <x-button variant="outline" :href="route('admin.homepage-content.edit')" class="min-h-11 w-full sm:w-auto">Atur Halaman Utama</x-button>
                 <x-button variant="primary" :href="route('admin.promotions.create')" class="min-h-11 w-full sm:w-auto">+ Tambah Promo</x-button>
             </div>
         </div>

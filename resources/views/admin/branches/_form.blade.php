@@ -51,6 +51,33 @@
         </div>
     </fieldset>
 
+    <div>
+        <label for="photo" class="{{ $labelClass }}">Foto Cabang (opsional)</label>
+        <div class="mb-3 @if (! $branch?->imageUrl()) hidden @endif" data-image-preview-wrapper="branch-photo">
+            <img
+                @if ($branch?->imageUrl()) src="{{ $branch->imageUrl() }}" @endif
+                alt="{{ $branch?->imageUrl() ? 'Foto saat ini: '.$branch->name : 'Pratinjau foto cabang' }}"
+                data-image-preview-img="branch-photo"
+                class="h-auto max-h-44 w-auto max-w-full rounded-[5px] border border-line"
+                loading="lazy"
+            >
+            <p class="mt-1.5 text-[12px] text-muted" data-image-preview-label="branch-photo">{{ $branch?->imageUrl() ? 'Foto saat ini. Unggah file baru untuk menggantinya.' : 'Pratinjau foto yang dipilih.' }}</p>
+        </div>
+        <input type="file" id="photo" name="photo" accept="image/*"
+            data-image-preview="branch-photo"
+            class="{{ $controlClass }} {{ $stateClass('photo') }} file:mr-3 file:cursor-pointer file:rounded-[5px] file:border-0 file:bg-cream file:px-3 file:py-1.5 file:text-[12px] file:font-bold file:text-primary"
+            aria-describedby="photo-hint @error('photo') photo-error @enderror"
+            @error('photo') aria-invalid="true" @enderror>
+        <p id="photo-hint" class="{{ $hintClass }}">JPG, PNG, atau WebP. Foto mendatar tampil paling pas di beranda.</p>
+        @include('admin.partials.field-error', ['errorKey' => 'photo', 'errorId' => 'photo-error'])
+        @if ($branch?->imageUrl())
+            <label class="mt-2 inline-flex min-h-11 cursor-pointer items-center gap-3 text-[14px] text-ink">
+                <input type="checkbox" name="remove_photo" value="1" class="h-5 w-5 cursor-pointer rounded border-line accent-primary" @checked(old('remove_photo'))>
+                Hapus foto ini
+            </label>
+        @endif
+    </div>
+
     <div class="border-t border-line pt-5">
         <p class="eyebrow mb-1 text-muted">Kontak &amp; notifikasi (opsional)</p>
         <p class="text-[13px] leading-relaxed text-muted">Boleh dikosongkan dan dilengkapi nanti.</p>

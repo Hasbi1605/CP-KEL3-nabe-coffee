@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\Storage;
 
 class Branch extends Model
 {
@@ -43,7 +44,7 @@ class Branch extends Model
             ? substr($trimmed, strlen('storage/'))
             : $trimmed;
 
-        $exists = file_exists(storage_path('app/public/'.$storagePath))
+        $exists = Storage::disk('public')->exists($storagePath)
             || file_exists(public_path('storage/'.$storagePath));
 
         return $exists ? asset('storage/'.$storagePath) : null;

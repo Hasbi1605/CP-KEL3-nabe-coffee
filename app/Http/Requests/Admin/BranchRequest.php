@@ -35,6 +35,8 @@ class BranchRequest extends FormRequest
             'telegram_chat_id' => ['nullable', 'string', 'max:255'],
             'pic_email' => ['nullable', 'email', 'max:255'],
             'maps_url' => ['nullable', 'url:https', 'max:1000'],
+            'photo' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
+            'remove_photo' => ['sometimes', 'boolean'],
         ];
     }
 
@@ -100,6 +102,10 @@ class BranchRequest extends FormRequest
             'pic_email.max' => 'Email penanggung jawab maksimal 255 karakter.',
             'maps_url.url' => 'Tautan Google Maps harus berupa URL HTTPS yang valid.',
             'maps_url.max' => 'Tautan Google Maps maksimal 1000 karakter.',
+            'photo.image' => 'Foto cabang harus berupa gambar.',
+            'photo.mimes' => 'Foto cabang harus berformat JPG, PNG, atau WebP.',
+            'photo.max' => 'Ukuran foto cabang maksimal 2 MB.',
+            'photo.uploaded' => 'Foto cabang gagal diunggah. Pastikan ukurannya maksimal 2 MB.',
         ];
     }
 
@@ -117,6 +123,7 @@ class BranchRequest extends FormRequest
             'telegram_chat_id' => 'ID chat Telegram',
             'pic_email' => 'email penanggung jawab',
             'maps_url' => 'tautan Google Maps',
+            'photo' => 'foto cabang',
         ];
     }
 }

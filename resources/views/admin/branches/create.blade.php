@@ -9,7 +9,7 @@
         <a href="{{ route('admin.branches.index') }}" class="mb-4 inline-flex min-h-11 items-center font-bold text-primary hover:underline">&larr; Kembali ke daftar cabang</a>
         <p class="mb-6 text-[13px] leading-relaxed text-muted">Isian bertanda <span class="text-red" aria-hidden="true">*</span><span class="sr-only">bintang</span> wajib diisi.</p>
 
-        <form action="{{ route('admin.branches.store') }}" method="POST" data-submit-guard>
+        <form action="{{ route('admin.branches.store') }}" method="POST" enctype="multipart/form-data" data-submit-guard>
             @csrf
             @include('admin.branches._form', [
                 'submitLabel' => 'Simpan',
