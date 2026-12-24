@@ -108,10 +108,6 @@
     margin-top: -76px;
 }
 .hero-stage {
-    --time: 0;
-    /* Senja sekitar 17.30, gelap penuh sebelum pukul 20.00. */
-    --blue: clamp(0, (var(--time) - .54) * 8, 1);
-    --night: clamp(0, (var(--time) - .64) * 9, 1);
     position: sticky;
     top: 0;
     isolation: isolate;
@@ -129,34 +125,34 @@
     position: absolute;
     inset: 60% 0 -1px;
     background: linear-gradient(transparent, var(--color-primary-dark) 97%);
-    opacity: calc(1 - var(--night));
 }
-.hero-dusk {
-    background: linear-gradient(var(--color-orange), var(--color-red));
-    mix-blend-mode: multiply;
-    opacity: clamp(0, 1 - max(var(--time) - .56, .56 - var(--time)) * 4.5, .75);
-}
-.hero-blue { opacity: var(--blue); }
-.hero-night { opacity: var(--night); }
+.hero-dusk, .hero-blue, .hero-night { opacity: 0; }
 /* Bagian bawah hero ikut menggelap supaya langit malamnya tidak kalah terang. */
-.hero-stage::before { content: ''; position: absolute; inset: 0; z-index: -2; background: var(--color-night); opacity: var(--night); }
-.hero-photo::before { content: ''; position: absolute; inset: 60% 0 -1px; z-index: 1; background: linear-gradient(transparent, var(--color-night) 97%); opacity: var(--night); }
+.hero-stage::before { content: ''; position: absolute; inset: 0; z-index: -2; background: var(--color-night); opacity: 0; }
+.hero-photo::before { content: ''; position: absolute; inset: 60% 0 -1px; z-index: 1; background: linear-gradient(transparent, var(--color-night) 97%); opacity: 0; }
 .hero-sun {
     position: absolute;
     top: 0;
     left: 0;
-    transform: translate(10vw, 43svh);
+    translate: 10vw 0;
+    transform: translateY(43svh);
     display: none;
 }
-.hero-sun::before {
+.hero-sun::before, .hero-sun::after {
     content: '';
     position: absolute;
     inset: -34px auto auto -34px;
     width: 68px;
     height: 68px;
     border-radius: 50%;
-    background: color-mix(in srgb, var(--color-cream) calc(var(--night) * 100%), var(--color-gold));
-    box-shadow: 0 0 70px 26px color-mix(in srgb, var(--color-gold) calc(75% - var(--night) * 45%), transparent), inset calc(var(--night) * -15px) calc(var(--night) * 7px) 0 color-mix(in srgb, var(--color-sky) 16%, var(--color-night));
+    background: var(--color-gold);
+    box-shadow: 0 0 70px 26px color-mix(in srgb, var(--color-gold) 75%, transparent);
+}
+/* Bulan sabit menunggu di atas matahari. */
+.hero-sun::after {
+    background: var(--color-cream);
+    box-shadow: 0 0 70px 26px color-mix(in srgb, var(--color-gold) 30%, transparent), inset -15px 7px 0 color-mix(in srgb, var(--color-sky) 16%, var(--color-night));
+    opacity: 0;
 }
 .hero-sun span {
     position: absolute;
@@ -176,11 +172,21 @@
 }
 .hero-copy h1 { position: relative; }
 .hero-line {
+    position: relative;
     display: block;
     font-size: clamp(58px, min(23vw, 11.5svh), 118px);
     line-height: .84;
     letter-spacing: -.02em;
-    text-shadow: 0 0 calc(var(--night) * 46px) color-mix(in srgb, var(--color-gold) 75%, transparent);
+}
+/* Cahaya judul di malam hari: salinan teks tembus pandang yang hanya memudar masuk. */
+.hero-line::after {
+    content: attr(data-glow) / '';
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    color: transparent;
+    text-shadow: 0 0 46px color-mix(in srgb, var(--color-gold) 75%, transparent);
+    opacity: 0;
 }
 .hero-with {
     display: block;
@@ -339,6 +345,7 @@
     .hero-photo::after { inset: 52% 0 0; background: linear-gradient(transparent, color-mix(in srgb, var(--color-primary-dark) 90%, transparent) 72%); }
     .hero-copy { padding: 0 7.1% 44px; }
     .hero-line { font-size: min(11.6vw, 190px); white-space: nowrap; }
+    .hero-sun { transform: translateY(50svh); }
     .hero-with { margin: -.5em 6% 0 auto; font-size: min(6.4vw, 104px); }
     .hero-actions { margin-top: .5rem; }
 
@@ -475,8 +482,49 @@
 
 @media (prefers-reduced-motion: no-preference) and (scripting: enabled) {
     /* Ruang gulir untuk perjalanan siang ke malam. */
-    .home-hero { height: 210svh; }
+    .home-hero { height: 210svh; view-timeline: --day; view-timeline-inset: 0px; }
     .hero-sun { display: block; }
+
+    /* Perjalanan siang ke malam: hanya posisi dan transparansi, menempel langsung ke gulir di kartu grafis.
+       Senja sekitar 17.30, gelap penuh sebelum pukul 20.00. Browser tanpa view-timeline digerakkan home.js. */
+    @keyframes day-dusk { 0%, 33.8% { opacity: 0; } 50.4%, 61.6% { opacity: .75; } 78.2%, 100% { opacity: 0; } }
+    @keyframes day-blue { 0%, 54% { opacity: 0; } 66.5%, 100% { opacity: 1; } }
+    @keyframes day-night { 0%, 64% { opacity: 0; } 75.1%, 100% { opacity: 1; } }
+    @keyframes day-light { 0%, 64% { opacity: 1; } 75.1%, 100% { opacity: 0; } }
+    @keyframes day-sun { 0%, 72% { opacity: 1; } 80%, 100% { opacity: 0; } }
+    @keyframes day-across { from { translate: 10vw 0; } to { translate: 90vw 0; } }
+    @keyframes day-arc {
+        from { transform: translateY(43svh); animation-timing-function: cubic-bezier(.39, .575, .565, 1); }
+        50% { transform: translateY(18svh); animation-timing-function: cubic-bezier(.47, 0, .745, .715); }
+        to { transform: translateY(43svh); }
+    }
+    @keyframes day-arc-wide {
+        from { transform: translateY(50svh); animation-timing-function: cubic-bezier(.39, .575, .565, 1); }
+        50% { transform: translateY(18svh); animation-timing-function: cubic-bezier(.47, 0, .745, .715); }
+        to { transform: translateY(50svh); }
+    }
+    .hero-dusk { --move: day-dusk; }
+    .hero-blue { --move: day-blue; }
+    .hero-night, .hero-stage::before, .hero-photo::before, .hero-sun::after, .hero-line::after { --move: day-night; }
+    .hero-photo::after { --move: day-light; }
+    .hero-sun::before { --move: day-sun; }
+    .hero-sun { --move: day-across, day-arc; }
+    @media (min-width: 48rem) { .hero-sun { --move: day-across, day-arc-wide; } }
+    .hero-dusk, .hero-blue, .hero-night, .hero-stage::before, .hero-photo::before, .hero-photo::after,
+    .hero-sun, .hero-sun::before, .hero-sun::after, .hero-line::after {
+        /* Ditulis satu per satu karena pemampat CSS membuang animation yang tidak bernama. */
+        animation-name: var(--move);
+        animation-duration: 1s;
+        animation-timing-function: linear;
+        animation-fill-mode: both;
+        animation-play-state: paused;
+        animation-timeline: --day;
+        animation-range: contain;
+    }
+    @supports (animation-timeline: --day) {
+        .hero-dusk, .hero-blue, .hero-night, .hero-stage::before, .hero-photo::before, .hero-photo::after,
+        .hero-sun, .hero-sun::before, .hero-sun::after, .hero-line::after { animation-play-state: running; animation-duration: auto; }
+    }
     .footer-dawn:not(.is-risen) .footer-letter { transform: translateY(105%); }
     .footer-dawn.is-rising .footer-letter { transition: transform 900ms calc(var(--i) * 90ms) cubic-bezier(.2, 1.25, .4, 1); }
 }

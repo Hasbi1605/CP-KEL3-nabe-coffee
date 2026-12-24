@@ -11,7 +11,8 @@
         <div class="hero-stage bg-primary-dark text-white" data-opens="{{ $heroOpens }}" data-closes="{{ $heroCloses }}">
             <div class="hero-photo" role="img" aria-label="Nabe Coffee Kusumanegara, dari siang sampai lampunya menyala malam hari">
                 <x-photo src="images/branches/kusumanegara.jpg" sizes="(min-width: 48rem) max(114vw, 170vh), max(100vw, 113vh)" fetchpriority="high" width="1600" height="1067" alt="" />
-                <span class="hero-dusk"></span>
+                {{-- Foto siang yang sudah diwarnai senja, supaya browser tidak perlu mencampur warnanya saat digulir. --}}
+                <x-photo src="images/branches/kusumanegara-dusk.webp" sizes="(min-width: 48rem) 60vw, 40vh" width="1600" height="1067" alt="" fetchpriority="low" class="hero-dusk" />
                 <x-photo src="images/branches/kusumanegara-night.jpg" sizes="(min-width: 48rem) max(114vw, 170vh), max(100vw, 113vh)" width="1600" height="1067" alt="" fetchpriority="low" class="hero-blue" />
                 <x-photo src="images/branches/kusumanegara-late.webp" sizes="(min-width: 48rem) max(114vw, 170vh), max(100vw, 113vh)" width="1600" height="1067" alt="" fetchpriority="low" class="hero-night" />
             </div>
@@ -19,7 +20,7 @@
 
             <div class="hero-copy">
                 <h1>
-                    <span class="hero-line">LIGHT UP YOUR DAY</span>
+                    <span class="hero-line" data-glow="LIGHT UP YOUR DAY">LIGHT UP YOUR DAY</span>
                     <span class="hero-with font-hand normal-case text-lime">with Nabe.</span>
                 </h1>
                 <div class="hero-actions">
