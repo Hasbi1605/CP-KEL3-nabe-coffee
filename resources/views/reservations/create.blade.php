@@ -259,7 +259,7 @@
                                                 <x-photo :src="$branch->imageUrl()" sizes="(min-width: 48rem) 400px, 45vw" alt="" loading="lazy" />
                                             @endif
                                             <div class="space-y-1 min-w-0">
-                                                <strong>{{ $branch->name }}</strong>
+                                                <strong>@if (str_starts_with($branch->name, 'Nabe Coffee '))<span class="max-md:hidden">Nabe Coffee </span>@endif{{ Str::after($branch->name, 'Nabe Coffee ') }}</strong>
                                                 <small class="block text-[12px] text-muted">{{ $branch->address }}</small>
                                                 <span class="inline-block text-[11px] font-mono text-primary font-semibold">{{ $hours }} WIB</span>
                                             </div>
@@ -284,7 +284,7 @@
                             <div class="space-y-7">
                                 <div class="date-field">
                                     <label for="input-reservation-date" class="resv-label">
-                                        Tanggal kunjungan <span class="text-red">*</span>
+                                        Tanggal<span class="max-md:hidden"> kunjungan</span> <span class="text-red">*</span>
                                     </label>
                                     <input
                                         type="date"

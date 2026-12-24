@@ -177,7 +177,8 @@ function drawCrowd() {
 }
 
 [2, 4, 6, 10, 20].forEach(count => {
-    const chip = button('chip', count + ' orang');
+    const chip = button('chip', count);
+    chip.append(make('span', '', ' orang'));
     chip.dataset.guests = count;
     chips.append(chip);
 });

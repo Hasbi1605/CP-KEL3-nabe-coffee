@@ -20,7 +20,6 @@
 .menu-bar.is-stuck::before { opacity: 1; }
 .menu-bar nav { scrollbar-width: none; }
 .menu-category-tab.menu-category-tab { min-height: 44px; padding: 0 20px; display: inline-flex; align-items: center; border-radius: 99px; font-size: 14px; }
-.menu-promo-note { margin-left: 12px; padding: 4px 12px; border-radius: 99px; background: var(--color-blush); color: var(--color-blush-ink); font-size: 12px; font-weight: 700; }
 
 /* ---------- Menu: kartu ---------- */
 #menu-grid { gap: clamp(26px, 3vw, 44px) clamp(12px, 1.7vw, 26px); }
@@ -47,13 +46,34 @@
 #menu-detail-modal h2 { font-size: clamp(36px, 3.6vw, 50px); line-height: .95; overflow-wrap: anywhere; color: var(--color-ink); }
 #menu-detail-modal .menu-photo { object-position: 50% 100%; padding-bottom: 16%; }
 #menu-detail-modal #menu-modal-reserve-link { min-height: 52px; border-radius: 99px; font-size: 15px; }
+/* Foto yang sedang terbang dari kartu ke jendela detail, di lapisan paling atas. */
+.menu-ghost { position: fixed; inset: auto; margin: 0; padding: 0; border: 0; background: none; overflow: visible; object-fit: contain; transform-origin: 0 0; pointer-events: none; will-change: transform; }
+.menu-ghost.is-cutout { filter: drop-shadow(0 10px 12px color-mix(in srgb, var(--color-ink) 20%, transparent)); }
 .menu-step { position: absolute; left: 14px; top: 14px; z-index: 10; display: flex; gap: 8px; }
 .menu-step button { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: white; font-size: 17px; cursor: pointer; }
 .menu-step button:hover { background: var(--color-lime); }
 
 @media (max-width: 47.99rem) {
+    .menu-top { padding-top: 10px; }
+    .menu-top h1 { font-size: clamp(50px, 14.5vw, 84px); }
+    /* Isi kolomnya sudah menjelaskan diri, jadi labelnya cukup untuk pembaca layar. */
+    #menu-filters label > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+    #menu-filters { gap: 8px; }
+    #menu-filters :is(select, input) { letter-spacing: 0; white-space: nowrap; }
+    #menu-grid { row-gap: 22px; }
+    .menu-card > div:last-child { padding-top: 11px; }
+    /* Kategorinya sudah tertulis di judul kelompok atau di tombol yang dipilih. */
+    .menu-card .card-heading > p { display: none; }
+    .menu-card h3 { margin-top: 0; font-size: 21px; }
+    .menu-card .card-extra { margin-top: 5px; -webkit-line-clamp: 1; font-size: 13px; }
     .menu-card .card-extra + .card-extra { display: none; }
-    .menu-promo-note { display: table; margin: 6px 0 12px; }
+    .menu-card strong { padding-top: 5px; font-size: 15px; }
+    .menu-category-tab.menu-category-tab { padding-inline: 17px; }
+    /* Barisnya berlanjut sampai tepi layar supaya jelas masih bisa digeser. */
+    .menu-bar nav { margin-right: -22px; padding-right: 22px; }
+    .preorder-tabs { margin-right: -12px; padding-right: 18px; }
+    #menu-detail-modal .menu-stage { min-height: 0; }
+    #menu-detail-modal h2 { margin-top: 4px; }
     #menu-filters > label:nth-of-type(2) { grid-column: 1 / -1; order: -1; }
     #menu-detail-modal { border-radius: 28px 28px 0 0; }
     .menu-card .menu-detail-trigger > span { display: none; }
@@ -88,9 +108,9 @@
     .menu-group::after { transform-origin: left; }
     .menu-group.is-waiting::after { transform: scaleX(0); }
     .menu-group.is-arriving::after { transition: transform 1100ms 150ms cubic-bezier(.16, 1, .3, 1); }
-    /* Foto kartu membesar jadi foto detail. */
-    ::view-transition-group(menu-photo) { animation-duration: 480ms; animation-timing-function: cubic-bezier(.3, 1.15, .4, 1); }
-    ::view-transition-old(root), ::view-transition-new(root) { animation-duration: 220ms; }
+    #menu-detail-modal[open] { animation: none; will-change: transform; }
+    #menu-detail-modal::backdrop { transition: opacity 260ms; }
+    #menu-detail-modal.is-closing::backdrop { opacity: 0; }
 }
 
 /* ---------- Bersama: reservasi dan cek status ---------- */
@@ -235,6 +255,7 @@ div:not(.date-field) > .date-open { width: 100%; }
 .guest-stepper { display: flex; align-items: center; justify-content: space-between; max-width: 340px; padding: 8px; border: 1px solid var(--color-line); border-radius: 99px; }
 .guest-stepper strong { font-family: var(--font-display); font-size: 30px; line-height: 1; }
 .guest-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.guest-chips span { white-space: pre; }
 .guest-chips[hidden] { display: none; }
 
 .slot-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
@@ -339,20 +360,68 @@ div:not(.date-field) > .date-open { width: 100%; }
     body:has(#reservation-form) .chat-launcher { display: none; }
 }
 @media (max-width: 47.99rem) {
+    /* Semua ukuran di bawah ini dibuat supaya satu langkah muat dalam satu layar HP. */
+    .flow-page { padding-top: 14px; padding-bottom: 64px; }
+    .flow-title { font-size: min(calc((100vw - 44px) / 9.3), 60px); }
+    .flow-page .btn { min-height: 46px; }
+    .reservation-progress { align-items: start; margin: 12px 0; }
+    .resv-card { padding: 18px 18px 0; border-radius: 24px; }
+    .resv-heading { margin-bottom: 14px; font-size: 31px; }
+    .resv-label, .resv-card label:not(.chip, [data-pathway-card], .sr-only) { margin-bottom: 6px; }
     .branch-choices { gap: 10px; }
-    .branch-choice-btn > div { padding-inline: 13px; }
-    .branch-choice-btn strong { font-size: 22px; }
+    .branch-choice-btn.branch-choice-btn { padding-bottom: 12px; border-radius: 18px; }
+    .branch-choice-btn > img { aspect-ratio: 2; border-radius: 18px 18px 0 0; }
+    .branch-choice-btn > div { padding: 10px 12px 0; }
+    .branch-choice-btn strong { font-size: 21px; }
+    .branch-choice-btn small { display: -webkit-box; overflow: hidden; -webkit-line-clamp: 2; -webkit-box-orient: vertical; line-height: 1.4; }
+    .branch-choice-btn [data-branch-radio] { right: 9px; top: 9px; width: 30px; height: 30px; }
+    .date-field { gap: 8px 12px; }
+    .date-open { min-height: 44px; gap: 10px; padding-inline: 14px; border-radius: 12px; font-size: 15px; }
+    .date-strip { gap: 7px; margin-inline: -6px -18px; padding: 4px 18px 4px 6px; }
+    .guest-field { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 14px; }
+    .guest-field .resv-label { margin: 0; align-self: end; }
+    .guest-crowd { grid-area: 2 / 1; align-self: start; gap: 3px; min-height: 0; padding: 7px 0 0; }
+    .guest-crowd i { width: 18px; height: 9px; }
+    .guest-crowd b { font-size: 12px; }
+    .guest-stepper { grid-area: 1 / 2 / span 2; width: 176px; padding: 3px; }
+    .guest-stepper strong { font-size: 22px; }
+    .guest-stepper .round-btn { width: 44px; height: 44px; }
+    .guest-field > :nth-child(n + 4) { grid-column: 1 / -1; }
+    #guest-chips { display: grid; grid-template-columns: repeat(5, 1fr); gap: 7px; margin-top: 10px; }
+    #guest-chips .chip { justify-content: center; padding-inline: 0; }
+    /* Satuannya sudah tertulis di penghitung; pembaca layar tetap mendengarnya. */
+    #guest-chips .chip span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+    .slot-choice-btn.slot-choice-btn { padding: 11px 10px; border-radius: 15px; }
+    .slot-choice-btn strong { font-size: 24px; }
+    .slot-choice-btn small { font-size: 12px; line-height: 1.35; text-wrap: balance; }
+    .slot-choice-btn > span { right: 12px; top: 14px; width: 9px; height: 9px; }
+    [data-pathway-card][data-pathway-card] { padding: 14px 16px; border-radius: 16px; }
+    [data-pathway-card] strong { font-size: 16px; }
+    [data-pathway-card] small { font-size: 13px; }
+    .preorder-group { margin-top: 22px; font-size: 26px; }
+    .preorder-thumb.preorder-thumb { width: 60px; height: 60px; background: radial-gradient(circle 30px at 50% 100%, var(--color-soft) 98%, transparent); }
+    .preorder-row { padding-block: 7px; }
+    .preorder-row.is-picked .preorder-thumb { background: radial-gradient(circle 30px at 50% 100%, var(--color-lime) 98%, transparent); }
+    .step-nav { gap: 9px; margin: 18px -18px 0; padding: 9px 18px; border-radius: 0 0 24px 24px; }
+    .step-nav .btn { padding-inline: 18px; }
+    .step-nav-summary { font-size: 11.5px; }
+    .step-panel .space-y-7 > .guest-field { margin-top: 20px; }
+    [data-step-panel="2"] > * + * { margin-top: 18px; }
+    /* Tombol reservasi di bilah atas tidak ada gunanya di halaman reservasi, malah menghapus isian. */
+    body:has(#reservation-form) .header-reserve { display: none; }
     .preorder-qty [data-item-subtotal], .preorder-row .bg-blush { display: none; }
     .preorder-stepper { gap: 2px; }
     .preorder-stepper .round-btn { width: 44px; height: 44px; }
     .preorder-row > div:first-child { gap: 10px; }
     .resv-card { margin-inline: -10px; }
-    .date-tile { flex-basis: 68px; }
-    .slot-grid { grid-template-columns: 1fr 1fr; }
+    .date-tile { flex-basis: 57px; gap: 0; padding: 7px 2px 8px; border-radius: 14px; }
+    .date-tile b { font-size: 27px; }
+    .date-tile small { font-size: 12px; line-height: 1.35; }
+    .slot-grid { grid-template-columns: repeat(auto-fill, minmax(90px, 1fr)); gap: 8px; }
     .ticket-soon { position: static; display: inline-block; margin-top: 18px; color: var(--color-lime); }
     .ticket-soon::before { content: none; }
     .ticket-stamp { position: relative; right: auto; top: auto; display: inline-block; margin-top: 16px; }
-    .progress-step-btn.progress-step-btn small { font-size: 11px; }
+    .progress-step-btn.progress-step-btn small { font-size: min(11px, 2.85vw); white-space: nowrap; }
     .reservation-progress .progress-step-btn[aria-current] > span { width: 54px; height: 29px; margin-top: 5px; }
 }
 @media (min-width: 40rem) {

@@ -86,7 +86,7 @@
 
             <!-- Mobile: CTA ringkas + tombol menu -->
             <div class="flex items-center gap-2 lg:hidden">
-                <x-button variant="primary" href="{{ route('reservation.create') }}" class="rounded-full! text-[11px]! min-h-11 px-4! uppercase whitespace-nowrap tracking-wider">
+                <x-button variant="primary" href="{{ route('reservation.create') }}" class="header-reserve rounded-full! text-[11px]! min-h-11 px-4! uppercase whitespace-nowrap tracking-wider">
                     Reservasi ↗
                 </x-button>
                 <button
