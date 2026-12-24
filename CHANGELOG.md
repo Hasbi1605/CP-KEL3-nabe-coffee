@@ -23,6 +23,8 @@ Di akhir setiap sprint, PM memindahkan isi `[Unreleased]` ke versi baru dengan t
 ---
 
 ## [Unreleased]
+- Gulir di bagian "Kapan mampir?" tidak lagi tersendat di HP: maskot yang sudah diam berhenti dihitung dan digambar sebagai gambar biasa, dan jari yang lewat untuk menggulir tidak lagi menariknya (8.1)
+- Beranda lebih cepat terbuka dan lolos semua cek aksesibilitas PageSpeed: foto hero dan foto kubah dipotong sesuai yang tampil, foto malam menyusul setelah halaman selesai dimuat, pembukanya lebih singkat, dan bilah atas tidak bergeser saat dimuat (8.1)
 - Tautan situs yang dibagikan di WhatsApp dan media sosial kini menampilkan gambar, judul, dan deskripsi; slogan di judul tab menjadi "Light Up Your Day" (8.1)
 - Maskot yang jatuh di bagian "Kapan mampir?" jauh lebih ringan, terutama di desktop: tiap benda kini digambar tiga lapis, bukan sembilan, dengan ketebalan yang sama (8.1)
 - Owner bisa mengunggah, mengganti, dan menghapus foto cabang; memilih sampai 4 menu di beranda beserta keterangannya; mengatur alamat Instagram dan cabang utama; serta menerapkan harga menu ke cabang lain sekaligus. Halaman Privasi baru di `/privasi` ditautkan dari footer dan formulir publik (3.4, 2.2)

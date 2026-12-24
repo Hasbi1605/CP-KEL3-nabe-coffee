@@ -112,7 +112,7 @@
     overflow: hidden;
 }
 .hero-photo { position: absolute; inset: 0 0 25%; z-index: -1; }
-.hero-photo > * { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 22% 50%; }
+.hero-photo img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 22% 50%; }
 .hero-photo::after {
     content: '';
     position: absolute;
@@ -120,6 +120,8 @@
     background: linear-gradient(transparent, var(--color-primary-dark) 97%);
 }
 .hero-dusk, .hero-blue, .hero-night { opacity: 0; }
+/* Tidak ikut berebut jaringan dengan foto pertama. Foto lazy yang tidak tampil belum diunduh. */
+html:not(.is-loaded) .hero-later { display: none; }
 /* Bagian bawah hero ikut menggelap supaya langit malamnya tidak kalah terang. */
 .hero-stage::before { content: ''; position: absolute; inset: 0; z-index: -2; background: var(--color-night); opacity: 0; }
 .hero-photo::before { content: ''; position: absolute; inset: 60% 0 -1px; z-index: 1; background: linear-gradient(transparent, var(--color-night) 97%); opacity: 0; }
@@ -336,7 +338,7 @@
 #visit-title { font-size: clamp(66px, 14vw, 220px); line-height: .86; letter-spacing: -.02em; }
 /* Tanpa gerak, benda-bendanya berjajar rapi di dasar. */
 .charm-row { position: absolute; inset: auto 0 clamp(50px, 6vw, 80px); display: flex; flex-wrap: wrap; align-items: end; justify-content: center; gap: 1.5vw; padding-inline: 12px; }
-.charm { width: var(--size); height: var(--size); perspective: 900px; cursor: grab; touch-action: pan-y; user-select: none; -webkit-user-select: none; }
+.charm { width: var(--size); height: var(--size); cursor: grab; touch-action: pan-y; user-select: none; -webkit-user-select: none; }
 .charm.is-held { cursor: grabbing; }
 .charm-body { --deep: 15px; position: relative; width: 100%; height: 100%; transform-style: preserve-3d; }
 .charm svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
@@ -350,12 +352,15 @@
 .charm-shadow { display: none; }
 .charm-row.is-live { inset: 0; display: block; padding: 0; pointer-events: none; }
 .is-live .charm { position: absolute; top: 0; left: 0; pointer-events: auto; will-change: transform; }
+.is-flat .charm { will-change: auto; }
+.is-flat .charm-body { transform: none !important; transform-style: flat; }
+.is-flat .charm svg { backface-visibility: visible; }
 .is-live .charm-shadow { display: block; position: absolute; top: 0; left: 0; width: var(--size); height: calc(var(--size) * .13); border-radius: 50%; background: radial-gradient(closest-side, color-mix(in srgb, var(--color-ink) 75%, transparent), transparent); }
 
 @media (min-width: 48rem) {
     /* Foto dibesarkan dari bawah supaya jendela yang menyala tetap di atas judul. */
     .hero-photo { inset: -13% -7% 0; }
-    .hero-photo > * { object-position: 50% 100%; }
+    .hero-photo img { object-position: 50% 100%; }
     .hero-photo::after { inset: 52% 0 0; background: linear-gradient(transparent, color-mix(in srgb, var(--color-primary-dark) 90%, transparent) 72%); }
     .hero-copy { padding: 0 7.1% 44px; }
     .hero-line { font-size: min(11.6vw, 190px); white-space: nowrap; }
@@ -459,14 +464,14 @@
     @keyframes write { from { clip-path: inset(-20% 100% -20% 0); } to { clip-path: inset(-20% -10% -20% 0); } }
     @keyframes nudge { 50% { transform: translateY(6px); } }
 
-    .hero-intro { display: block; animation: gone 0s 1.75s forwards; }
-    .intro-dome { animation: dome-rise 700ms cubic-bezier(.2, 1.25, .4, 1) backwards; }
-    .intro-dome:nth-child(2) { animation-delay: 110ms; }
-    .intro-dome:nth-child(3) { animation-delay: 200ms; }
-    .intro-zoom { animation: dome-open 800ms 930ms cubic-bezier(.7, 0, .35, 1) forwards; }
-    .hero-line { animation: rise 800ms 1.35s cubic-bezier(.2, .9, .2, 1) backwards; }
-    .hero-with { animation: write 700ms 1.85s ease-out backwards; }
-    .hero-actions { animation: rise 700ms 1.6s cubic-bezier(.2, .9, .2, 1) backwards; }
+    .hero-intro { display: block; animation: gone 0s 1.15s forwards; }
+    .intro-dome { animation: dome-rise 480ms cubic-bezier(.2, 1.25, .4, 1) backwards; }
+    .intro-dome:nth-child(2) { animation-delay: 60ms; }
+    .intro-dome:nth-child(3) { animation-delay: 110ms; }
+    .intro-zoom { animation: dome-open 600ms 540ms cubic-bezier(.7, 0, .35, 1) forwards; }
+    .hero-line { animation: rise 700ms 820ms cubic-bezier(.2, .9, .2, 1) backwards; }
+    .hero-with { animation: write 600ms 1.15s ease-out backwards; }
+    .hero-actions { animation: rise 650ms 980ms cubic-bezier(.2, .9, .2, 1) backwards; }
     .hero-actions > a { animation: nudge 1.8s ease-in-out infinite; }
     /* Panah berhenti begitu halaman digulir supaya browser bisa diam. */
     .is-scrolled ~ * .hero-actions > a { animation-play-state: paused; }
@@ -544,7 +549,8 @@
 
     /* Gerak lain yang menempel ke gulir. `cover` dimulai saat tepi atas bagiannya menyentuh dasar layar
        dan selesai saat tepi bawahnya lewat atas. Browser tanpa animation-timeline digerakkan home.js. */
-    @keyframes follow-light { from { opacity: .13; } to { opacity: 1; } }
+    /* Kata yang belum menyala tetap memenuhi kontras teks 4,5 : 1. */
+    @keyframes follow-light { from { opacity: .72; } to { opacity: 1; } }
     @keyframes follow-arch { from { translate: 0 -9%; } to { translate: 0 9%; } }
     @keyframes follow-dome { to { scale: 1 0; } }
     @keyframes follow-column { from { translate: 0 var(--shift); } to { translate: 0 calc(-1 * var(--shift)); } }
@@ -558,6 +564,11 @@
     .gallery-pair .gallery-column:nth-child(2) { --shift: -60px; }
     .gallery-pair + .gallery-pair .gallery-column { --shift: 110px; }
     .gallery-pair + .gallery-pair .gallery-column:nth-child(2) { --shift: -30px; }
+    /* Di HP jarak ke judul lebih sempit; geser lebih jauh dari ini fotonya menutupi tombol "Lihat semua foto". */
+    @media (max-width: 47.99rem) {
+        .gallery-column { --shift: 36px; }
+        .gallery-pair .gallery-column:nth-child(2) { --shift: -18px; }
+    }
     .light-word { display: inline-block; }
     .light-word, .arch img, .dome-edge, .gallery-column {
         animation-name: var(--move);

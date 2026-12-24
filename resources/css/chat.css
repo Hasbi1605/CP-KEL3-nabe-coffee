@@ -101,6 +101,11 @@
     .chat-launcher .buddy { width: 34px; translate: 0 0; }
     .chat-launcher:hover .buddy { translate: 0 0; }
     .drawer-open .chat-launcher { visibility: hidden; }
+    @media (scripting: enabled) {
+        /* Tombolnya dipindah chatbot.js ke bilah atas. Tempatnya disiapkan dulu supaya bilahnya tidak bergeser. */
+        .chat-widget > .chat-launcher { display: none; }
+        body:not(:has(#reservation-form)) :not(.chat-launcher) + #mobile-nav-toggle { margin-left: 52px; }
+    }
 }
 @media (max-height: 620px) {
     .chat-widget:not(.is-chatting) .chat-prompts { flex-wrap: nowrap; overflow-x: auto; }

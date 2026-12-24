@@ -252,7 +252,7 @@ function initPublicNavActive() {
         }, { once: true });
     } else {
         currentKey = routeKey || null;
-        updateFromScroll();
+        scheduleScrollUpdate();
     }
 }
 

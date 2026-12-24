@@ -35,8 +35,8 @@ if (nav) {
     new MutationObserver(movePill).observe(nav, { attributeFilter: ['aria-current'], subtree: true });
     new ResizeObserver(movePill).observe(nav);
     document.fonts?.ready.then(movePill);
-    movePill();
-    requestAnimationFrame(() => nav.classList.add('has-pill'));
+    // Letak pertamanya diukur ResizeObserver, saat browser memang sudah selesai menata halaman.
+    requestAnimationFrame(() => requestAnimationFrame(() => nav.classList.add('has-pill')));
 
     const more = nav.querySelector('.nav-more');
     if (more) {
