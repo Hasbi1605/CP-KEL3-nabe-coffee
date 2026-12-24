@@ -246,8 +246,8 @@ class AdminUxPolishTest extends TestCase
 
         $usersHtml = (string) $this->get(route('admin.users.index'))
             ->assertOk()
-            ->assertSee('Pantau daftar akun owner dan admin tiap cabang serta reset 2FA admin cabang bila diperlukan.')
-            ->assertSee('Akun Owner')
+            ->assertSee('Buat, ubah, atau nonaktifkan akun Owner dan Admin Cabang.')
+            ->assertSee('Peran dan cabang')
             ->assertSee('2FA belum aktif')
             ->getContent();
 
