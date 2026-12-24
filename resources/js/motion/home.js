@@ -208,4 +208,10 @@ function followByHand() {
 }
 
 [hero, story, branches, drinks, preparePhotos].forEach(start => start());
-if (!CSS.supports('animation-timeline', '--day')) followByHand();
+
+/** Foto malam di hero baru diminta setelah isi yang terlihat lebih dulu selesai dimuat. */
+function afterLoad() {
+    document.documentElement.classList.add('is-loaded');
+    if (!CSS.supports('animation-timeline', '--day')) followByHand();
+}
+if (document.readyState === 'complete') afterLoad(); else addEventListener('load', afterLoad);

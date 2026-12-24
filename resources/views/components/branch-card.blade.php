@@ -105,15 +105,15 @@
     @if($isSingle)
         <article {{ $attributes->class(['branch-panel']) }}>
     @else
-        <article id="branch-panel-{{ $loop->index }}" class="branch-panel">
+        <div id="branch-panel-{{ $loop->index }}" class="branch-panel">
     @endif
         {{-- Kolom Kiri: Foto Cabang --}}
         <div class="branch-photo" data-tilt>
             @if ($imageUrl && $views)
                 @php [$day, $night, $width, $height] = $views; @endphp
-                <x-photo :src="'images/branches/'.$day" sizes="(min-width: 64rem) 48vw, 100vw" alt="{{ $cleanName }} pada siang hari"
+                <x-photo :src="'images/branches/'.$day" sizes="(min-width: 64rem) 47vw, 88vw" alt="{{ $cleanName }} pada siang hari"
                      :width="$width" :height="$height" loading="lazy" class="size-full object-cover" />
-                <x-photo :src="'images/branches/'.$night" sizes="(min-width: 64rem) 48vw, 100vw" alt="{{ $cleanName }} pada malam hari"
+                <x-photo :src="'images/branches/'.$night" sizes="(min-width: 64rem) 47vw, 88vw" alt="{{ $cleanName }} pada malam hari"
                      :width="$width" :height="$height" loading="lazy" aria-hidden="true"
                      class="night-photo absolute inset-0 size-full object-cover" />
                 <div hidden data-day-switch role="group" aria-label="Suasana {{ $cleanName }}" class="absolute bottom-4 left-4 flex rounded-full bg-white p-1">
@@ -123,7 +123,7 @@
                     @endforeach
                 </div>
             @elseif ($imageUrl)
-                <x-photo :src="$imageUrl" sizes="(min-width: 64rem) 48vw, 100vw" alt="Foto Cabang {{ $cleanName }}" loading="lazy" class="size-full object-cover" />
+                <x-photo :src="$imageUrl" sizes="(min-width: 64rem) 47vw, 88vw" alt="Foto Cabang {{ $cleanName }}" loading="lazy" class="size-full object-cover" />
             @else
                 <div class="grid aspect-3/2 place-items-center" aria-hidden="true">
                     <img
@@ -262,7 +262,7 @@
                 </button>
             </div>
         </div>
-    </article>
+    {!! $isSingle ? '</article>' : '</div>' !!}
 @endforeach
 
 @if(!$isSingle)

@@ -64,7 +64,7 @@
         <div class="header-pill max-w-[1440px] mx-auto w-full pr-2 pl-5 lg:pr-3 lg:pl-7 h-[60px] lg:h-[68px] flex items-center justify-between gap-4 lg:grid lg:grid-cols-[1fr_auto_1fr] lg:gap-8">
             <!-- Zona kiri: logo resmi -->
             <a href="{{ url('/') }}" aria-label="Nabe Coffee Beranda" class="inline-flex shrink-0 items-center justify-self-start">
-                <img src="{{ asset('images/brand/logo-nabe-480.png') }}" alt="Nabe Coffee" width="480" height="432" class="h-10 lg:h-[46px] w-auto object-contain" />
+                <img src="{{ asset('images/brand/logo-nabe-160.webp') }}" alt="Nabe Coffee" width="160" height="144" class="h-10 lg:h-[46px] w-auto object-contain" />
             </a>
 
             <!-- Zona tengah: navigasi utama (desktop) -->

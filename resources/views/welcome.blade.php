@@ -10,11 +10,15 @@
     <section class="home-hero" data-hero>
         <div class="hero-stage bg-primary-dark text-white" data-opens="{{ $heroOpens }}" data-closes="{{ $heroCloses }}">
             <div class="hero-photo" role="img" aria-label="Nabe Coffee Kusumanegara, dari siang sampai lampunya menyala malam hari">
-                <x-photo src="images/branches/kusumanegara.jpg" sizes="(min-width: 48rem) max(114vw, 170vh), max(100vw, 113vh)" fetchpriority="high" width="1600" height="1067" alt="" />
+                @php
+                    $heroSizes = '(min-width: 48rem) max(114vw, 170vh), max(100vw, 113vh)';
+                @endphp
+                <x-hero-photo name="kusumanegara" :sizes="$heroSizes" fetchpriority="high" />
                 {{-- Foto siang yang sudah diwarnai senja, supaya browser tidak perlu mencampur warnanya saat digulir. --}}
                 <x-photo src="images/branches/kusumanegara-dusk.webp" sizes="(min-width: 48rem) 60vw, 40vh" width="1600" height="1067" alt="" fetchpriority="low" class="hero-dusk" />
-                <x-photo src="images/branches/kusumanegara-night.jpg" sizes="(min-width: 48rem) max(114vw, 170vh), max(100vw, 113vh)" width="1600" height="1067" alt="" fetchpriority="low" class="hero-blue" />
-                <x-photo src="images/branches/kusumanegara-late.webp" sizes="(min-width: 48rem) max(114vw, 170vh), max(100vw, 113vh)" width="1600" height="1067" alt="" fetchpriority="low" class="hero-night" />
+                {{-- Foto malam menyusul setelah halaman selesai dimuat, lihat .hero-later. --}}
+                <x-hero-photo name="kusumanegara-night" :sizes="$heroSizes" loading="lazy" class="hero-blue hero-later" />
+                <x-hero-photo name="kusumanegara-late" extension="webp" :sizes="$heroSizes" loading="lazy" class="hero-night hero-later" />
             </div>
             <div class="hero-sun" aria-hidden="true"><span>{{ sprintf('%02d.%02d', intdiv($heroOpens, 60), $heroOpens % 60) }}</span></div>
 
@@ -55,7 +59,7 @@
         <p class="story-text" data-light>Kerja sendiri atau ketemu teman, Nabe ada di empat sudut Jogja.</p>
         <div class="story-pair mt-10 grid gap-9 md:mt-20 md:grid-cols-12 md:gap-6">
             <figure class="md:col-span-6 lg:col-span-5">
-                <div class="arch aspect-4/5"><span class="arch-lift"><x-photo src="images/gallery/vy6_7728-2.jpg" sizes="(min-width: 48rem) 80vw, 200vw" alt="Meja komunal di bawah langit-langit tinggi Nabe Coffee" loading="lazy" /></span></div>
+                <div class="arch aspect-4/5"><span class="arch-lift"><x-photo src="images/gallery/meja-komunal.webp" sizes="(min-width: 64rem) 50vw, (min-width: 48rem) 60vw, 46vw" width="1280" height="1600" alt="Meja komunal di bawah langit-langit tinggi Nabe Coffee" loading="lazy" /></span></div>
                 <figcaption class="mt-6 max-w-md leading-[1.7] text-muted">
                     <span class="text-sm font-bold text-primary">Visi kami</span>
                     <h3 class="mb-2 font-display text-4xl font-bold uppercase leading-none text-ink">A place to belong.</h3>
@@ -63,7 +67,7 @@
                 </figcaption>
             </figure>
             <figure class="md:col-span-6 md:mt-40 lg:col-start-7">
-                <div class="arch aspect-square"><span class="arch-lift"><x-photo src="images/gallery/vy6_7391-1.jpg" sizes="(min-width: 48rem) 80vw, 160vw" alt="Bar kopi Nabe Coffee dengan bangku di sepanjang jendela" loading="lazy" /></span></div>
+                <div class="arch aspect-square"><span class="arch-lift"><x-photo src="images/gallery/bar-kopi.webp" sizes="(min-width: 48rem) 60vw, 57vw" width="1280" height="1280" alt="Bar kopi Nabe Coffee dengan bangku di sepanjang jendela" loading="lazy" /></span></div>
                 <figcaption class="mt-6 max-w-md leading-[1.7] text-muted">
                     <span class="text-sm font-bold text-primary">Misi kami</span>
                     <h3 class="mb-2 font-display text-4xl font-bold uppercase leading-none text-ink">Make good days happen.</h3>
@@ -196,7 +200,7 @@
                         <div class="gallery-column">
                             @foreach ($column as $file => $caption)
                                 <a href="{{ App\Services\Media\ImageVariants::url(asset("images/gallery/$file.jpg"), 1280) }}" data-photo="{{ $caption }}" @class([count($column) === 3 ? 'aspect-5/4' : 'aspect-4/5'])>
-                                    <img loading="lazy" src="{{ asset("images/gallery/previews/$file.webp") }}" alt="{{ $caption }}">
+                                    <img loading="lazy" width="800" height="{{ count($column) === 3 ? 640 : 1000 }}" src="{{ asset("images/gallery/previews/$file.webp") }}" alt="{{ $caption }}">
                                 </a>
                             @endforeach
                         </div>

@@ -6,6 +6,9 @@
  *
  * Jatuhnya dihitung lebih dulu lalu diputar sebagai animasi browser. Bagian ini jatuh tepat saat
  * halaman digulir, jadi menghitung dan menggambar ulang tiap bingkai membuat gulirannya tersendat.
+ *
+ * Setelah diam, tiap benda diratakan jadi gambar biasa yang rupanya sama persis. Kalau tetap 3D,
+ * browser menyusun ulang puluhan lapisannya di setiap bingkai selama halaman digulir.
  */
 const board = document.querySelector('.charm-board');
 const row = board?.querySelector('.charm-row');
@@ -21,10 +24,14 @@ if (row) {
     let frame = 0;
     let last = 0;
     let calm = 0;
+    let watched = 0;
+    let marks = [];
     let gaze = 0;
     let front = 1;
     let fall = null;
     let fallen = false;
+    let flat = false;
+    let cursor = '';
 
     const charms = [...row.querySelectorAll('[data-charm]')].map((node, index) => {
         const shadow = document.createElement('span');
@@ -33,6 +40,8 @@ if (row) {
         return {
             node, shadow, index,
             body: node.querySelector('.charm-body'),
+            middle: node.querySelector('.is-middle'),
+            sides: ['front', 'back'].map(side => [node.querySelector(`.charm-edge.is-${side}`), node.querySelector(`.charm-${side}`)]),
             radius: Number(node.dataset.radius),
             foot: Number(node.dataset.foot),
             x: 0, y: 0, vx: 0, vy: 0,
@@ -74,7 +83,8 @@ if (row) {
     function rehearse() {
         drop();
         const frames = [];
-        for (let still = 0; still < 0.2 && frames.length < 300; still = moving() ? 0 : still + STEP * 2) {
+        stir();
+        while (!settled(STEP * 2) && frames.length < 300) {
             frames.push(charms.map(charm => ({ ...pose(charm), state: STATE.map(key => charm[key]) })));
             step();
             step();
@@ -82,6 +92,7 @@ if (row) {
         const timing = { duration: (frames.length - 1) * STEP * 2000, fill: 'both' };
         fall = {
             frames,
+            done: settled(0),
             animations: charms.flatMap((charm, index) => {
                 const poses = frames.map(frame => frame[index]);
                 return [
@@ -98,7 +109,7 @@ if (row) {
     /** Serahkan benda dari animasi ke perhitungan langsung, persis di posisi yang sedang terlihat. */
     function land() {
         if (!fall) return;
-        const { frames, animations } = fall;
+        const { frames, animations, done } = fall;
         fall = null;
         const now = Math.round((animations[0].currentTime ?? 0) / (STEP * 2000));
         charms.forEach((charm, index) => {
@@ -106,7 +117,7 @@ if (row) {
         });
         draw();
         animations.forEach(animation => animation.cancel());
-        if (fallen) wake();
+        if (done && now >= frames.length - 1) flatten(); else wake();
     }
 
     function step(span = STEP) {
@@ -199,9 +210,61 @@ if (row) {
         });
     }
 
-    function moving() {
-        return charms.some(charm => charm.hold || Math.abs(charm.vx) > 4 || Math.abs(charm.vy) > 26
-            || Math.abs(charm.vspin) > 2 || Math.abs(charm.vtip) > 2 || Math.abs(charm.vz) > 2);
+    /** Bayangan 2D dari pose 3D yang sedang terlihat. Tanpa perspektif, hasilnya sama persis. */
+    function flatten() {
+        const deep = parseFloat(getComputedStyle(charms[0].body).getPropertyValue('--deep'));
+        flat = true;
+        charms.forEach(charm => { charm.vx = charm.vy = charm.vz = charm.vspin = charm.vtip = 0; });
+        row.classList.add('is-flat');
+        charms.forEach(charm => {
+            const tip = charm.tip * Math.PI / 180;
+            const spin = charm.spin * Math.PI / 180;
+            const place = (node, angle, z) => {
+                node.style.transform = `matrix(${[
+                    Math.cos(angle), Math.sin(angle) * Math.sin(tip), 0, Math.cos(tip),
+                    z * Math.sin(angle), -z * Math.cos(angle) * Math.sin(tip),
+                ].map(value => value.toFixed(4)).join()})`;
+            };
+            place(charm.middle, spin, 0);
+            charm.sides.forEach(([edge, face], side) => {
+                const angle = spin + side * Math.PI;
+                const hidden = Math.cos(angle) * Math.cos(tip) <= 0;
+                edge.style.display = face.style.display = hidden ? 'none' : '';
+                place(edge, angle, -deep);
+                place(face, angle, deep);
+            });
+        });
+    }
+
+    function unflatten() {
+        if (!flat) return;
+        flat = false;
+        row.classList.remove('is-flat');
+        charms.forEach(charm => [charm.middle, ...charm.sides.flat()].forEach(node => {
+            node.style.transform = node.style.display = '';
+        }));
+    }
+
+    /**
+     * Diam berarti dua kali seperempat detik tanpa pindah yang terlihat. Kecepatan tidak bisa jadi patokan:
+     * di layar HP bendanya tidak muat berjajar, jadi saling dorong terus walau tidak bergeser.
+     */
+    function settled(span) {
+        watched += span;
+        if (watched >= 0.25) {
+            const now = charms.map(charm => [charm.x, charm.y, charm.z, charm.spin, charm.tip]);
+            const still = marks.length && !charms.some(charm => charm.hold)
+                && now.every((place, index) => place.every((value, slot) => Math.abs(value - marks[index][slot]) < 0.6));
+            calm = still ? calm + 1 : 0;
+            marks = now;
+            watched = 0;
+        }
+        return calm >= 2;
+    }
+
+    function stir() {
+        calm = watched = 0;
+        marks = [];
     }
 
     function tick(now) {
@@ -211,15 +274,22 @@ if (row) {
         const steps = Math.max(1, Math.round(passed / STEP));
         for (let turn = 0; turn < steps; turn++) step(passed / steps);
         draw();
-        calm = moving() ? 0 : calm + passed;
-        frame = visible && calm < 0.5 ? requestAnimationFrame(tick) : 0;
+        const done = settled(passed);
+        frame = visible && !done ? requestAnimationFrame(tick) : 0;
+        if (done) flatten();
     }
 
     function wake() {
-        calm = 0;
+        stir();
         if (frame || fall || !visible) return;
+        unflatten();
         last = performance.now();
         frame = requestAnimationFrame(tick);
+    }
+
+    /** Browser juga mengirim gerakan kursor saat halaman digulir di bawah kursor yang diam. */
+    function moved(event) {
+        return cursor !== `${event.clientX},${event.clientY}`;
     }
 
     charms.forEach(charm => {
@@ -227,36 +297,47 @@ if (row) {
             const box = board.getBoundingClientRect();
             return { x: event.clientX - box.left, y: event.clientY - box.top };
         };
-        charm.node.addEventListener('pointerdown', event => {
-            land();
-            const point = local(event);
+        const hold = event => {
             charm.node.setPointerCapture(event.pointerId);
-            charm.grab = { x: point.x - charm.x, y: point.y - charm.y, fromX: event.clientX, fromY: event.clientY };
             charm.hold = { x: charm.x, y: charm.y };
             charm.hover = null;
             charm.node.style.zIndex = ++front;
             charm.node.classList.add('is-held');
             wake();
+        };
+        charm.node.addEventListener('pointerdown', event => {
+            land();
+            const point = local(event);
+            charm.grab = { x: point.x - charm.x, y: point.y - charm.y, fromX: event.clientX, fromY: event.clientY };
+            // Jari yang lewat untuk menggulir halaman tidak ikut memegang bendanya.
+            if (event.pointerType !== 'touch') hold(event);
         });
         charm.node.addEventListener('pointermove', event => {
             const point = local(event);
+            if (event.pointerType === 'touch' && charm.grab && !charm.hold
+                && Math.abs(event.clientX - charm.grab.fromX) > 6) hold(event);
             if (charm.hold) {
                 charm.hold = { x: point.x - charm.grab.x, y: point.y - charm.grab.y };
-            } else if (event.pointerType === 'mouse') {
+            } else if (event.pointerType === 'mouse' && moved(event)) {
                 charm.hover = { x: (point.x - charm.x) / size * 80, y: (charm.y - point.y) / size * 80 };
+            } else {
+                return;
             }
             wake();
         });
         charm.node.addEventListener('pointerleave', () => {
+            if (!charm.hover) return;
             charm.hover = null;
             wake();
         });
         const release = event => {
-            if (!charm.hold) return;
-            charm.hold = null;
-            charm.node.classList.remove('is-held');
+            if (!charm.grab) return;
             const tapped = event.type === 'pointerup'
                 && Math.hypot(event.clientX - charm.grab.fromX, event.clientY - charm.grab.fromY) < 6;
+            const held = charm.hold;
+            charm.grab = charm.hold = null;
+            if (!held && !tapped) return;
+            charm.node.classList.remove('is-held');
             if (tapped) {
                 charm.vy = -1050;
                 charm.vspin = 1150;
@@ -271,7 +352,8 @@ if (row) {
 
     // Semua benda ikut menoleh ke arah kursor.
     board.addEventListener('pointermove', event => {
-        if (event.pointerType !== 'mouse') return;
+        if (event.pointerType !== 'mouse' || !moved(event)) return;
+        cursor = `${event.clientX},${event.clientY}`;
         gaze = (event.clientX / innerWidth - 0.5) * 44;
         wake();
     });
@@ -284,6 +366,6 @@ if (row) {
         if (!visible) return;
         if (!fallen) fall?.animations.forEach(animation => animation.play());
         fallen = true;
-        wake();
+        if (!flat) wake();
     }, { threshold: [0, 0.46] }).observe(board);
 }

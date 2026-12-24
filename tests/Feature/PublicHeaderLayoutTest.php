@@ -25,7 +25,7 @@ class PublicHeaderLayoutTest extends TestCase
         $response->assertDontSee('lg:h-[99px]', false);
 
         // Logo resmi diperbesar, tidak diwarnai ulang.
-        $response->assertSee('images/brand/logo-nabe-480.png', false);
+        $response->assertSee('images/brand/logo-nabe-160.webp', false);
         $response->assertSee('h-10 lg:h-[46px] w-auto object-contain', false);
 
         // CTA kanan tetap ada.
