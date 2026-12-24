@@ -13,6 +13,7 @@ class ReservationItem extends Model
     protected $fillable = [
         'reservation_id',
         'menu_id',
+        'variant',
         'quantity',
         'unit_price',
         'subtotal',
@@ -23,6 +24,17 @@ class ReservationItem extends Model
         'unit_price' => 'integer',
         'subtotal' => 'integer',
     ];
+
+    /** Nama menu beserta pilihannya, mis. "Cafe Mocha, Ice Large". */
+    public function label(): string
+    {
+        return self::labelFor($this->menu?->name ?? 'Menu', (string) $this->variant);
+    }
+
+    public static function labelFor(string $name, string $variant): string
+    {
+        return $variant === '' ? $name : "{$name}, {$variant}";
+    }
 
     public function reservation(): BelongsTo
     {

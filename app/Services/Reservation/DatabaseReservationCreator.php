@@ -119,6 +119,7 @@ class DatabaseReservationCreator implements ReservationCreatorInterface
                 ReservationItem::create([
                     'reservation_id' => $reservation->id,
                     'menu_id' => $item['menu_id'],
+                    'variant' => $item['variant'],
                     'quantity' => $item['quantity'],
                     'unit_price' => $item['unit_price'],
                     'subtotal' => $item['subtotal'],

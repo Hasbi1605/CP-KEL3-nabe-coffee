@@ -189,8 +189,7 @@ class PaymentService
         if ($reservation->items->isNotEmpty()) {
             $lines[] = 'Pre-order:';
             foreach ($reservation->items as $item) {
-                $name = $item->menu?->name ?? 'Menu';
-                $lines[] = '- '.$name.' x'.$item->quantity.' ('.$this->formatRupiah((int) $item->subtotal).')';
+                $lines[] = '- '.$item->label().' x'.$item->quantity.' ('.$this->formatRupiah((int) $item->subtotal).')';
             }
         }
 

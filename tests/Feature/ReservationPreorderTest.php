@@ -9,6 +9,8 @@ use App\Models\Menu;
 use App\Models\Promotion;
 use App\Models\Reservation;
 use App\Models\ReservationItem;
+use App\Models\User;
+use App\Services\Payment\PaymentService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -191,6 +193,78 @@ class ReservationPreorderTest extends TestCase
         $ticketPage->assertSee('Hubungi Admin via WhatsApp');
         $ticketPage->assertSee('https://wa.me/6281234567890?text=', false);
         $ticketPage->assertSee(rawurlencode('Total pre-order: Rp153.000'), false);
+    }
+
+    /** @return array<string, mixed> */
+    private function sizedPayload(Branch $branch, string $date, array $items): array
+    {
+        return [
+            'branch_id' => $branch->id,
+            'reservation_date' => $date,
+            'reservation_time' => '11:00',
+            'guests' => 2,
+            'preorder_pathway' => 'preorder',
+            'preorder_items' => $items,
+            'customer_name' => 'Pelanggan Uji',
+            'customer_phone' => '081234567899',
+            'customer_email' => 'uji@example.com',
+            'payment_scheme' => 'dp',
+        ];
+    }
+
+    public function test_customer_can_order_several_sizes_of_one_menu_at_their_own_price(): void
+    {
+        [$branch, , $date] = $this->createBranchAndSlot();
+        $mocha = Menu::factory()->create([
+            'branch_id' => $branch->id,
+            'name' => 'Cafe Mocha',
+            // Harga menu sudah dinaikkan admin, tag variannya belum: pilihan pertama ikut harga menu.
+            'price' => 25000,
+            'tags' => ['Varian: Hot/Ice R 24000 / 26000; Ice L 32000'],
+        ]);
+
+        $response = $this->post(route('reservation.store'), $this->sizedPayload($branch, $date, [
+            "{$mocha->id}:Hot" => 1,
+            "{$mocha->id}:Ice" => 0,
+            "{$mocha->id}:Ice Large" => 2,
+        ]))->assertSessionHasNoErrors();
+
+        $reservation = Reservation::query()->with('items.menu')->sole();
+        $this->assertSame(
+            [['Hot', 1, 25000, 25000], ['Ice Large', 2, 32000, 64000]],
+            $reservation->items->map(fn (ReservationItem $item): array => [$item->variant, $item->quantity, $item->unit_price, $item->subtotal])->all(),
+        );
+        $this->assertSame(89000, (int) $reservation->payment->total_amount);
+
+        $this->followRedirects($response)->assertSee('Cafe Mocha, Ice Large');
+        $message = app(PaymentService::class)->whatsappUrl($reservation);
+        $this->assertStringContainsString('Cafe Mocha, Ice Large x2', rawurldecode((string) $message));
+
+        $owner = User::factory()->owner()->create(['two_factor_secret' => 'JBSWY3DPEHPK3PXP', 'two_factor_confirmed_at' => now()]);
+        $this->actingAs($owner)->withSession(['two_factor.passed' => true])->get(route('admin.reservations.show', $reservation))->assertSee('Cafe Mocha, Ice Large');
+    }
+
+    public function test_store_rejects_unknown_menu_size(): void
+    {
+        [$branch, , $date] = $this->createBranchAndSlot();
+        $menu = Menu::factory()->create(['branch_id' => $branch->id, 'price' => 20000, 'tags' => ['Varian: R 20000 / L 24000']]);
+
+        $this->post(route('reservation.store'), $this->sizedPayload($branch, $date, ["{$menu->id}:Jumbo" => 1]))
+            ->assertSessionHasErrors('preorder_items');
+        $this->assertDatabaseCount('reservations', 0);
+    }
+
+    public function test_chosen_sizes_are_kept_when_the_form_returns_with_errors(): void
+    {
+        [$branch, , $date] = $this->createBranchAndSlot();
+        $menu = Menu::factory()->create(['branch_id' => $branch->id, 'price' => 20000, 'tags' => ['Varian: R 20000 / L 24000']]);
+        $payload = $this->sizedPayload($branch, $date, ["{$menu->id}:Large" => 3]);
+        $payload['customer_phone'] = 'salah';
+
+        $url = route('reservation.create', ['branch' => $branch->id]);
+        $this->from($url)->followingRedirects()->post(route('reservation.store'), $payload)
+            ->assertSee('name="preorder_items['.$menu->id.':Large]" value="3"', false)
+            ->assertSee('Rp72.000');
     }
 
     public function test_store_rejects_menu_from_different_branch(): void

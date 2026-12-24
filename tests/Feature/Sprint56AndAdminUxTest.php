@@ -237,7 +237,7 @@ class Sprint56AndAdminUxTest extends TestCase
         }
         app(PaymentSettingsService::class)->update(['dp_required' => true]);
         $this->get(route('reservation.create'))->assertOk()->assertSee('data-dp-required="1"', false)
-            ->assertSee('Reset pencarian')->assertSee('harga dasar')->assertSee('Coba lagi');
+            ->assertSee('Reset pencarian')->assertSee('Coba lagi');
     }
 
     public function test_outlet_menormalkan_tiket_dan_pesan_whatsapp(): void
