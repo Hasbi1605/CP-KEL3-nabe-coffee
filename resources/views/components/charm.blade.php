@@ -1,7 +1,7 @@
 @props(['shape'])
 
-{{-- Gantungan akrilik 3D: siluet yang sama ditumpuk supaya punya ketebalan, dengan gambar di
-     kedua sisinya. Hiasan, digerakkan oleh resources/js/motion/charms.js. --}}
+{{-- Gantungan akrilik 3D: siluet polos di tengah dan di balik tiap gambar memberinya ketebalan.
+     Yang tergambar selalu tiga lapis saja. Hiasan, digerakkan oleh resources/js/motion/charms.js. --}}
 @php
     $domes = '<path d="M7 257a113 113 0 0 1 226 0Q120 282 7 257ZM127 119a113 113 0 0 1 226 0Q240 144 127 119ZM247 257a113 113 0 0 1 226 0Q360 282 247 257Z" />';
     $scallop = collect(range(0, 11))->map(fn (int $i): string => sprintf('<circle cx="%.1f" cy="%.1f" r="25" />', 100 + 71 * cos($i * M_PI / 6), 100 + 71 * sin($i * M_PI / 6)))->implode('');
@@ -20,10 +20,9 @@
 
 <div data-charm data-radius="{{ $radius }}" data-foot="{{ $foot }}" class="charm" style="--edge: var(--color-{{ $edge }})">
     <div class="charm-body">
-        @foreach (range(-14, 14, 2) as $depth)
-            <svg viewBox="0 0 200 200" fill="currentColor" class="charm-edge" style="--z: {{ $depth }}px">{!! $outline !!}</svg>
-        @endforeach
+        <svg viewBox="0 0 200 200" fill="currentColor" class="charm-edge is-middle">{!! $outline !!}</svg>
         @foreach (['front', 'back'] as $side)
+            <svg viewBox="0 0 200 200" fill="currentColor" class="charm-edge is-{{ $side }}">{!! $outline !!}</svg>
             <svg viewBox="0 0 200 200" class="charm-{{ $side }}">
                 @switch($shape)
                     @case('coin')
