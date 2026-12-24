@@ -210,6 +210,8 @@ class SubmissionStatusAndNotificationTest extends TestCase
     {
         $branch = $this->branch();
         $owners = [$this->user('owner')->email, $this->user('owner')->email];
+        $disabled = $this->user('owner');
+        $disabled->forceFill(['disabled_at' => now()])->save();
         $this->user('branch_admin', $branch);
 
         $this->propose($branch)->assertSessionHasNoErrors();
@@ -221,6 +223,7 @@ class SubmissionStatusAndNotificationTest extends TestCase
         $this->apply(JobOpening::factory()->create());
 
         $this->assertSame(4, NotificationLog::where('channel', 'email')->whereIn('recipient', $owners)->count());
+        $this->assertFalse(NotificationLog::where('recipient', $disabled->email)->exists());
         $this->assertSame(0, NotificationLog::where('channel', 'telegram')->count());
     }
 
