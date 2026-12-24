@@ -52,14 +52,10 @@
 
     <section id="about" class="home-section">
         <h2 class="story-title" data-rise>BUKAN CUMA KOPI.<br /> INI TEMPAT KITA.</h2>
-        <p class="story-text" data-light>
-            Ada hari untuk bekerja sendiri. <x-photo src="images/gallery/previews/vy6_0532-1.webp" sizes="120px" width="800" height="533" alt="" loading="lazy" class="story-photo" />
-            Ada hari untuk bertemu teman lama. <x-photo src="images/gallery/previews/008-nabe-meandpartners.webp" sizes="120px" width="800" height="534" alt="" loading="lazy" class="story-photo" />
-            Di empat sudut Jogja, Nabe hadir untuk keduanya.
-        </p>
-        <div class="story-pair mt-10 grid gap-9 md:mt-32 md:grid-cols-12 md:gap-6">
+        <p class="story-text" data-light>Kerja sendiri atau ketemu teman, Nabe ada di empat sudut Jogja.</p>
+        <div class="story-pair mt-10 grid gap-9 md:mt-20 md:grid-cols-12 md:gap-6">
             <figure class="md:col-span-6 lg:col-span-5">
-                <div class="arch aspect-4/5"><x-photo src="images/gallery/vy6_7728-2.jpg" sizes="(min-width: 48rem) 80vw, 200vw" alt="Meja komunal di bawah langit-langit tinggi Nabe Coffee" loading="lazy" /></div>
+                <div class="arch aspect-4/5"><span class="arch-lift"><x-photo src="images/gallery/vy6_7728-2.jpg" sizes="(min-width: 48rem) 80vw, 200vw" alt="Meja komunal di bawah langit-langit tinggi Nabe Coffee" loading="lazy" /></span></div>
                 <figcaption class="mt-6 max-w-md leading-[1.7] text-muted">
                     <span class="text-sm font-bold text-primary">Visi kami</span>
                     <h3 class="mb-2 font-display text-4xl font-bold uppercase leading-none text-ink">A place to belong.</h3>
@@ -67,7 +63,7 @@
                 </figcaption>
             </figure>
             <figure class="md:col-span-6 md:mt-40 lg:col-start-7">
-                <div class="arch aspect-square"><x-photo src="images/gallery/vy6_7391-1.jpg" sizes="(min-width: 48rem) 80vw, 160vw" alt="Bar kopi Nabe Coffee dengan bangku di sepanjang jendela" loading="lazy" /></div>
+                <div class="arch aspect-square"><span class="arch-lift"><x-photo src="images/gallery/vy6_7391-1.jpg" sizes="(min-width: 48rem) 80vw, 160vw" alt="Bar kopi Nabe Coffee dengan bangku di sepanjang jendela" loading="lazy" /></span></div>
                 <figcaption class="mt-6 max-w-md leading-[1.7] text-muted">
                     <span class="text-sm font-bold text-primary">Misi kami</span>
                     <h3 class="mb-2 font-display text-4xl font-bold uppercase leading-none text-ink">Make good days happen.</h3>

@@ -79,6 +79,7 @@ class PublicExperienceTest extends TestCase
     public function test_preorder_uses_full_size_touch_controls_and_catalog_variants(): void
     {
         $menu = Menu::factory()->create([
+            'price' => 20000,
             'tags' => ['Varian: R 20000 / L 24000'],
             'photo' => 'images/menu-drive/affogato.jpg',
         ]);
@@ -92,7 +93,7 @@ class PublicExperienceTest extends TestCase
 
         foreach (['minus', 'plus'] as $action) {
             $this->assertMatchesRegularExpression(
-                '/data-qty-'.$action.'="'.$menu->id.'"[^>]+class="size-11 /',
+                '/data-qty-'.$action.'="'.$menu->id.':Large"[^>]+class="size-11 /',
                 $response->getContent()
             );
         }

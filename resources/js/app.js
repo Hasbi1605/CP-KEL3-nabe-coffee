@@ -5,7 +5,7 @@ import './public-motion';
 import './home-gallery';
 import './motion/shell';
 
-// GSAP hanya diunduh di beranda dan hanya bila pengunjung tidak meminta gerakan dikurangi.
+// Gerak beranda hanya diunduh di beranda dan hanya bila pengunjung tidak meminta gerakan dikurangi.
 if (document.querySelector('[data-hero]') && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
     import('./motion/home');
 }
@@ -25,6 +25,18 @@ if (document.querySelector('[data-section-adder]')) {
 if (document.querySelector('[data-question-builder]')) {
     import('./question-builder');
 }
+
+// Salin kata sandi sementara atau kode cadangan; bila clipboard ditolak, teksnya diseleksi.
+document.querySelectorAll('[data-copy]').forEach(button => button.addEventListener('click', async () => {
+    const source = document.getElementById(button.dataset.copy);
+    try {
+        await navigator.clipboard.writeText(source.textContent.trim());
+        button.textContent = 'Tersalin';
+    } catch {
+        getSelection().selectAllChildren(source);
+        button.textContent = 'Salin manual';
+    }
+}));
 
 // Cek ukuran berkas sebelum dikirim supaya isian formulir tidak hilang karena ditolak server.
 document.querySelectorAll('input[type="file"][data-max-mb]').forEach(input => input.addEventListener('change', () => {

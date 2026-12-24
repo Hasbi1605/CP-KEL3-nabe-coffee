@@ -24,12 +24,15 @@ Di akhir setiap sprint, PM memindahkan isi `[Unreleased]` ke versi baru dengan t
 
 ## [Unreleased]
 - Pelamar dan pengaju bisa mengecek status di halaman Cek Status memakai kode dan nomor WhatsApp, staf mendapat kabar Telegram/email untuk lamaran dan pengajuan baru, dan lowongan yang sudah ditutup menampilkan halaman yang ramah; jalankan `php artisan migrate` (8.4, 8.5)
+- Gulir halaman publik lebih ringan di HP dan desktop: animasi beranda menempel ke gulir tanpa JavaScript per bingkai, bilah atas tanpa blur, dan peta Google dimuat saat diminta (8.1)
+- Teks pembuka cerita di beranda jadi satu kalimat pendek tanpa foto kecil di sela kata, dan ukurannya tidak lagi bersaing dengan judul (8.1)
 - Halaman Partnership di HP lebih ringkas: empat pilihan kerja sama menjadi kisi 2×2 sehingga formulirnya terlihat lebih cepat (8.5)
 - Perjalanan siang ke malam di hero beranda lebih mulus saat digulir di HP: animasinya menempel langsung ke gulir di kartu grafis dan tidak lagi menggambar ulang seluruh hero di setiap bingkai (8.1)
 - Reservasi di HP lebih ringkas: pilih cabang serta pilih tanggal, tamu, dan jam masing-masing muat dalam satu layar, dan saringan serta kartu menu lebih padat (8.2)
 - Harga menu dengan beberapa ukuran atau pilihan ditulis berjajar dengan nama pilihannya (Regular, Large, Hot, Ice), tidak lagi dalam satu kalimat dengan harga ganda (8.2)
 - Detail menu membuka dan menutup lebih ringan di HP karena browser tidak lagi memotret seluruh halaman untuk animasinya (8.2)
 - Tanda promo di katalog menu dihapus karena promo berlaku per cabang, bukan per menu, sehingga semua menu ikut tertulis promo (8.2)
+- Pelanggan bisa memilih ukuran, suhu, atau pilihan lauk saat pre-order dan totalnya mengikuti harga pilihan itu; pilihannya tercatat di tiket, cek status, pesan WhatsApp, dan halaman admin. Perlu `php artisan migrate` (5.1)
 - Maskot yang jatuh di bagian "Kapan mampir?" lebih mulus saat halaman digulir: lintasannya dihitung lebih dulu dan lapisannya lebih sedikit di HP (8.1)
 - Halaman publik di HP lebih proporsional: beranda lebih pendek (cerita berdampingan dengan fotonya, nama cabang dua kolom, banner promo dan galeri lebih kecil), footer lebih ringkas, poster Proposal menjadi spanduk pendek, dan halaman login muat satu layar (8.1, 8.5, 1.2)
 - Halaman Career di HP lebih ringkas: kartu lowongan menjadi tiket pendek sehingga beberapa posisi terlihat sekaligus, kartu nama berdampingan dengan kalimat pembuka, dan pilihan cabang satu baris yang bisa digeser (8.3)
@@ -149,6 +152,7 @@ Di akhir setiap sprint, PM memindahkan isi `[Unreleased]` ke versi baru dengan t
 - Layout admin (sidebar, topbar, menu per role), komponen Blade `stat-card`, dan halaman dashboard admin dengan data dummy (2.1, #20)
 - Logika cek kuota reservasi: tabel `customers` + `reservations`, enum `ReservationStatus`, `QuotaService` (sisa kuota = kuota admin − booked pending/confirmed − estimasi walk-in, tidak negatif), kode reservasi unik, penanda rombongan ≥10 tamu (4.1, #46)
 - Sistem alternatif saat kuota penuh: 3 pilihan terurut dari sisa kuota nyata per slot (jam terdekat di cabang yang sama, cabang lain pada jam yang sama, lalu jam tersepi), tanpa menawarkan slot yang tidak mencukupi dan dengan pesan jelas bila tidak ada alternatif (4.3)
+- Kelola akun oleh Owner (tambah, ubah, nonaktifkan, reset kata sandi sementara), halaman Akun saya untuk ganti kata sandi dan kode cadangan 2FA, serta perintah darurat `php artisan app:reset-owner`; jalankan `php artisan migrate` (2.2)
 
 ### Changed
 - Warna `primary` diganti ke `#006d8b` mengikuti warna logo resmi Nabe

@@ -3,8 +3,11 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Admin\UserRequest;
 use App\Models\Branch;
 use App\Models\User;
+use App\Services\Auth\AccountService;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 
@@ -41,6 +44,62 @@ class UserController extends Controller
         return view('admin.users.index', compact(
             'users', 'branches', 'branchId', 'search', 'hasFilter', 'role'
         ));
+    }
+
+    public function create(): View
+    {
+        return view('admin.users.create', ['branches' => Branch::query()->orderBy('name')->get()]);
+    }
+
+    public function store(UserRequest $request, AccountService $accounts): RedirectResponse
+    {
+        [$user, $password] = $accounts->create($request->validated());
+
+        return $this->showPassword($user, $password, "Akun {$user->email} dibuat.");
+    }
+
+    public function edit(User $user): View
+    {
+        return view('admin.users.edit', [
+            'user' => $user,
+            'branches' => Branch::query()->orderBy('name')->get(),
+        ]);
+    }
+
+    public function update(UserRequest $request, User $user, AccountService $accounts): RedirectResponse
+    {
+        $accounts->update($request->user(), $user, $request->validated());
+
+        return redirect()->route('admin.users.index')->with('success', 'Perubahan akun disimpan.');
+    }
+
+    public function deactivate(Request $request, User $user, AccountService $accounts): RedirectResponse
+    {
+        $accounts->deactivate($request->user(), $user);
+
+        return redirect()->route('admin.users.index')->with('success', "Akun {$user->email} dinonaktifkan.");
+    }
+
+    public function activate(User $user, AccountService $accounts): RedirectResponse
+    {
+        $accounts->activate($user);
+
+        return redirect()->route('admin.users.index')->with('success', "Akun {$user->email} diaktifkan.");
+    }
+
+    public function resetPassword(Request $request, User $user, AccountService $accounts): RedirectResponse
+    {
+        $password = $accounts->resetPassword($request->user(), $user);
+
+        return $this->showPassword($user, $password, "Kata sandi {$user->email} direset.");
+    }
+
+    /** Sandi sementara hanya lewat flash session: tampil satu kali. */
+    private function showPassword(User $user, string $password, string $message): RedirectResponse
+    {
+        return redirect()->route('admin.users.index')
+            ->with('success', $message)
+            ->with('temporary_password', ['email' => $user->email, 'password' => $password]);
     }
 
     private function parseBranchFilter(mixed $input): ?int
