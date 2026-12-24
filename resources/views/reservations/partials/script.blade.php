@@ -187,7 +187,7 @@ document.addEventListener('DOMContentLoaded', function () {
             left.className = 'flex items-center gap-3 min-w-0';
 
             let thumb;
-            const resolvedImageUrl = menu.cutout_url || menu.image_url || (menu.image ? assetBaseUrl + String(menu.image).replace(/^\/+/, '') : '');
+            const resolvedImageUrl = menu.thumb_url || menu.image_url || (menu.image ? assetBaseUrl + String(menu.image).replace(/^\/+/, '') : '');
             if (resolvedImageUrl) {
                 const img = document.createElement('img');
                 img.src = resolvedImageUrl;

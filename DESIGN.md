@@ -52,7 +52,7 @@ Latar halaman selalu `cream`, bukan putih. Putih hanya untuk kartu, input, panel
 
 Kelas Tailwind: `font-display` untuk Barlow Condensed, `font-sans` (default) untuk DM Sans.
 
-**Font disimpan lokal, bukan dari Google Fonts.** File TTF ada di `docs/prototype/public/assets/fonts/` (lisensi OFL, boleh dipakai). Di tugas #3, salin ke `public/fonts/` dan pindahkan aturan `@font-face` dari `docs/prototype/src/styles/fonts.css` ke `resources/css/app.css`.
+**Font disimpan lokal, bukan dari Google Fonts.** File WOFF2 di `public/fonts/` dibuat dari TTF di `docs/prototype/public/assets/fonts/` (lisensi OFL) dan hanya berisi huruf Latin. Aturan `@font-face` ada di `resources/css/app.css`.
 
 **Bahasa:** judul besar boleh bahasa Inggris pendek bergaya santai, contohnya "LIGHT UP YOUR DAY with Nabe." dan "GOOD DAYS, TOGETHER.". Selain judul, semua teks bahasa Indonesia: isi, tombol, label form, dan pesan error.
 
@@ -123,6 +123,7 @@ Ide besarnya **"dari pagi sampai malam"**: tiga kubah logo adalah matahari terbi
 - Penjelasan lowongan ditulis sebagai teks biasa di admin dan ditampilkan per bagian: baris di atas daftar menjadi judul, baris berawalan tanda hubung menjadi daftar (`JobOpening::sections()`). Jangan menampilkannya sebagai satu blok teks.
 - Setiap bagian punya gerak sendiri. Jangan memakai satu efek muncul yang sama untuk semua bagian.
 - Isi harus tetap lengkap tanpa JavaScript dan dengan `prefers-reduced-motion`. Keadaan awal animasi dipasang dari JavaScript, bukan disembunyikan di CSS.
+- Hindari animasi `infinite` yang berjalan terus di layar dan variabel CSS yang diubah setiap frame pada elemen dengan banyak isi. Keduanya membuat browser terus bekerja.
 - Efek kursor (lensa, kartu terangkat) hanya tambahan. Informasinya harus tetap terbaca di layar sentuh.
 - Reservasi, cek status, dan admin tetap cepat: tidak ada layar yang ditahan saat digulir.
 - Font tulisan tangan `font-hand` (Caveat Brush, OFL) dipakai sedikit, untuk sapaan dan label pendek.
@@ -162,6 +163,7 @@ Gayanya di `resources/css/admin.css` dan hanya berlaku di dalam `.admin-app`. Ad
   - Jangan diwarnai ulang, diregangkan, atau diberi efek. Untuk latar gelap, minta versi putih ke PM.
 - Foto masih placeholder Unsplash, ada di `docs/prototype/public/assets/placeholders/` (lisensi di `ASSET-LICENSES.md`). Salin yang dipakai ke `public/images/`, nama file huruf kecil pakai tanda hubung. Foto asli menyusul dari mitra.
 - Foto menu resmi punya dua versi: asli di `public/images/menu-drive/` dan tanpa latar di `public/images/menu-cutout/` (WebP 800×800, nama file sama). Lebar gelas 54% kanvas dan berdiri di garis 93%, diameter mangkuk 80%, camilan di tengah. Latar dan kubahnya dari CSS `.menu-stage`, bukan dari fotonya.
+- **Foto besar wajib punya ukuran kecil.** Simpan WebP di subfolder lebarnya (`images/branches/w640/batikan.webp`), lalu tampilkan dengan `<x-photo src sizes>` supaya HP tidak mengunduh foto selebar layar komputer. Kalau foto aslinya diganti, buat ulang ukuran kecilnya.
 - Foto menu rasio 4:3. Semua foto pakai `object-cover`.
 - Ikon pakai SVG inline, satu gaya garis (stroke 1.5–2px). Jangan pakai emoji sebagai ikon.
 

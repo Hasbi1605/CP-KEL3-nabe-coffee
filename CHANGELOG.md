@@ -23,6 +23,7 @@ Di akhir setiap sprint, PM memindahkan isi `[Unreleased]` ke versi baru dengan t
 ---
 
 ## [Unreleased]
+- Website publik lebih ringan tanpa mengurangi animasi: foto punya beberapa ukuran WebP, font memakai WOFF2, peta Google baru dimuat saat terlihat, pustaka yang tidak dipakai dilepas, dan animasi benda 3D, kedipan Nabe Buddy, serta bilah atas di HP lebih hemat (8.1, 8.2)
 - Halaman detail lowongan lebih jelas: ringkasan, jenis kerja, penempatan, dan batas lamaran tampil di atas, penjelasan dibagi per bagian, tahapan setelah melamar dijelaskan, isian yang salah kembali ke formulir, dan admin punya tombol untuk menambah bagian seperti Jam kerja dan Gaji (8.3)
 - Kartu di halaman Menu muncul berurutan dengan pudar dan naik saat digulir, sekali per kartu dan tanpa kedipan (8.2)
 - Menu di halaman Menu dan pre-order dikelompokkan per kategori, pre-order memakai tombol kategori yang menempel saat digulir, tanda Promo di setiap baris diganti satu keterangan, dan tiket reservasi mendatar di desktop supaya terlihat utuh tanpa menggulir (8.2)

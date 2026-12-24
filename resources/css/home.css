@@ -16,6 +16,10 @@
     backdrop-filter: blur(14px) saturate(1.4);
     transition: box-shadow 250ms;
 }
+@media (max-width: 63.999rem) {
+    /* Blur dihitung ulang di setiap gulungan, jadi di HP diganti warna yang hampir padat. */
+    .header-pill { background: color-mix(in srgb, var(--color-cream) 96%, transparent); backdrop-filter: none; }
+}
 .is-scrolled .header-pill { box-shadow: 0 6px 24px color-mix(in srgb, var(--color-ink) 14%, transparent); }
 
 .nav-pill {
@@ -321,7 +325,7 @@
 .charm-edge { color: var(--edge); transform: translateZ(var(--z)); }
 .charm-front { transform: translateZ(calc(var(--deep) + .5px)); }
 .charm-back { transform: rotateY(180deg) translateZ(calc(var(--deep) + .5px)); }
-.charm-front, .charm-back { backface-visibility: hidden; filter: brightness(var(--light, 1)); }
+.charm-front, .charm-back { backface-visibility: hidden; }
 .charm-shine { mix-blend-mode: soft-light; }
 .charm-shadow { display: none; }
 .charm-row.is-live { inset: 0; display: block; padding: 0; pointer-events: none; }
@@ -399,6 +403,8 @@
     .hero-with { animation: write 700ms 1.85s ease-out backwards; }
     .hero-actions { animation: rise 700ms 1.6s cubic-bezier(.2, .9, .2, 1) backwards; }
     .hero-actions > a { animation: nudge 1.8s ease-in-out infinite; }
+    /* Panah berhenti begitu halaman digulir supaya browser bisa diam. */
+    .is-scrolled ~ * .hero-actions > a { animation-play-state: paused; }
     /* Kunjungan berikutnya di tab yang sama langsung ke isi. */
     .intro-seen .hero-intro { display: none; }
     .intro-seen :is(.hero-line, .hero-with, .hero-actions) { animation-delay: 80ms; }

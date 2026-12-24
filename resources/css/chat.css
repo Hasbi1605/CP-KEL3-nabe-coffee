@@ -101,11 +101,11 @@
 }
 
 @media (prefers-reduced-motion: no-preference) {
-    @keyframes blink { 0%, 94%, 100% { transform: none; } 97% { transform: scaleY(.1); } }
+    @keyframes blink { 50% { transform: scaleY(.1); } }
     @keyframes hop { 0%, 55%, 100% { translate: 0 0; } 25% { translate: 0 -9px; } }
     @keyframes peek { 0%, 100% { translate: 0 1px; } 20%, 60% { translate: 0 -12px; } 40% { translate: 0 -4px; } }
     @keyframes bubble { from { opacity: 0; transform: translateY(14px) scale(.86); } }
-    .buddy-eyes ellipse { animation: blink 4.6s infinite; }
+    .is-blinking .buddy-eyes ellipse { animation: blink 280ms; }
     .chat-loading-dot { animation: hop 1s infinite cubic-bezier(.4, 0, .3, 1); }
     .chat-loading-dot:nth-child(2) { animation-delay: 120ms; }
     .chat-loading-dot:nth-child(3) { animation-delay: 240ms; }

@@ -251,12 +251,12 @@
                                             data-branch-choice="{{ $branch->id }}"
                                             data-branch-name="{{ $branch->name }}"
                                             data-branch-address="{{ $branch->address }}"
-                                            data-branch-photo="{{ $branch->imageUrl() }}"
+                                            data-branch-photo="{{ \App\Services\Media\ImageVariants::url($branch->imageUrl(), 1000) }}"
                                             aria-pressed="{{ $isSelected ? 'true' : 'false' }}"
                                             class="branch-choice-btn w-full text-left flex items-center justify-between gap-4 p-4 rounded-[5px] border transition-colors cursor-pointer {{ $isSelected ? 'border-primary bg-sky/30' : 'border-line bg-white hover:border-primary/50' }}"
                                         >
                                             @if ($branch->imageUrl())
-                                                <img src="{{ $branch->imageUrl() }}" alt="" loading="lazy">
+                                                <x-photo :src="$branch->imageUrl()" sizes="(min-width: 48rem) 400px, 45vw" alt="" loading="lazy" />
                                             @endif
                                             <div class="space-y-1 min-w-0">
                                                 <strong>{{ $branch->name }}</strong>
@@ -500,7 +500,7 @@
                                                 @endphp
                                                 @if ($preorderImageUrl)
                                                     <img
-                                                        src="{{ $menu['cutout_url'] ?? $preorderImageUrl }}"
+                                                        src="{{ $menu['thumb_url'] ?? $preorderImageUrl }}"
                                                         alt="{{ $menu['name'] }}"
                                                         class="preorder-thumb w-14 h-14 rounded-[5px] bg-white object-contain p-1 shrink-0"
                                                         loading="lazy"
@@ -750,7 +750,7 @@
                             <p id="summary-branch-name" class="trip-branch">{{ $selectedBranch?->name ?? 'Belum dipilih cabang' }}</p>
                             <p id="summary-branch-address" class="trip-address">{{ $selectedBranch?->address }}</p>
                             <div class="trip-window" aria-hidden="true">
-                                <img id="trip-photo" alt="" @if ($selectedBranch?->imageUrl()) src="{{ $selectedBranch->imageUrl() }}" @else hidden @endif>
+                                <img id="trip-photo" alt="" @if ($selectedBranch?->imageUrl()) src="{{ \App\Services\Media\ImageVariants::url($selectedBranch->imageUrl(), 1000) }}" @else hidden @endif>
                             </div>
                         </div>
                         <div class="ticket-tear" aria-hidden="true"></div>

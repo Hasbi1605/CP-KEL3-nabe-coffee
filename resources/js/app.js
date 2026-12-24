@@ -1,4 +1,3 @@
-import './bootstrap';
 import './chatbot';
 import './admin-form-guard';
 import './public-nav-active';

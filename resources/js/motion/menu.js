@@ -174,7 +174,14 @@ function fillDetail(button) {
 
     if (modalImage) {
         if (imageUrl !== '') {
-            modalImage.setAttribute('src', imageUrl);
+            // Foto dari kartu sudah ada di layar; versi besarnya menggantikan begitu selesai diunduh.
+            const shown = photoOf(button.closest('[data-menu-card]'));
+            modalImage.src = (shown?.complete && shown.currentSrc) || imageUrl;
+            if (modalImage.src !== imageUrl) {
+                const full = new Image();
+                full.src = imageUrl;
+                full.decode().then(() => { if (current === button) modalImage.src = imageUrl; }).catch(() => {});
+            }
             modalImage.alt = button.dataset.name || '';
             modalImage.classList.toggle('is-cutout', button.dataset.cutout === '1');
             modalImage.classList.remove('hidden');

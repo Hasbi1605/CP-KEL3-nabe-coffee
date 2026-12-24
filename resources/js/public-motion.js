@@ -137,3 +137,29 @@ if (promos.length > 1) {
         });
     });
 }
+
+// Peta Google berat. Dimuat saat terlihat dan guliran sudah berhenti, jadi tidak menyela gulirnya.
+const maps = document.querySelectorAll('[data-map]');
+if (maps.length) {
+    const near = new Set();
+    let pause;
+    const settle = () => {
+        clearTimeout(pause);
+        if (near.size) pause = setTimeout(loadMaps, 180);
+    };
+    const watch = new IntersectionObserver(entries => {
+        entries.forEach(({ isIntersecting, target }) => near[isIntersecting ? 'add' : 'delete'](target));
+        settle();
+    }, { rootMargin: '200px 0px' });
+
+    function loadMaps() {
+        near.forEach(map => {
+            watch.unobserve(map);
+            map.innerHTML = map.querySelector('noscript').textContent;
+        });
+        near.clear();
+    }
+
+    addEventListener('scroll', settle, { passive: true });
+    maps.forEach(map => watch.observe(map));
+}

@@ -27,6 +27,8 @@ if (row) {
         return {
             node, shadow, index,
             body: node.querySelector('.charm-body'),
+            faces: node.querySelectorAll('.charm-front, .charm-back'),
+            light: '',
             radius: Number(node.dataset.radius),
             foot: Number(node.dataset.foot),
             x: 0, y: 0, vx: 0, vy: 0,
@@ -137,7 +139,12 @@ if (row) {
             const turn = Math.sin(charm.spin * Math.PI / 180);
             charm.node.style.transform = `translate3d(${charm.x - size / 2}px, ${charm.y - size / 2}px, 0) rotate(${charm.z}deg)`;
             charm.body.style.transform = `rotateX(${charm.tip}deg) rotateY(${charm.spin}deg)`;
-            charm.body.style.setProperty('--light', (1 - turn * 0.16).toFixed(3));
+            // Cahaya hanya dipasang di dua sisinya, bukan diwariskan ke semua lapisan tebalnya.
+            const light = (1 - turn * 0.16).toFixed(2);
+            if (light !== charm.light) {
+                charm.light = light;
+                charm.faces.forEach(face => { face.style.filter = `brightness(${light})`; });
+            }
             const height = Math.max(0, floor - charm.foot * size - charm.y) / size;
             charm.shadow.style.transform = `translate(${charm.x - size / 2}px, ${floor - size * 0.065}px) scale(${Math.max(0.35, 1 - height * 0.22)})`;
             charm.shadow.style.opacity = Math.max(0.08, 0.6 - height * 0.28);

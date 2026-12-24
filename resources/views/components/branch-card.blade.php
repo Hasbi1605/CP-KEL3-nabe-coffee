@@ -111,11 +111,11 @@
         <div class="branch-photo" data-tilt>
             @if ($imageUrl && $views)
                 @php [$day, $night, $width, $height] = $views; @endphp
-                <img src="{{ asset('images/branches/'.$day) }}" alt="{{ $cleanName }} pada siang hari"
-                     width="{{ $width }}" height="{{ $height }}" loading="lazy" class="size-full object-cover">
-                <img src="{{ asset('images/branches/'.$night) }}" alt="{{ $cleanName }} pada malam hari"
-                     width="{{ $width }}" height="{{ $height }}" loading="lazy" aria-hidden="true"
-                     class="night-photo absolute inset-0 size-full object-cover">
+                <x-photo :src="'images/branches/'.$day" sizes="(min-width: 64rem) 48vw, 100vw" alt="{{ $cleanName }} pada siang hari"
+                     :width="$width" :height="$height" loading="lazy" class="size-full object-cover" />
+                <x-photo :src="'images/branches/'.$night" sizes="(min-width: 64rem) 48vw, 100vw" alt="{{ $cleanName }} pada malam hari"
+                     :width="$width" :height="$height" loading="lazy" aria-hidden="true"
+                     class="night-photo absolute inset-0 size-full object-cover" />
                 <div hidden data-day-switch role="group" aria-label="Suasana {{ $cleanName }}" class="absolute bottom-4 left-4 flex rounded-full bg-white p-1">
                     @foreach (['Siang', 'Malam'] as $period)
                         <button type="button" class="min-h-11 rounded-full px-5 text-sm font-bold aria-pressed:bg-primary-dark aria-pressed:text-white"
@@ -237,7 +237,9 @@
             </div>
             </div>
             {{-- Embed Google Maps per Cabang (tanpa API key) --}}
-            <div class="branch-map">
+            <div class="branch-map" data-map>
+                {{-- Peta baru dimuat saat terlihat (public-motion.js); tanpa JavaScript langsung dimuat. --}}
+                <noscript>
                 <iframe
                     title="Peta Google Maps {{ $name }}"
                     src="{{ $mapsEmbedUrl }}"
@@ -249,6 +251,7 @@
                     referrerpolicy="no-referrer-when-downgrade"
                     class="w-full h-full border-0"
                 ></iframe>
+                </noscript>
             </div>
         </div>
     </article>

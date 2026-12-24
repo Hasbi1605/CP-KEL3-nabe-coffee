@@ -15,7 +15,7 @@
         @if ($lineup->isNotEmpty())
             <div class="menu-lineup" aria-hidden="true">
                 @foreach ($lineup as $menu)
-                    <img src="{{ $menu['cutout_url'] }}" alt="" width="800" height="800" style="--i: {{ $loop->index }}">
+                    <x-photo :src="$menu['cutout_url']" sizes="(min-width: 48rem) 190px, 30vw" alt="" width="800" height="800" style="--i: {{ $loop->index }}" />
                 @endforeach
             </div>
         @endif
