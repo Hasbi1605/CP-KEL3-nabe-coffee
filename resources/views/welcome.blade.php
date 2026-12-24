@@ -14,9 +14,9 @@
                     $heroSizes = '(min-width: 48rem) max(114vw, 170vh), max(100vw, 113vh)';
                 @endphp
                 <x-hero-photo name="kusumanegara" :sizes="$heroSizes" fetchpriority="high" />
-                {{-- Foto siang yang sudah diwarnai senja, supaya browser tidak perlu mencampur warnanya saat digulir. --}}
-                <x-photo src="images/branches/kusumanegara-dusk.webp" sizes="(min-width: 48rem) 60vw, 40vh" width="1600" height="1067" alt="" fetchpriority="low" class="hero-dusk" />
-                {{-- Foto malam menyusul setelah halaman selesai dimuat, lihat .hero-later. --}}
+                {{-- Foto siang yang sudah diwarnai senja, supaya browser tidak perlu mencampur warnanya saat digulir.
+                     Foto selain siang menyusul setelah halaman selesai dimuat, lihat .hero-later. --}}
+                <x-hero-photo name="kusumanegara-dusk" extension="webp" sizes="(min-width: 48rem) max(114vw, 170vh), 40vh" loading="lazy" class="hero-dusk hero-later" />
                 <x-hero-photo name="kusumanegara-night" :sizes="$heroSizes" loading="lazy" class="hero-blue hero-later" />
                 <x-hero-photo name="kusumanegara-late" extension="webp" :sizes="$heroSizes" loading="lazy" class="hero-night hero-later" />
             </div>
