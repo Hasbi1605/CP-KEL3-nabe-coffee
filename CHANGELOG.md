@@ -24,6 +24,7 @@ Di akhir setiap sprint, PM memindahkan isi `[Unreleased]` ke versi baru dengan t
 
 ## [Unreleased]
 - Halaman Career di HP lebih ringkas: kartu lowongan menjadi tiket pendek sehingga beberapa posisi terlihat sekaligus, kartu nama berdampingan dengan kalimat pembuka, dan pilihan cabang satu baris yang bisa digeser (8.3)
+- Foto menu dan banner promo yang diunggah admin otomatis diperkecil, diubah ke WebP, dan punya ukuran kecil untuk HP; foto HP di atas 2 MB tidak lagi ditolak. Unggahan lama diubah dengan `php artisan photos:webp`, dan galeri beranda membuka versi WebP (3.4)
 - Nama cabang di Nabe Buddy tidak lagi menampilkan pilihan lama sekejap saat panel ditutup (6.2)
 - Nabe Buddy membuka lebih mulus di HP: panel membesar dari tombolnya tanpa digambar ulang, keyboard baru muncul saat kolom ketik disentuh, dan topik cepat menjadi satu baris saat keyboard terbuka (6.2)
 - Website publik lebih ringan tanpa mengurangi animasi: foto punya beberapa ukuran WebP, font memakai WOFF2, peta Google baru dimuat saat terlihat, pustaka yang tidak dipakai dilepas, dan animasi benda 3D, kedipan Nabe Buddy, serta bilah atas di HP lebih hemat (8.1, 8.2)

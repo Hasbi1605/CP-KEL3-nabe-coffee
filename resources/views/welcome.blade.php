@@ -149,7 +149,7 @@
                     @foreach ($promotions as $promotion)
                         <article data-promo @class(['promo-panel', 'is-open' => $loop->first])>
                             @if ($promotion->banner)
-                                <img src="{{ asset('storage/' . ltrim($promotion->banner, '/')) }}" alt="{{ $promotion->title }}" loading="lazy" class="promo-banner">
+                                <x-photo :src="'storage/'.ltrim($promotion->banner, '/')" sizes="(min-width: 64rem) 50vw, 100vw" :alt="$promotion->title" loading="lazy" class="promo-banner" />
                             @endif
                             <h3><button type="button" aria-expanded="{{ $loop->first ? 'true' : 'false' }}" aria-controls="promo-{{ $loop->index }}">{{ $promotion->title }}</button></h3>
                             <div id="promo-{{ $loop->index }}" class="promo-detail wrap-anywhere">
@@ -191,7 +191,7 @@
                     @foreach ($pair as $column)
                         <div class="gallery-column">
                             @foreach ($column as $file => $caption)
-                                <a href="{{ asset("images/gallery/$file.jpg") }}" data-photo="{{ $caption }}" @class([count($column) === 3 ? 'aspect-5/4' : 'aspect-4/5'])>
+                                <a href="{{ App\Services\Media\ImageVariants::url(asset("images/gallery/$file.jpg"), 1280) }}" data-photo="{{ $caption }}" @class([count($column) === 3 ? 'aspect-5/4' : 'aspect-4/5'])>
                                     <img loading="lazy" src="{{ asset("images/gallery/previews/$file.webp") }}" alt="{{ $caption }}">
                                 </a>
                             @endforeach

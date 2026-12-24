@@ -116,12 +116,12 @@ class LandingPageTest extends TestCase
             'images/branches/kusumanegara.jpg',
             'images/branches/kusumanegara-night.jpg',
             'images/gallery/vy6_7391-1.jpg',
-            'images/gallery/dscf3424x.jpg',
-            'images/gallery/vy6_0532-1.jpg',
+            'images/gallery/w1600/dscf3424x.webp',
+            'images/gallery/w1600/vy6_0532-1.webp',
             'images/gallery/vy6_7728-2.jpg',
-            'images/gallery/005-nabe-meandpartners.jpg',
+            'images/gallery/w1600/005-nabe-meandpartners.webp',
             'images/gallery/previews/005-nabe-meandpartners.webp',
-            'images/gallery/008-nabe-meandpartners.jpg',
+            'images/gallery/w1600/008-nabe-meandpartners.webp',
         ];
 
         $homeResponse = $this->get('/')->assertOk()->assertDontSee('images/placeholders/', false);

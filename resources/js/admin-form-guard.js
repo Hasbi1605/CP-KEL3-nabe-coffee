@@ -213,6 +213,30 @@ function initCharCounters() {
     });
 }
 
+// Foto dari HP sering di atas 2 MB. Diperkecil di sini supaya tidak ditolak; server tetap mengubahnya ke WebP.
+async function shrinkPhoto(input, file) {
+    if (file.size < 500 * 1024) return;
+    try {
+        const photo = await createImageBitmap(file);
+        const scale = Math.min(1, 1600 / Math.max(photo.width, photo.height));
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.round(photo.width * scale);
+        canvas.height = Math.round(photo.height * scale);
+        canvas.getContext('2d').drawImage(photo, 0, 0, canvas.width, canvas.height);
+        photo.close();
+        const encode = (type, quality) => new Promise(resolve => canvas.toBlob(resolve, type, quality));
+        let small = await encode('image/webp', 0.9);
+        // Safari belum bisa menulis WebP dan diam-diam memberi PNG.
+        if (small?.type !== 'image/webp' && file.type === 'image/jpeg') small = await encode('image/jpeg', 0.88);
+        if (!small || small.size >= file.size || input.files[0] !== file) return;
+        const picked = new DataTransfer();
+        picked.items.add(new File([small], file.name.replace(/\.\w+$/, '') + '.' + small.type.split('/')[1], { type: small.type }));
+        input.files = picked.files;
+    } catch {
+        // Foto dikirim apa adanya bila browser tidak bisa membukanya.
+    }
+}
+
 function initImagePreviews() {
     document.querySelectorAll('input[type="file"][data-image-preview]').forEach((input) => {
         const key = input.getAttribute('data-image-preview');
@@ -226,6 +250,7 @@ function initImagePreviews() {
                 return;
             }
 
+            shrinkPhoto(input, file);
             img.src = URL.createObjectURL(file);
             wrapper?.classList.remove('hidden');
             if (label) {

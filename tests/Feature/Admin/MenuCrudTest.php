@@ -87,7 +87,7 @@ class MenuCrudTest extends TestCase
         $this->assertSame('coffee', $menu->category);
         // Tag dikirim sebagai teks dipisah koma, disimpan sebagai JSON (array).
         $this->assertSame(['kopi', 'es'], $menu->tags);
-        $this->assertNotNull($menu->photo);
+        $this->assertStringEndsWith('.webp', $menu->photo);
         Storage::disk('public')->assertExists($menu->photo);
     }
 

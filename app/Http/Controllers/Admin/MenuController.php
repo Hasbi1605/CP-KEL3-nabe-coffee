@@ -7,10 +7,10 @@ use App\Http\Requests\Admin\MenuRequest;
 use App\Models\Branch;
 use App\Models\Menu;
 use App\Services\DeletionGuard;
+use App\Services\Media\PhotoStore;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\View\View;
 
 class MenuController extends Controller
@@ -72,7 +72,7 @@ class MenuController extends Controller
         $data['is_available'] = $request->boolean('is_available');
 
         if ($request->hasFile('photo')) {
-            $photoPath = $request->file('photo')->store('menus', 'public');
+            $photoPath = PhotoStore::store($request->file('photo'), 'menus');
 
             // Disk public memakai 'throw' => false, jadi kegagalan tulis
             // mengembalikan false, bukan exception. Tolak sebelum record
@@ -120,7 +120,7 @@ class MenuController extends Controller
             // Simpan foto baru dulu. Foto lama baru dihapus setelah
             // record berhasil diperbarui, supaya tidak hilang saat
             // penyimpanan foto atau database gagal.
-            $newPhotoPath = $request->file('photo')->store('menus', 'public');
+            $newPhotoPath = PhotoStore::store($request->file('photo'), 'menus');
 
             // Disk public memakai 'throw' => false, jadi kegagalan tulis
             // mengembalikan false, bukan exception. Tolak sebelum record
@@ -141,14 +141,14 @@ class MenuController extends Controller
             // Record gagal diperbarui: bersihkan foto baru yang
             // sempat terunggah, foto lama tetap utuh.
             if ($newPhotoPath !== null) {
-                Storage::disk('public')->delete($newPhotoPath);
+                PhotoStore::delete($newPhotoPath);
             }
 
             throw $exception;
         }
 
         if ($newPhotoPath !== null && $oldPhoto !== null && ! str_starts_with(ltrim($oldPhoto, '/'), 'images/')) {
-            Storage::disk('public')->delete($oldPhoto);
+            PhotoStore::delete($oldPhoto);
         }
 
         return redirect()
@@ -193,7 +193,7 @@ class MenuController extends Controller
         // boleh dihapus dari disk saat satu menu dihapus; hanya unggahan
         // admin yang berkasnya dimiliki record ini yang dibersihkan.
         if ($result['photo'] !== null && ! str_starts_with(ltrim($result['photo'], '/'), 'images/')) {
-            Storage::disk('public')->delete($result['photo']);
+            PhotoStore::delete($result['photo']);
         }
 
         return redirect()
