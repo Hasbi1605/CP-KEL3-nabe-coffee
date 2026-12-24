@@ -25,9 +25,17 @@ class TwoFactorService
     {
         return [
             'secret' => Google2FA::generateSecretKey(),
-            'recovery_codes' => Collection::times(self::RECOVERY_CODE_COUNT, fn () => Str::upper(Str::random(4)).'-'.Str::upper(Str::random(4)))
-                ->all(),
+            'recovery_codes' => $this->generateRecoveryCodes(),
         ];
+    }
+
+    /**
+     * @return list<string>
+     */
+    public function generateRecoveryCodes(): array
+    {
+        return Collection::times(self::RECOVERY_CODE_COUNT, fn () => Str::upper(Str::random(4)).'-'.Str::upper(Str::random(4)))
+            ->all();
     }
 
     public function qrCodeSvg(User $user, string $secret): string

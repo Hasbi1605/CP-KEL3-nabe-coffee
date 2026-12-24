@@ -4,7 +4,9 @@ namespace App\Http\Controllers\Auth;
 
 use App\Enums\UserRole;
 use App\Http\Controllers\Controller;
+use App\Http\Middleware\EnsureAccountActive;
 use App\Http\Requests\Auth\LoginRequest;
+use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -58,11 +60,20 @@ class AuthenticatedSessionController extends Controller
             ]);
         }
 
-        if (! Auth::attempt($credentials, $request->boolean('remember'))) {
+        // Callback hanya jalan setelah kata sandi benar, jadi status nonaktif
+        // tidak bocor kepada yang salah sandi.
+        $disabled = false;
+        $isActive = function (User $user) use (&$disabled): bool {
+            $disabled = $user->disabled_at !== null;
+
+            return ! $disabled;
+        };
+
+        if (! Auth::attemptWhen($credentials, $isActive, $request->boolean('remember'))) {
             RateLimiter::hit($throttleKey, 60);
 
             throw ValidationException::withMessages([
-                'email' => 'Email atau kata sandi salah.',
+                'email' => $disabled ? EnsureAccountActive::MESSAGE : 'Email atau kata sandi salah.',
             ]);
         }
 
