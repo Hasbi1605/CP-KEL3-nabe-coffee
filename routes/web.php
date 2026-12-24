@@ -30,10 +30,11 @@ use App\Models\Branch;
 use App\Models\Promotion;
 use App\Services\Menu\HomepageContentService;
 use App\Services\Menu\MenuCatalogService;
+use App\Services\Promotion\PromotionService;
 use Illuminate\Foundation\Http\Middleware\ValidateCsrfToken;
 use Illuminate\Support\Facades\Route;
 
-Route::get('/', function (HomepageContentService $content, MenuCatalogService $catalog) {
+Route::get('/', function (HomepageContentService $content, MenuCatalogService $catalog, PromotionService $promos) {
     $flavors = [
         'Eskopsu Nabe' => 'Kopi susu khas Nabe dengan rasa lembut dan manis.',
         'Eskopsu Honey' => 'Kopi susu dengan manisnya madu.',
@@ -47,6 +48,8 @@ Route::get('/', function (HomepageContentService $content, MenuCatalogService $c
         ->selectRaw('name, MIN(price) as starting_price')
         ->pluck('starting_price', 'name');
 
+    $promotions = Promotion::activeNow()->with('branch')->orderByDesc('starts_at')->get();
+
     return view('welcome', [
         'signatureDrinks' => collect($flavors)->intersectByKeys($prices)
             ->map(fn (string $description, string $name) => [
@@ -55,7 +58,8 @@ Route::get('/', function (HomepageContentService $content, MenuCatalogService $c
                 'price' => $prices[$name],
             ])->values(),
         'homepageContent' => $content->all(),
-        'promotions' => Promotion::activeNow()->with('branch')->orderByDesc('starts_at')->get(),
+        'promotions' => $promotions,
+        'promotionBranches' => $promos->branchesFor($promotions),
         // Cabang publik selalu dari database agar perubahan admin
         // (nama, alamat, jam, maps, WA) langsung tercermin di storefront.
         'branches' => Branch::query()->orderBy('id')->get(),

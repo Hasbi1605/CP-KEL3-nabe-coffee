@@ -87,3 +87,19 @@ a.stat-card:hover { border-color: var(--color-primary); }
     @keyframes toast { from { opacity: 0; transform: translateY(16px); } }
     .admin-toast { animation: toast 260ms ease-out; }
 }
+
+/* Formulir promo: bagian yang tampil mengikuti jenis yang dipilih */
+.promo-kind { display: flex; gap: 10px; padding: 14px; border: 1px solid var(--color-line); border-radius: 14px; background: white; font-size: 14px; line-height: 1.45; color: var(--color-muted); cursor: pointer; }
+.promo-kind b { display: block; font-size: 15px; color: var(--color-ink); }
+.promo-kind input { margin-top: 3px; accent-color: var(--color-primary); }
+.promo-kind:has(:checked) { border-color: var(--color-primary); background: color-mix(in srgb, var(--color-sky) 30%, white); }
+.promo-part { display: none; margin-top: 18px; }
+.promo-offer:has([value="bundle"]:checked) .promo-part:is([data-for="bundle"], [data-for="orderable"]),
+.promo-offer:has([value="discount"]:checked) .promo-part:is([data-for="discount"], [data-for="orderable"]) { display: block; }
+.promo-item { display: grid; grid-template-columns: minmax(0, 1fr) 84px; gap: 8px; }
+.promo-item[hidden] { display: none; }
+.promo-menus { display: none; margin-top: 18px; }
+.promo-part:has([value="menus"]:checked) .promo-menus { display: block; }
+.promo-menus > div { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); max-height: 320px; padding: 6px 14px; overflow-y: auto; border: 1px solid var(--color-line); border-radius: 14px; background: white; }
+.promo-menus label { display: flex; align-items: center; gap: 10px; min-height: 40px; font-size: 14px; }
+.promo-menus input { accent-color: var(--color-primary); }

@@ -109,6 +109,35 @@ class Reservation extends Model
         return $this->hasMany(ReservationItem::class);
     }
 
+    /**
+     * Baris pesanan untuk ditampilkan: isi satu paket digabung menjadi satu baris.
+     *
+     * @return list<array{quantity: int, label: string, detail: string|null, subtotal: int, discount: int}>
+     */
+    public function orderLines(): array
+    {
+        return $this->items
+            ->groupBy(fn (ReservationItem $item): string => $item->bundle_quantity === null
+                ? 'item:'.$item->id
+                : 'bundle:'.($item->promotion_id ?? $item->promotion_title))
+            ->map(function ($items): array {
+                $first = $items->first();
+                $isBundle = $first->bundle_quantity !== null;
+
+                return [
+                    'quantity' => $isBundle ? $first->bundle_quantity : $first->quantity,
+                    'label' => $isBundle ? $first->promotion_title : $first->label(),
+                    'detail' => $isBundle
+                        ? $items->map(fn (ReservationItem $item): string => ($item->quantity > $item->bundle_quantity
+                            ? intdiv($item->quantity, $item->bundle_quantity).'× '
+                            : '').$item->label())->join(' + ')
+                        : $first->promotion_title,
+                    'subtotal' => (int) $items->sum('subtotal'),
+                    'discount' => (int) $items->sum('discount'),
+                ];
+            })->values()->all();
+    }
+
     public function payment()
     {
         return $this->hasOne(Payment::class);

@@ -16,6 +16,7 @@ document.addEventListener('DOMContentLoaded', function () {
     let currentPreorderBranchId = @json((string) ($initialBranchId ?? ''));
     let preorderQuantities = @json($initialPreorderItems ?? []);
     const initialAlternatives = @json($initialAlternatives ?? []);
+    const requestedPromo = @json($requestedPromo ?? null);
 
     const branchInput = document.getElementById('input-branch-id');
     const dateInput = document.getElementById('input-reservation-date');
@@ -72,12 +73,60 @@ document.addEventListener('DOMContentLoaded', function () {
         return checked ? checked.value : '';
     }
 
+    function visitMoment() {
+        return dateInput && dateInput.value ? dateInput.value + 'T' + (timeInput && timeInput.value || '00:00') : '';
+    }
+
+    // Diskon terbesar yang masih berlaku pada waktu kunjungan. Hitungannya sama dengan PromotionService.
+    function salePrice(menu, price) {
+        const at = visitMoment();
+        return price - (menu.discounts || []).filter(discount => discount.until >= at).reduce((best, discount) =>
+            Math.max(best, Math.min(price, discount.type === 'percent' ? Math.round(price * discount.value / 100) : discount.value)), 0);
+    }
+
+    // Bentuknya sama dengan komponen price.
+    function paintPrice(node, menu) {
+        const price = Number(node.dataset.price);
+        const sale = salePrice(menu, price);
+        const add = (tag, text, className) => node.appendChild(Object.assign(document.createElement(tag), { textContent: text, className: className || '' }));
+        node.replaceChildren();
+        if (sale < price) {
+            add('span', 'Harga normal ', 'sr-only');
+            add('s', formatRupiah(price));
+            node.append(' ');
+            add('span', 'Harga promo ', 'sr-only');
+        }
+        add('span', formatRupiah(sale));
+    }
+
+    // Paket yang sudah berakhir pada tanggal kunjungan disembunyikan dan dikeluarkan dari pesanan.
+    function applyVisitPromos() {
+        const at = visitMoment();
+        const branchMenus = menusByBranch[String(currentPreorderBranchId)] || [];
+        const expired = branchMenus.filter(menu => menu.bundle && menu.until < at);
+        const note = document.getElementById('preorder-expired-note');
+        note.hidden = expired.length === 0;
+        note.textContent = expired.map(menu => menu.name + ' hanya berlaku untuk kunjungan sampai ' + formatDate(menu.until.slice(0, 10)) + '.').join(' ');
+        preorderCategoryChips.querySelector('[data-preorder-category="Promo"]').hidden = !branchMenus.some(menu => menu.bundle && menu.until >= at);
+
+        branchMenus.forEach(function (menu) {
+            const row = preorderMenuList.querySelector('[data-preorder-item-row="' + menu.id + '"]');
+            if (!row) return;
+            const isExpired = expired.includes(menu);
+            if (isExpired) preorderQuantities[menu.id] = 0;
+            row.toggleAttribute('data-expired', isExpired);
+            row.querySelectorAll('[data-price]').forEach(node => paintPrice(node, menu));
+        });
+        filterPreorderRows();
+        recalculatePreorderSummary();
+    }
+
     // Setiap pilihan yang bisa dipesan dari satu menu. Kuncinya ID menu, atau "ID:pilihan" kalau ada beberapa ukuran.
     function orderUnits(menu) {
         const options = menu.price_options || [];
         return options.length > 1
-            ? options.map(option => ({ key: menu.id + ':' + option.label, label: option.label, price: Number(option.price) }))
-            : [{ key: String(menu.id), label: '', price: Number(menu.price || 0) }];
+            ? options.map(option => ({ key: menu.id + ':' + option.label, label: option.label, base: option.price, price: salePrice(menu, Number(option.price)) }))
+            : [{ key: String(menu.id), label: '', price: salePrice(menu, Number(menu.price || 0)) }];
     }
 
     function quantityOf(key) {
@@ -207,6 +256,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
         if (!preorderMenuList) return;
         const menus = menusByBranch[nextBranchId] || [];
+        if (menus.some(menu => menu.id === requestedPromo)) preorderQuantities[requestedPromo] = 1;
         preorderMenuList.innerHTML = '';
 
         if (preorderEmptyMessage) {
@@ -281,10 +331,10 @@ document.addEventListener('DOMContentLoaded', function () {
                 options.forEach(option => {
                     const pair = addText(price, 'div', '');
                     addText(pair, 'dt', option.label);
-                    addText(pair, 'dd', formatRupiah(option.price));
+                    addText(addText(pair, 'dd', ''), 'span', '').dataset.price = option.price;
                 });
             } else {
-                addText(price, 'b', formatRupiah(menu.price));
+                addText(addText(price, 'b', ''), 'span', '').dataset.price = menu.price;
                 if (menu.variant) price.append(' ' + menu.variant);
             }
 
@@ -308,7 +358,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 units.forEach(function (unit) {
                     const line = document.createElement('li');
                     addText(line, 'span', unit.label);
-                    addText(line, 'b', formatRupiah(unit.price));
+                    addText(addText(line, 'b', ''), 'span', '').dataset.price = unit.base;
                     line.appendChild(buildStepper(unit.key, menu.name + ' ' + unit.label));
                     list.appendChild(line);
                 });
@@ -326,8 +376,7 @@ document.addEventListener('DOMContentLoaded', function () {
         });
 
         bindPreorderRowButtons();
-        filterPreorderRows();
-        recalculatePreorderSummary();
+        applyVisitPromos();
     }
 
     function focusStep(element) {
@@ -424,6 +473,7 @@ document.addEventListener('DOMContentLoaded', function () {
         if (largeGroupNotice) {
             largeGroupNotice.classList.toggle('hidden', guestsVal < 10);
         }
+        applyVisitPromos();
     }
 
     function bindSlotButtons() {
@@ -714,7 +764,7 @@ document.addEventListener('DOMContentLoaded', function () {
         rows.forEach(function (row) {
             const name = (row.getAttribute('data-menu-name') || '').toLowerCase();
             const rowCat = row.getAttribute('data-menu-category') || '';
-            const visible = (!term || name.includes(term)) && (!cat || rowCat === cat);
+            const visible = !row.hasAttribute('data-expired') && (!term || name.includes(term)) && (!cat || rowCat === cat);
             row.classList.toggle('hidden', !visible);
             if (visible) {
                 matches++;
@@ -882,7 +932,6 @@ document.addEventListener('DOMContentLoaded', function () {
 
     bindSlotButtons();
     bindPreorderRowButtons();
-    recalculatePreorderSummary();
     updateSummary();
     updateStepView(currentStep);
     if (Array.isArray(initialAlternatives) && initialAlternatives.length > 0) {

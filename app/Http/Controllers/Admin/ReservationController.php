@@ -11,6 +11,7 @@ use App\Http\Requests\Admin\ReservationStatusRequest;
 use App\Jobs\SendReservationEticket;
 use App\Models\Branch;
 use App\Models\CapacitySlot;
+use App\Models\Promotion;
 use App\Models\Reservation;
 use App\Models\User;
 use App\Notifications\BranchNotificationDispatcher;
@@ -114,6 +115,7 @@ class ReservationController extends Controller
             'customer',
             'capacitySlot',
             'items.menu',
+            'items.promotion',
             'payment.markedBy',
             'notificationLogs' => fn ($query) => $query->latest('id'),
         ]);
@@ -155,6 +157,7 @@ class ReservationController extends Controller
             [
                 'reservation' => $reservation,
                 'quotaFull' => $this->slotIsFull($reservation->capacitySlot),
+                'expiredPromotions' => $this->expiredPromotions($reservation),
                 'upcomingSlots' => $upcomingSlots,
                 'slotAvailability' => $slotAvailability,
                 'allowedPaymentStatuses' => $allowedPaymentStatuses,
@@ -164,6 +167,24 @@ class ReservationController extends Controller
                 ),
             ]
         ));
+    }
+
+    /**
+     * Promo yang tidak lagi mencakup jadwal kunjungan, mis. setelah pelanggan pindah tanggal.
+     *
+     * @return list<string>
+     */
+    private function expiredPromotions(Reservation $reservation): array
+    {
+        if ($reservation->capacitySlot === null) {
+            return [];
+        }
+
+        $visit = Carbon::parse($reservation->reservation_date->toDateString().' '.$reservation->capacitySlot->start_time);
+
+        return $reservation->items->pluck('promotion')->filter()->unique('id')
+            ->reject(fn (Promotion $promotion): bool => $promotion->coversVisit($visit))
+            ->pluck('title')->values()->all();
     }
 
     public function markPayment(PaymentMarkRequest $request, Reservation $reservation, PaymentService $payments): RedirectResponse

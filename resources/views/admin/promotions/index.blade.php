@@ -46,6 +46,7 @@
                 <thead>
                     <tr class="border-b border-line text-muted uppercase text-[11px] tracking-wider">
                         <th class="px-4 py-3">Judul</th>
+                        <th class="px-4 py-3">Jenis</th>
                         <th class="px-4 py-3">Cabang</th>
                         <th class="px-4 py-3">Periode</th>
                         <th class="px-4 py-3">Aksi</th>
@@ -55,6 +56,7 @@
                     @forelse ($promotions as $promotion)
                         <tr class="border-b border-line/60">
                             <td class="px-4 py-3 font-bold text-ink">{{ $promotion->title }}</td>
+                            <td class="px-4 py-3">{{ $promotion->kind->label() }}</td>
                             <td class="px-4 py-3">{{ $promotion->branch?->name ?? 'Semua cabang' }}</td>
                             <td class="px-4 py-3">{{ $promotion->starts_at->format('d M Y H:i') }} – {{ $promotion->ends_at->format('d M Y H:i') }}</td>
                             <td class="whitespace-nowrap px-4 py-2.5">
@@ -71,7 +73,7 @@
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="4" class="px-4 py-8 text-center text-muted">
+                            <td colspan="5" class="px-4 py-8 text-center text-muted">
                                 @if ($hasFilter)
                                     Tidak ada promo yang cocok dengan filter.
                                 @else
