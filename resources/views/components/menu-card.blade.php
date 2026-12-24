@@ -11,15 +11,16 @@
         @if ($imageUrl)
             {{-- Unggahan admin belum tentu tanpa latar; latar putihnya dilebur ke warna panggung lewat CSS. --}}
             <div class="menu-float">
-                <img
-                    src="{{ $cutoutUrl ?? $imageUrl }}"
+                <x-photo
+                    :src="$cutoutUrl ?? $imageUrl"
+                    sizes="(min-width: 64rem) 292px, 45vw"
                     alt="{{ $menu['name'] }}"
                     width="800"
                     height="800"
-                    @class(['menu-photo', 'is-cutout' => $cutoutUrl])
+                    :class="$cutoutUrl ? 'menu-photo is-cutout' : 'menu-photo'"
                     loading="lazy"
                     decoding="async"
-                >
+                />
             </div>
         @else
             <div class="grid size-full place-items-center" aria-hidden="true">

@@ -10,10 +10,10 @@
     <section class="home-hero" data-hero>
         <div class="hero-stage bg-primary-dark text-white" data-opens="{{ $heroOpens }}" data-closes="{{ $heroCloses }}">
             <div class="hero-photo" role="img" aria-label="Nabe Coffee Kusumanegara, dari siang sampai lampunya menyala malam hari">
-                <img src="{{ asset('images/branches/kusumanegara.jpg') }}" fetchpriority="high" width="1600" height="1067" alt="">
+                <x-photo src="images/branches/kusumanegara.jpg" sizes="(min-width: 48rem) max(114vw, 170vh), max(100vw, 113vh)" fetchpriority="high" width="1600" height="1067" alt="" />
                 <span class="hero-dusk"></span>
-                <img src="{{ asset('images/branches/kusumanegara-night.jpg') }}" width="1600" height="1067" alt="" fetchpriority="low" class="hero-blue">
-                <img src="{{ asset('images/branches/kusumanegara-late.webp') }}" width="1600" height="1067" alt="" fetchpriority="low" class="hero-night">
+                <x-photo src="images/branches/kusumanegara-night.jpg" sizes="(min-width: 48rem) max(114vw, 170vh), max(100vw, 113vh)" width="1600" height="1067" alt="" fetchpriority="low" class="hero-blue" />
+                <x-photo src="images/branches/kusumanegara-late.webp" sizes="(min-width: 48rem) max(114vw, 170vh), max(100vw, 113vh)" width="1600" height="1067" alt="" fetchpriority="low" class="hero-night" />
             </div>
             <div class="hero-sun" aria-hidden="true"><span>{{ sprintf('%02d.%02d', intdiv($heroOpens, 60), $heroOpens % 60) }}</span></div>
 
@@ -52,13 +52,13 @@
     <section id="about" class="home-section">
         <h2 class="story-title" data-rise>BUKAN CUMA KOPI.<br /> INI TEMPAT KITA.</h2>
         <p class="story-text" data-light>
-            Ada hari untuk bekerja sendiri. <img src="{{ asset('images/gallery/previews/vy6_0532-1.webp') }}" alt="" loading="lazy" class="story-photo">
-            Ada hari untuk bertemu teman lama. <img src="{{ asset('images/gallery/previews/008-nabe-meandpartners.webp') }}" alt="" loading="lazy" class="story-photo">
+            Ada hari untuk bekerja sendiri. <x-photo src="images/gallery/previews/vy6_0532-1.webp" sizes="120px" width="800" height="533" alt="" loading="lazy" class="story-photo" />
+            Ada hari untuk bertemu teman lama. <x-photo src="images/gallery/previews/008-nabe-meandpartners.webp" sizes="120px" width="800" height="534" alt="" loading="lazy" class="story-photo" />
             Di empat sudut Jogja, Nabe hadir untuk keduanya.
         </p>
         <div class="mt-20 grid gap-14 md:mt-32 md:grid-cols-12 md:gap-6">
             <figure class="md:col-span-6 lg:col-span-5">
-                <div class="arch aspect-4/5"><img src="{{ asset('images/gallery/vy6_7728-2.jpg') }}" alt="Meja komunal di bawah langit-langit tinggi Nabe Coffee" loading="lazy"></div>
+                <div class="arch aspect-4/5"><x-photo src="images/gallery/vy6_7728-2.jpg" sizes="(min-width: 48rem) 80vw, 200vw" alt="Meja komunal di bawah langit-langit tinggi Nabe Coffee" loading="lazy" /></div>
                 <figcaption class="mt-6 max-w-md leading-[1.7] text-muted">
                     <span class="text-sm font-bold text-primary">Visi kami</span>
                     <h3 class="mb-2 font-display text-4xl font-bold uppercase leading-none text-ink">A place to belong.</h3>
@@ -66,7 +66,7 @@
                 </figcaption>
             </figure>
             <figure class="md:col-span-6 md:mt-40 lg:col-start-7">
-                <div class="arch aspect-square"><img src="{{ asset('images/gallery/vy6_7391-1.jpg') }}" alt="Bar kopi Nabe Coffee dengan bangku di sepanjang jendela" loading="lazy"></div>
+                <div class="arch aspect-square"><x-photo src="images/gallery/vy6_7391-1.jpg" sizes="(min-width: 48rem) 80vw, 160vw" alt="Bar kopi Nabe Coffee dengan bangku di sepanjang jendela" loading="lazy" /></div>
                 <figcaption class="mt-6 max-w-md leading-[1.7] text-muted">
                     <span class="text-sm font-bold text-primary">Misi kami</span>
                     <h3 class="mb-2 font-display text-4xl font-bold uppercase leading-none text-ink">Make good days happen.</h3>
@@ -109,7 +109,7 @@
                         <a href="{{ route('menu.index', ['search' => $drink['name']]) }}" class="drink" data-flavor="{{ $flavor }}" data-name="{{ $drink['name'] }}" data-price="{{ $price }}">
                             <span class="drink-stage">
                                 <span class="drink-dome"></span>
-                                <img src="{{ asset('images/signature/'.$flavor.'.webp') }}" alt="" width="900" height="900" loading="lazy" class="drink-cup">
+                                <x-photo :src="'images/signature/'.$flavor.'.webp'" sizes="(min-width: 64rem) 22vw, 60vw" alt="" width="900" height="900" loading="lazy" class="drink-cup" />
                             </span>
                             <span class="drink-info">
                                 <strong class="font-display text-3xl font-bold uppercase leading-none">{{ $drink['name'] }}</strong>

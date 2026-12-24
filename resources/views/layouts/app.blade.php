@@ -17,6 +17,9 @@
         } catch {}
     </script>
 
+    <link rel="preload" href="/fonts/nabe-font-2.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="preload" href="/fonts/nabe-font-4.woff2" as="font" type="font/woff2" crossorigin>
+
     <!-- Vite Assets -->
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>

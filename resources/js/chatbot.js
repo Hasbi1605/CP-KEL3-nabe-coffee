@@ -63,6 +63,13 @@ if (widget instanceof HTMLElement) {
         }), { passive: true });
     }
 
+    // Kedipan dipicu sesekali. Animasi tanpa henti membuat browser menggambar terus walau halaman diam.
+    setInterval(() => {
+        if (document.hidden) return;
+        eyes.forEach(buddy => buddy.classList.add('is-blinking'));
+        setTimeout(() => eyes.forEach(buddy => buddy.classList.remove('is-blinking')), 300);
+    }, 4600);
+
     const badgeClasses = {
         Terlaris: 'bg-gold text-gold-ink',
         Promo: 'bg-blush text-blush-ink',

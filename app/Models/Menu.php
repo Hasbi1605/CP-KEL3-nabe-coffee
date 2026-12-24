@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\MenuCategory;
+use App\Services\Media\ImageVariants;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 
@@ -80,7 +81,7 @@ class Menu extends Model
     }
 
     /**
-     * @return array{id: int, branch_id: int, branch_name: string|null, name: string, category: string, description: string, variant: string|null, price: int, image: string|null, image_url: string|null, cutout_url: string|null, best_seller: bool, promo: bool}
+     * @return array{id: int, branch_id: int, branch_name: string|null, name: string, category: string, description: string, variant: string|null, price: int, image: string|null, image_url: string|null, cutout_url: string|null, thumb_url: string|null, best_seller: bool, promo: bool}
      */
     public function toCatalogArray(bool $hasActivePromotion = false): array
     {
@@ -111,7 +112,8 @@ class Menu extends Model
             'price' => (int) $this->price,
             'image' => $this->photo ?: null,
             'image_url' => $this->photoUrl(),
-            'cutout_url' => self::resolveCutoutUrl($this->photo),
+            'cutout_url' => $cutout = self::resolveCutoutUrl($this->photo),
+            'thumb_url' => ImageVariants::url($cutout, 200),
             'best_seller' => (bool) $this->is_best_seller,
             'promo' => $hasActivePromotion,
         ];

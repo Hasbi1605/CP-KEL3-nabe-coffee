@@ -7,8 +7,8 @@
         <h1><span>BETTER,</span> <span>TOGETHER.</span></h1>
         {{-- Dua foto bertemu jadi satu kubah. --}}
         <div class="merge-dome">
-            <img src="{{ asset('images/gallery/dscf3440x.jpg') }}" alt="Bar kopi Nabe Coffee" width="1920" height="1536">
-            <img src="{{ asset('images/gallery/vy6_7391-1.jpg') }}" alt="Bangku panjang di dalam Nabe Coffee" width="1920" height="1280">
+            <x-photo src="images/gallery/dscf3440x.jpg" sizes="(min-width: 48rem) 60vw, 70vw" alt="Bar kopi Nabe Coffee" width="1920" height="1536" />
+            <x-photo src="images/gallery/vy6_7391-1.jpg" sizes="(min-width: 48rem) 60vw, 70vw" alt="Bangku panjang di dalam Nabe Coffee" width="1920" height="1280" />
         </div>
         <p class="merge-lead">Punya brand, produk, atau tempat yang cocok dengan Nabe? Mari mulai dari satu obrolan.</p>
     </section>
