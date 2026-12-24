@@ -23,6 +23,7 @@ Di akhir setiap sprint, PM memindahkan isi `[Unreleased]` ke versi baru dengan t
 ---
 
 ## [Unreleased]
+- Pembuka beranda lebih mulus: tiga kubah logo terbit lalu menjadi jendela tanpa menggambar ulang layar di setiap bingkai, dan sisa halaman baru disiapkan setelah pembukanya selesai (8.1)
 - Halaman reservasi di desktop lebih ringkas: keempat cabang dan tombol Lanjut terlihat dalam satu layar tanpa digulir, dan warna sorot kartu cabang penuh sampai tepi (8.2)
 - Gulir di bagian "Kapan mampir?" tidak lagi tersendat di HP: maskot yang sudah diam berhenti dihitung dan digambar sebagai gambar biasa, dan jari yang lewat untuk menggulir tidak lagi menariknya (8.1)
 - Beranda lebih cepat terbuka dan lolos semua cek aksesibilitas PageSpeed: foto hero dan foto kubah dipotong sesuai yang tampil, foto malam menyusul setelah halaman selesai dimuat, pembukanya lebih singkat, dan bilah atas tidak bergeser saat dimuat (8.1)

@@ -193,7 +193,15 @@ html:not(.is-loaded) .hero-later { display: none; }
     rotate: -5deg;
 }
 .hero-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 1.25rem 2.5rem; margin-top: 1.25rem; }
-.hero-intro { display: none; position: absolute; inset: 0; z-index: 2; width: 100%; height: 100%; pointer-events: none; }
+.hero-intro { --fit: 1; display: none; position: absolute; inset: 0; z-index: 2; overflow: hidden; pointer-events: none; }
+/* Lebih besar dari layar, supaya tepinya tetap tertutup saat logonya dikecilkan di HP. */
+.intro-cover { position: absolute; left: -25%; top: -25%; width: 150%; height: 150%; transform: scale(var(--fit)); will-change: transform; }
+.intro-logo { position: absolute; left: 50%; top: 50%; transform: scale(var(--fit)); transform-origin: 0 0; }
+/* Menutup lubangnya sampai ketiga kubah tiba di tempatnya. */
+.intro-logo::before { content: ''; position: absolute; left: -245px; top: -80px; width: 490px; height: 290px; background: var(--color-cream); will-change: opacity; }
+.intro-dome { position: absolute; left: -113px; top: -69px; width: 226px; height: 126px; max-width: none; will-change: transform, opacity; }
+.intro-dome:nth-child(2) { left: -233px; top: 69px; }
+.intro-dome:nth-child(3) { left: 7px; top: 69px; }
 
 /* ---------- Cerita ---------- */
 .story-title { font-size: clamp(52px, 11.4vw, 178px); line-height: .88; letter-spacing: -.02em; color: var(--color-primary); }
@@ -450,6 +458,7 @@ html:not(.is-loaded) .hero-later { display: none; }
 }
 
 @media (max-width: 639px) {
+    .hero-intro { --fit: .74; }
     /* Di HP bendanya bertumpuk dua lapis; sisakan ruang supaya tidak menutupi tombol. */
     .charm-board { padding-bottom: calc(var(--size) * 2.5 + 50px); }
     /* Bendanya lebih kecil di HP, jadi tebalnya ikut ditipiskan. */
@@ -459,16 +468,18 @@ html:not(.is-loaded) .hero-later { display: none; }
 @media (prefers-reduced-motion: no-preference) {
     @keyframes dome-rise { from { transform: translateY(75vh); } }
     @keyframes dome-open { to { transform: scale(34); } }
+    @keyframes dome-clear { to { opacity: 0; } }
     @keyframes gone { to { visibility: hidden; } }
     @keyframes rise { from { opacity: 0; transform: translateY(46px); } }
     @keyframes write { from { clip-path: inset(-20% 100% -20% 0); } to { clip-path: inset(-20% -10% -20% 0); } }
     @keyframes nudge { 50% { transform: translateY(6px); } }
 
-    .hero-intro { display: block; animation: gone 0s 1.15s forwards; }
-    .intro-dome { animation: dome-rise 480ms cubic-bezier(.2, 1.25, .4, 1) backwards; }
-    .intro-dome:nth-child(2) { animation-delay: 60ms; }
-    .intro-dome:nth-child(3) { animation-delay: 110ms; }
-    .intro-zoom { animation: dome-open 600ms 540ms cubic-bezier(.7, 0, .35, 1) forwards; }
+    .hero-intro { display: block; animation: gone 0s 1.2s forwards; }
+    .intro-dome { animation: dome-rise 480ms var(--wait, 0ms) cubic-bezier(.2, 1.25, .4, 1) backwards, dome-clear 100ms 530ms linear forwards; }
+    .intro-logo::before { animation: dome-clear 0s 530ms forwards; }
+    .intro-dome:nth-child(2) { --wait: 40ms; }
+    .intro-dome:nth-child(3) { --wait: 70ms; }
+    .intro-cover { animation: dome-open 590ms 610ms cubic-bezier(.7, 0, .35, 1) forwards; }
     .hero-line { animation: rise 700ms 820ms cubic-bezier(.2, .9, .2, 1) backwards; }
     .hero-with { animation: write 600ms 1.15s ease-out backwards; }
     .hero-actions { animation: rise 650ms 980ms cubic-bezier(.2, .9, .2, 1) backwards; }

@@ -8,8 +8,6 @@
  * Tidak ada yang dihitung per bingkai selama halaman digulir: gerak yang mengikuti gulir
  * dipegang CSS (home.css), dan gerak yang muncul sekali cukup dipicu dengan satu nama class.
  */
-import './charms';
-
 const all = (selector, root = document) => [...root.querySelectorAll(selector)];
 
 /** Sembunyikan dulu (is-due), lalu mainkan sekali (is-in) saat tepi atasnya melewati `line` tinggi layar. */
@@ -207,11 +205,20 @@ function followByHand() {
     update();
 }
 
-[hero, story, branches, drinks, preparePhotos].forEach(start => start());
-
-/** Foto malam di hero baru diminta setelah isi yang terlihat lebih dulu selesai dimuat. */
-function afterLoad() {
+/** Sisa halaman disiapkan setelah pembuka selesai, supaya tidak berebut tenaga dengan gerakannya. */
+function prepareRest() {
+    removeEventListener('scroll', prepareRest);
+    if (document.documentElement.classList.contains('is-loaded')) return;
+    // Foto malam di hero baru diminta browser begitu kelas ini terpasang.
     document.documentElement.classList.add('is-loaded');
+    [story, branches, drinks, preparePhotos].forEach(start => start());
     if (!CSS.supports('animation-timeline', '--day')) followByHand();
+    import('./charms');
 }
-if (document.readyState === 'complete') afterLoad(); else addEventListener('load', afterLoad);
+
+hero();
+const opening = all('.hero-intro, .hero-line, .hero-with, .hero-actions').flatMap(node => node.getAnimations().map(move => move.finished));
+const loaded = new Promise(done => document.readyState === 'complete' ? done() : addEventListener('load', done));
+Promise.allSettled([loaded, ...opening]).then(prepareRest);
+// Pengunjung yang langsung menggulir tidak perlu menunggu.
+addEventListener('scroll', prepareRest, { passive: true });

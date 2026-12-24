@@ -35,22 +35,20 @@
                 </div>
             </div>
 
-            {{-- Pembuka: tiga kubah logo terbit sebagai jendela, lalu membesar jadi foto. --}}
-            <svg class="hero-intro" aria-hidden="true">
-                <mask id="hero-domes">
-                    <rect width="100%" height="100%" fill="white" />
+            {{-- Pembuka: tiga kubah logo terbit, berubah jadi jendela, lalu membesar jadi foto.
+                 Lubangnya gambar diam yang diperbesar, bukan mask, supaya layar tidak digambar ulang tiap bingkai. --}}
+            <div class="hero-intro" aria-hidden="true">
+                <svg class="intro-cover fill-cream">
                     <svg x="50%" y="50%" overflow="visible">
-                        <g class="intro-zoom" fill="black">
-                            <g transform="translate(-240 -75)">
-                                <path class="intro-dome" d="M127 119a113 113 0 0 1 226 0Q240 144 127 119Z" />
-                                <path class="intro-dome" d="M7 257a113 113 0 0 1 226 0Q120 282 7 257Z" />
-                                <path class="intro-dome" d="M247 257a113 113 0 0 1 226 0Q360 282 247 257Z" />
-                            </g>
-                        </g>
+                        <path transform="translate(-240 -75)" fill-rule="evenodd" d="M-9999-9999H9999V9999H-9999ZM127 119a113 113 0 0 1 226 0Q240 144 127 119ZM7 257a113 113 0 0 1 226 0Q120 282 7 257ZM247 257a113 113 0 0 1 226 0Q360 282 247 257Z" />
                     </svg>
-                </mask>
-                <rect width="100%" height="100%" class="fill-cream" mask="url(#hero-domes)" />
-            </svg>
+                </svg>
+                <div class="intro-logo">
+                    @foreach (range(1, 3) as $dome)
+                        <svg viewBox="0 0 226 126" class="intro-dome fill-primary"><path d="M0 113a113 113 0 0 1 226 0Q113 138 0 113Z" /></svg>
+                    @endforeach
+                </div>
+            </div>
         </div>
     </section>
 
