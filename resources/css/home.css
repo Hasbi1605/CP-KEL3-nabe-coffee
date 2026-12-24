@@ -31,7 +31,9 @@
 .btn:is(:hover, :focus-visible) .btn-roll > span { translate: 0 -101%; }
 .btn:is(:hover, :focus-visible) .btn-roll > span + span { translate: 0 0; }
 
-.site-main { overflow: clip; border-radius: 0 0 clamp(28px, 4vw, 56px) clamp(28px, 4vw, 56px); }
+/* Sudutnya dari latar masing-masing, bukan dengan memotong isinya: potongan membulat memaksa browser
+   menggambar seluruh layar dua kali di setiap bingkai selama sudutnya terlihat. */
+.site-main, .site-main > section:last-child { border-radius: 0 0 clamp(28px, 4vw, 56px) clamp(28px, 4vw, 56px); }
 
 /* Langit footer mengikuti jam di Jogja. Teks ikut berganti supaya tetap terbaca. */
 .site-footer {
@@ -342,14 +344,17 @@ html:not(.is-loaded) .hero-later { display: none; }
 .gallery-column a:is(:hover, :focus-visible) img { scale: 1.07; }
 
 /* ---------- Ajakan dan gantungan akrilik 3D ---------- */
-.charm-board { --size: clamp(88px, 12.5vw, 190px); position: relative; overflow: clip; padding: clamp(70px, 9vw, 130px) 22px calc(var(--size) * 1.5 + clamp(50px, 6vw, 80px)); }
+.charm-board { --size: clamp(88px, 12.5vw, 190px); position: relative; padding: clamp(70px, 9vw, 130px) 22px calc(var(--size) * 1.5 + clamp(50px, 6vw, 80px)); }
 #visit-title { font-size: clamp(66px, 14vw, 220px); line-height: .86; letter-spacing: -.02em; }
 /* Tanpa gerak, benda-bendanya berjajar rapi di dasar. */
 .charm-row { position: absolute; inset: auto 0 clamp(50px, 6vw, 80px); display: flex; flex-wrap: wrap; align-items: end; justify-content: center; gap: 1.5vw; padding-inline: 12px; }
 .charm { width: var(--size); height: var(--size); cursor: grab; touch-action: pan-y; user-select: none; -webkit-user-select: none; }
 .charm.is-held { cursor: grabbing; }
-.charm-body { --deep: 15px; position: relative; width: 100%; height: 100%; transform-style: preserve-3d; }
+.charm-body { --deep: 15px; position: relative; width: 100%; height: 100%; }
 .charm svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+/* Sebelum digerakkan, bendanya cukup gambar datar tampak depan. */
+.charm-row:not(.is-live) :is(.charm-edge, .charm-back) { display: none; }
+.is-live .charm-body { transform-style: preserve-3d; }
 .charm-edge, .charm-front, .charm-back { backface-visibility: hidden; }
 .charm-edge { color: var(--edge); transform: translateZ(calc(var(--deep) * -1)); }
 .charm-edge.is-back { transform: rotateY(180deg) translateZ(calc(var(--deep) * -1)); }
@@ -358,10 +363,10 @@ html:not(.is-loaded) .hero-later { display: none; }
 .charm-back { transform: rotateY(180deg) translateZ(var(--deep)); }
 .charm-shine { mix-blend-mode: soft-light; }
 .charm-shadow { display: none; }
-.charm-row.is-live { inset: 0; display: block; padding: 0; pointer-events: none; }
+.charm-row.is-live { inset: 0; display: block; overflow: clip; padding: 0; pointer-events: none; }
 .is-live .charm { position: absolute; top: 0; left: 0; pointer-events: auto; will-change: transform; }
 .is-flat .charm { will-change: auto; }
-.is-flat .charm-body { transform: none !important; transform-style: flat; }
+.is-live.is-flat .charm-body { transform: none !important; transform-style: flat; }
 .is-flat .charm svg { backface-visibility: visible; }
 .is-live .charm-shadow { display: block; position: absolute; top: 0; left: 0; width: var(--size); height: calc(var(--size) * .13); border-radius: 50%; background: radial-gradient(closest-side, color-mix(in srgb, var(--color-ink) 75%, transparent), transparent); }
 

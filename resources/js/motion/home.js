@@ -205,20 +205,28 @@ function followByHand() {
     update();
 }
 
-/** Sisa halaman disiapkan setelah pembuka selesai, supaya tidak berebut tenaga dengan gerakannya. */
-function prepareRest() {
-    removeEventListener('scroll', prepareRest);
+/** Kerjakan satu per satu di sela waktu luang, supaya tidak menumpuk di gulir pertama. */
+function whenIdle([task, ...rest]) {
+    if (!task) return;
+    (window.requestIdleCallback ?? (run => setTimeout(run, 60)))(() => {
+        task();
+        whenIdle(rest);
+    }, { timeout: 400 });
+}
+
+/** Foto malam di hero baru diminta browser begitu kelas ini terpasang. */
+function showNight() {
+    removeEventListener('scroll', showNight);
     if (document.documentElement.classList.contains('is-loaded')) return;
-    // Foto malam di hero baru diminta browser begitu kelas ini terpasang.
     document.documentElement.classList.add('is-loaded');
-    [story, branches, drinks, preparePhotos].forEach(start => start());
     if (!CSS.supports('animation-timeline', '--day')) followByHand();
-    import('./charms');
 }
 
 hero();
-const opening = all('.hero-intro, .hero-line, .hero-with, .hero-actions').flatMap(node => node.getAnimations().map(move => move.finished));
 const loaded = new Promise(done => document.readyState === 'complete' ? done() : addEventListener('load', done));
-Promise.allSettled([loaded, ...opening]).then(prepareRest);
-// Pengunjung yang langsung menggulir tidak perlu menunggu.
-addEventListener('scroll', prepareRest, { passive: true });
+loaded.then(() => whenIdle([story, branches, drinks, preparePhotos, () => import('./charms')]));
+
+// Menunggu pembuka selesai supaya tidak berebut tenaga; yang langsung menggulir tidak perlu menunggu.
+const opening = all('.hero-intro, .hero-line, .hero-with, .hero-actions').flatMap(node => node.getAnimations().map(move => move.finished));
+Promise.allSettled([loaded, ...opening]).then(showNight);
+addEventListener('scroll', showNight, { passive: true });
