@@ -23,6 +23,7 @@ Di akhir setiap sprint, PM memindahkan isi `[Unreleased]` ke versi baru dengan t
 ---
 
 ## [Unreleased]
+- Nama cabang di Nabe Buddy tidak lagi menampilkan pilihan lama sekejap saat panel ditutup (6.2)
 - Nabe Buddy membuka lebih mulus di HP: panel membesar dari tombolnya tanpa digambar ulang, keyboard baru muncul saat kolom ketik disentuh, dan topik cepat menjadi satu baris saat keyboard terbuka (6.2)
 - Website publik lebih ringan tanpa mengurangi animasi: foto punya beberapa ukuran WebP, font memakai WOFF2, peta Google baru dimuat saat terlihat, pustaka yang tidak dipakai dilepas, dan animasi benda 3D, kedipan Nabe Buddy, serta bilah atas di HP lebih hemat (8.1, 8.2)
 - Halaman detail lowongan lebih jelas: ringkasan, jenis kerja, penempatan, dan batas lamaran tampil di atas, penjelasan dibagi per bagian, tahapan setelah melamar dijelaskan, isian yang salah kembali ke formulir, dan admin punya tombol untuk menambah bagian seperti Jam kerja dan Gaji (8.3)

@@ -135,6 +135,9 @@ if (widget instanceof HTMLElement) {
         panel.inert = !open;
         // Tinggi panel baru dikembalikan setelah selesai menutup, supaya tidak meloncat.
         clearTimeout(moving);
+        const branch = document.querySelector('#input-branch-id, #branch_id');
+        if (open && branch && !branchSelect.dataset.manual) branchSelect.value = branch.value;
+        branchNow.textContent = branchSelect.selectedOptions[0]?.text ?? '';
         widget.classList.add('is-moving');
         moving = setTimeout(() => {
             if (open) return widget.classList.remove('is-moving');
@@ -152,9 +155,6 @@ if (widget instanceof HTMLElement) {
 
         if (open) {
             fitPanel();
-            const branch = document.querySelector('#input-branch-id, #branch_id');
-            if (branch && !branchSelect.dataset.manual) branchSelect.value = branch.value;
-            branchNow.textContent = branchSelect.selectedOptions[0]?.text ?? '';
             scrollMessagesToBottom(false);
             // Di layar sentuh keyboard baru muncul saat kolomnya disentuh, bukan di tengah panel membuka.
             (matchMedia('(hover: hover) and (pointer: fine)').matches ? input : panel)?.focus({ preventScroll: true });
