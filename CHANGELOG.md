@@ -23,6 +23,7 @@ Di akhir setiap sprint, PM memindahkan isi `[Unreleased]` ke versi baru dengan t
 ---
 
 ## [Unreleased]
+- Kuota dan stok cabang: Admin Cabang bisa menandai menu cabangnya habis (dengan peringatan bila menu itu sudah dipesan reservasi mendatang), Owner dan Admin Cabang bisa menutup cabang pada tanggal tertentu lewat halaman Tutup cabang sehingga tidak bisa dipesan atau dijadwal ulang ke sana, serta dashboard Owner memperingatkan cabang yang kuotanya hampir habis dengan tombol Perpanjang kuota. Perlu `php artisan migrate` (2.2, 4.1)
 - Proposal acara yang disetujui bisa langsung dipesankan tempat dari halaman admin, sehingga kuota sesinya terpotong dan jamnya terlihat di Cek Status; jalankan `php artisan migrate` (8.5)
 - Pelanggan dikabari lewat WhatsApp (atau email) saat reservasinya ditolak atau dipindah admin, lengkap dengan alasannya. Admin bisa mencatat tamu yang tidak datang, menandai uang reservasi batal sudah dikembalikan atau hangus, dan melihat yang tertinggal di tab Belum beres. Nomor yang sama tidak bisa memesan dua kali di jam yang sama, dan reservasi yang jamnya sudah lewat tidak bisa diubah pelanggan; jalankan `php artisan migrate` (5.2, 5.3, 4.4)
 - Pelamar dan pengaju bisa mengecek status di halaman Cek Status memakai kode dan nomor WhatsApp, staf mendapat kabar Telegram/email untuk lamaran dan pengajuan baru, dan lowongan yang sudah ditutup menampilkan halaman yang ramah; jalankan `php artisan migrate` (8.4, 8.5)

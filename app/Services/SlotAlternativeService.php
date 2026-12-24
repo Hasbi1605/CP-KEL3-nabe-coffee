@@ -60,9 +60,11 @@ class SlotAlternativeService
             ->orderBy('branch_id')
             ->get();
 
+        $quota = $this->quotaService->checkAvailabilityBatch($slots);
+
         $available = $slots
-            ->map(function (CapacitySlot $slot) use ($guestCount): ?array {
-                $availability = $this->quotaService->checkAvailability($slot);
+            ->map(function (CapacitySlot $slot) use ($guestCount, $quota): ?array {
+                $availability = $quota[$slot->id];
 
                 if (! $availability['is_available'] || $availability['remaining_quota'] < $guestCount) {
                     return null;

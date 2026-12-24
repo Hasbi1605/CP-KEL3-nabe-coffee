@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Admin\AnalyticsController;
+use App\Http\Controllers\Admin\BranchClosureController;
 use App\Http\Controllers\Admin\BranchController;
 use App\Http\Controllers\Admin\CapacitySlotController;
 use App\Http\Controllers\Admin\DashboardController;
@@ -92,9 +93,8 @@ Route::middleware('auth')->group(function (): void {
 
 Route::middleware(['owner', 'two-factor'])->prefix('admin')->name('admin.')->group(function (): void {
     Route::resource('branches', BranchController::class);
-    Route::resource('menus', MenuController::class);
-    Route::patch('menus/{menu}/toggle-availability', [MenuController::class, 'toggleAvailability'])
-        ->name('menus.toggle-availability');
+    Route::resource('menus', MenuController::class)->except(['index']);
+    Route::post('capacity-slots/extend', [CapacitySlotController::class, 'extend'])->name('capacity-slots.extend');
     // Parameter route disamakan dengan nama variabel di controller ($slot)
     // agar implicit model binding Laravel berjalan.
     Route::resource('capacity-slots', CapacitySlotController::class)
@@ -118,6 +118,11 @@ Route::middleware(['auth', 'role:owner,branch_admin', 'two-factor'])->prefix('ad
 // cabang ditegakkan di ReservationPolicy + scope query di controller.
 Route::middleware(['auth', 'role:owner,branch_admin', 'two-factor'])->prefix('admin')->name('admin.')->group(function (): void {
     Route::resource('reservations', AdminReservationController::class)->only(['index', 'show']);
+    // Admin Cabang hanya menandai menu habis dan menutup cabangnya sendiri.
+    Route::get('menus', [MenuController::class, 'index'])->name('menus.index');
+    Route::patch('menus/{menu}/toggle-availability', [MenuController::class, 'toggleAvailability'])
+        ->name('menus.toggle-availability');
+    Route::resource('closures', BranchClosureController::class)->only(['index', 'store', 'destroy']);
     Route::post('reservations/{reservation}/accept', [AdminReservationController::class, 'accept'])->name('reservations.accept');
     Route::post('reservations/{reservation}/reject', [AdminReservationController::class, 'reject'])->name('reservations.reject');
     Route::post('reservations/{reservation}/reschedule', [AdminReservationController::class, 'reschedule'])->name('reservations.reschedule');

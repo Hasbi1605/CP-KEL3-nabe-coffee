@@ -313,7 +313,9 @@ class AnalyticsDashboardService
 
                 $availability = $availabilityBySlot[$slot->id] ?? $this->quotaService->checkAvailability($slot);
                 $occupancyPct = min(100, max(0, (int) round(((float) $availability['density']) * 100)));
-                $classification = $this->classifyOccupancy($occupancyPct);
+                $classification = $availability['is_closed']
+                    ? ['level' => 'closed', 'label' => 'Tutup', 'badge_variant' => 'grey', 'cell_class' => 'bg-grey text-grey-ink border-line']
+                    : $this->classifyOccupancy($occupancyPct);
 
                 $cells[$timeLabel] = [
                     'occupancy_pct' => $occupancyPct,

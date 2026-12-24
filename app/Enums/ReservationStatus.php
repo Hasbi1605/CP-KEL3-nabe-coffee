@@ -22,6 +22,16 @@ enum ReservationStatus: string
     }
 
     /**
+     * Status yang masih memakan kuota dan pelanggannya masih akan datang.
+     *
+     * @return list<string>
+     */
+    public static function active(): array
+    {
+        return [self::Pending->value, self::Confirmed->value, self::Rescheduled->value];
+    }
+
+    /**
      * Status yang boleh dituju dari status saat ini (state machine UC-11).
      * Status completed dan canceled bersifat terminal.
      *

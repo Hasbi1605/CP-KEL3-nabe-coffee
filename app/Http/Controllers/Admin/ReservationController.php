@@ -113,7 +113,7 @@ class ReservationController extends Controller
         return view('admin.reservations.index', array_merge(
             $this->layoutData($user),
             compact('reservations', 'branches', 'date', 'branchId', 'slotFilter', 'selectedSlot', 'statusFilter', 'search', 'hasFilter', 'todo', 'todoCount', 'unfinished', 'unfinishedCount'),
-            ['quotaFullSlots' => $this->quotaFullSlots($date, $branchId, $reservations->getCollection())]
+            ['slotFlags' => $this->slotFlags($date, $branchId, $reservations->getCollection())]
         ));
     }
 
@@ -138,7 +138,6 @@ class ReservationController extends Controller
             ->whereDate('date', '>=', today()->format('Y-m-d'))
             ->orderBy('date')
             ->orderBy('start_time')
-            ->limit(40)
             ->get()
             ->filter(function (CapacitySlot $slot): bool {
                 $slotDate = $slot->date->format('Y-m-d');
@@ -167,7 +166,9 @@ class ReservationController extends Controller
             $this->layoutData($user),
             [
                 'reservation' => $reservation,
-                'quotaFull' => $this->slotIsFull($reservation->capacitySlot),
+                'slotFlag' => $reservation->capacitySlot
+                    ? $this->slotFlag((new QuotaService)->checkAvailability($reservation->capacitySlot))
+                    : null,
                 'expiredPromotions' => $this->expiredPromotions($reservation),
                 'soldOutMenus' => $this->soldOutMenus($reservation),
                 'upcomingSlots' => $upcomingSlots,
@@ -285,6 +286,12 @@ class ReservationController extends Controller
 
             if ($lockedSlot->id !== $lockedReservation->capacity_slot_id) {
                 $availability = (new QuotaService)->checkAvailability($lockedSlot);
+
+                if ($availability['is_closed']) {
+                    throw ValidationException::withMessages([
+                        'reservation_date' => 'Cabang tutup pada tanggal itu. Pilih tanggal lain.',
+                    ]);
+                }
 
                 if ((int) $availability['remaining_quota'] < (int) $lockedReservation->guest_count) {
                     throw ValidationException::withMessages([
@@ -415,13 +422,13 @@ class ReservationController extends Controller
     }
 
     /**
-     * Penanda kuota penuh per slot untuk tanggal terpilih atau slot pada halaman
-     * saat mode semua tanggal aktif, memakai batch QuotaService (1 query, tanpa N+1).
+     * Penanda kuota penuh atau cabang tutup per slot untuk tanggal terpilih atau
+     * slot pada halaman saat mode semua tanggal aktif (tanpa N+1).
      *
      * @param  Collection<int, Reservation>  $reservations
-     * @return array<int, bool> slot_id => penuh
+     * @return array<int, string|null> slot_id => teks penanda
      */
-    private function quotaFullSlots(?string $date, ?int $branchId, Collection $reservations): array
+    private function slotFlags(?string $date, ?int $branchId, Collection $reservations): array
     {
         $slots = $date !== null
             ? CapacitySlot::query()
@@ -430,26 +437,18 @@ class ReservationController extends Controller
                 ->get()
             : $reservations->pluck('capacitySlot')->filter()->unique('id')->values();
 
-        if ($slots->isEmpty()) {
-            return [];
-        }
-
-        $availability = (new QuotaService)->checkAvailabilityBatch($slots);
-        $map = [];
-
-        foreach ($availability as $slotId => $info) {
-            $map[$slotId] = ! $info['is_available'];
-        }
-
-        return $map;
+        return array_map($this->slotFlag(...), (new QuotaService)->checkAvailabilityBatch($slots));
     }
 
-    private function slotIsFull(?CapacitySlot $slot): bool
+    /**
+     * @param  array<string, mixed>  $availability
+     */
+    private function slotFlag(array $availability): ?string
     {
-        if ($slot === null) {
-            return false;
-        }
-
-        return ! (new QuotaService)->checkAvailability($slot)['is_available'];
+        return match (true) {
+            $availability['is_closed'] => 'Cabang tutup',
+            ! $availability['is_available'] => 'Kuota penuh',
+            default => null,
+        };
     }
 }

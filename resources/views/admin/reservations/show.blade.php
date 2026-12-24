@@ -35,8 +35,8 @@
                 <dt class="text-[13px] font-bold text-muted">Cabang</dt>
                 <dd>
                     {{ $reservation->branch->name }}
-                    @if ($quotaFull)
-                        <x-badge variant="gagal">Kuota penuh</x-badge>
+                    @if ($slotFlag)
+                        <x-badge variant="gagal">{{ $slotFlag }}</x-badge>
                     @endif
                 </dd>
             </div>

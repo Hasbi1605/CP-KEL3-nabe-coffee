@@ -129,8 +129,8 @@
                             @if ($reservation->is_large_group)
                                 <x-badge variant="primary" class="mt-1 whitespace-nowrap">Prioritas tinggi</x-badge>
                             @endif
-                            @if ($quotaFullSlots[$reservation->capacity_slot_id] ?? false)
-                                <x-badge variant="gagal" class="mt-1 whitespace-nowrap">Kuota penuh</x-badge>
+                            @if ($slotFlag = $slotFlags[$reservation->capacity_slot_id] ?? null)
+                                <x-badge variant="gagal" class="mt-1 whitespace-nowrap">{{ $slotFlag }}</x-badge>
                             @endif
                         </td>
                         <td class="px-2.5 py-2.5">

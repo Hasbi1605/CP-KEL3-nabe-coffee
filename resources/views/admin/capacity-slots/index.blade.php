@@ -9,14 +9,39 @@
             <div>
                 <p class="max-w-prose text-[13px] leading-relaxed text-muted">Atur sesi reservasi per cabang: tanggal, jam, kapasitas, dan perkiraan walk-in.</p>
             </div>
-            <x-button variant="primary" :href="route('admin.capacity-slots.create')" class="min-h-11 w-full sm:w-auto">+ Tambah Kuota</x-button>
+            <div class="flex w-full flex-col gap-2 sm:w-auto sm:shrink-0 sm:flex-row">
+                <x-button variant="outline" :href="route('admin.closures.index')" class="min-h-11 w-full sm:w-auto">Tutup cabang</x-button>
+                <x-button variant="primary" :href="route('admin.capacity-slots.create')" class="min-h-11 w-full sm:w-auto">+ Tambah Kuota</x-button>
+            </div>
         </div>
+
+        <details id="perpanjang" class="mb-4 rounded-[5px] border border-line bg-white px-4" @if (request()->has('extend') || $errors->hasAny(['branch_id', 'until'])) open @endif>
+            <summary class="cursor-pointer py-3 text-[14px] font-bold text-primary">Perpanjang kuota</summary>
+            <p class="max-w-prose text-[13px] leading-relaxed text-muted">Menyalin sesi dari hari yang sama pada minggu terakhir, mulai sesudah tanggal kuota terakhir. Kuota yang sudah ada tidak diubah.</p>
+            <form method="POST" action="{{ route('admin.capacity-slots.extend') }}" class="flex flex-wrap items-end gap-3 py-3" data-submit-guard>
+                @csrf
+                <div class="w-full sm:w-auto">
+                    <label for="extend_branch" class="mb-1 block text-[13px] font-bold text-ink">Cabang</label>
+                    <select id="extend_branch" name="branch_id" class="w-full rounded-[5px] border border-line bg-white px-3 py-2 text-sm text-ink">
+                        <option value="">Semua cabang</option>
+                        @foreach ($branches as $branch)
+                            <option value="{{ $branch->id }}" @selected((int) old('branch_id', request()->integer('extend')) === $branch->id)>{{ $branch->name }}</option>
+                        @endforeach
+                    </select>
+                </div>
+                <div class="w-full sm:w-auto">
+                    <label for="extend_until" class="mb-1 block text-[13px] font-bold text-ink">Sampai tanggal</label>
+                    <input type="date" id="extend_until" name="until" required min="{{ today()->toDateString() }}" max="{{ $maxExtendDate }}" value="{{ old('until', $maxExtendDate) }}" class="w-full rounded-[5px] border border-line bg-white px-3 py-2 text-sm text-ink">
+                </div>
+                <button type="submit" class="act act-main w-full sm:w-auto" data-loading-text="Menyalin…">Perpanjang</button>
+            </form>
+        </details>
 
         <form method="GET" action="{{ route('admin.capacity-slots.index') }}" class="mb-4 flex flex-wrap items-end gap-3 rounded-[5px] border border-line bg-white p-4">
             <div>
                 <label for="branch_id" class="mb-1 block text-[13px] font-bold text-ink">Cabang</label>
                 <select id="branch_id" name="branch_id" class="rounded-[5px] border border-line bg-white px-3 py-2 text-sm text-ink">
-                    <option value="">Semua cabang</option>
+                    <option value="">Semua</option>
                     @foreach ($branches as $branch)
                         <option value="{{ $branch->id }}" @selected($branchId === $branch->id)>{{ $branch->name }}</option>
                     @endforeach
@@ -59,10 +84,10 @@
                         <tr class="border-b border-line text-[11px] uppercase tracking-wider text-muted">
                             <th scope="col" class="px-3 py-2.5">Cabang</th>
                             <th scope="col" class="px-2.5 py-2.5">Tanggal</th>
-                            <th scope="col" class="hidden px-2.5 py-2.5 lg:table-cell">Jam</th>
-                            <th scope="col" class="hidden whitespace-nowrap px-2 py-2.5 text-right lg:table-cell">Kapasitas</th>
-                            <th scope="col" class="hidden whitespace-nowrap px-2 py-2.5 text-right lg:table-cell">Walk-in</th>
-                            <th scope="col" class="hidden whitespace-nowrap px-2 py-2.5 text-right lg:table-cell">Booked</th>
+                            <th scope="col" class="hidden px-2.5 py-2.5 xl:table-cell">Jam</th>
+                            <th scope="col" class="hidden whitespace-nowrap px-2 py-2.5 text-right xl:table-cell">Kapasitas</th>
+                            <th scope="col" class="hidden whitespace-nowrap px-2 py-2.5 text-right xl:table-cell">Walk-in</th>
+                            <th scope="col" class="hidden whitespace-nowrap px-2 py-2.5 text-right xl:table-cell">Booked</th>
                             <th scope="col" class="whitespace-nowrap px-2.5 py-2.5 text-right">Sisa Kuota</th>
                             <th scope="col" class="px-2.5 py-2.5">Aksi</th>
                         </tr>
@@ -71,25 +96,27 @@
                         @foreach ($slots as $slot)
                             @php($slotLabel = $slot->branch->name.' '.$slot->date->format('d-m-Y').' '.substr((string) $slot->start_time, 0, 5))
                             <tr class="border-b border-line/60 last:border-b-0 hover:bg-cream">
-                                <th scope="row" class="whitespace-nowrap px-3 py-2.5 text-left font-bold text-ink"><a href="{{ route('admin.capacity-slots.show', $slot) }}" class="hover:underline">{{ $slot->branch->name }}<span class="sr-only">, lihat kuota {{ $slotLabel }}</span></a></th>
+                                <th scope="row" class="px-3 py-2.5 text-left font-bold text-ink"><a href="{{ route('admin.capacity-slots.show', $slot) }}" class="hover:underline">{{ $slot->branch->name }}<span class="sr-only">, lihat kuota {{ $slotLabel }}</span></a></th>
                                 <td class="whitespace-nowrap px-3 py-2.5">
                                     <span>{{ $slot->date->translatedFormat('D') }}, {{ $slot->date->format('d-m-Y') }}</span>
-                                    <span class="mt-0.5 block tabular-nums text-[11px] text-muted lg:hidden">{{ substr((string) $slot->start_time, 0, 5) }}–{{ substr((string) $slot->end_time, 0, 5) }}</span>
+                                    <span class="mt-0.5 block tabular-nums text-[11px] text-muted xl:hidden">{{ substr((string) $slot->start_time, 0, 5) }}–{{ substr((string) $slot->end_time, 0, 5) }}</span>
                                 </td>
-                                <td class="hidden whitespace-nowrap px-3 py-2.5 tabular-nums lg:table-cell">{{ substr((string) $slot->start_time, 0, 5) }}–{{ substr((string) $slot->end_time, 0, 5) }}</td>
-                                <td class="hidden whitespace-nowrap px-2.5 py-2.5 text-right tabular-nums lg:table-cell">{{ $slot->max_quota }}</td>
-                                <td class="hidden whitespace-nowrap px-2.5 py-2.5 text-right tabular-nums lg:table-cell">{{ $slot->estimated_walk_in }}</td>
+                                <td class="hidden whitespace-nowrap px-3 py-2.5 tabular-nums xl:table-cell">{{ substr((string) $slot->start_time, 0, 5) }}–{{ substr((string) $slot->end_time, 0, 5) }}</td>
+                                <td class="hidden whitespace-nowrap px-2.5 py-2.5 text-right tabular-nums xl:table-cell">{{ $slot->max_quota }}</td>
+                                <td class="hidden whitespace-nowrap px-2.5 py-2.5 text-right tabular-nums xl:table-cell">{{ $slot->estimated_walk_in }}</td>
                                 @php($quotaRow = $quota[$slot->id] ?? null)
-                                <td class="hidden whitespace-nowrap px-2.5 py-2.5 text-right tabular-nums lg:table-cell">{{ $quotaRow['booked_guests'] ?? '-' }}</td>
+                                <td class="hidden whitespace-nowrap px-2.5 py-2.5 text-right tabular-nums xl:table-cell">{{ $quotaRow['booked_guests'] ?? '-' }}</td>
                                 <td class="whitespace-nowrap px-3 py-2.5 text-right tabular-nums">
                                     @if ($quotaRow)
                                         <span class="font-bold">Sisa {{ $quotaRow['remaining_quota'] }} / {{ $slot->max_quota }}</span>
-                                        @if ($quotaRow['is_available'])
+                                        @if ($quotaRow['is_closed'])
+                                            <x-badge variant="grey">Tutup</x-badge>
+                                        @elseif ($quotaRow['is_available'])
                                             <x-badge variant="sage">Tersedia</x-badge>
                                         @else
                                             <x-badge variant="gagal">Penuh</x-badge>
                                         @endif
-                                        <span class="mt-0.5 block text-[11px] font-normal text-muted lg:hidden">Walk-in {{ $slot->estimated_walk_in }} · Terbooked {{ $quotaRow['booked_guests'] }}</span>
+                                        <span class="mt-0.5 block text-[11px] font-normal text-muted xl:hidden">Walk-in {{ $slot->estimated_walk_in }} · Terbooked {{ $quotaRow['booked_guests'] }}</span>
                                     @else
                                         -
                                     @endif
