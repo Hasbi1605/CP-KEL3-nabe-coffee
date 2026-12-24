@@ -78,14 +78,16 @@
     .menu-top h1 { animation: rise 700ms cubic-bezier(.2, .9, .2, 1) backwards; }
     .menu-lineup::before { animation: sunrise 900ms cubic-bezier(.2, .9, .2, 1) backwards; }
     .menu-lineup img { animation: sunrise 900ms calc(220ms + var(--i) * 90ms) cubic-bezier(.25, 1.25, .4, 1) backwards; }
-    /* Foto dan kubah naik seiring gulungan, jadi berhenti dan berbalik persis mengikuti jari. */
-    @supports (animation-timeline: view()) {
-        @keyframes lift { from { transform: translateY(17%) scale(.93); } }
-        @keyframes dawn { from { translate: 0 46%; } }
-        .menu-card { view-timeline: --card; }
-        .menu-float, .menu-card .menu-stage::before { animation: lift linear both; animation-timeline: --card; animation-range: entry 0% cover 42%; }
-        .menu-card .menu-stage::before { animation-name: dawn; }
-    }
+    /* Kartu di bawah layar menunggu dalam keadaan tersembunyi, lalu muncul sekali: kartunya naik, kubahnya terbit, fotonya menyusul. */
+    .is-waiting { opacity: 0; transform: translateY(64px); }
+    .is-waiting .menu-float { transform: translateY(24%) scale(.88); }
+    .is-waiting .menu-stage::before { translate: 0 75%; }
+    .is-arriving { transition: opacity 600ms var(--wait) ease-out, transform 900ms var(--wait) cubic-bezier(.16, 1, .3, 1); }
+    .is-arriving .menu-float { transition: transform 1100ms calc(var(--wait) + 90ms) cubic-bezier(.16, 1, .3, 1); }
+    .menu-card.is-arriving .menu-stage::before { transition: translate 1000ms var(--wait) cubic-bezier(.16, 1, .3, 1); }
+    .menu-group::after { transform-origin: left; }
+    .menu-group.is-waiting::after { transform: scaleX(0); }
+    .menu-group.is-arriving::after { transition: transform 1100ms 150ms cubic-bezier(.16, 1, .3, 1); }
     /* Foto kartu membesar jadi foto detail. */
     ::view-transition-group(menu-photo) { animation-duration: 480ms; animation-timing-function: cubic-bezier(.3, 1.15, .4, 1); }
     ::view-transition-old(root), ::view-transition-new(root) { animation-duration: 220ms; }
