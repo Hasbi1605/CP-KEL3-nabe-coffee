@@ -248,7 +248,7 @@ class AdminUxPolishTest extends TestCase
             ->assertOk()
             ->assertSee('Buat, ubah, atau nonaktifkan akun Owner dan Admin Cabang.')
             ->assertSee('Peran dan cabang')
-            ->assertSee('2FA belum aktif')
+            ->assertSee('Belum aktif')
             ->getContent();
 
         $this->assertStringNotContainsString('break-all', $usersHtml);
