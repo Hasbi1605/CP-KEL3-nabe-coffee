@@ -31,24 +31,23 @@ const prepare = () => results.querySelectorAll('.menu-photo').forEach(photo => a
 const arrivals = new IntersectionObserver(entries => {
     const rows = new Map();
     const fresh = entries.filter(entry => entry.isIntersecting);
+    if (!fresh.length) return;
+    // Kartu yang terlewati karena halaman melompat jauh langsung ditampilkan. Letaknya diukur
+    // sebelum ada yang diubah, supaya browser tidak menata ulang halaman di tengah guliran.
+    const passed = [...results.querySelectorAll('.is-waiting')].filter(card => card.getBoundingClientRect().bottom < 0);
+    passed.forEach(card => {
+        arrivals.unobserve(card);
+        card.classList.remove('is-waiting');
+    });
     fresh.forEach(({ target, boundingClientRect: box }) => {
         const row = Math.round(box.top);
         const order = rows.get(row) ?? 0;
         rows.set(row, order + 1);
         arrivals.unobserve(target);
-        target.style.setProperty('--wait', order * 80 + 'ms');
-        target.classList.add('is-arriving');
-        target.classList.remove('is-waiting');
-        setTimeout(() => target.classList.remove('is-arriving'), 1300 + order * 80);
+        target.style.setProperty('--wait', order * 70 + 'ms');
+        target.classList.replace('is-waiting', 'is-arriving');
     });
-    // Kartu yang terlewati karena halaman melompat jauh langsung ditampilkan.
-    if (fresh.length) results.querySelectorAll('.is-waiting').forEach(card => {
-        if (card.getBoundingClientRect().bottom < 0) {
-            arrivals.unobserve(card);
-            card.classList.remove('is-waiting');
-        }
-    });
-}, { rootMargin: '0px 0px -5% 0px' });
+}, { rootMargin: '0px 0px -90px 0px' });
 
 function hideBelow() {
     if (calm.matches) return;
@@ -63,16 +62,28 @@ if (results) {
     prepare();
     hideBelow();
 
-    // Selama digulir, kartu yang kebetulan lewat di bawah kursor tidak ikut bergerak.
+    // Bilah kategori diawasi browser sendiri, jadi letaknya tidak perlu diukur di setiap guliran.
     const bar = document.querySelector('.menu-bar');
-    let pointer = '';
-    const onScroll = () => {
-        results.classList.add('is-gliding');
-        bar.classList.toggle('is-stuck', bar.getBoundingClientRect().top <= parseFloat(getComputedStyle(bar).top) + 1);
+    let edge;
+    let sticking;
+    const watchBar = () => {
+        const top = parseFloat(getComputedStyle(bar).top) + 1;
+        if (top === edge) return;
+        edge = top;
+        sticking?.disconnect();
+        sticking = new IntersectionObserver(([entry]) => {
+            bar.classList.toggle('is-stuck', entry.boundingClientRect.top <= edge);
+        }, { rootMargin: `${-edge}px 0px 0px`, threshold: 1 });
+        sticking.observe(bar);
     };
-    addEventListener('scroll', onScroll, { passive: true });
-    onScroll();
-    results.classList.remove('is-gliding');
+    watchBar();
+    addEventListener('resize', watchBar, { passive: true });
+
+    // Selama digulir, kartu yang kebetulan lewat di bawah kursor tidak ikut bergerak.
+    let pointer = '';
+    addEventListener('scroll', () => {
+        if (!results.classList.contains('is-gliding')) results.classList.add('is-gliding');
+    }, { passive: true });
     addEventListener('pointermove', event => {
         // Browser mengirim pointermove palsu saat halaman bergeser; posisinya di layar tetap sama.
         const at = event.clientX + ',' + event.clientY;
