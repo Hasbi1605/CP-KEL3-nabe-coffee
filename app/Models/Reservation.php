@@ -19,7 +19,7 @@ class Reservation extends Model
         'reservation_code', 'guest_count', 'status',
         'is_large_group', 'reservation_date',
         'event_purpose', 'facilities', 'notes',
-        'contact_name', 'contact_email', 'cancel_reason', 'no_show_at',
+        'contact_name', 'contact_email', 'cancel_reason', 'no_show_at', 'inquiry_id',
     ];
 
     protected $casts = [
@@ -87,6 +87,12 @@ class Reservation extends Model
     public function customer()
     {
         return $this->belongsTo(Customer::class);
+    }
+
+    /** Proposal acara asal reservasi ini, bila ada. */
+    public function inquiry()
+    {
+        return $this->belongsTo(Inquiry::class);
     }
 
     /** Nama yang ditulis untuk reservasi ini. Satu nomor bisa dipakai beberapa orang. */

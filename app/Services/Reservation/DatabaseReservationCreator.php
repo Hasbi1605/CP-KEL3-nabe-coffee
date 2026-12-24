@@ -12,7 +12,6 @@ use App\Notifications\BranchNotificationDispatcher;
 use App\Services\Payment\PaymentService;
 use App\Services\QuotaService;
 use App\Services\Reservation\Contracts\ReservationCreatorInterface;
-use App\Services\WhatsApp\WaMeLink;
 use Carbon\Carbon;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
@@ -79,32 +78,8 @@ class DatabaseReservationCreator implements ReservationCreatorInterface
                 ]);
             }
 
-            // Reservasi, item pre-order, dan catatan status pembayaran dibuat
-            // atomik. Pencocokan lintas format (08.. / 628.. / +628..) mencegah
-            // duplikasi baris Customer sambil mempertahankan format lokal bersih.
-            $rawPhone = (string) $data['customer_phone'];
-            $normalizedPhone = WaMeLink::normalizePhone($rawPhone);
-            $localPhone = str_starts_with($normalizedPhone, '62')
-                ? '0'.substr($normalizedPhone, 2)
-                : $rawPhone;
-            $phoneCandidates = array_values(array_unique(array_filter([
-                $rawPhone,
-                $normalizedPhone,
-                $localPhone,
-                $normalizedPhone !== '' ? '+'.$normalizedPhone : null,
-            ])));
-
-            $customer = Customer::query()
-                ->whereIn('phone', $phoneCandidates)
-                ->first();
-
-            if ($customer === null) {
-                $customer = Customer::create([
-                    'phone' => $localPhone !== '' ? $localPhone : $rawPhone,
-                    'name' => $data['customer_name'],
-                    'email' => $data['customer_email'],
-                ]);
-            }
+            // Reservasi, item pre-order, dan catatan status pembayaran dibuat atomik.
+            $customer = Customer::forPhone((string) $data['customer_phone'], $data['customer_name'], $data['customer_email']);
 
             $alreadyBooked = Reservation::query()
                 ->where('customer_id', $customer->id)

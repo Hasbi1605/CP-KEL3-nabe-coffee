@@ -126,6 +126,7 @@ Route::middleware(['auth', 'role:owner,branch_admin', 'two-factor'])->prefix('ad
     Route::post('reservations/{reservation}/refund', [AdminReservationController::class, 'settleRefund'])->name('reservations.refund');
     Route::post('reservations/{reservation}/payment', [AdminReservationController::class, 'markPayment'])->name('reservations.payment');
     Route::resource('inquiries', AdminInquiryController::class)->only(['index', 'show', 'update', 'destroy']);
+    Route::post('inquiries/{inquiry}/book', [AdminInquiryController::class, 'book'])->name('inquiries.book');
     Route::get('inquiries/{inquiry}/attachment', [AdminInquiryController::class, 'attachment'])->name('inquiries.attachment');
     Route::resource('openings', JobOpeningController::class)->except(['show']);
     Route::get('openings/{opening}/preview', [JobOpeningController::class, 'preview'])->name('openings.preview');
