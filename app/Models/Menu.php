@@ -138,6 +138,14 @@ class Menu extends Model
         return $options;
     }
 
+    /** Harga satu pilihan, atau null kalau pilihannya tidak ada. */
+    public function priceOf(string $variant): ?int
+    {
+        return $variant === ''
+            ? (int) $this->price
+            : collect($this->priceOptions())->firstWhere('label', $variant)['price'] ?? null;
+    }
+
     private function variantNote(): ?string
     {
         $tag = collect($this->tags ?? [])->first(fn (mixed $tag) => is_string($tag) && str_starts_with($tag, 'Varian: '));

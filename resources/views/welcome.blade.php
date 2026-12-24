@@ -148,6 +148,7 @@
             @else
                 <div class="promo-row">
                     @foreach ($promotions as $promotion)
+                        @php $sellers = $promotionBranches[$promotion->id] ?? []; @endphp
                         <article data-promo @class(['promo-panel', 'is-open' => $loop->first])>
                             @if ($promotion->banner)
                                 <x-photo :src="'storage/'.ltrim($promotion->banner, '/')" sizes="(min-width: 64rem) 50vw, 100vw" :alt="$promotion->title" loading="lazy" class="promo-banner" />
@@ -156,7 +157,10 @@
                             <div id="promo-{{ $loop->index }}" class="promo-detail wrap-anywhere">
                                 <p>{{ $promotion->description }}</p>
                                 @if ($promotion->terms)<p class="text-[13px]">Syarat: {{ $promotion->terms }}</p>@endif
-                                <p class="text-[13px] font-bold text-primary-dark">{{ $promotion->branch?->name ?? 'Seluruh Cabang' }} &middot; {{ $promotion->starts_at->format('d/m/Y H:i') }} &ndash; {{ $promotion->ends_at->format('d/m/Y H:i') }}</p>
+                                <p class="text-[13px] font-bold text-primary-dark">{{ $sellers !== [] && count($sellers) < count($branches) ? collect($sellers)->pluck('name')->join(', ', ' dan ') : ($promotion->branch?->name ?? 'Seluruh Cabang') }} &middot; {{ $promotion->starts_at->format('d/m/Y H:i') }} &ndash; {{ $promotion->ends_at->format('d/m/Y H:i') }}</p>
+                                @if ($sellers !== [])
+                                    <p><x-button :href="route('reservation.create', ['promo' => $promotion->id])" class="rounded-full!">Pesan promo ini <span aria-hidden="true">↗</span></x-button></p>
+                                @endif
                             </div>
                         </article>
                     @endforeach

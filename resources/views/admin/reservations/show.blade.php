@@ -154,16 +154,20 @@
                         </tr>
                     </thead>
                     <tbody>
-                        @foreach ($reservation->items as $item)
+                        @foreach ($reservation->orderLines() as $line)
                             <tr class="border-b border-line/70">
-                                <td class="py-2 pr-3">{{ $item->label() }}</td>
-                                <td class="py-2 pr-3">{{ $item->quantity }}</td>
-                                <td class="py-2 text-right">Rp{{ number_format((int) $item->subtotal, 0, ',', '.') }}</td>
+                                <td class="py-2 pr-3">{{ $line['label'] }}@if ($line['detail'])<small class="block text-muted">{{ $line['detail'] }}</small>@endif</td>
+                                <td class="py-2 pr-3">{{ $line['quantity'] }}</td>
+                                <td class="py-2 text-right">Rp{{ number_format($line['subtotal'], 0, ',', '.') }}</td>
                             </tr>
                         @endforeach
                     </tbody>
                 </table>
             </div>
+        @endif
+
+        @if ($expiredPromotions !== [])
+            <p class="mb-4 rounded-[5px] bg-blush px-4 py-3 text-[13px] text-blush-ink">Jadwal kunjungan di luar periode promo {{ implode(', ', $expiredPromotions) }}. Pastikan harga promonya tetap boleh dipakai sebelum mengonfirmasi.</p>
         @endif
 
         @php

@@ -190,11 +190,11 @@
                                         </tr>
                                     </thead>
                                     <tbody>
-                                        @foreach ($reservation->items as $item)
+                                        @foreach ($reservation->orderLines() as $line)
                                             <tr class="border-b border-line/60 last:border-b-0">
-                                                <td class="px-3.5 py-2 font-medium text-ink">{{ $item->label() }}</td>
-                                                <td class="px-3.5 py-2 text-center text-muted">{{ $item->quantity }}×</td>
-                                                <td class="px-3.5 py-2 text-right font-medium text-ink">Rp{{ number_format((int) $item->subtotal, 0, ',', '.') }}</td>
+                                                <td class="px-3.5 py-2 font-medium text-ink">{{ $line['label'] }}@if ($line['detail'])<small class="block text-muted">{{ $line['detail'] }}</small>@endif</td>
+                                                <td class="px-3.5 py-2 text-center text-muted">{{ $line['quantity'] }}×</td>
+                                                <td class="px-3.5 py-2 text-right font-medium text-ink">Rp{{ number_format($line['subtotal'], 0, ',', '.') }}</td>
                                             </tr>
                                         @endforeach
                                     </tbody>

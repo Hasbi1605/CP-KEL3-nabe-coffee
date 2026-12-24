@@ -7,6 +7,7 @@ use App\Http\Requests\Admin\PromotionRequest;
 use App\Models\Branch;
 use App\Models\Promotion;
 use App\Services\Media\PhotoStore;
+use App\Services\Promotion\PromotionService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -70,7 +71,7 @@ class PromotionController extends Controller
         $this->ensureOwner($request);
         $branches = Branch::query()->orderBy('name')->get();
 
-        return view('admin.promotions.create', compact('branches'));
+        return view('admin.promotions.create', ['branches' => $branches, 'choices' => PromotionRequest::menuChoices()]);
     }
 
     public function store(PromotionRequest $request): RedirectResponse
@@ -94,12 +95,15 @@ class PromotionController extends Controller
             ->with('status', 'Promo berhasil ditambahkan.');
     }
 
-    public function show(Request $request, Promotion $promotion): View
+    public function show(Request $request, Promotion $promotion, PromotionService $promotions): View
     {
         $this->ensureOwner($request);
         $promotion->load('branch');
 
-        return view('admin.promotions.show', compact('promotion'));
+        return view('admin.promotions.show', [
+            'promotion' => $promotion,
+            'availability' => $promotion->isOrderable() ? $promotions->availability($promotion) : [],
+        ]);
     }
 
     public function edit(Request $request, Promotion $promotion): View
@@ -107,7 +111,7 @@ class PromotionController extends Controller
         $this->ensureOwner($request);
         $branches = Branch::query()->orderBy('name')->get();
 
-        return view('admin.promotions.edit', compact('promotion', 'branches'));
+        return view('admin.promotions.edit', compact('promotion', 'branches') + ['choices' => PromotionRequest::menuChoices($promotion)]);
     }
 
     public function update(PromotionRequest $request, Promotion $promotion): RedirectResponse

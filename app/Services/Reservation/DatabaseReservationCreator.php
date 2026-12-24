@@ -13,6 +13,8 @@ use App\Services\Payment\PaymentService;
 use App\Services\QuotaService;
 use App\Services\Reservation\Contracts\ReservationCreatorInterface;
 use App\Services\WhatsApp\WaMeLink;
+use Carbon\Carbon;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use Throwable;
@@ -33,8 +35,9 @@ class DatabaseReservationCreator implements ReservationCreatorInterface
     {
         $branch = Branch::query()->find($data['branch_id']);
 
+        $visit = Carbon::parse($data['reservation_date'].' '.$this->normalizeStartTime((string) $data['reservation_time']));
         $preorder = $data['preorder_pathway'] === 'preorder'
-            ? $this->preorderService->resolveAndValidateItems((int) $data['branch_id'], (array) ($data['preorder_items'] ?? []))
+            ? $this->preorderService->resolveAndValidateItems((int) $data['branch_id'], (array) ($data['preorder_items'] ?? []), $visit)
             : ['items' => [], 'total' => 0];
 
         if ($data['preorder_pathway'] === 'outlet') {
@@ -116,14 +119,7 @@ class DatabaseReservationCreator implements ReservationCreatorInterface
             ]);
 
             foreach ($preorder['items'] as $item) {
-                ReservationItem::create([
-                    'reservation_id' => $reservation->id,
-                    'menu_id' => $item['menu_id'],
-                    'variant' => $item['variant'],
-                    'quantity' => $item['quantity'],
-                    'unit_price' => $item['unit_price'],
-                    'subtotal' => $item['subtotal'],
-                ]);
+                ReservationItem::create(['reservation_id' => $reservation->id, ...Arr::except($item, ['name', 'label', 'image'])]);
             }
 
             $this->paymentService->createForReservation(
@@ -135,9 +131,9 @@ class DatabaseReservationCreator implements ReservationCreatorInterface
             return $reservation;
         });
 
-        $preorderItemCount = (int) collect($preorder['items'])->sum('quantity');
         $reservation->loadMissing(['branch', 'customer', 'capacitySlot', 'items.menu', 'payment']);
         $payment = $reservation->payment;
+        $orderLines = $reservation->orderLines();
 
         try {
             app(BranchNotificationDispatcher::class)->dispatchNewReservation($reservation, [
@@ -167,8 +163,8 @@ class DatabaseReservationCreator implements ReservationCreatorInterface
             'preorder_pathway_label' => $data['preorder_pathway'] === 'preorder'
                 ? 'Pre-Order Menu'
                 : 'Order Langsung di Outlet',
-            'preorder_items' => $preorder['items'],
-            'preorder_item_count' => $preorderItemCount,
+            'preorder_items' => $orderLines,
+            'preorder_item_count' => array_sum(array_column($orderLines, 'quantity')),
             'preorder_total' => $preorder['total'],
             'event_purpose' => $data['event_purpose'] ?? null,
             'facilities' => array_values($data['facilities'] ?? []),

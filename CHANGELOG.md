@@ -30,6 +30,7 @@ Di akhir setiap sprint, PM memindahkan isi `[Unreleased]` ke versi baru dengan t
 - Detail menu membuka dan menutup lebih ringan di HP karena browser tidak lagi memotret seluruh halaman untuk animasinya (8.2)
 - Tanda promo di katalog menu dihapus karena promo berlaku per cabang, bukan per menu, sehingga semua menu ikut tertulis promo (8.2)
 - Pelanggan bisa memilih ukuran, suhu, atau pilihan lauk saat pre-order dan totalnya mengikuti harga pilihan itu; pilihannya tercatat di tiket, cek status, pesan WhatsApp, dan halaman admin. Perlu `php artisan migrate` (5.1)
+- Promo bisa berupa info, paket dengan satu harga, atau diskon menu. Paket dan diskon bisa dipesan lewat pre-order, harganya dihitung server sesuai jadwal kunjungan, dan tercatat di tiket, cek status, WhatsApp, serta admin. Perlu `php artisan migrate` (3.4, 5.1)
 - Maskot yang jatuh di bagian "Kapan mampir?" lebih mulus saat halaman digulir: lintasannya dihitung lebih dulu dan lapisannya lebih sedikit di HP (8.1)
 - Halaman publik di HP lebih proporsional: beranda lebih pendek (cerita berdampingan dengan fotonya, nama cabang dua kolom, banner promo dan galeri lebih kecil), footer lebih ringkas, poster Proposal menjadi spanduk pendek, dan halaman login muat satu layar (8.1, 8.5, 1.2)
 - Halaman Career di HP lebih ringkas: kartu lowongan menjadi tiket pendek sehingga beberapa posisi terlihat sekaligus, kartu nama berdampingan dengan kalimat pembuka, dan pilihan cabang satu baris yang bisa digeser (8.3)
