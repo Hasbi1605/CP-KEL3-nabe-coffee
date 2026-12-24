@@ -13,6 +13,7 @@ if (widget instanceof HTMLElement) {
     const retryButton = document.querySelector('#nabe-chatbot-retry');
     const errorDismiss = document.querySelector('#nabe-chatbot-error-dismiss');
     const branchSelect = document.querySelector('#nabe-chatbot-branch');
+    const branchNow = widget.querySelector('[data-chatbot-branch-now]');
     const form = document.querySelector('#nabe-chatbot-form');
     const input = document.querySelector('#nabe-chatbot-input');
     const submitButton = document.querySelector('#nabe-chatbot-submit');
@@ -29,15 +30,21 @@ if (widget instanceof HTMLElement) {
 
     // Keep the composer above the software keyboard, including iOS viewport panning.
     function fitPanel() {
+        fitting = 0;
         const viewport = window.visualViewport;
         if (!viewport || !isOpen) return;
-        widget.style.setProperty('--chat-height', viewport.height + 'px');
-        widget.style.setProperty('--keyboard', Math.max(0, innerHeight - viewport.height - viewport.offsetTop) + 'px');
+        widget.style.setProperty('--chat-height', Math.round(viewport.height) + 'px');
+        widget.style.setProperty('--keyboard', Math.round(Math.max(0, innerHeight - viewport.height - viewport.offsetTop)) + 'px');
+        // Saat keyboard terbuka, topik cepat cukup satu baris supaya percakapan tetap terlihat.
+        widget.classList.toggle('is-typing', mobile.matches && viewport.scale === 1 && innerHeight - viewport.height > 150);
     }
-    window.visualViewport?.addEventListener('resize', fitPanel);
-    window.visualViewport?.addEventListener('scroll', fitPanel);
+    let fitting = 0;
+    const queueFit = () => { fitting ||= requestAnimationFrame(fitPanel); };
+    window.visualViewport?.addEventListener('resize', queueFit);
+    window.visualViewport?.addEventListener('scroll', queueFit);
 
     let isOpen = false;
+    let moving;
     let isLoading = false;
 
     // Buddy menyapa sekali per kunjungan, lalu diam.
@@ -79,11 +86,11 @@ if (widget instanceof HTMLElement) {
         return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     }
 
-    function scrollMessagesToBottom() {
+    function scrollMessagesToBottom(smooth = true) {
         if (!messagesBox) return;
         messagesBox.scrollTo({
             top: messagesBox.scrollHeight,
-            behavior: prefersReducedMotion() ? 'auto' : 'smooth',
+            behavior: !smooth || prefersReducedMotion() ? 'instant' : 'smooth',
         });
     }
 
@@ -126,7 +133,14 @@ if (widget instanceof HTMLElement) {
         if (!panel || !launcher) return;
 
         panel.inert = !open;
-        if (!open) widget.style.removeProperty('--keyboard');
+        // Tinggi panel baru dikembalikan setelah selesai menutup, supaya tidak meloncat.
+        clearTimeout(moving);
+        widget.classList.add('is-moving');
+        moving = setTimeout(() => {
+            if (open) return widget.classList.remove('is-moving');
+            widget.style.removeProperty('--keyboard');
+            widget.classList.remove('is-typing');
+        }, open ? 420 : 300);
         panel.setAttribute('aria-hidden', String(!open));
         launcher.setAttribute('aria-expanded', String(open));
 
@@ -140,10 +154,10 @@ if (widget instanceof HTMLElement) {
             fitPanel();
             const branch = document.querySelector('#input-branch-id, #branch_id');
             if (branch && !branchSelect.dataset.manual) branchSelect.value = branch.value;
-            scrollMessagesToBottom();
-            if (input instanceof HTMLElement) {
-                input.focus({ preventScroll: true });
-            }
+            branchNow.textContent = branchSelect.selectedOptions[0]?.text ?? '';
+            scrollMessagesToBottom(false);
+            // Di layar sentuh keyboard baru muncul saat kolomnya disentuh, bukan di tengah panel membuka.
+            (matchMedia('(hover: hover) and (pointer: fine)').matches ? input : panel)?.focus({ preventScroll: true });
         } else if (restoreFocus && launcher instanceof HTMLElement) {
             launcher.focus({ preventScroll: true });
         }

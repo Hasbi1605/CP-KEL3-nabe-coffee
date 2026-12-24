@@ -124,6 +124,7 @@ Ide besarnya **"dari pagi sampai malam"**: tiga kubah logo adalah matahari terbi
 - Setiap bagian punya gerak sendiri. Jangan memakai satu efek muncul yang sama untuk semua bagian.
 - Isi harus tetap lengkap tanpa JavaScript dan dengan `prefers-reduced-motion`. Keadaan awal animasi dipasang dari JavaScript, bukan disembunyikan di CSS.
 - Hindari animasi `infinite` yang berjalan terus di layar dan variabel CSS yang diubah setiap frame pada elemen dengan banyak isi. Keduanya membuat browser terus bekerja.
+- Panel yang membuka di HP hanya memakai `transform` dan `opacity`, dan tidak langsung memunculkan keyboard. Jangan ada `<select>` di dalam elemen yang sedang bergerak, karena Chrome menggambar ulang seluruh isinya tiap frame.
 - Efek kursor (lensa, kartu terangkat) hanya tambahan. Informasinya harus tetap terbaca di layar sentuh.
 - Reservasi, cek status, dan admin tetap cepat: tidak ada layar yang ditahan saat digulir.
 - Font tulisan tangan `font-hand` (Caveat Brush, OFL) dipakai sedikit, untuk sapaan dan label pendek.
