@@ -31,3 +31,7 @@ if (badge) {
 document.querySelectorAll('[data-auto-submit] input[type="radio"]').forEach(input => {
     input.addEventListener('change', () => input.form.requestSubmit());
 });
+
+// Di HP pilihan cabang satu baris; yang sedang dipilih harus tetap terlihat.
+const picked = document.querySelector('.job-branches :checked')?.parentElement;
+if (picked) picked.parentElement.scrollLeft = picked.offsetLeft - picked.parentElement.offsetLeft - 22;

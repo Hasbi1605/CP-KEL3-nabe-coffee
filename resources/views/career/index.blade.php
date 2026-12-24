@@ -6,7 +6,7 @@
     <section class="career-hero home-section">
         <div>
             <h1>GOOD PEOPLE. <span>GOOD WORK.</span></h1>
-            <p class="mt-7 max-w-md text-lg leading-relaxed text-muted">Kopi enak datang dari tim yang betah. Cari tempatmu di Nabe.</p>
+            <p class="mt-7 max-w-md text-lg max-sm:text-base leading-relaxed text-muted">Kopi enak datang dari tim yang betah. Cari tempatmu di Nabe.</p>
         </div>
         <x-name-badge />
     </section>
@@ -15,11 +15,11 @@
         <h2 class="section-title">FIND YOUR FIT.</h2>
 
         @if ($hasOpenings)
-            <form method="GET" action="{{ route('career.index') }}#lowongan" class="mb-12 mt-8 flex flex-wrap items-center gap-2" data-auto-submit>
+            <form method="GET" action="{{ route('career.index') }}#lowongan" class="mb-7 mt-6 flex flex-wrap sm:mb-12 sm:mt-8 items-center gap-2" data-auto-submit>
                 <label for="q" class="sr-only">Cari posisi</label>
                 <input type="search" name="q" id="q" value="{{ $search }}" placeholder="Cari posisi" class="min-h-11 min-w-0 flex-1 rounded-full border border-line bg-white px-5 text-[15px] sm:w-64 sm:flex-none">
                 <x-button type="submit" class="min-h-11 rounded-full! sm:mr-4">Cari</x-button>
-                <fieldset class="flex w-full flex-wrap gap-2 lg:w-auto">
+                <fieldset class="job-branches flex flex-wrap gap-2 max-sm:w-[calc(100%+44px)] sm:max-lg:w-full">
                     <legend class="sr-only">Cabang</legend>
                     <label class="chip"><input type="radio" name="branch" value="" @checked(! $branchId)>Semua cabang</label>
                     @foreach ($branches as $branch)
@@ -37,8 +37,10 @@
                         <li>
                             <a href="{{ route('career.show', $opening) }}" class="poster" style="--fit: {{ round(min(25, 185 / $longest, 120 / sqrt(mb_strlen($opening->title))), 1) }}">
                                 <span class="poster-top"><span>{{ $opening->type }}</span><span>{{ $opening->placeName() }}</span></span>
-                                <strong class="poster-name">{{ $opening->title }}</strong>
-                                <span class="poster-sky" aria-hidden="true"><span class="poster-sun"></span></span>
+                                <span class="poster-head">
+                                    <strong class="poster-name">{{ $opening->title }}</strong>
+                                    <span class="poster-sky" aria-hidden="true"><span class="poster-sun"></span></span>
+                                </span>
                                 <span class="poster-foot">
                                     <span class="block leading-snug">{{ $opening->summary }}</span>
                                     <span class="poster-bottom"><span>{{ $opening->closes_at ? 'Sampai '.$opening->closes_at->translatedFormat('j F') : 'Masih dibuka' }}</span><span class="text-primary">Lamar</span></span>
