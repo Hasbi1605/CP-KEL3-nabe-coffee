@@ -7,7 +7,7 @@
     <div class="w-full">
         <div class="mb-6">
             <p class="max-w-prose text-[13px] leading-relaxed text-muted">
-                Riwayat pengiriman WhatsApp (e-tiket &amp; pengingat H-1), Telegram, dan email cabang. Untuk pengiriman gagal, gunakan tautan fallback WhatsApp manual atau tombol coba kirim ulang.
+                Riwayat pengiriman WhatsApp (e-tiket &amp; pengingat H-1), Telegram, dan email untuk reservasi, lamaran, dan pengajuan. Untuk pengiriman gagal, gunakan tautan fallback WhatsApp manual atau tombol coba kirim ulang.
             </p>
         </div>
 
@@ -42,8 +42,8 @@
                 </select>
             </div>
             <div class="min-w-48 flex-1">
-                <label for="search" class="mb-1 block text-[13px] font-bold text-ink">Cari kode reservasi / tujuan</label>
-                <input type="search" id="search" name="search" value="{{ $search }}" placeholder="NABE-... atau nomor/email..." class="w-full rounded-[5px] border border-line bg-white px-3 py-2 text-sm text-ink">
+                <label for="search" class="mb-1 block text-[13px] font-bold text-ink">Cari kode / tujuan</label>
+                <input type="search" id="search" name="search" value="{{ $search }}" placeholder="Kode, nomor, atau email" class="w-full rounded-[5px] border border-line bg-white px-3 py-2 text-sm text-ink">
             </div>
             <button type="submit" class="inline-flex h-[38px] items-center rounded-[5px] bg-primary px-4 text-[13px] font-bold text-white hover:brightness-95">Tampilkan</button>
             @if ($hasFilter)
@@ -55,7 +55,7 @@
             <div class="rounded-[5px] border border-dashed border-line bg-white px-6 py-10 text-center">
                 <p class="text-[15px] font-bold text-ink">Belum ada log notifikasi yang cocok.</p>
                 <p class="mx-auto mt-1 max-w-md text-[13px] leading-relaxed text-muted">
-                    Log pengiriman akan tercatat otomatis saat reservasi baru masuk, dikonfirmasi, dijadwal ulang, atau saat pengingat H-1 berjalan.
+                    Log pengiriman akan tercatat otomatis saat reservasi, lamaran, atau pengajuan baru masuk, serta saat reservasi dikonfirmasi, dijadwal ulang, atau saat pengingat H-1 berjalan.
                 </p>
             </div>
         @else
@@ -65,7 +65,7 @@
                     <thead>
                         <tr class="border-b border-line text-[11px] uppercase tracking-wider text-muted">
                             <th scope="col" class="hidden px-4 py-3 lg:table-cell">Waktu</th>
-                            <th scope="col" class="px-3 py-2.5 lg:px-4 lg:py-3">Reservasi</th>
+                            <th scope="col" class="px-3 py-2.5 lg:px-4 lg:py-3">Kode</th>
                             <th scope="col" class="px-3 py-2.5 lg:px-4 lg:py-3">Kanal / Jenis</th>
                             <th scope="col" class="px-3 py-2.5 lg:px-4 lg:py-3">Tujuan</th>
                             <th scope="col" class="px-3 py-2.5 lg:px-4 lg:py-3">Status</th>
@@ -91,6 +91,11 @@
                                             {{ $log->reservation->reservation_code }}
                                         </a>
                                         <span class="block text-[11px] text-muted">{{ $log->reservation->branch?->name ?? '-' }}</span>
+                                    @elseif ($log->subject)
+                                        <a href="{{ $log->subject->adminUrl() }}" class="font-bold text-primary underline hover:text-primary-dark">
+                                            {{ $log->subject->code }}
+                                        </a>
+                                        <span class="block text-[11px] text-muted">{{ $log->subject instanceof \App\Models\JobApplication ? $log->subject->opening?->placeName() : ($log->subject->branch?->name ?? 'Semua cabang') }}</span>
                                     @else
                                         <span class="text-muted">—</span>
                                     @endif
@@ -115,7 +120,7 @@
                                                 Kirim manual WA &nearr;
                                             </a>
                                         @endif
-                                        @if ($log->isFailed() && $log->reservation && $log->reservation->status !== \App\Enums\ReservationStatus::Canceled)
+                                        @if ($log->isRetryable())
                                             <form method="POST" action="{{ route('admin.notifications.retry', $log) }}" class="inline" data-submit-guard>
                                                 @csrf
                                                 <button type="submit" data-loading-text="Menjadwalkan..." class="inline-flex min-h-10 md:min-h-0 md:h-8 items-center rounded-[5px] bg-primary px-2.5 text-[12px] font-bold text-white hover:brightness-95">

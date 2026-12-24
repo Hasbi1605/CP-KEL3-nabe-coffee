@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Enums\ReservationStatus;
+use App\Models\BranchClosure;
 use App\Models\CapacitySlot;
 use App\Models\Reservation;
 use Carbon\Carbon;
@@ -22,49 +23,22 @@ class QuotaService
     public function bookedGuests(CapacitySlot $slot): int
     {
         return (int) Reservation::where('capacity_slot_id', $slot->id)
-            ->whereIn('status', [
-                ReservationStatus::Pending->value,
-                ReservationStatus::Confirmed->value,
-                ReservationStatus::Rescheduled->value,
-            ])
+            ->whereIn('status', ReservationStatus::active())
             ->sum('guest_count');
     }
 
     /**
      * Cek ketersediaan satu slot: cabang + tanggal + jam.
-     * Kembalikan: sisa kuota, status tersedia/penuh, estimasi kepadatan.
+     * Kembalikan: sisa kuota, status tersedia/penuh/tutup, estimasi kepadatan.
      */
     public function checkAvailability(CapacitySlot $slot): array
     {
-        $bookedGuests = $this->bookedGuests($slot);
-
-        $remaining = $slot->max_quota - $bookedGuests - $slot->estimated_walk_in;
-
-        // Sisa kuota tidak boleh negatif
-        $remaining = max(0, $remaining);
-
-        $used = $slot->max_quota - $remaining;
-
-        return [
-            'slot_id' => $slot->id,
-            'branch_id' => $slot->branch_id,
-            'date' => Carbon::parse($slot->date)->format('Y-m-d'),
-            'start_time' => $slot->start_time,
-            'end_time' => $slot->end_time,
-            'max_quota' => $slot->max_quota,
-            'booked_guests' => $bookedGuests,
-            'estimated_walk_in' => $slot->estimated_walk_in,
-            'remaining_quota' => $remaining,
-            'is_available' => $remaining > 0,
-            'density' => $slot->max_quota > 0
-                ? round($used / $slot->max_quota, 2)
-                : 0, // 0.00–1.00, estimasi kepadatan slot
-        ];
+        return $this->checkAvailabilityBatch(collect([$slot]))[$slot->id];
     }
 
     /**
-     * Cek ketersediaan banyak slot dalam 1 query agregat (menghilangkan N+1
-     * di daftar kuota, heatmap analitik, dan penanda kuota penuh reservasi).
+     * Cek ketersediaan banyak slot dengan 2 query (tamu terbooked dan
+     * penutupan cabang), berapa pun jumlah slotnya.
      *
      * @param  Collection<int, CapacitySlot>  $slots
      * @return array<int, array<string, mixed>>
@@ -75,29 +49,39 @@ class QuotaService
             return [];
         }
 
-        $slotIds = $slots->pluck('id')->all();
-
         $bookedMap = Reservation::query()
-            ->whereIn('capacity_slot_id', $slotIds)
-            ->whereIn('status', [
-                ReservationStatus::Pending->value,
-                ReservationStatus::Confirmed->value,
-                ReservationStatus::Rescheduled->value,
-            ])
+            ->whereIn('capacity_slot_id', $slots->pluck('id')->all())
+            ->whereIn('status', ReservationStatus::active())
             ->select(['capacity_slot_id', DB::raw('SUM(guest_count) as total_guests')])
             ->groupBy('capacity_slot_id')
             ->pluck('total_guests', 'capacity_slot_id');
 
+        $dates = $slots->mapWithKeys(fn (CapacitySlot $slot): array => [$slot->id => Carbon::parse($slot->date)->format('Y-m-d')]);
+
+        $closures = BranchClosure::query()
+            ->whereIn('branch_id', $slots->pluck('branch_id')->unique()->values()->all())
+            ->whereDate('date_from', '<=', $dates->max())
+            ->whereDate('date_to', '>=', $dates->min())
+            ->get();
+
         $results = [];
         foreach ($slots as $slot) {
+            $date = $dates[$slot->id];
+            $closure = $closures->first(fn (BranchClosure $closure): bool => $closure->covers((int) $slot->branch_id, $date));
             $bookedGuests = (int) ($bookedMap[$slot->id] ?? 0);
+
+            // Sisa kuota tidak boleh negatif
             $remaining = max(0, $slot->max_quota - $bookedGuests - $slot->estimated_walk_in);
             $used = $slot->max_quota - $remaining;
+
+            if ($closure !== null) {
+                $remaining = 0;
+            }
 
             $results[$slot->id] = [
                 'slot_id' => $slot->id,
                 'branch_id' => $slot->branch_id,
-                'date' => Carbon::parse($slot->date)->format('Y-m-d'),
+                'date' => $date,
                 'start_time' => $slot->start_time,
                 'end_time' => $slot->end_time,
                 'max_quota' => $slot->max_quota,
@@ -105,6 +89,9 @@ class QuotaService
                 'estimated_walk_in' => $slot->estimated_walk_in,
                 'remaining_quota' => $remaining,
                 'is_available' => $remaining > 0,
+                'is_closed' => $closure !== null,
+                'closure_reason' => $closure?->reason,
+                // 0.00–1.00, estimasi kepadatan slot; penutupan tidak dihitung sebagai keramaian.
                 'density' => $slot->max_quota > 0 ? round($used / $slot->max_quota, 2) : 0,
             ];
         }

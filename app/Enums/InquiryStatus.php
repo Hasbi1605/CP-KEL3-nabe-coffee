@@ -29,4 +29,35 @@ enum InquiryStatus: string
             self::Rejected => 'grey',
         };
     }
+
+    /** Kata-kata untuk pengirim di halaman cek status. */
+    public function publicLabel(): string
+    {
+        return match ($this) {
+            self::New => 'Pengajuan terkirim',
+            self::Discussing => 'Sedang kami bahas',
+            self::Approved => 'Pengajuanmu disetujui',
+            self::Rejected => 'Belum bisa kami lanjutkan kali ini',
+        };
+    }
+
+    public function publicStamp(): ?string
+    {
+        return match ($this) {
+            self::New => 'Terkirim',
+            self::Discussing => 'Dibahas',
+            self::Approved => 'Disetujui',
+            self::Rejected => null,
+        };
+    }
+
+    public function publicNext(): string
+    {
+        return match ($this) {
+            self::New => 'Tim Nabe akan membacanya, lalu membalas lewat WhatsApp atau email.',
+            self::Discussing => 'Kalau ada yang perlu dipastikan, kami menghubungimu.',
+            self::Approved => 'Tim Nabe akan menghubungimu untuk langkah berikutnya.',
+            self::Rejected => 'Terima kasih sudah mengajukan. Semoga ada kesempatan lain.',
+        };
+    }
 }

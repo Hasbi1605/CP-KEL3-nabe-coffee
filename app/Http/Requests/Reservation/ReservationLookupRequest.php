@@ -29,9 +29,9 @@ class ReservationLookupRequest extends FormRequest
     public function messages(): array
     {
         return [
-            'reservation_code.required' => 'Kode reservasi wajib diisi.',
-            'reservation_code.string' => 'Format kode reservasi tidak valid.',
-            'reservation_code.max' => 'Kode reservasi maksimal 50 karakter.',
+            'reservation_code.required' => 'Kode wajib diisi.',
+            'reservation_code.string' => 'Format kode tidak valid.',
+            'reservation_code.max' => 'Kode maksimal 50 karakter.',
             'phone.required' => 'Nomor WhatsApp wajib diisi.',
             'phone.string' => 'Format nomor WhatsApp tidak valid.',
             'phone.min' => 'Nomor WhatsApp minimal 8 digit.',

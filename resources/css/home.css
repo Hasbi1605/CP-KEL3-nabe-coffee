@@ -10,16 +10,9 @@
 }
 
 /* ---------- Menu atas, tombol, footer ---------- */
-.header-pill {
-    border-radius: 999px;
-    background: color-mix(in srgb, var(--color-cream) 88%, transparent);
-    backdrop-filter: blur(14px) saturate(1.4);
-    transition: box-shadow 250ms;
-}
-@media (max-width: 63.999rem) {
-    /* Blur dihitung ulang di setiap gulungan, jadi di HP diganti warna yang hampir padat. */
-    .header-pill { background: color-mix(in srgb, var(--color-cream) 96%, transparent); backdrop-filter: none; }
-}
+/* Hampir padat tanpa blur: blur dihitung ulang di setiap gulungan, di HP maupun desktop. */
+.header-pill { border-radius: 999px; background: color-mix(in srgb, var(--color-cream) 96%, transparent); transition: box-shadow 250ms; }
+.page-top { position: absolute; top: 0; left: 0; width: 1px; height: 1px; pointer-events: none; }
 .is-scrolled .header-pill { box-shadow: 0 6px 24px color-mix(in srgb, var(--color-ink) 14%, transparent); }
 
 .nav-pill {
@@ -203,22 +196,16 @@
 /* ---------- Cerita ---------- */
 .story-title { font-size: clamp(52px, 11.4vw, 178px); line-height: .88; letter-spacing: -.02em; color: var(--color-primary); }
 .story-text {
-    max-width: 1100px;
-    margin: clamp(48px, 9vw, 130px) 0 0 auto;
-    font-size: clamp(29px, 4.5vw, 66px);
+    max-width: 24em;
+    margin-top: clamp(28px, 3vw, 44px);
+    font-size: clamp(23px, 2.3vw, 34px);
     font-weight: 500;
-    line-height: 1.16;
-    letter-spacing: -.025em;
-}
-.story-photo {
-    display: inline-block;
-    width: 1.7em;
-    height: .85em;
-    border-radius: 99px 99px 0 0;
-    object-fit: cover;
-    vertical-align: -.06em;
+    line-height: 1.35;
+    letter-spacing: -.015em;
+    text-wrap: balance;
 }
 .arch { overflow: hidden; border-radius: 999px 999px 0 0; }
+.arch-lift { display: block; height: 100%; overflow: hidden; }
 .arch img { width: 100%; height: 100%; object-fit: cover; scale: 1.2; }
 .dome-edge { height: 11vw; margin-top: -4vw; border-radius: 50% 50% 0 0 / 100% 100% 0 0; background: currentColor; transform-origin: bottom; }
 
@@ -236,6 +223,26 @@
 .branch-stage [role="tabpanel"] h3 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .branch-map { position: relative; min-height: 180px; overflow: hidden; border-radius: 18px; background: var(--color-line); }
 .branch-map iframe { position: absolute; inset: 0; }
+/* Peta Google baru dimuat saat diminta karena berat. Sampai saat itu tampil denah jalan sederhana. */
+.map-open {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-content: center;
+    justify-items: center;
+    gap: 8px;
+    width: 100%;
+    isolation: isolate;
+    cursor: pointer;
+    background: color-mix(in srgb, var(--color-lime) 45%, var(--color-cream));
+    color: var(--color-primary-dark);
+    font-size: 14px;
+    font-weight: 700;
+}
+.map-open[hidden] { display: none; }
+.map-open svg { width: 30px; }
+.map-open > svg:first-child { position: absolute; inset: 0; z-index: -1; width: 100%; height: 100%; }
+.map-open span { text-decoration: underline; text-underline-offset: 4px; }
 
 /* ---------- Eskopsu ---------- */
 .signature {
@@ -250,7 +257,7 @@
 [data-flavor="eskopsu-aren"] { --tint: var(--color-orange); }
 [data-flavor="eskopsu-salted-caramel"] { --tint: color-mix(in srgb, var(--color-orange) 65%, var(--color-gold-ink)); }
 #signature-title { padding-inline: 22px; text-align: center; font-size: clamp(38px, 5vw, 80px); }
-#signature-title > span, #signature-title div > span { color: var(--color-primary); }
+#signature-title > span { color: var(--color-primary); }
 #signature-title span { font-size: min(25vw, 430px); line-height: .8; letter-spacing: -.025em; display: block; }
 .drink-row {
     display: flex;
@@ -279,7 +286,8 @@
 .drink-cup.is-framed { position: absolute; inset: auto 0 7%; margin-inline: auto; width: auto; height: auto; max-width: 74%; max-height: 74%; border-radius: 18px; }
 .drink-cup.is-empty { padding: 24%; }
 .drink-info { display: block; padding: 1.25rem .5rem 0; text-align: center; }
-.lens { position: absolute; top: 0; left: 0; z-index: 3; visibility: hidden; pointer-events: none; }
+.lens { position: absolute; top: 0; left: 0; z-index: 3; visibility: hidden; pointer-events: none; scale: 0; transition: translate 350ms cubic-bezier(.17, .84, .44, 1), scale 220ms ease-in, visibility 0s 220ms; }
+.lens.is-on { visibility: visible; scale: 1; transition: translate 350ms cubic-bezier(.17, .84, .44, 1), scale 450ms cubic-bezier(.3, 1.6, .5, 1), visibility 0s; }
 .lens-glass {
     position: absolute;
     width: 210px;
@@ -333,6 +341,7 @@
 .charm-body { --deep: 15px; --flat: 1; position: relative; width: 100%; height: 100%; transform-style: preserve-3d; }
 .charm svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
 .charm-edge { color: var(--edge); transform: translateZ(calc(var(--z) * var(--flat))); }
+@media (min-width: 48rem) { .charm-edge:nth-child(even) { display: none; } }
 .charm-front { transform: translateZ(calc(var(--deep) + .5px)); }
 .charm-back { transform: rotateY(180deg) translateZ(calc(var(--deep) + .5px)); }
 .charm-front, .charm-back { backface-visibility: hidden; }
@@ -390,7 +399,7 @@
 @media (max-width: 47.99rem) {
     /* Di HP foto dan teksnya berdampingan, bergantian kiri dan kanan. */
     .story-title { font-size: clamp(44px, 13.2vw, 88px); }
-    .story-text { margin-top: 26px; font-size: clamp(25px, 6.6vw, 40px); }
+    .story-text { margin-top: 18px; font-size: clamp(19px, 5vw, 26px); }
     .story-pair > figure { display: grid; grid-template-columns: 38% minmax(0, 1fr); align-items: center; gap: 18px; }
     .story-pair > figure:nth-child(2) { grid-template-columns: minmax(0, 1fr) 38%; }
     .story-pair > figure:nth-child(2) > .arch { order: 1; }
@@ -532,6 +541,58 @@
         .hero-dusk, .hero-blue, .hero-night, .hero-stage::before, .hero-photo::before, .hero-photo::after,
         .hero-sun, .hero-sun::before, .hero-sun::after, .hero-line::after { animation-play-state: running; animation-duration: auto; }
     }
+
+    /* Gerak lain yang menempel ke gulir. `cover` dimulai saat tepi atas bagiannya menyentuh dasar layar
+       dan selesai saat tepi bawahnya lewat atas. Browser tanpa animation-timeline digerakkan home.js. */
+    @keyframes follow-light { from { opacity: .13; } to { opacity: 1; } }
+    @keyframes follow-arch { from { translate: 0 -9%; } to { translate: 0 9%; } }
+    @keyframes follow-dome { to { scale: 1 0; } }
+    @keyframes follow-column { from { translate: 0 var(--shift); } to { translate: 0 calc(-1 * var(--shift)); } }
+    .story-text { view-timeline: --light; view-timeline-inset: 0px; }
+    .arch { view-timeline: --arch; view-timeline-inset: 0px; }
+    .dome-edge { view-timeline: --dome; view-timeline-inset: 0px; --move: follow-dome; --track: --dome; }
+    #gallery { view-timeline: --gallery; view-timeline-inset: 0px; }
+    .arch img { --move: follow-arch; --track: --arch; }
+    .light-word { --move: follow-light; --track: --light; }
+    .gallery-column { --move: follow-column; --track: --gallery; --shift: 70px; }
+    .gallery-pair .gallery-column:nth-child(2) { --shift: -60px; }
+    .gallery-pair + .gallery-pair .gallery-column { --shift: 110px; }
+    .gallery-pair + .gallery-pair .gallery-column:nth-child(2) { --shift: -30px; }
+    .light-word { display: inline-block; }
+    .light-word, .arch img, .dome-edge, .gallery-column {
+        animation-name: var(--move);
+        animation-duration: 1s;
+        animation-timing-function: linear;
+        animation-fill-mode: both;
+        animation-play-state: paused;
+        animation-timeline: var(--track);
+        animation-range: cover;
+    }
+    .dome-edge { animation-range-end: cover calc(100% - 15svh); }
+    .light-word {
+        animation-range-start: cover calc(20svh + (100% - 70svh) * var(--from));
+        animation-range-end: cover calc(20svh + (100% - 70svh) * var(--to));
+    }
+    @supports (animation-timeline: --day) {
+        .light-word, .arch img, .dome-edge, .gallery-column { animation-play-state: running; animation-duration: auto; }
+    }
+
+    /* Gerak yang muncul sekali: is-due menunggu, is-in bergerak ke tempatnya. */
+    .rise-word, .rise-word > div { display: inline-block; }
+    :is(.is-due, .is-in) > .rise-word, :is(.is-due, .is-in) > span > .rise-word { clip-path: inset(-.04em -1em 0); }
+    .is-due .rise-word > div { transform: translateY(110%) rotate(8deg); }
+    .is-in .rise-word > div { transition: transform 800ms calc(var(--n) * 18ms) cubic-bezier(.23, 1, .32, 1); }
+    /* Foto lengkung tersingkap dari bawah: bingkainya naik, fotonya bergerak berlawanan supaya diam di tempat. */
+    .arch.is-due .arch-lift { transform: translateY(100%); }
+    .arch.is-due img { transform: translateY(-83.333%); }
+    .arch.is-in :is(.arch-lift, img) { transition: transform 1200ms cubic-bezier(.86, 0, .07, 1); }
+    .branch-names.is-due > button { opacity: 0; transform: translateX(-18%); }
+    .branch-names.is-in > button { transition: transform 800ms calc(var(--n) * 90ms) cubic-bezier(.17, .84, .44, 1), opacity 800ms calc(var(--n) * 90ms); }
+    .drink-row.is-due .drink-cup { opacity: 0; transform: translateY(70%) scale(.6); }
+    .drink-row.is-due .drink-dome { transform: scaleY(0); }
+    .drink-row.is-in .drink-cup { transition: transform 1000ms calc(var(--n) * 120ms) cubic-bezier(.3, 1.5, .5, 1), opacity 500ms calc(var(--n) * 120ms); }
+    .drink-row.is-in .drink-dome { transition: transform 800ms calc(var(--n) * 120ms) cubic-bezier(.17, .84, .44, 1); }
+
     .footer-dawn:not(.is-risen) .footer-letter { transform: translateY(105%); }
     .footer-dawn.is-rising .footer-letter { transition: transform 900ms calc(var(--i) * 90ms) cubic-bezier(.2, 1.25, .4, 1); }
 }

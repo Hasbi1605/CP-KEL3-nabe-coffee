@@ -6,7 +6,6 @@ use App\Enums\MenuCategory;
 use App\Services\Media\ImageVariants;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Support\Collection;
 
 class Menu extends Model
 {
@@ -109,14 +108,8 @@ class Menu extends Model
      */
     public function toCatalogArray(bool $hasActivePromotion = false): array
     {
-        $tags = collect($this->tags ?? [])
-            ->filter(fn (mixed $tag) => is_string($tag) && trim($tag) !== '')
-            ->values();
-        $variantTag = $tags->first(
-            fn (string $tag) => str_starts_with($tag, 'Varian: ')
-        );
-        $variant = $variantTag !== null ? trim(substr($variantTag, strlen('Varian: '))) : null;
-        $priceOptions = self::parsePriceOptions((string) $variant);
+        $variant = $this->variantNote();
+        $priceOptions = $this->priceOptions();
 
         return [
             'id' => $this->id,
@@ -143,6 +136,38 @@ class Menu extends Model
     }
 
     /**
+     * Pilihan ukuran, suhu, atau protein beserta harganya. Harga pilihan pertama selalu
+     * mengikuti harga menu, jadi perubahan harga oleh admin langsung berlaku.
+     *
+     * @return list<array{label: string, price: int}>
+     */
+    public function priceOptions(): array
+    {
+        $options = self::parsePriceOptions((string) $this->variantNote());
+
+        if ($options !== []) {
+            $options[0]['price'] = (int) $this->price;
+        }
+
+        return $options;
+    }
+
+    /** Harga satu pilihan, atau null kalau pilihannya tidak ada. */
+    public function priceOf(string $variant): ?int
+    {
+        return $variant === ''
+            ? (int) $this->price
+            : collect($this->priceOptions())->firstWhere('label', $variant)['price'] ?? null;
+    }
+
+    private function variantNote(): ?string
+    {
+        $tag = collect($this->tags ?? [])->first(fn (mixed $tag) => is_string($tag) && str_starts_with($tag, 'Varian: '));
+
+        return $tag === null ? null : trim(substr($tag, strlen('Varian: ')));
+    }
+
+    /**
      * Pecah keterangan varian resmi menjadi pilihan dan harganya, mis. "R 27000 / L 32000"
      * atau "Hot/Ice R 22000 / 24000; Ice L 28000". Hasilnya kosong kalau polanya tidak dikenal.
      *
@@ -150,7 +175,7 @@ class Menu extends Model
      */
     private static function parsePriceOptions(string $variant): array
     {
-        $prices = [];
+        $options = [];
 
         foreach (explode(';', $variant) as $group) {
             // "Hot/Ice R 22000 / 24000": dua suhu ditulis di depan, harganya berurutan di belakang.
@@ -163,15 +188,13 @@ class Menu extends Model
                     return [];
                 }
 
-                $prices[preg_replace(['/\bR\b/', '/\bL\b/'], ['Regular', 'Large'], $match[1])] = (int) $match[2];
+                $options[] = [
+                    'label' => preg_replace(['/\bR\b/', '/\bL\b/'], ['Regular', 'Large'], $match[1]),
+                    'price' => (int) $match[2],
+                ];
             }
         }
 
-        // Pilihan yang harganya sama cukup ditulis sekali, mis. "Hot/Ice".
-        return collect($prices)
-            ->groupBy(fn (int $price) => $price, preserveKeys: true)
-            ->map(fn (Collection $same, int $price) => ['label' => $same->keys()->join('/'), 'price' => $price])
-            ->values()
-            ->all();
+        return $options;
     }
 }

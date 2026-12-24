@@ -44,7 +44,9 @@
                 <div>
                     <dt class="text-[11px] font-bold uppercase tracking-wider text-muted">Sisa Kuota</dt>
                     <dd class="mt-1 font-bold tabular-nums text-ink">Sisa {{ $quota['remaining_quota'] }} / {{ $slot->max_quota }}
-                        @if ($quota['is_available'])
+                        @if ($quota['is_closed'])
+                            <x-badge variant="grey">Tutup</x-badge>
+                        @elseif ($quota['is_available'])
                             <x-badge variant="sage">Tersedia</x-badge>
                         @else
                             <x-badge variant="gagal">Penuh</x-badge>

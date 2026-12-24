@@ -3,6 +3,7 @@
 namespace App\View\Composers;
 
 use App\Models\Branch;
+use App\Models\BranchClosure;
 use App\Services\Menu\HomepageContentService;
 use App\Services\WhatsApp\WaMeLink;
 use Illuminate\Database\Eloquent\Collection;
@@ -17,8 +18,13 @@ class PublicLayoutComposer
     {
         try {
             $branches = Branch::query()->orderBy('id')->get();
+            $closedToday = BranchClosure::query()
+                ->whereDate('date_from', '<=', today())
+                ->whereDate('date_to', '>=', today())
+                ->pluck('branch_id')->all();
         } catch (QueryException) {
             $branches = new Collection;
+            $closedToday = [];
         }
 
         $now = now()->hour * 60 + now()->minute;
@@ -26,7 +32,8 @@ class PublicLayoutComposer
             'name' => trim((string) preg_replace('/^Nabe Coffee\s*/i', '', (string) $branch->name)),
             'hours' => $branch->operatingHoursLabel(),
             'minutes' => $branch->operatingMinutes(),
-            'open' => $this->isOpen($branch->operatingMinutes(), $now),
+            'closed_today' => in_array($branch->id, $closedToday, true),
+            'open' => ! in_array($branch->id, $closedToday, true) && $this->isOpen($branch->operatingMinutes(), $now),
         ])->filter(fn (array $row): bool => $row['minutes'] !== null)->values();
 
         $view->with([

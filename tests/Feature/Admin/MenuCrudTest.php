@@ -256,24 +256,20 @@ class MenuCrudTest extends TestCase
         $this->assertSame($photo, $menu->fresh()->photo);
     }
 
-    public function test_admin_cabang_ditolak_dengan_403(): void
+    public function test_admin_cabang_tidak_bisa_menambah_menu(): void
     {
         $branch = Branch::factory()->create();
-
-        $this->actingAs($this->branchAdmin())
-            ->get(route('admin.menus.index'))
-            ->assertForbidden();
 
         $this->actingAs($this->branchAdmin())
             ->post(route('admin.menus.store'), $this->validData($branch->id))
             ->assertForbidden();
     }
 
-    public function test_guest_ditolak_dengan_403(): void
+    public function test_guest_tidak_bisa_membuka_dan_menambah_menu(): void
     {
         $branch = Branch::factory()->create();
 
-        $this->get(route('admin.menus.index'))->assertForbidden();
+        $this->get(route('admin.menus.index'))->assertRedirect(route('login'));
         $this->post(route('admin.menus.store'), $this->validData($branch->id))->assertForbidden();
     }
 

@@ -96,7 +96,7 @@ class ReservationStatusTest extends TestCase
                 ->assertSee('Tamu Hari Ini')
                 ->assertSee('Tamu Besok')
                 ->assertSee('Hari ini')
-                ->assertSee('<th class="px-3 py-2">Tanggal</th>', false);
+                ->assertSee(today()->translatedFormat('d M Y').', ');
 
             $dates = $response->viewData('reservations')
                 ->getCollection()

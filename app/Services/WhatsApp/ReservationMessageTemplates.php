@@ -23,7 +23,7 @@ class ReservationMessageTemplates
     {
         $reservation->loadMissing(['branch', 'customer', 'capacitySlot']);
 
-        $customerName = $reservation->customer?->name ?? 'Pelanggan';
+        $customerName = $reservation->contactName();
         $branchName = $reservation->branch?->name ?? 'Nabe Coffee';
         $dateLabel = $reservation->reservation_date?->translatedFormat('d F Y') ?? '-';
         $timeLabel = $reservation->capacitySlot
@@ -53,7 +53,7 @@ class ReservationMessageTemplates
     {
         $reservation->loadMissing(['branch', 'customer', 'capacitySlot']);
 
-        $customerName = $reservation->customer?->name ?? 'Pelanggan';
+        $customerName = $reservation->contactName();
         $branchName = $reservation->branch?->name ?? 'Nabe Coffee';
         $dateLabel = $reservation->reservation_date?->translatedFormat('d F Y') ?? '-';
         $timeLabel = $reservation->capacitySlot
@@ -74,5 +74,58 @@ class ReservationMessageTemplates
         ];
 
         return implode("\n", $lines);
+    }
+
+    /** Cabang menolak atau membatalkan reservasi. */
+    public static function rejected(Reservation $reservation): string
+    {
+        $lines = [
+            'Halo '.$reservation->contactName().', maaf, reservasi Anda di '.self::place($reservation).' tidak bisa kami terima.',
+            '',
+            ...self::schedule($reservation),
+        ];
+
+        if ($reservation->cancel_reason) {
+            $lines[] = 'Alasan: '.$reservation->cancel_reason;
+        }
+
+        if ((int) ($reservation->payment?->paid_amount ?? 0) > 0) {
+            $lines[] = '';
+            $lines[] = 'Untuk uang yang sudah Anda bayarkan, admin cabang akan menghubungi Anda.';
+        }
+
+        return implode("\n", [...$lines, '', 'Pilih jadwal atau cabang lain di '.route('reservation.create'), '', 'Terima kasih — Nabe Coffee.']);
+    }
+
+    /** Cabang memindahkan jadwal. */
+    public static function moved(Reservation $reservation): string
+    {
+        return implode("\n", [
+            'Halo '.$reservation->contactName().', jadwal reservasi Anda di '.self::place($reservation).' kami pindahkan.',
+            '',
+            ...self::schedule($reservation),
+            '',
+            'Bila jadwal ini tidak cocok, ubah atau batalkan di '.route('reservation.status'),
+            '',
+            'Terima kasih — Nabe Coffee.',
+        ]);
+    }
+
+    private static function place(Reservation $reservation): string
+    {
+        return $reservation->branch?->name ?? 'Nabe Coffee';
+    }
+
+    /** @return list<string> */
+    private static function schedule(Reservation $reservation): array
+    {
+        $reservation->loadMissing(['branch', 'customer', 'capacitySlot', 'payment']);
+
+        return [
+            'Kode reservasi: '.self::code($reservation),
+            'Tanggal: '.($reservation->reservation_date?->translatedFormat('d F Y') ?? '-'),
+            'Jam: '.($reservation->capacitySlot ? substr((string) $reservation->capacitySlot->start_time, 0, 5).' WIB' : '-'),
+            'Jumlah tamu: '.$reservation->guest_count.' orang',
+        ];
     }
 }

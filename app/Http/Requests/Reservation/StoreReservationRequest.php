@@ -114,7 +114,9 @@ class StoreReservationRequest extends FormRequest
             if (! $availability['is_available']) {
                 $validator->errors()->add(
                     'reservation_time',
-                    'Slot jam yang dipilih sudah penuh atau sisa kuota tidak mencukupi untuk jumlah tamu. Silakan pilih jam atau cabang lain.'
+                    ($availability['is_closed'] ?? false)
+                        ? 'Cabang tutup pada tanggal itu. Silakan pilih tanggal atau cabang lain.'
+                        : 'Slot jam yang dipilih sudah penuh atau sisa kuota tidak mencukupi untuk jumlah tamu. Silakan pilih jam atau cabang lain.'
                 );
             }
 
@@ -128,7 +130,7 @@ class StoreReservationRequest extends FormRequest
                 }
 
                 try {
-                    $resolved = app(PreorderService::class)->resolveAndValidateItems($branchId, $rawItems);
+                    $resolved = app(PreorderService::class)->resolveAndValidateItems($branchId, $rawItems, Carbon::parse($date.' '.$normalizedTime));
                     $preorderTotal = (int) $resolved['total'];
 
                     $branchHasMenus = Menu::query()

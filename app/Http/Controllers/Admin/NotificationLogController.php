@@ -3,18 +3,22 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Enums\NotificationStatus;
-use App\Enums\ReservationStatus;
 use App\Http\Controllers\Controller;
 use App\Jobs\SendBranchEmailNotification;
 use App\Jobs\SendBranchTelegramNotification;
 use App\Jobs\SendReservationEticket;
+use App\Jobs\SendReservationNotice;
 use App\Jobs\SendReservationReminder;
 use App\Models\Branch;
+use App\Models\Inquiry;
+use App\Models\JobApplication;
 use App\Models\NotificationLog;
 use App\Notifications\BranchNotificationDispatcher;
 use App\Notifications\ReservationNotificationMessage;
+use App\Notifications\SubmissionNotificationDispatcher;
 use App\Services\WhatsApp\WhatsAppNotificationService;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Relations\MorphTo;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -39,17 +43,19 @@ class NotificationLogController extends Controller
         $search = is_string($request->query('search')) ? trim($request->query('search')) : '';
 
         $logs = NotificationLog::query()
-            ->with(['reservation.branch', 'reservation.customer'])
-            ->when($branchId !== null, function (Builder $query) use ($branchId): void {
-                $query->whereHas('reservation', fn (Builder $q) => $q->where('branch_id', $branchId));
-            })
+            ->with(['reservation.branch', 'reservation.customer', 'subject' => fn (MorphTo $subject) => $subject->morphWith([
+                JobApplication::class => ['opening.branch'],
+                Inquiry::class => ['branch'],
+            ])])
+            ->when($branchId !== null, fn (Builder $query) => $query->forBranch($branchId))
             ->when($status !== null, fn (Builder $query) => $query->where('status', $status))
             ->when($channel !== null, fn (Builder $query) => $query->where('channel', $channel))
             ->when($search !== '', function (Builder $query) use ($search): void {
                 $query->where(function (Builder $inner) use ($search): void {
                     $inner->where('recipient', 'like', '%'.$search.'%')
                         ->orWhere('kind', 'like', '%'.$search.'%')
-                        ->orWhereHas('reservation', fn (Builder $r) => $r->where('reservation_code', 'like', '%'.$search.'%'));
+                        ->orWhereHas('reservation', fn (Builder $r) => $r->where('reservation_code', 'like', '%'.$search.'%'))
+                        ->orWhereHasMorph('subject', [JobApplication::class, Inquiry::class], fn (Builder $s) => $s->where('code', 'like', '%'.$search.'%'));
                 });
             })
             ->latest('id')
@@ -78,11 +84,13 @@ class NotificationLogController extends Controller
         $notificationLog->loadMissing('reservation');
         $reservation = $notificationLog->reservation;
 
-        if ($reservation === null) {
-            return redirect()->back()->with('error', 'Log notifikasi tidak terhubung dengan reservasi sehingga tidak dapat dikirim ulang.');
+        $record = $notificationLog->subject;
+
+        if ($reservation === null && $record === null) {
+            return redirect()->back()->with('error', 'Data terkait sudah tidak ada sehingga notifikasi tidak dapat dikirim ulang.');
         }
 
-        if (! $user->isOwner() && ($user->branch_id === null || $reservation->branch_id !== $user->branch_id)) {
+        if (! $user->isOwner() && ($user->branch_id === null || ! NotificationLog::query()->forBranch($user->branch_id)->whereKey($notificationLog->id)->exists())) {
             abort(403, 'Anda tidak memiliki akses untuk mengirim ulang notifikasi cabang lain.');
         }
 
@@ -91,8 +99,8 @@ class NotificationLogController extends Controller
         }
 
         if ($notificationLog->channel === 'whatsapp') {
-            if ($reservation->status !== ReservationStatus::Confirmed) {
-                return redirect()->back()->with('error', 'Notifikasi WhatsApp hanya dapat dikirim ulang untuk reservasi berstatus Terkonfirmasi.');
+            if ($reservation->status !== WhatsAppNotificationService::statusFor($notificationLog->kind)) {
+                return redirect()->back()->with('error', 'Status reservasinya sudah berubah, jadi pesan WhatsApp ini tidak dikirim ulang.');
             }
 
             $hasNewerLog = NotificationLog::query()
@@ -114,12 +122,15 @@ class NotificationLogController extends Controller
         ]);
 
         try {
-            if ($notificationLog->channel === 'whatsapp') {
-                if ($notificationLog->kind === WhatsAppNotificationService::KIND_REMINDER) {
-                    SendReservationReminder::dispatch($reservation->id);
-                } else {
-                    SendReservationEticket::dispatch($reservation->id);
-                }
+            if ($record !== null) {
+                app(SubmissionNotificationDispatcher::class)->queue($notificationLog);
+            } elseif ($notificationLog->channel === 'whatsapp') {
+                match ($notificationLog->kind) {
+                    WhatsAppNotificationService::KIND_REMINDER => SendReservationReminder::dispatch($reservation->id),
+                    WhatsAppNotificationService::KIND_REJECTED,
+                    WhatsAppNotificationService::KIND_MOVED => SendReservationNotice::dispatch($reservation->id, $notificationLog->kind),
+                    default => SendReservationEticket::dispatch($reservation->id),
+                };
             } elseif ($notificationLog->channel === BranchNotificationDispatcher::CHANNEL_TELEGRAM) {
                 SendBranchTelegramNotification::dispatch(
                     $notificationLog->id,

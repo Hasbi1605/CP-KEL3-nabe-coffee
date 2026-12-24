@@ -38,12 +38,7 @@ if (header) {
     const toggle = document.querySelector('#mobile-nav-toggle');
     const drawer = document.querySelector('#mobile-nav-drawer');
     const backdrop = document.querySelector('#mobile-nav-backdrop');
-    function positionHeader() {
-        header.classList.toggle('is-scrolled', scrollY > 0);
-        if (!backdrop.classList.contains('hidden')) {
-            drawer.style.top = header.getBoundingClientRect().bottom + 'px';
-        }
-    }
+    const placeDrawer = () => { drawer.style.top = header.getBoundingClientRect().bottom + 'px'; };
 
     function setDrawer(open) {
         toggle.setAttribute('aria-expanded', String(open));
@@ -55,7 +50,7 @@ if (header) {
         backdrop.classList.toggle('hidden', !open);
         document.documentElement.classList.toggle('drawer-open', open);
         document.querySelectorAll('main, footer, [data-chatbot-widget]').forEach(node => node.inert = open);
-        positionHeader();
+        if (open) placeDrawer();
         (open ? drawer.querySelector('a') : toggle).focus({ preventScroll: true });
     }
 
@@ -70,8 +65,13 @@ if (header) {
     matchMedia('(min-width: 64rem)').addEventListener('change', () => {
         if (!drawer.classList.contains('hidden')) setDrawer(false);
     });
-    addEventListener('scroll', positionHeader, { passive: true });
-    positionHeader();
+    // Penanda setinggi 1px di puncak halaman, supaya posisi gulir tidak perlu dibaca terus-menerus.
+    const top = document.createElement('div');
+    top.className = 'page-top';
+    document.body.prepend(top);
+    new IntersectionObserver(entries => {
+        header.classList.toggle('is-scrolled', !entries.at(-1).isIntersecting);
+    }).observe(top);
 }
 
 const tabs = document.querySelector('[data-branch-tabs]');
@@ -138,28 +138,20 @@ if (promos.length > 1) {
     });
 }
 
-// Peta Google berat. Dimuat saat terlihat dan guliran sudah berhenti, jadi tidak menyela gulirnya.
-const maps = document.querySelectorAll('[data-map]');
-if (maps.length) {
-    const near = new Set();
+// Peta Google berat dan menyendat gulirannya, jadi dimuat hanya saat diketuk atau kursor berhenti di atasnya.
+document.querySelectorAll('[data-map]').forEach(map => {
+    const button = map.querySelector('.map-open');
     let pause;
-    const settle = () => {
+    const load = () => {
         clearTimeout(pause);
-        if (near.size) pause = setTimeout(loadMaps, 180);
+        const frame = map.querySelector('noscript');
+        if (frame) map.innerHTML = frame.textContent;
     };
-    const watch = new IntersectionObserver(entries => {
-        entries.forEach(({ isIntersecting, target }) => near[isIntersecting ? 'add' : 'delete'](target));
-        settle();
-    }, { rootMargin: '200px 0px' });
-
-    function loadMaps() {
-        near.forEach(map => {
-            watch.unobserve(map);
-            map.innerHTML = map.querySelector('noscript').textContent;
-        });
-        near.clear();
-    }
-
-    addEventListener('scroll', settle, { passive: true });
-    maps.forEach(map => watch.observe(map));
-}
+    button.hidden = false;
+    button.addEventListener('click', load);
+    button.addEventListener('pointermove', event => {
+        clearTimeout(pause);
+        if (event.pointerType === 'mouse') pause = setTimeout(load, 250);
+    });
+    button.addEventListener('pointerleave', () => clearTimeout(pause));
+});

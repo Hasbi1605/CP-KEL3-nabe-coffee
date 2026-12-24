@@ -14,6 +14,7 @@ interface SlotAvailabilityServiceInterface
      *     remaining: int,
      *     density: string,
      *     is_available: bool,
+     *     is_closed: bool,
      *     is_configured: bool
      * }>
      */
@@ -29,6 +30,7 @@ interface SlotAvailabilityServiceInterface
      *     remaining: int,
      *     density: string,
      *     is_available: bool,
+     *     is_closed: bool,
      *     is_configured: bool
      * }
      */

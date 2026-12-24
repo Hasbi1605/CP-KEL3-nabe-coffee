@@ -238,7 +238,7 @@
             </div>
             {{-- Embed Google Maps per Cabang (tanpa API key) --}}
             <div class="branch-map" data-map>
-                {{-- Peta baru dimuat saat terlihat (public-motion.js); tanpa JavaScript langsung dimuat. --}}
+                {{-- Peta baru dimuat saat diminta (public-motion.js); tanpa JavaScript langsung dimuat. --}}
                 <noscript>
                 <iframe
                     title="Peta Google Maps {{ $name }}"
@@ -252,6 +252,14 @@
                     class="w-full h-full border-0"
                 ></iframe>
                 </noscript>
+                <button type="button" hidden class="map-open">
+                    <svg viewBox="0 0 600 260" preserveAspectRatio="xMidYMid slice" fill="none" stroke="white" stroke-linecap="round" aria-hidden="true">
+                        <path stroke-width="18" d="M-20 176 210 150 620 196M352-20 318 164 336 290" />
+                        <path stroke-width="8" d="M-20 66 330 92 620 58M96-20 128 160 104 290M224-20 212 150 226 290M486-20 470 180 494 290M-20 236 110 222M330 124 480 128" />
+                    </svg>
+                    <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M12 1.5a8 8 0 0 0-8 8c0 5.6 6.4 11.8 7.4 12.7a.9.9 0 0 0 1.2 0c1-.9 7.4-7.1 7.4-12.7a8 8 0 0 0-8-8Zm0 11a3 3 0 1 1 0-6 3 3 0 0 1 0 6Z" /></svg>
+                    <span>Lihat peta {{ $cleanName }}</span>
+                </button>
             </div>
         </div>
     </article>

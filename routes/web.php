@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Admin\AnalyticsController;
+use App\Http\Controllers\Admin\BranchClosureController;
 use App\Http\Controllers\Admin\BranchController;
 use App\Http\Controllers\Admin\CapacitySlotController;
 use App\Http\Controllers\Admin\DashboardController;
@@ -14,6 +15,7 @@ use App\Http\Controllers\Admin\PaymentSettingsController;
 use App\Http\Controllers\Admin\PromotionController;
 use App\Http\Controllers\Admin\ReservationController as AdminReservationController;
 use App\Http\Controllers\Admin\UserController;
+use App\Http\Controllers\Auth\AccountController;
 use App\Http\Controllers\Auth\AuthenticatedSessionController;
 use App\Http\Controllers\Auth\TwoFactorChallengeController;
 use App\Http\Controllers\Auth\TwoFactorResetController;
@@ -29,14 +31,18 @@ use App\Models\Branch;
 use App\Models\Promotion;
 use App\Services\Menu\FeaturedMenuService;
 use App\Services\Menu\HomepageContentService;
+use App\Services\Promotion\PromotionService;
 use Illuminate\Foundation\Http\Middleware\ValidateCsrfToken;
 use Illuminate\Support\Facades\Route;
 
-Route::get('/', function (HomepageContentService $content, FeaturedMenuService $featured) {
+Route::get('/', function (HomepageContentService $content, FeaturedMenuService $featured, PromotionService $promos) {
+    $promotions = Promotion::activeNow()->with('branch')->orderByDesc('starts_at')->get();
+
     return view('welcome', [
         'signatureDrinks' => $featured->drinks(),
         'homepageContent' => $content->all(),
-        'promotions' => Promotion::activeNow()->with('branch')->orderByDesc('starts_at')->get(),
+        'promotions' => $promotions,
+        'promotionBranches' => $promos->branchesFor($promotions),
         // Cabang publik selalu dari database agar perubahan admin
         // (nama, alamat, jam, maps, WA) langsung tercermin di storefront.
         'branches' => Branch::query()->orderBy('id')->get(),
@@ -71,26 +77,45 @@ Route::middleware('auth')->group(function (): void {
 
 Route::middleware(['owner', 'two-factor'])->prefix('admin')->name('admin.')->group(function (): void {
     Route::resource('branches', BranchController::class);
-    Route::resource('menus', MenuController::class);
-    Route::patch('menus/{menu}/toggle-availability', [MenuController::class, 'toggleAvailability'])
-        ->name('menus.toggle-availability');
+    Route::resource('menus', MenuController::class)->except(['index']);
+    Route::post('capacity-slots/extend', [CapacitySlotController::class, 'extend'])->name('capacity-slots.extend');
     // Parameter route disamakan dengan nama variabel di controller ($slot)
     // agar implicit model binding Laravel berjalan.
     Route::resource('capacity-slots', CapacitySlotController::class)
         ->parameters(['capacity-slots' => 'slot']);
-    Route::resource('users', UserController::class)->only(['index']);
+    Route::resource('users', UserController::class)->except(['show', 'destroy']);
+    Route::patch('users/{user}/deactivate', [UserController::class, 'deactivate'])->name('users.deactivate');
+    Route::patch('users/{user}/activate', [UserController::class, 'activate'])->name('users.activate');
+    Route::post('users/{user}/reset-password', [UserController::class, 'resetPassword'])->name('users.reset-password');
+});
+
+// Akun saya: semua admin yang login.
+Route::middleware(['auth', 'role:owner,branch_admin', 'two-factor'])->prefix('admin/account')->name('admin.account.')->group(function (): void {
+    Route::get('/', [AccountController::class, 'edit'])->name('edit');
+    Route::put('password', [AccountController::class, 'updatePassword'])
+        ->middleware('throttle:5,1,account-password')->name('password');
+    Route::post('recovery-codes', [AccountController::class, 'regenerateRecoveryCodes'])
+        ->middleware('throttle:5,1,account-recovery')->name('recovery-codes');
 });
 
 // Kelola status reservasi (5.3): Owner dan Admin Cabang. Isolasi per
 // cabang ditegakkan di ReservationPolicy + scope query di controller.
 Route::middleware(['auth', 'role:owner,branch_admin', 'two-factor'])->prefix('admin')->name('admin.')->group(function (): void {
     Route::resource('reservations', AdminReservationController::class)->only(['index', 'show']);
+    // Admin Cabang hanya menandai menu habis dan menutup cabangnya sendiri.
+    Route::get('menus', [MenuController::class, 'index'])->name('menus.index');
+    Route::patch('menus/{menu}/toggle-availability', [MenuController::class, 'toggleAvailability'])
+        ->name('menus.toggle-availability');
+    Route::resource('closures', BranchClosureController::class)->only(['index', 'store', 'destroy']);
     Route::post('reservations/{reservation}/accept', [AdminReservationController::class, 'accept'])->name('reservations.accept');
     Route::post('reservations/{reservation}/reject', [AdminReservationController::class, 'reject'])->name('reservations.reject');
     Route::post('reservations/{reservation}/reschedule', [AdminReservationController::class, 'reschedule'])->name('reservations.reschedule');
     Route::post('reservations/{reservation}/check-in', [AdminReservationController::class, 'checkIn'])->name('reservations.check-in');
+    Route::post('reservations/{reservation}/no-show', [AdminReservationController::class, 'noShow'])->name('reservations.no-show');
+    Route::post('reservations/{reservation}/refund', [AdminReservationController::class, 'settleRefund'])->name('reservations.refund');
     Route::post('reservations/{reservation}/payment', [AdminReservationController::class, 'markPayment'])->name('reservations.payment');
     Route::resource('inquiries', AdminInquiryController::class)->only(['index', 'show', 'update', 'destroy']);
+    Route::post('inquiries/{inquiry}/book', [AdminInquiryController::class, 'book'])->name('inquiries.book');
     Route::get('inquiries/{inquiry}/attachment', [AdminInquiryController::class, 'attachment'])->name('inquiries.attachment');
     Route::resource('openings', JobOpeningController::class)->except(['show']);
     Route::get('openings/{opening}/preview', [JobOpeningController::class, 'preview'])->name('openings.preview');

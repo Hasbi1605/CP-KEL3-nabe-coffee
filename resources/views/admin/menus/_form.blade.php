@@ -126,7 +126,7 @@
             class="{{ $controlClass }} {{ $tagsHasError ? 'border-red focus:border-red focus:ring-red' : 'border-line hover:border-primary/60 focus:border-primary focus:ring-primary' }}"
             aria-describedby="tags-hint @if ($tagsHasError) tags-error @endif"
             @if ($tagsHasError) aria-invalid="true" @endif>
-        <p id="tags-hint" class="{{ $hintClass }}">Setiap tag maksimal 100 karakter.</p>
+        <p id="tags-hint" class="{{ $hintClass }}">Setiap tag maksimal 100 karakter. Untuk menu dengan beberapa ukuran, tulis satu tag seperti <b>Varian: R 20000 / L 24000</b>. Harga pilihan pertama mengikuti kolom harga.</p>
         @if ($errors->has('tags'))
             @include('admin.partials.field-error', ['errorKey' => 'tags', 'errorId' => 'tags-error'])
         @else

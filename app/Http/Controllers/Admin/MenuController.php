@@ -10,16 +10,23 @@ use App\Services\DeletionGuard;
 use App\Services\Media\PhotoStore;
 use App\Services\Menu\FeaturedMenuService;
 use App\Services\Menu\MenuPriceService;
+use App\Services\Reservation\AffectedReservations;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\View\View;
 
 class MenuController extends Controller
 {
     public function index(Request $request): View
     {
-        $branchId = $this->parseBranchFilter($request->query('branch_id'));
+        Gate::authorize('viewAny', Menu::class);
+
+        $user = $request->user();
+        $canManage = $user->can('manage', Menu::class);
+        // Admin Cabang selalu ter-scope ke cabangnya.
+        $branchId = $user->isOwner() ? $this->parseBranchFilter($request->query('branch_id')) : $user->branch_id;
         $category = in_array($request->query('category'), Menu::CATEGORIES, true)
             ? $request->query('category')
             : null;
@@ -40,12 +47,12 @@ class MenuController extends Controller
             ->paginate(15)
             ->withQueryString();
 
-        $branches = Branch::query()->orderBy('name')->get();
+        $branches = $canManage ? Branch::query()->orderBy('name')->get() : collect();
 
-        $hasFilter = $branchId !== null || $category !== null || $available !== null || $search !== '';
+        $hasFilter = ($canManage && $branchId !== null) || $category !== null || $available !== null || $search !== '';
 
         return view('admin.menus.index', compact(
-            'menus', 'branches', 'branchId', 'category', 'available', 'search', 'hasFilter'
+            'menus', 'branches', 'branchId', 'category', 'available', 'search', 'hasFilter', 'canManage'
         ));
     }
 
@@ -164,23 +171,42 @@ class MenuController extends Controller
             $featured->renamed($oldName, $menu->name);
         }
 
-        return redirect()
+        $redirect = redirect()
             ->route('admin.menus.show', $menu)
             ->with('success', 'Menu berhasil diperbarui.'
                 .($branchCount > 0 ? " Harga juga diterapkan ke {$branchCount} cabang lain." : ''));
+
+        return $menu->wasChanged('is_available') && ! $menu->is_available
+            ? $this->warnSoldOut($redirect, $menu)
+            : $redirect;
     }
 
     public function toggleAvailability(Menu $menu): RedirectResponse
     {
+        Gate::authorize('toggleAvailability', $menu);
+
         $menu->update([
             'is_available' => ! $menu->is_available,
         ]);
 
         $statusLabel = $menu->is_available ? 'diaktifkan kembali' : 'dinonaktifkan';
 
-        return redirect()
+        $redirect = redirect()
             ->back()
             ->with('success', "Menu \"{$menu->name}\" berhasil {$statusLabel}.");
+
+        return $menu->is_available ? $redirect : $this->warnSoldOut($redirect, $menu);
+    }
+
+    private function warnSoldOut(RedirectResponse $redirect, Menu $menu): RedirectResponse
+    {
+        $reservations = AffectedReservations::forMenu($menu);
+
+        return $reservations->isEmpty() ? $redirect : $redirect->with('affected_reservations', AffectedReservations::notice(
+            "{$reservations->count()} reservasi mendatang sudah memesan {$menu->name}. Hubungi pelanggannya.",
+            $reservations,
+            5,
+        ));
     }
 
     public function destroy(Menu $menu): RedirectResponse

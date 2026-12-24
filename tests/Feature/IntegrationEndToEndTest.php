@@ -143,8 +143,10 @@ class IntegrationEndToEndTest extends TestCase
             ->assertRedirect();
 
         $this->assertSame(ReservationStatus::Confirmed, $reservation->fresh()->status);
-        $this->assertCount(1, $fake->sent);
-        $this->assertStringContainsString($reservation->reservation_code, $fake->sent[0]['message']);
+        // Pesan pertama mengabarkan jadwal yang dipindah, pesan kedua e-tiketnya.
+        $this->assertCount(2, $fake->sent);
+        $this->assertStringContainsString('kami pindahkan', $fake->sent[0]['message']);
+        $this->assertStringContainsString($reservation->reservation_code, $fake->sent[1]['message']);
         $this->assertDatabaseHas('notification_logs', [
             'reservation_id' => $reservation->id,
             'kind' => 'eticket',
@@ -161,8 +163,8 @@ class IntegrationEndToEndTest extends TestCase
         // 7) Pengingat H-1 terkirim sekali, tidak ganda walau command jalan dua kali.
         $this->artisan('app:send-h1-reminders')->assertSuccessful();
         $this->artisan('app:send-h1-reminders')->assertSuccessful();
-        $this->assertCount(2, $fake->sent); // e-tiket + satu pengingat
-        $this->assertStringContainsString($reservation->reservation_code, $fake->sent[1]['message']);
+        $this->assertCount(3, $fake->sent); // jadwal pindah + e-tiket + satu pengingat
+        $this->assertStringContainsString($reservation->reservation_code, $fake->sent[2]['message']);
         $this->assertSame(1, NotificationLog::query()
             ->where('reservation_id', $reservation->id)
             ->where('kind', 'reminder')
@@ -340,16 +342,13 @@ class IntegrationEndToEndTest extends TestCase
         $branch = Branch::factory()->create();
         $slot = $this->makeSlot($branch, $tomorrow, '09:00:00', '12:00:00');
 
-        // Ditolak saat pending → tidak ada e-tiket sama sekali.
+        // Ditolak saat pending → pelanggan dikabari, tetapi tidak ada e-tiket.
         $canceled = $this->makeReservation($branch, $slot, $tomorrow, 2, ReservationStatus::Pending);
         $this->actingAs($this->owner())
             ->post(route('admin.reservations.reject', $canceled))
             ->assertRedirect();
         $this->assertSame(ReservationStatus::Canceled, $canceled->fresh()->status);
-        $this->assertDatabaseMissing('notification_logs', [
-            'reservation_id' => $canceled->id,
-            'channel' => 'whatsapp',
-        ]);
+        $this->assertSame(['rejected'], $canceled->notificationLogs()->where('channel', 'whatsapp')->pluck('kind')->all());
 
         // Yang batal tidak dapat pengingat H-1.
         $this->artisan('app:send-h1-reminders')->assertSuccessful();
@@ -376,7 +375,8 @@ class IntegrationEndToEndTest extends TestCase
             ->where('reservation_id', $confirmed->id)
             ->where('kind', 'eticket')
             ->count());
-        $this->assertCount(1, $fake->sent);
+        // Satu kabar penolakan dan satu e-tiket.
+        $this->assertCount(2, $fake->sent);
     }
 
     public function test_gateway_gagal_status_tetap_berubah_dan_fallback_tercatat(): void

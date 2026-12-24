@@ -7,9 +7,18 @@
     <div class="w-full">
         <div class="mb-6 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
             <div>
-                <p class="max-w-prose text-[13px] leading-relaxed text-muted">Pantau daftar akun owner dan admin tiap cabang serta reset 2FA admin cabang bila diperlukan.</p>
+                <p class="max-w-prose text-[13px] leading-relaxed text-muted">Buat, ubah, atau nonaktifkan akun Owner dan Admin Cabang.</p>
             </div>
+            <x-button variant="primary" :href="route('admin.users.create')" class="min-h-11 w-full sm:w-auto">Tambah akun</x-button>
         </div>
+
+        @if (session('temporary_password'))
+            @include('admin.partials.secret-once', [
+                'title' => 'Kata sandi sementara untuk '.session('temporary_password')['email'],
+                'note' => 'Hanya tampil sekali. Sampaikan langsung kepada pemilik akun.',
+                'secret' => session('temporary_password')['password'],
+            ])
+        @endif
 
         <form method="GET" action="{{ route('admin.users.index') }}" class="mb-4 flex flex-wrap items-end gap-3 rounded-[5px] border border-line bg-white p-4">
             <div>
@@ -46,7 +55,7 @@
                     <p class="mx-auto mt-1 max-w-md text-[13px] leading-relaxed text-muted">Coba filter lain atau <a href="{{ route('admin.users.index') }}" class="font-bold text-primary underline">reset filter</a>.</p>
                 @else
                     <p class="text-[15px] font-bold text-ink">Belum ada pengguna.</p>
-                    <p class="mx-auto mt-1 max-w-md text-[13px] leading-relaxed text-muted">Akun owner dan admin cabang dibuat melalui seeder awal.</p>
+                    <p class="mx-auto mt-1 max-w-md text-[13px] leading-relaxed text-muted">Buat akun pertama lewat tombol Tambah akun.</p>
                 @endif
             </div>
         @else
@@ -55,10 +64,9 @@
                     <caption class="sr-only">Daftar pengguna Nabe Coffee</caption>
                     <thead>
                         <tr class="border-b border-line text-[11px] uppercase tracking-wider text-muted">
-                            <th scope="col" class="px-3 py-2.5 lg:px-4 lg:py-3">Nama</th>
-                            <th scope="col" class="px-3 py-2.5 lg:px-4 lg:py-3">Email</th>
-                            <th scope="col" class="px-3 py-2.5 lg:px-4 lg:py-3">Peran</th>
-                            <th scope="col" class="hidden px-4 py-3 lg:table-cell">Cabang</th>
+                            <th scope="col" class="px-3 py-2.5 lg:px-4 lg:py-3">Nama dan email</th>
+                            <th scope="col" class="px-3 py-2.5 lg:px-4 lg:py-3">Peran dan cabang</th>
+                            <th scope="col" class="px-3 py-2.5 lg:px-4 lg:py-3">Status</th>
                             <th scope="col" class="px-3 py-2.5 lg:px-4 lg:py-3">2FA</th>
                             <th scope="col" class="px-3 py-2.5 lg:px-4 lg:py-3">Aksi</th>
                         </tr>
@@ -66,14 +74,21 @@
                     <tbody>
                         @foreach ($users as $user)
                             <tr class="border-b border-line/60 last:border-b-0 hover:bg-cream">
-                                <th scope="row" class="px-3 py-2.5 font-bold text-ink lg:px-4 lg:py-3">{{ $user->name }}</th>
-                                <td class="px-3 py-2.5 text-muted lg:px-4 lg:py-3">{{ $user->email }}</td>
+                                <th scope="row" class="px-3 py-2.5 font-bold text-ink lg:px-4 lg:py-3">{{ $user->name }}<span class="mt-0.5 block font-normal wrap-anywhere text-muted">{{ $user->email }}</span></th>
                                 <td class="whitespace-nowrap px-3 py-2.5 lg:px-4 lg:py-3">
                                     <span>{{ $user->role->label() }}</span>
-                                    <span class="mt-0.5 block text-[11px] text-muted lg:hidden">{{ $user->isOwner() ? 'Semua cabang' : ($user->branch?->name ?? 'Belum ditugaskan') }}</span>
+                                    <span class="mt-0.5 block text-[11px] text-muted">{{ $user->isOwner() ? 'Semua cabang' : ($user->branch?->name ?? 'Belum ditugaskan') }}</span>
                                 </td>
-                                <td class="hidden whitespace-nowrap px-4 py-3 lg:table-cell">{{ $user->branch->name ?? '-' }}</td>
                                 <td class="whitespace-nowrap px-3 py-2.5 lg:px-4 lg:py-3">
+                                    <span class="text-[11px] text-muted lg:hidden">Akun</span>
+                                    @if ($user->disabled_at)
+                                        <x-badge variant="blush">Nonaktif</x-badge>
+                                    @else
+                                        <x-badge variant="sage">Aktif</x-badge>
+                                    @endif
+                                </td>
+                                <td class="whitespace-nowrap px-3 py-2.5 lg:px-4 lg:py-3">
+                                    <span class="text-[11px] text-muted lg:hidden">2FA</span>
                                     @if ($user->two_factor_confirmed_at)
                                         <x-badge variant="sage">Aktif</x-badge>
                                     @else
@@ -81,6 +96,7 @@
                                     @endif
                                 </td>
                                 <td class="whitespace-nowrap px-3 py-2.5 lg:px-4 lg:py-3">
+                                    <a href="{{ route('admin.users.edit', $user) }}" aria-label="Ubah akun {{ $user->name }}" class="mr-2 inline-flex min-h-10 items-center rounded-[5px] border border-line bg-white px-3 text-[12px] font-bold text-primary hover:bg-soft md:h-8 md:min-h-0">Ubah</a>
                                     @if ($user->isBranchAdmin() && $user->two_factor_confirmed_at)
                                         <form method="POST" action="{{ route('admin.users.reset-two-factor', $user) }}" class="inline" data-submit-guard data-confirm="Reset 2FA untuk {{ $user->name }}? Pengguna wajib memindai QR baru saat login berikutnya.">
                                             @csrf
@@ -88,10 +104,6 @@
                                                 Reset 2FA
                                             </button>
                                         </form>
-                                    @elseif ($user->isOwner())
-                                        <span class="text-[12px] text-muted">Akun Owner</span>
-                                    @else
-                                        <span class="text-[12px] text-muted">2FA belum aktif</span>
                                     @endif
                                 </td>
                             </tr>

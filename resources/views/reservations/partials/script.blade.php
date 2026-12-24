@@ -16,6 +16,7 @@ document.addEventListener('DOMContentLoaded', function () {
     let currentPreorderBranchId = @json((string) ($initialBranchId ?? ''));
     let preorderQuantities = @json($initialPreorderItems ?? []);
     const initialAlternatives = @json($initialAlternatives ?? []);
+    const requestedPromo = @json($requestedPromo ?? null);
 
     const branchInput = document.getElementById('input-branch-id');
     const dateInput = document.getElementById('input-reservation-date');
@@ -72,30 +73,98 @@ document.addEventListener('DOMContentLoaded', function () {
         return checked ? checked.value : '';
     }
 
+    function visitMoment() {
+        return dateInput && dateInput.value ? dateInput.value + 'T' + (timeInput && timeInput.value || '00:00') : '';
+    }
+
+    // Diskon terbesar yang masih berlaku pada waktu kunjungan. Hitungannya sama dengan PromotionService.
+    function salePrice(menu, price) {
+        const at = visitMoment();
+        return price - (menu.discounts || []).filter(discount => discount.until >= at).reduce((best, discount) =>
+            Math.max(best, Math.min(price, discount.type === 'percent' ? Math.round(price * discount.value / 100) : discount.value)), 0);
+    }
+
+    // Bentuknya sama dengan komponen price.
+    function paintPrice(node, menu) {
+        const price = Number(node.dataset.price);
+        const sale = salePrice(menu, price);
+        const add = (tag, text, className) => node.appendChild(Object.assign(document.createElement(tag), { textContent: text, className: className || '' }));
+        node.replaceChildren();
+        if (sale < price) {
+            add('span', 'Harga normal ', 'sr-only');
+            add('s', formatRupiah(price));
+            node.append(' ');
+            add('span', 'Harga promo ', 'sr-only');
+        }
+        add('span', formatRupiah(sale));
+    }
+
+    // Paket yang sudah berakhir pada tanggal kunjungan disembunyikan dan dikeluarkan dari pesanan.
+    function applyVisitPromos() {
+        const at = visitMoment();
+        const branchMenus = menusByBranch[String(currentPreorderBranchId)] || [];
+        const expired = branchMenus.filter(menu => menu.bundle && menu.until < at);
+        const note = document.getElementById('preorder-expired-note');
+        note.hidden = expired.length === 0;
+        note.textContent = expired.map(menu => menu.name + ' hanya berlaku untuk kunjungan sampai ' + formatDate(menu.until.slice(0, 10)) + '.').join(' ');
+        preorderCategoryChips.querySelector('[data-preorder-category="Promo"]').hidden = !branchMenus.some(menu => menu.bundle && menu.until >= at);
+
+        branchMenus.forEach(function (menu) {
+            const row = preorderMenuList.querySelector('[data-preorder-item-row="' + menu.id + '"]');
+            if (!row) return;
+            const isExpired = expired.includes(menu);
+            if (isExpired) preorderQuantities[menu.id] = 0;
+            row.toggleAttribute('data-expired', isExpired);
+            row.querySelectorAll('[data-price]').forEach(node => paintPrice(node, menu));
+        });
+        filterPreorderRows();
+        recalculatePreorderSummary();
+    }
+
+    // Setiap pilihan yang bisa dipesan dari satu menu. Kuncinya ID menu, atau "ID:pilihan" kalau ada beberapa ukuran.
+    function orderUnits(menu) {
+        const options = menu.price_options || [];
+        return options.length > 1
+            ? options.map(option => ({ key: menu.id + ':' + option.label, label: option.label, base: option.price, price: salePrice(menu, Number(option.price)) }))
+            : [{ key: String(menu.id), label: '', price: salePrice(menu, Number(menu.price || 0)) }];
+    }
+
+    function quantityOf(key) {
+        return Math.max(0, Number(preorderQuantities[key] || 0));
+    }
+
     function recalculatePreorderSummary() {
         const branchMenus = menusByBranch[String(currentPreorderBranchId)] || [];
         let totalCount = 0;
         let totalAmount = 0;
 
         branchMenus.forEach(function (menu) {
-            const qty = Math.max(0, Number(preorderQuantities[menu.id] || 0));
-            const subtotal = qty * Number(menu.price || 0);
-            totalCount += qty;
-            totalAmount += subtotal;
-
             const row = preorderMenuList
                 ? preorderMenuList.querySelector('[data-preorder-item-row="' + menu.id + '"]')
                 : null;
+            const steppers = row ? [...row.querySelectorAll('[data-stepper]')] : [];
+            let picked = 0;
+            let subtotal = 0;
+
+            orderUnits(menu).forEach(function (unit) {
+                const qty = quantityOf(unit.key);
+                picked += qty;
+                subtotal += qty * unit.price;
+                const stepper = steppers.find(node => node.dataset.stepper === unit.key);
+                if (!stepper) return;
+                stepper.querySelector('[data-qty-input]').value = String(qty);
+                stepper.querySelector('[data-qty-display]').textContent = String(qty);
+                stepper.classList.toggle('is-on', qty > 0);
+            });
+            totalCount += picked;
+            totalAmount += subtotal;
+
             if (row) {
-                const input = row.querySelector('[data-qty-input]');
-                const display = row.querySelector('[data-qty-display]');
+                row.classList.toggle('is-picked', picked > 0);
                 const subEl = row.querySelector('[data-item-subtotal]');
-                if (input) input.value = String(qty);
-                if (display) display.textContent = String(qty);
-                row.classList.toggle('is-picked', qty > 0);
                 if (subEl) {
                     subEl.textContent = formatRupiah(subtotal);
-                    subEl.classList.toggle('hidden', qty <= 0);
+                    subEl.classList.toggle('hidden', picked <= 0);
                 }
             }
         });
@@ -120,23 +189,51 @@ document.addEventListener('DOMContentLoaded', function () {
 
     function bindPreorderRowButtons() {
         if (!preorderMenuList) return;
-        preorderMenuList.querySelectorAll('[data-qty-minus]').forEach(function (btn) {
-            btn.addEventListener('click', function () {
-                const menuId = btn.getAttribute('data-qty-minus');
-                const current = Math.max(0, Number(preorderQuantities[menuId] || 0));
-                preorderQuantities[menuId] = Math.max(0, current - 1);
-                recalculatePreorderSummary();
+        [['data-qty-minus', -1], ['data-qty-plus', 1]].forEach(function ([attribute, change]) {
+            preorderMenuList.querySelectorAll('[' + attribute + ']').forEach(function (btn) {
+                btn.addEventListener('click', function () {
+                    const key = btn.getAttribute(attribute);
+                    preorderQuantities[key] = Math.min(100, Math.max(0, quantityOf(key) + change));
+                    recalculatePreorderSummary();
+                });
             });
         });
 
-        preorderMenuList.querySelectorAll('[data-qty-plus]').forEach(function (btn) {
+        // Menu dengan beberapa ukuran membuka pilihannya di baris yang sama.
+        preorderMenuList.querySelectorAll('[data-options-toggle]').forEach(function (btn) {
             btn.addEventListener('click', function () {
-                const menuId = btn.getAttribute('data-qty-plus');
-                const current = Math.max(0, Number(preorderQuantities[menuId] || 0));
-                preorderQuantities[menuId] = Math.min(100, current + 1);
-                recalculatePreorderSummary();
+                const open = btn.closest('.preorder-row').classList.toggle('is-open');
+                btn.setAttribute('aria-expanded', String(open));
             });
         });
+    }
+
+    function buildStepper(key, name) {
+        const stepper = document.createElement('div');
+        stepper.className = 'preorder-stepper';
+        stepper.setAttribute('data-stepper', key);
+
+        const button = function (attribute, label, text) {
+            const node = document.createElement('button');
+            node.type = 'button';
+            node.setAttribute(attribute, key);
+            node.setAttribute('aria-label', label + ' ' + name);
+            node.className = 'size-11 round-btn';
+            node.textContent = text;
+            return node;
+        };
+        const input = document.createElement('input');
+        input.type = 'hidden';
+        input.name = 'preorder_items[' + key + ']';
+        input.value = '0';
+        input.setAttribute('data-qty-input', key);
+        const display = document.createElement('b');
+        display.setAttribute('data-qty-display', key);
+        display.className = 'min-w-[20px] text-center text-[13px] font-bold text-ink';
+        display.textContent = '0';
+
+        stepper.append(button('data-qty-minus', 'Kurangi', '−'), input, display, button('data-qty-plus', 'Tambah', '+'));
+        return stepper;
     }
 
     function renderPreorderCatalog(branchId, branchName) {
@@ -159,6 +256,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
         if (!preorderMenuList) return;
         const menus = menusByBranch[nextBranchId] || [];
+        if (menus.some(menu => menu.id === requestedPromo)) preorderQuantities[requestedPromo] = 1;
         preorderMenuList.innerHTML = '';
 
         if (preorderEmptyMessage) {
@@ -233,10 +331,10 @@ document.addEventListener('DOMContentLoaded', function () {
                 options.forEach(option => {
                     const pair = addText(price, 'div', '');
                     addText(pair, 'dt', option.label);
-                    addText(pair, 'dd', formatRupiah(option.price));
+                    addText(addText(pair, 'dd', ''), 'span', '').dataset.price = option.price;
                 });
             } else {
-                addText(price, 'b', formatRupiah(menu.price));
+                addText(addText(price, 'b', ''), 'span', '').dataset.price = menu.price;
                 if (menu.variant) price.append(' ' + menu.variant);
             }
 
@@ -245,57 +343,40 @@ document.addEventListener('DOMContentLoaded', function () {
             left.appendChild(thumb);
             left.appendChild(meta);
 
-            const right = document.createElement('div');
-            right.className = 'preorder-qty';
-
-            const sub = document.createElement('span');
-            sub.setAttribute('data-item-subtotal', '');
-            sub.className = 'text-[12px] font-semibold text-ink hidden';
-            sub.textContent = formatRupiah(0);
-
-            const stepper = document.createElement('div');
-            stepper.className = 'preorder-stepper';
-
-            const minus = document.createElement('button');
-            minus.type = 'button';
-            minus.setAttribute('data-qty-minus', String(menu.id));
-            minus.setAttribute('aria-label', 'Kurangi ' + String(menu.name));
-            minus.className = 'size-11 round-btn';
-            minus.textContent = '−';
-
-            const input = document.createElement('input');
-            input.type = 'hidden';
-            input.name = 'preorder_items[' + menu.id + ']';
-            input.value = '0';
-            input.setAttribute('data-qty-input', String(menu.id));
-
-            const qtyDisplay = document.createElement('b');
-            qtyDisplay.setAttribute('data-qty-display', String(menu.id));
-            qtyDisplay.className = 'min-w-[20px] text-center text-[13px] font-bold text-ink';
-            qtyDisplay.textContent = '0';
-
-            const plus = document.createElement('button');
-            plus.type = 'button';
-            plus.setAttribute('data-qty-plus', String(menu.id));
-            plus.setAttribute('aria-label', 'Tambah ' + String(menu.name));
-            plus.className = 'size-11 round-btn';
-            plus.textContent = '+';
-
-            stepper.appendChild(minus);
-            stepper.appendChild(input);
-            stepper.appendChild(qtyDisplay);
-            stepper.appendChild(plus);
-            right.appendChild(sub);
-            right.appendChild(stepper);
-
             row.appendChild(left);
-            row.appendChild(right);
+            const units = orderUnits(menu);
+            if (units.length > 1) {
+                const toggle = document.createElement('button');
+                toggle.type = 'button';
+                toggle.className = 'size-11 round-btn';
+                toggle.setAttribute('data-options-toggle', '');
+                toggle.setAttribute('aria-expanded', 'false');
+                toggle.setAttribute('aria-label', 'Pilihan ' + menu.name);
+                toggle.textContent = '+';
+                const list = document.createElement('ul');
+                list.className = 'preorder-options';
+                units.forEach(function (unit) {
+                    const line = document.createElement('li');
+                    addText(line, 'span', unit.label);
+                    addText(addText(line, 'b', ''), 'span', '').dataset.price = unit.base;
+                    line.appendChild(buildStepper(unit.key, menu.name + ' ' + unit.label));
+                    list.appendChild(line);
+                });
+                row.append(toggle, list);
+            } else {
+                const right = document.createElement('div');
+                right.className = 'preorder-qty';
+                const sub = addText(right, 'span', formatRupiah(0));
+                sub.setAttribute('data-item-subtotal', '');
+                sub.className = 'text-[12px] font-semibold text-ink hidden';
+                right.appendChild(buildStepper(units[0].key, String(menu.name)));
+                row.appendChild(right);
+            }
             preorderMenuList.appendChild(row);
         });
 
         bindPreorderRowButtons();
-        filterPreorderRows();
-        recalculatePreorderSummary();
+        applyVisitPromos();
     }
 
     function focusStep(element) {
@@ -392,6 +473,7 @@ document.addEventListener('DOMContentLoaded', function () {
         if (largeGroupNotice) {
             largeGroupNotice.classList.toggle('hidden', guestsVal < 10);
         }
+        applyVisitPromos();
     }
 
     function bindSlotButtons() {
@@ -415,7 +497,7 @@ document.addEventListener('DOMContentLoaded', function () {
         });
     }
 
-    function renderAlternatives(isFull, alternatives, isElapsedEmpty) {
+    function renderAlternatives(isFull, alternatives, isElapsedEmpty, isClosed) {
         if (!alternativesContainer || !alternativesList) return;
         const hasAlternatives = Array.isArray(alternatives) && alternatives.length > 0;
         const shouldShow = Boolean(isFull) || (Boolean(isElapsedEmpty) && hasAlternatives);
@@ -425,14 +507,16 @@ document.addEventListener('DOMContentLoaded', function () {
         if (alternativesHeading) {
             alternativesHeading.textContent = isElapsedEmpty
                 ? 'Slot hari ini sudah lewat — pilih jadwal berikutnya'
-                : 'Slot penuh — alternatif untukmu';
+                : (isClosed ? 'Cabang tutup, ini pilihan lain' : 'Slot penuh — alternatif untukmu');
         }
 
         alternativesList.innerHTML = '';
         if (!hasAlternatives) {
             const p = document.createElement('p');
             p.className = 'text-[12px] text-ink';
-            p.textContent = 'Slot yang dipilih tidak mencukupi untuk jumlah tamu saat ini. Silakan pilih jam lain yang tersedia atau hubungi admin cabang untuk penyesuaian rombongan.';
+            p.textContent = isClosed
+                ? 'Silakan pilih tanggal atau cabang lain.'
+                : 'Slot yang dipilih tidak mencukupi untuk jumlah tamu saat ini. Silakan pilih jam lain yang tersedia atau hubungi admin cabang untuk penyesuaian rombongan.';
             alternativesList.appendChild(p);
             return;
         }
@@ -545,6 +629,7 @@ document.addEventListener('DOMContentLoaded', function () {
                     btn.type = 'button';
                     btn.setAttribute('data-slot-time', slot.time);
                     btn.setAttribute('data-slot-available', slot.is_available ? '1' : '0');
+                    btn.setAttribute('data-slot-closed', slot.is_closed ? '1' : '0');
                     btn.className = 'slot-choice-btn p-3.5 rounded-[5px] border text-left transition-colors cursor-pointer ' +
                         (isSelected ? 'border-primary bg-sky/30' : 'border-line bg-white hover:border-primary/50');
 
@@ -554,7 +639,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
                     const small = document.createElement('small');
                     small.className = 'block text-[12px] text-muted mt-0.5';
-                    small.textContent = slot.density + ' · tersisa ' + slot.remaining + ' kursi';
+                    small.textContent = slot.is_closed ? 'Tutup' : slot.density + ' · tersisa ' + slot.remaining + ' kursi';
 
                     const bar = document.createElement('span');
                     bar.className = 'block size-2 rounded-full mt-2 ' + (slot.is_available ? 'bg-primary' : 'bg-red');
@@ -570,7 +655,8 @@ document.addEventListener('DOMContentLoaded', function () {
                 // atau bila seluruh slot pada tanggal ini penuh (is_full dari
                 // server) agar pembeli tetap punya jalan keluar (PR #99).
                 const effectiveIsFull = activeSlot ? !activeSlot.is_available : Boolean(data.is_full);
-                renderAlternatives(effectiveIsFull, effectiveIsFull ? (data.alternatives || []) : [], false);
+                // Penutupan berlaku untuk seluruh jam pada tanggal itu.
+                renderAlternatives(effectiveIsFull, effectiveIsFull ? (data.alternatives || []) : [], false, data.slots[0].is_closed);
             })
             .catch(function () {
                 if (requestSeq !== slotsRequestSeq) return;
@@ -682,7 +768,7 @@ document.addEventListener('DOMContentLoaded', function () {
         rows.forEach(function (row) {
             const name = (row.getAttribute('data-menu-name') || '').toLowerCase();
             const rowCat = row.getAttribute('data-menu-category') || '';
-            const visible = (!term || name.includes(term)) && (!cat || rowCat === cat);
+            const visible = !row.hasAttribute('data-expired') && (!term || name.includes(term)) && (!cat || rowCat === cat);
             row.classList.toggle('hidden', !visible);
             if (visible) {
                 matches++;
@@ -781,7 +867,9 @@ document.addEventListener('DOMContentLoaded', function () {
                 return false;
             }
             if (selectedSlotBtn.getAttribute('data-slot-available') === '0') {
-                showError('Slot jam yang dipilih sudah penuh atau sisa kuota tidak mencukupi. Silakan pilih jam atau cabang lain yang tersedia.');
+                showError(selectedSlotBtn.getAttribute('data-slot-closed') === '1'
+                    ? 'Cabang tutup pada tanggal itu. Silakan pilih tanggal atau cabang lain.'
+                    : 'Slot jam yang dipilih sudah penuh atau sisa kuota tidak mencukupi. Silakan pilih jam atau cabang lain yang tersedia.');
                 return false;
             }
         }
@@ -795,7 +883,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 const branchMenus = menusByBranch[String(currentPreorderBranchId)] || [];
                 if (branchMenus.length > 0) {
                     const selectedQty = branchMenus.reduce(function (sum, menu) {
-                        return sum + Math.max(0, Number(preorderQuantities[menu.id] || 0));
+                        return sum + orderUnits(menu).reduce((count, unit) => count + quantityOf(unit.key), 0);
                     }, 0);
                     if (selectedQty <= 0) {
                         showError('Pilih minimal 1 menu untuk pre-order, atau pilih opsi Order Langsung di Outlet.');
@@ -850,7 +938,6 @@ document.addEventListener('DOMContentLoaded', function () {
 
     bindSlotButtons();
     bindPreorderRowButtons();
-    recalculatePreorderSummary();
     updateSummary();
     updateStepView(currentStep);
     if (Array.isArray(initialAlternatives) && initialAlternatives.length > 0) {
