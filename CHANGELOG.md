@@ -23,6 +23,7 @@ Di akhir setiap sprint, PM memindahkan isi `[Unreleased]` ke versi baru dengan t
 ---
 
 ## [Unreleased]
+- Pelamar dan pengaju bisa mengecek status di halaman Cek Status memakai kode dan nomor WhatsApp, staf mendapat kabar Telegram/email untuk lamaran dan pengajuan baru, dan lowongan yang sudah ditutup menampilkan halaman yang ramah; jalankan `php artisan migrate` (8.4, 8.5)
 - Gulir halaman publik lebih ringan di HP dan desktop: animasi beranda menempel ke gulir tanpa JavaScript per bingkai, bilah atas tanpa blur, dan peta Google dimuat saat diminta (8.1)
 - Teks pembuka cerita di beranda jadi satu kalimat pendek tanpa foto kecil di sela kata, dan ukurannya tidak lagi bersaing dengan judul (8.1)
 - Halaman Partnership di HP lebih ringkas: empat pilihan kerja sama menjadi kisi 2×2 sehingga formulirnya terlihat lebih cepat (8.5)
