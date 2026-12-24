@@ -6,6 +6,7 @@ use App\Enums\MenuCategory;
 use App\Services\Media\ImageVariants;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Collection;
 
 class Menu extends Model
 {
@@ -81,7 +82,7 @@ class Menu extends Model
     }
 
     /**
-     * @return array{id: int, branch_id: int, branch_name: string|null, name: string, category: string, description: string, variant: string|null, price: int, image: string|null, image_url: string|null, cutout_url: string|null, thumb_url: string|null, best_seller: bool, promo: bool}
+     * @return array{id: int, branch_id: int, branch_name: string|null, name: string, category: string, description: string, price_options: list<array{label: string, price: int}>, variant: string|null, price: int, image: string|null, image_url: string|null, cutout_url: string|null, thumb_url: string|null, best_seller: bool, promo: bool}
      */
     public function toCatalogArray(bool $hasActivePromotion = false): array
     {
@@ -91,9 +92,8 @@ class Menu extends Model
         $variantTag = $tags->first(
             fn (string $tag) => str_starts_with($tag, 'Varian: ')
         );
-        $variant = $variantTag !== null
-            ? self::formatVariantLabel(substr($variantTag, strlen('Varian: ')))
-            : null;
+        $variant = $variantTag !== null ? trim(substr($variantTag, strlen('Varian: '))) : null;
+        $priceOptions = self::parsePriceOptions((string) $variant);
         $descriptionTags = $tags->reject(
             fn (string $tag) => $tag === $variantTag || $tag === 'Varian Chicken/Beef'
         );
@@ -108,7 +108,13 @@ class Menu extends Model
             'name' => $this->name,
             'category' => MenuCategory::from($this->category)->label(),
             'description' => $description,
-            'variant' => $variant,
+            'price_options' => $priceOptions,
+            // Keterangan di samping harga tunggal; pilihan yang lebih dari satu sudah lengkap di price_options.
+            'variant' => match (count($priceOptions)) {
+                0 => $variant,
+                1 => $priceOptions[0]['label'] === 'Regular' ? null : $priceOptions[0]['label'],
+                default => null,
+            },
             'price' => (int) $this->price,
             'image' => $this->photo ?: null,
             'image_url' => $this->photoUrl(),
@@ -120,16 +126,35 @@ class Menu extends Model
     }
 
     /**
-     * Format label varian resmi (mis. "R 27000 / L 32000" atau
-     * "Hot/Ice R 22000 / 24000; Ice L 28000") menjadi teks harga yang
-     * mudah dibaca tanpa mengubah makna ukuran/suhu/proteinnya.
+     * Pecah keterangan varian resmi menjadi pilihan dan harganya, mis. "R 27000 / L 32000"
+     * atau "Hot/Ice R 22000 / 24000; Ice L 28000". Hasilnya kosong kalau polanya tidak dikenal.
+     *
+     * @return list<array{label: string, price: int}>
      */
-    private static function formatVariantLabel(string $variant): string
+    private static function parsePriceOptions(string $variant): array
     {
-        return preg_replace_callback(
-            '/\b(\d{4,})\b/',
-            fn (array $matches) => 'Rp'.number_format((int) $matches[1], 0, ',', '.'),
-            trim($variant),
-        ) ?? trim($variant);
+        $prices = [];
+
+        foreach (explode(';', $variant) as $group) {
+            // "Hot/Ice R 22000 / 24000": dua suhu ditulis di depan, harganya berurutan di belakang.
+            if (preg_match('#^\s*(\w+)/(\w+) R (\d{4,}) / (\d{4,})\s*$#', $group, $match)) {
+                $group = "{$match[1]} {$match[3]} / {$match[2]} {$match[4]}";
+            }
+
+            foreach (explode(' / ', $group) as $part) {
+                if (! preg_match('/^\s*(\D+?)\s+(\d{4,})\s*$/', $part, $match)) {
+                    return [];
+                }
+
+                $prices[preg_replace(['/\bR\b/', '/\bL\b/'], ['Regular', 'Large'], $match[1])] = (int) $match[2];
+            }
+        }
+
+        // Pilihan yang harganya sama cukup ditulis sekali, mis. "Hot/Ice".
+        return collect($prices)
+            ->groupBy(fn (int $price) => $price, preserveKeys: true)
+            ->map(fn (Collection $same, int $price) => ['label' => $same->keys()->join('/'), 'price' => $price])
+            ->values()
+            ->all();
     }
 }
