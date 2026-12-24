@@ -6,6 +6,7 @@ use App\Enums\ReservationStatus;
 use App\Models\Branch;
 use App\Models\CapacitySlot;
 use App\Models\Menu;
+use App\Models\Promotion;
 use App\Models\Reservation;
 use App\Models\ReservationItem;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -37,6 +38,29 @@ class ReservationPreorderTest extends TestCase
         ]);
 
         return [$branch, $slot, $date];
+    }
+
+    public function test_menus_are_grouped_by_category_and_branch_promo_is_mentioned_once(): void
+    {
+        [$branch] = $this->createBranchAndSlot();
+        foreach (['Aci Agemono' => 'snack', 'Black Tea' => 'non_coffee', 'Chicken Salad' => 'heavy_meal', 'Zeta Latte' => 'coffee'] as $name => $category) {
+            Menu::factory()->create(['branch_id' => $branch->id, 'name' => $name, 'category' => $category, 'is_best_seller' => $category === 'snack']);
+        }
+
+        $url = route('reservation.create', ['branch' => $branch->id]);
+        $this->get($url)->assertOk()
+            ->assertSeeInOrder([
+                'data-preorder-group="Kopi"', 'data-menu-name="Zeta Latte"',
+                'data-preorder-group="Non-Kopi"', 'data-menu-name="Black Tea"',
+                'data-preorder-group="Makanan Berat"', 'data-menu-name="Chicken Salad"',
+                'data-preorder-group="Camilan"', 'data-menu-name="Aci Agemono"',
+            ], false)
+            ->assertSee('id="preorder-promo-note" class="text-[14px] text-blush-ink hidden"', false);
+
+        Promotion::factory()->create(['branch_id' => $branch->id, 'starts_at' => now()->subDay(), 'ends_at' => now()->addDay()]);
+
+        $html = $this->get($url)->assertOk()->assertDontSee('id="preorder-promo-note" class="text-[14px] text-blush-ink hidden"', false)->getContent();
+        $this->assertSame(1, substr_count($html, 'Cabang ini sedang ada promo.'));
     }
 
     public function test_reservation_form_displays_only_available_menus_from_selected_branch(): void

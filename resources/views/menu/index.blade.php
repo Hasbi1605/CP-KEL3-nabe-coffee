@@ -69,9 +69,18 @@
 
         <div id="menu-results">
             @fragment('results')
+            @php
+                // Kategori mengikuti urutan tombolnya, jadi minuman dan makanan tidak tercampur.
+                $menuGroups = collect($categories)->mapWithKeys(fn ($label) => [$label => collect($menus)->where('category', $label)])->filter->isNotEmpty();
+            @endphp
             <div id="menu-grid" class="mt-5 grid grid-cols-2 gap-3 sm:gap-5 md:grid-cols-3 xl:grid-cols-4">
-                @foreach ($menus as $menu)
+                @foreach ($menuGroups as $category => $group)
+                    @if ($menuGroups->count() > 1)
+                        <h2 class="menu-group">{{ $category }}</h2>
+                    @endif
+                    @foreach ($group as $menu)
                     <x-menu-card :menu="$menu" :show-promo="! $promoEverywhere" :branch-total="count($branchModels)" />
+                    @endforeach
                 @endforeach
             </div>
 

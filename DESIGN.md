@@ -136,6 +136,8 @@ Gayanya di `resources/css/flow.css`, geraknya di `resources/js/motion/{menu,rese
 - **Kolom tanggal** di halaman publik memakai `resources/js/motion/calendar.js`. Cukup tulis `<input type="date">`; kalendernya terpasang sendiri dan mengikuti `min`/`max`.
 - **Daftar pilihan** cukup `<select>` biasa; gayanya dari `app.css` dan browser lama kembali ke daftar bawaan.
 - **Tiket** (`.ticket`) memakai kepala biru, garis sobek, dan badan putih. Dipakai di ringkasan reservasi, tiket terbit, dan hasil cek status. Statusnya ditulis sebagai cap `.ticket-stamp`.
+- **Daftar menu** selalu dikelompokkan per kategori (`.menu-group`, `.preorder-group`). Tanda yang berlaku untuk semua baris, misalnya promo cabang, ditulis sekali di atas daftar.
+- **Tiket terbit** (`.ticket.is-wide`) mendatar di desktop dan harus muat satu layar pada 1280×720.
 - **Tahapan** digambar sebagai kubah di garis cakrawala; yang sedang berjalan berwarna oranye seperti matahari (`.reservation-progress`, `.stage-line`).
 - Pilihan aktif memakai lime, tanggal aktif memakai biru.
 - Gerak tidak pernah menahan pengunjung: tidak ada animasi yang harus selesai sebelum tombol bisa ditekan, dan semuanya mati pada `prefers-reduced-motion`.

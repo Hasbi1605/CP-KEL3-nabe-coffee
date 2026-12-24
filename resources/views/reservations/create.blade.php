@@ -62,8 +62,8 @@
         });
     @endphp
 
-    <section class="flow-page">
-        <h1 id="reservation-page-title" class="flow-title">{{ $ticket ? "YOU'RE ON THE LIST!" : 'A PLACE FOR YOUR PLANS.' }}</h1>
+    <section class="flow-page {{ $ticket ? 'is-issued' : '' }}">
+        <h1 id="reservation-page-title" class="flow-title {{ $ticket ? 'is-small' : '' }}">{{ $ticket ? "YOU'RE ON THE LIST!" : 'A PLACE FOR YOUR PLANS.' }}</h1>
 
         {{-- 6-Step Progress Bar --}}
         <nav aria-label="Tahapan reservasi" class="reservation-progress grid grid-cols-6">
@@ -102,7 +102,7 @@
             </div>
         @endif
 
-        <div class="{{ $ticket ? 'mx-auto max-w-[880px]' : 'resv-grid' }}">
+        <div class="{{ $ticket ? '' : 'resv-grid' }}">
             {{-- Kolom Kiri: Form Multi-Step atau Tiket --}}
             <div class="{{ $ticket ? '' : 'resv-card' }}">
                 <span id="step-eyebrow" class="sr-only">Langkah {{ $initialStep }} dari 6</span>
@@ -113,7 +113,7 @@
                 @if ($ticket)
                     {{-- Step 6: Tiket Reservasi Pending --}}
                     @php $visit = \Illuminate\Support\Carbon::parse($ticket['reservation_date'])->locale('id'); @endphp
-                    <div id="step-6-ticket" class="ticket is-printed">
+                    <div id="step-6-ticket" class="ticket is-wide is-printed">
                         <div class="ticket-top">
                             <p class="ticket-code">{{ $ticket['code'] }}</p>
                             <p class="ticket-when">{{ $visit->translatedFormat('l, j F') }} <span>{{ str_replace(':', '.', substr((string) $ticket['reservation_time_label'], 0, 5)) }}</span></p>
@@ -121,22 +121,13 @@
                             <span class="ticket-stamp">{{ $ticket['status_label'] }}</span>
                         </div>
                         <div class="ticket-tear" aria-hidden="true"></div>
-                        <div class="ticket-body space-y-6">
+                        <div class="ticket-body">
                         <p class="text-[16px] text-ink">
                             Hai <strong>{{ $ticket['customer_name'] }}</strong>, simpan kode di atas. Admin cabang akan mengonfirmasi reservasimu.
                         </p>
 
+                        <div class="ticket-columns">
                         <dl class="ticket-facts">
-                            <div>
-                                <dt>Cabang</dt>
-                                <dd class="font-semibold text-ink">{{ $ticket['branch_name'] }}</dd>
-                            </div>
-                            <div>
-                                <dt>Kunjungan</dt>
-                                <dd class="font-semibold text-ink">
-                                    {{ $visit->translatedFormat('l, j F Y') }}, {{ $ticket['reservation_time_label'] }}
-                                </dd>
-                            </div>
                             <div>
                                 <dt>Kontak</dt>
                                 <dd class="text-ink">
@@ -144,10 +135,12 @@
                                     <span class="text-muted">{{ $ticket['customer_email'] }}</span>
                                 </dd>
                             </div>
-                            <div>
-                                <dt>Pre-order</dt>
-                                <dd class="text-ink">{{ $ticket['preorder_pathway_label'] }}</dd>
-                            </div>
+                            @if (empty($ticket['preorder_items']))
+                                <div>
+                                    <dt>Menu</dt>
+                                    <dd class="text-ink">{{ $ticket['preorder_pathway_label'] }}</dd>
+                                </div>
+                            @endif
                             <div>
                                 <dt>Acara &amp; Fasilitas</dt>
                                 <dd class="text-ink">
@@ -155,11 +148,13 @@
                                     {{ !empty($ticket['facilities']) ? implode(', ', $ticket['facilities']) : 'Tidak ada permintaan' }}
                                 </dd>
                             </div>
-                            <div>
-                                <dt>Catatan</dt>
-                                <dd class="text-ink">{{ $ticket['notes'] ?: '—' }}</dd>
-                            </div>
-                            <div class="sm:col-span-2">
+                            @if ($ticket['notes'])
+                                <div>
+                                    <dt>Catatan</dt>
+                                    <dd class="text-ink">{{ $ticket['notes'] }}</dd>
+                                </div>
+                            @endif
+                            <div class="is-full">
                                 <dt>Skema Pembayaran</dt>
                                 <dd class="text-ink">
                                     {{ $ticket['payment_scheme_label'] }} &middot;
@@ -176,36 +171,25 @@
                         </dl>
 
                         @if (! empty($ticket['preorder_items']))
-                            <div id="ticket-preorder-summary" class="border-t border-line pt-5 space-y-3">
-                                <div class="flex items-center justify-between gap-2 border-b border-line pb-2.5">
-                                    <h4 class="font-sans normal-case text-[16px] font-bold tracking-normal text-ink">Ringkasan Pre-Order Menu</h4>
-                                    <span class="text-[12px] font-semibold text-muted">{{ $ticket['preorder_item_count'] ?? 0 }} item</span>
-                                </div>
-
-                                <ul class="divide-y divide-line text-[15px]">
+                            <div id="ticket-preorder-summary" class="ticket-order">
+                                <h3>Ringkasan Pre-Order Menu</h3>
+                                <ul>
                                     @foreach ($ticket['preorder_items'] as $preorderItem)
-                                        <li class="py-2.5 flex items-center justify-between gap-4">
-                                            <div>
-                                                <strong class="block text-ink">{{ $preorderItem['name'] }}</strong>
-                                                <small class="text-[12px] text-muted">
-                                                    {{ $preorderItem['quantity'] }} &times; Rp{{ number_format($preorderItem['unit_price'], 0, ',', '.') }}
-                                                </small>
-                                            </div>
-                                            <strong class="text-ink shrink-0">Rp{{ number_format($preorderItem['subtotal'], 0, ',', '.') }}</strong>
+                                        <li>
+                                            <b>{{ $preorderItem['quantity'] }}&times;</b>
+                                            <span>{{ $preorderItem['name'] }}</span>
+                                            <strong>Rp{{ number_format($preorderItem['subtotal'], 0, ',', '.') }}</strong>
                                         </li>
                                     @endforeach
                                 </ul>
-
-                                <div class="flex items-center justify-between border-t border-line pt-3 text-[14px]">
-                                    <span class="font-bold text-ink">Total Pre-Order</span>
-                                    <strong class="text-primary text-[16px]">Rp{{ number_format($ticket['preorder_total'] ?? 0, 0, ',', '.') }}</strong>
-                                </div>
+                                <p><span>Total Pre-Order, {{ $ticket['preorder_item_count'] ?? 0 }} item</span> <strong>Rp{{ number_format($ticket['preorder_total'] ?? 0, 0, ',', '.') }}</strong></p>
                             </div>
                         @elseif (($ticket['preorder_pathway'] ?? 'outlet') === 'preorder')
                             <p class="rounded-[5px] border border-line bg-soft/60 p-3.5 text-[13px] text-muted">
                                 Jalur Pre-Order dipilih tanpa item menu (Total Pre-Order: Rp0).
                             </p>
                         @endif
+                        </div>
 
                         @if ($ticket['is_large_group'])
                             <p class="rounded-2xl bg-soft p-4 text-[14px] text-ink">
@@ -213,7 +197,7 @@
                             </p>
                         @endif
 
-                        <div class="flex flex-wrap items-center gap-3 pt-2">
+                        <div class="ticket-actions">
                             @php $waUrl = $ticket['whatsapp_url'] ?? null; @endphp
 
                             @if ($waUrl)
@@ -230,7 +214,7 @@
                                 Cek Status Reservasi <span>&nearr;</span>
                             </x-button>
 
-                            <a href="{{ route('reservation.create') }}" class="text-[12px] font-bold text-primary hover:underline ml-auto">
+                            <a href="{{ route('reservation.create') }}" class="text-[14px] font-bold text-primary hover:underline">
                                 Buat Reservasi Baru &rarr;
                             </a>
                         </div>
@@ -470,28 +454,24 @@
                                     </a>
                                 </div>
 
-                                <div class="grid gap-3 sm:grid-cols-[1fr_200px]">
-                                    <label class="block">
-                                        <span class="sr-only">Cari menu pre-order</span>
-                                        <input
-                                            type="search"
-                                            id="preorder-menu-search"
-                                            placeholder="Cari nama menu di cabang ini..."
-                                            class="w-full rounded-[5px] border border-line bg-white px-3.5 py-2.5 text-[13px] text-ink placeholder:text-muted"
-                                        />
-                                    </label>
-                                    <label class="block">
-                                        <span class="sr-only">Filter kategori menu pre-order</span>
-                                        <select
-                                            id="preorder-category-filter"
-                                            class="w-full rounded-[5px] border border-line bg-white px-3.5 py-2.5 text-[13px] text-ink"
-                                        >
-                                            <option value="">Semua kategori</option>
-                                            @foreach (\App\Enums\MenuCategory::options() as $catValue => $catLabel)
-                                                <option value="{{ $catLabel }}">{{ $catLabel }}</option>
-                                            @endforeach
-                                        </select>
-                                    </label>
+                                <label class="block">
+                                    <span class="sr-only">Cari menu pre-order</span>
+                                    <input
+                                        type="search"
+                                        id="preorder-menu-search"
+                                        placeholder="Cari nama menu di cabang ini..."
+                                        class="w-full rounded-[5px] border border-line bg-white px-3.5 py-2.5 text-ink placeholder:text-muted"
+                                    />
+                                </label>
+                                <p id="preorder-promo-note" class="text-[14px] text-blush-ink {{ collect($selectedBranchMenus)->contains('promo', true) ? '' : 'hidden' }}">
+                                    Cabang ini sedang ada promo. <a href="{{ url('/#promo') }}" target="_blank" rel="noopener" class="font-bold underline underline-offset-2">Lihat promonya</a>
+                                </p>
+                                <div class="preorder-bar">
+                                    <div id="preorder-category-filter" class="preorder-tabs" role="group" aria-label="Kategori menu pre-order">
+                                        @foreach (['' => 'Semua'] + array_combine(\App\Enums\MenuCategory::options(), \App\Enums\MenuCategory::options()) as $catValue => $catLabel)
+                                            <button type="button" class="chip" data-preorder-category="{{ $catValue }}" aria-pressed="false">{{ $catLabel }}</button>
+                                        @endforeach
+                                    </div>
                                 </div>
 
                                 <div id="preorder-no-results" class="hidden rounded-[5px] border border-dashed border-line bg-cream p-4 text-center text-[13px]">
@@ -504,6 +484,9 @@
                                             $qty = (int) ($oldPreorderItems[$menu['id']] ?? 0);
                                             $itemSubtotal = ((int) $menu['price']) * $qty;
                                         @endphp
+                                        @if ($loop->first || $selectedBranchMenus[$loop->index - 1]['category'] !== $menu['category'])
+                                            <h3 class="preorder-group" data-preorder-group="{{ $menu['category'] }}">{{ $menu['category'] }}</h3>
+                                        @endif
                                         <div
                                             data-preorder-item-row="{{ $menu['id'] }}"
                                             data-menu-price="{{ $menu['price'] }}"
@@ -533,16 +516,12 @@
                                                     </div>
                                                 @endif
                                                 <div class="min-w-0">
-                                                    <div class="flex flex-wrap items-center gap-1.5">
-                                                        <span class="text-[10px] font-bold uppercase tracking-wider text-primary">{{ $menu['category'] }}</span>
+                                                    <strong class="block text-[15px] text-ink leading-tight">
+                                                        {{ $menu['name'] }}
                                                         @if ($menu['best_seller'])
-                                                            <span class="rounded-[4px] bg-gold px-2 py-0.5 text-[10px] font-bold text-gold-ink">Terlaris</span>
+                                                            <span class="ml-1 inline-block rounded-[4px] bg-gold px-2 py-0.5 text-[11px] font-bold text-gold-ink">Terlaris</span>
                                                         @endif
-                                                        @if ($menu['promo'])
-                                                            <span class="rounded-[4px] bg-blush px-2 py-0.5 text-[10px] font-bold text-blush-ink">Promo</span>
-                                                        @endif
-                                                    </div>
-                                                    <strong class="block text-[15px] text-ink leading-tight">{{ $menu['name'] }}</strong>
+                                                    </strong>
                                                     <small class="block text-[12px] text-muted">
                                                         Rp{{ number_format($menu['price'], 0, ',', '.') }}
                                                         @if (! empty($menu['variant']))

@@ -96,6 +96,19 @@ $('preorder-menu-list').addEventListener('click', event => {
 });
 refreshPicks();
 
+/* ---------- Pre-order: tombol kategori menempel di bawah header ---------- */
+const tabs = $('preorder-category-filter');
+const bar = tabs.parentElement;
+const isStuck = () => bar.offsetParent && bar.getBoundingClientRect().top <= parseFloat(getComputedStyle(bar).top) + 1;
+addEventListener('scroll', () => bar.classList.toggle('is-stuck', isStuck()), { passive: true });
+tabs.addEventListener('click', event => {
+    const chip = event.target.closest('button');
+    if (!chip) return;
+    chip.scrollIntoView({ block: 'nearest', inline: 'center', behavior: calm ? 'instant' : 'smooth' });
+    // Dari tengah daftar, pilihan baru selalu dimulai dari menu pertamanya.
+    if (bar.classList.contains('is-stuck')) scrollBy({ top: $('preorder-menu-list').getBoundingClientRect().top - bar.getBoundingClientRect().bottom, behavior: 'instant' });
+});
+
 /* ---------- Tanggal: cukup diketuk ---------- */
 const strip = $('date-strip');
 const iso = date => [date.getFullYear(), date.getMonth() + 1, date.getDate()].map(part => String(part).padStart(2, '0')).join('-');

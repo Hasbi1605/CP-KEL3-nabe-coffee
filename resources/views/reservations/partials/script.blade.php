@@ -165,7 +165,17 @@ document.addEventListener('DOMContentLoaded', function () {
             preorderEmptyMessage.classList.toggle('hidden', menus.length > 0);
         }
 
-        menus.forEach(function (menu) {
+        document.getElementById('preorder-promo-note').classList.toggle('hidden', !menus.some(menu => menu.promo));
+
+        menus.forEach(function (menu, index) {
+            if (index === 0 || menus[index - 1].category !== menu.category) {
+                const group = document.createElement('h3');
+                group.className = 'preorder-group';
+                group.setAttribute('data-preorder-group', String(menu.category));
+                group.textContent = String(menu.category);
+                preorderMenuList.appendChild(group);
+            }
+
             const row = document.createElement('div');
             row.setAttribute('data-preorder-item-row', String(menu.id));
             row.setAttribute('data-menu-price', String(menu.price));
@@ -199,38 +209,21 @@ document.addEventListener('DOMContentLoaded', function () {
             const meta = document.createElement('div');
             meta.className = 'min-w-0';
 
-            const badges = document.createElement('div');
-            badges.className = 'flex flex-wrap items-center gap-1.5';
-
-            const cat = document.createElement('span');
-            cat.className = 'text-[10px] font-bold uppercase tracking-wider text-primary';
-            cat.textContent = String(menu.category || '');
-            badges.appendChild(cat);
-
-            if (menu.best_seller) {
-                const best = document.createElement('span');
-                best.className = 'rounded-[4px] bg-gold px-2 py-0.5 text-[10px] font-bold text-gold-ink';
-                best.textContent = 'Terlaris';
-                badges.appendChild(best);
-            }
-
-            if (menu.promo) {
-                const promo = document.createElement('span');
-                promo.className = 'rounded-[4px] bg-blush px-2 py-0.5 text-[10px] font-bold text-blush-ink';
-                promo.textContent = 'Promo';
-                badges.appendChild(promo);
-            }
-
             const title = document.createElement('strong');
             title.className = 'block text-[15px] text-ink leading-tight';
-            title.textContent = String(menu.name);
+            title.textContent = String(menu.name) + ' ';
+            if (menu.best_seller) {
+                const best = document.createElement('span');
+                best.className = 'ml-1 inline-block rounded-[4px] bg-gold px-2 py-0.5 text-[11px] font-bold text-gold-ink';
+                best.textContent = 'Terlaris';
+                title.appendChild(best);
+            }
 
             const price = document.createElement('small');
             price.className = 'block text-[12px] text-muted';
             price.textContent = formatRupiah(menu.price);
             if (menu.variant) price.textContent += ' · Pilihan varian: ' + menu.variant;
 
-            meta.appendChild(badges);
             meta.appendChild(title);
             meta.appendChild(price);
             left.appendChild(thumb);
@@ -659,32 +652,52 @@ document.addEventListener('DOMContentLoaded', function () {
     }
 
     const preorderSearchInput = document.getElementById('preorder-menu-search');
-    const preorderCategorySelect = document.getElementById('preorder-category-filter');
+    const preorderCategoryChips = document.getElementById('preorder-category-filter');
+    let preorderCategory = '';
 
     function filterPreorderRows() {
         if (!preorderMenuList) return;
         const term = (preorderSearchInput ? preorderSearchInput.value : '').toLowerCase().trim();
-        const cat = preorderCategorySelect ? preorderCategorySelect.value : '';
+        const cat = preorderCategory;
 
         const rows = preorderMenuList.querySelectorAll('[data-preorder-item-row]');
         let matches = 0;
+        const shownGroups = new Set();
         rows.forEach(function (row) {
             const name = (row.getAttribute('data-menu-name') || '').toLowerCase();
             const rowCat = row.getAttribute('data-menu-category') || '';
             const visible = (!term || name.includes(term)) && (!cat || rowCat === cat);
             row.classList.toggle('hidden', !visible);
-            if (visible) matches++;
+            if (visible) {
+                matches++;
+                shownGroups.add(rowCat);
+            }
+        });
+        preorderMenuList.querySelectorAll('[data-preorder-group]').forEach(function (group) {
+            group.classList.toggle('hidden', !shownGroups.has(group.getAttribute('data-preorder-group')));
         });
         document.getElementById('preorder-no-results').classList.toggle('hidden', rows.length === 0 || matches > 0);
     }
 
     if (preorderSearchInput) preorderSearchInput.addEventListener('input', filterPreorderRows);
-    if (preorderCategorySelect) preorderCategorySelect.addEventListener('change', filterPreorderRows);
+
+    function setPreorderCategory(category) {
+        preorderCategory = category;
+        preorderCategoryChips.querySelectorAll('button').forEach(function (chip) {
+            chip.setAttribute('aria-pressed', String(chip.dataset.preorderCategory === category));
+        });
+        filterPreorderRows();
+    }
+
+    preorderCategoryChips.addEventListener('click', function (event) {
+        const chip = event.target.closest('button');
+        if (chip) setPreorderCategory(chip.dataset.preorderCategory);
+    });
+    setPreorderCategory('');
 
     document.getElementById('preorder-reset-search').addEventListener('click', () => {
         preorderSearchInput.value = '';
-        preorderCategorySelect.value = '';
-        filterPreorderRows();
+        setPreorderCategory('');
         preorderSearchInput.focus();
     });
 
