@@ -375,7 +375,7 @@
                         @if ($adminWhatsappUrl)
                             <a href="{{ $adminWhatsappUrl }}" target="_blank" rel="noopener noreferrer">Hubungi Admin {{ $reservation->branch->name }} via WhatsApp <span aria-hidden="true">&nearr;</span></a>
                         @else
-                            <a href="https://www.instagram.com/nabecoffee.id/" target="_blank" rel="noopener noreferrer">Bantuan Admin (@nabecoffee.id) <span aria-hidden="true">&nearr;</span></a>
+                            <a href="{{ $instagram['url'] }}" target="_blank" rel="noopener noreferrer">Bantuan Admin ({{ $instagram['handle'] }}) <span aria-hidden="true">&nearr;</span></a>
                         @endif
                         <form method="POST" action="{{ route('reservation.status.reset') }}">
                             @csrf

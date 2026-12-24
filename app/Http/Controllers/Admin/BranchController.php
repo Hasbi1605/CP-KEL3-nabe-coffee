@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\BranchRequest;
 use App\Models\Branch;
 use App\Services\DeletionGuard;
+use App\Services\Media\PhotoStore;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -33,7 +34,11 @@ class BranchController extends Controller
 
     public function store(BranchRequest $request): RedirectResponse
     {
-        $branch = Branch::create($request->validated());
+        $branch = $this->save($request, new Branch);
+
+        if ($branch === null) {
+            return $this->photoFailed();
+        }
 
         return redirect()
             ->route('admin.branches.show', $branch)
@@ -54,7 +59,9 @@ class BranchController extends Controller
 
     public function update(BranchRequest $request, Branch $branch): RedirectResponse
     {
-        $branch->update($request->validated());
+        if ($this->save($request, $branch) === null) {
+            return $this->photoFailed();
+        }
 
         return redirect()
             ->route('admin.branches.show', $branch)
@@ -80,8 +87,54 @@ class BranchController extends Controller
             return redirect()->back()->with('error', $blockerMessage);
         }
 
+        PhotoStore::deleteUpload($branch->image);
+
         return redirect()
             ->route('admin.branches.index')
             ->with('success', 'Cabang berhasil dihapus.');
+    }
+
+    /**
+     * Simpan cabang beserta fotonya. Foto lama baru dihapus setelah record tersimpan.
+     * Hasilnya null bila foto baru gagal ditulis ke disk.
+     */
+    private function save(BranchRequest $request, Branch $branch): ?Branch
+    {
+        $data = $request->safe()->except(['photo', 'remove_photo']);
+        $oldImage = $branch->image;
+        $newImage = null;
+
+        if ($request->hasFile('photo')) {
+            $newImage = PhotoStore::store($request->file('photo'), 'branches');
+
+            if ($newImage === false) {
+                return null;
+            }
+
+            $data['image'] = $newImage;
+        } elseif ($request->boolean('remove_photo')) {
+            $data['image'] = null;
+        }
+
+        try {
+            $branch->fill($data)->save();
+        } catch (\Throwable $exception) {
+            PhotoStore::deleteUpload($newImage);
+
+            throw $exception;
+        }
+
+        if ($branch->image !== $oldImage) {
+            PhotoStore::deleteUpload($oldImage);
+        }
+
+        return $branch;
+    }
+
+    private function photoFailed(): RedirectResponse
+    {
+        return redirect()->back()
+            ->withErrors(['photo' => 'Foto cabang gagal diunggah. Silakan coba lagi.'])
+            ->withInput();
     }
 }

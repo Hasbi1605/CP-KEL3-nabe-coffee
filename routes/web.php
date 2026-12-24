@@ -27,32 +27,14 @@ use App\Http\Controllers\Reservation\ReservationStatusController;
 use App\Http\Controllers\Telegram\TelegramWebhookController;
 use App\Models\Branch;
 use App\Models\Promotion;
+use App\Services\Menu\FeaturedMenuService;
 use App\Services\Menu\HomepageContentService;
-use App\Services\Menu\MenuCatalogService;
 use Illuminate\Foundation\Http\Middleware\ValidateCsrfToken;
 use Illuminate\Support\Facades\Route;
 
-Route::get('/', function (HomepageContentService $content, MenuCatalogService $catalog) {
-    $flavors = [
-        'Eskopsu Nabe' => 'Kopi susu khas Nabe dengan rasa lembut dan manis.',
-        'Eskopsu Honey' => 'Kopi susu dengan manisnya madu.',
-        'Eskopsu Aren' => 'Kopi susu dengan aroma khas gula aren.',
-        'Eskopsu Salted Caramel' => 'Kopi susu dengan paduan karamel manis dan asin.',
-    ];
-    $prices = $catalog->query(['category' => 'coffee'])
-        ->without('branch')
-        ->whereIn('name', array_keys($flavors))
-        ->groupBy('name')
-        ->selectRaw('name, MIN(price) as starting_price')
-        ->pluck('starting_price', 'name');
-
+Route::get('/', function (HomepageContentService $content, FeaturedMenuService $featured) {
     return view('welcome', [
-        'signatureDrinks' => collect($flavors)->intersectByKeys($prices)
-            ->map(fn (string $description, string $name) => [
-                'name' => $name,
-                'description' => $description,
-                'price' => $prices[$name],
-            ])->values(),
+        'signatureDrinks' => $featured->drinks(),
         'homepageContent' => $content->all(),
         'promotions' => Promotion::activeNow()->with('branch')->orderByDesc('starts_at')->get(),
         // Cabang publik selalu dari database agar perubahan admin
@@ -60,6 +42,8 @@ Route::get('/', function (HomepageContentService $content, MenuCatalogService $c
         'branches' => Branch::query()->orderBy('id')->get(),
     ]);
 })->name('home');
+
+Route::view('/privasi', 'privacy')->name('privacy');
 
 // Halaman login menangani sendiri pengguna yang sudah masuk agar diarahkan
 // ke dashboard perannya; middleware `guest` bawaan akan mengirim mereka ke

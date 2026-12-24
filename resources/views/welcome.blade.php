@@ -99,18 +99,21 @@
 
     @if ($signatureDrinks->isNotEmpty())
         <section id="signature" class="signature" aria-labelledby="signature-title">
-            <h2 id="signature-title" data-rise>MEET YOUR <span>ESKOPSU.</span></h2>
+            <h2 id="signature-title" data-rise>MEET YOUR <span>{{ $signatureDrinks->every(fn (array $drink): bool => Str::contains($drink['name'], 'Eskopsu', true)) ? 'ESKOPSU.' : 'PICKS.' }}</span></h2>
             <ul class="drink-row">
                 @foreach ($signatureDrinks as $drink)
                     @php
-                        $flavor = Str::slug($drink['name']);
                         $price = 'Mulai Rp'.number_format($drink['price'], 0, ',', '.');
                     @endphp
                     <li>
-                        <a href="{{ route('menu.index', ['search' => $drink['name']]) }}" class="drink" data-flavor="{{ $flavor }}" data-name="{{ $drink['name'] }}" data-price="{{ $price }}">
+                        <a href="{{ route('menu.index', ['search' => $drink['name']]) }}" class="drink" data-flavor="{{ $drink['flavor'] }}" data-name="{{ $drink['name'] }}" data-price="{{ $price }}">
                             <span class="drink-stage">
                                 <span class="drink-dome"></span>
-                                <x-photo :src="'images/signature/'.$flavor.'.webp'" sizes="(min-width: 64rem) 22vw, 60vw" alt="" width="900" height="900" loading="lazy" class="drink-cup" />
+                                @if ($drink['image'])
+                                    <x-photo :src="$drink['image']" sizes="(min-width: 64rem) 22vw, 60vw" alt="" :width="$drink['size']" :height="$drink['size']" loading="lazy" :class="$drink['framed'] ? 'drink-cup is-framed' : 'drink-cup'" />
+                                @else
+                                    <img src="{{ asset('images/brand/logo-nabe-480.png') }}" alt="" loading="lazy" class="drink-cup is-empty">
+                                @endif
                             </span>
                             <span class="drink-info">
                                 <strong class="font-display text-3xl font-bold uppercase leading-none">{{ $drink['name'] }}</strong>

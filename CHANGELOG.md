@@ -23,6 +23,7 @@ Di akhir setiap sprint, PM memindahkan isi `[Unreleased]` ke versi baru dengan t
 ---
 
 ## [Unreleased]
+- Owner bisa mengunggah, mengganti, dan menghapus foto cabang; memilih sampai 4 menu di beranda beserta keterangannya; mengatur alamat Instagram dan cabang utama; serta menerapkan harga menu ke cabang lain sekaligus. Halaman Privasi baru di `/privasi` ditautkan dari footer dan formulir publik (3.4, 2.2)
 - Halaman Partnership di HP lebih ringkas: empat pilihan kerja sama menjadi kisi 2×2 sehingga formulirnya terlihat lebih cepat (8.5)
 - Perjalanan siang ke malam di hero beranda lebih mulus saat digulir di HP: animasinya menempel langsung ke gulir di kartu grafis dan tidak lagi menggambar ulang seluruh hero di setiap bingkai (8.1)
 - Reservasi di HP lebih ringkas: pilih cabang serta pilih tanggal, tamu, dan jam masing-masing muat dalam satu layar, dan saringan serta kartu menu lebih padat (8.2)

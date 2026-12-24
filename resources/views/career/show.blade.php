@@ -68,7 +68,7 @@
                             <input type="text" name="website" id="website" tabindex="-1" autocomplete="off">
                         </div>
                         <x-button type="submit" class="w-full rounded-full! py-4! text-[14px]!" data-loading-text="Mengirim…">Kirim lamaran</x-button>
-                        <p class="text-[12px] leading-relaxed text-muted">Data dan CV-mu hanya dipakai tim Nabe untuk proses lamaran ini. Nabe tidak pernah meminta biaya apa pun dari pelamar.</p>
+                        <p class="text-[12px] leading-relaxed text-muted">Data dan CV-mu hanya dipakai tim Nabe untuk proses lamaran ini. Nabe tidak pernah meminta biaya apa pun dari pelamar. <a href="{{ route('privacy') }}" target="_blank" rel="noopener" class="font-bold text-primary underline underline-offset-4">Lihat cara datamu dipakai.</a></p>
                     </fieldset>
                 </form>
             @endif

@@ -8,6 +8,8 @@ use App\Models\Branch;
 use App\Models\Menu;
 use App\Services\DeletionGuard;
 use App\Services\Media\PhotoStore;
+use App\Services\Menu\FeaturedMenuService;
+use App\Services\Menu\MenuPriceService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -100,16 +102,19 @@ class MenuController extends Controller
         return view('admin.menus.show', compact('menu'));
     }
 
-    public function edit(Menu $menu): View
+    public function edit(Menu $menu, MenuPriceService $prices): View
     {
         $branches = Branch::query()->orderBy('name')->get();
+        $siblings = $prices->siblings($menu);
 
-        return view('admin.menus.edit', compact('menu', 'branches'));
+        return view('admin.menus.edit', compact('menu', 'branches', 'siblings'));
     }
 
-    public function update(MenuRequest $request, Menu $menu): RedirectResponse
+    public function update(MenuRequest $request, Menu $menu, MenuPriceService $prices, FeaturedMenuService $featured): RedirectResponse
     {
-        $data = $request->validated();
+        $data = $request->safe()->except('apply_to');
+        $applyTo = $request->validated('apply_to') ?? [];
+        $oldName = $menu->name;
         $data['is_best_seller'] = $request->boolean('is_best_seller');
         $data['is_available'] = $request->boolean('is_available');
 
@@ -136,7 +141,11 @@ class MenuController extends Controller
         }
 
         try {
-            $menu->update($data);
+            $branchCount = DB::transaction(function () use ($menu, $data, $applyTo, $prices): int {
+                $menu->update($data);
+
+                return $applyTo === [] ? 0 : $prices->apply($menu, $applyTo);
+            });
         } catch (\Throwable $exception) {
             // Record gagal diperbarui: bersihkan foto baru yang
             // sempat terunggah, foto lama tetap utuh.
@@ -147,13 +156,18 @@ class MenuController extends Controller
             throw $exception;
         }
 
-        if ($newPhotoPath !== null && $oldPhoto !== null && ! str_starts_with(ltrim($oldPhoto, '/'), 'images/')) {
-            PhotoStore::delete($oldPhoto);
+        if ($newPhotoPath !== null) {
+            PhotoStore::deleteUpload($oldPhoto);
+        }
+
+        if ($menu->name !== $oldName) {
+            $featured->renamed($oldName, $menu->name);
         }
 
         return redirect()
             ->route('admin.menus.show', $menu)
-            ->with('success', 'Menu berhasil diperbarui.');
+            ->with('success', 'Menu berhasil diperbarui.'
+                .($branchCount > 0 ? " Harga juga diterapkan ke {$branchCount} cabang lain." : ''));
     }
 
     public function toggleAvailability(Menu $menu): RedirectResponse
@@ -192,9 +206,7 @@ class MenuController extends Controller
         // Foto seed resmi (images/...) adalah aset repo bersama dan tidak
         // boleh dihapus dari disk saat satu menu dihapus; hanya unggahan
         // admin yang berkasnya dimiliki record ini yang dibersihkan.
-        if ($result['photo'] !== null && ! str_starts_with(ltrim($result['photo'], '/'), 'images/')) {
-            PhotoStore::delete($result['photo']);
-        }
+        PhotoStore::deleteUpload($result['photo']);
 
         return redirect()
             ->route('admin.menus.index')

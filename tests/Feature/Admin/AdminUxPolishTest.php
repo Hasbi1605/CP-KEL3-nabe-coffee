@@ -235,7 +235,7 @@ class AdminUxPolishTest extends TestCase
         $this->get(route('admin.promotions.index'))
             ->assertOk()
             ->assertSee('+ Tambah Promo')
-            ->assertSee('Teks Halaman Utama');
+            ->assertSee('Atur Halaman Utama');
 
         User::factory()->branchAdmin()->create([
             'branch_id' => $branch->id,

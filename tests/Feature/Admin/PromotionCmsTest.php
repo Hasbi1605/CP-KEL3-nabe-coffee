@@ -239,6 +239,8 @@ class PromotionCmsTest extends TestCase
         $disk->put('cms/homepage-content.json', '{"promo_title":"Judul lama"}');
         $owner = $this->verifiedOwner();
         $failingDisk = \Mockery::mock();
+        // Menyimpan membaca isi lama dulu untuk mempertahankan pilihan yang tidak dikirim.
+        $failingDisk->shouldReceive('exists')->andReturnFalse();
         $failingDisk->shouldReceive('put')->once()->andReturnFalse();
         $failingDisk->shouldReceive('delete')->once()->andReturnTrue();
         Storage::shouldReceive('disk')->with('local')->andReturn($failingDisk);

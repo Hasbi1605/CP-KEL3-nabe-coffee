@@ -123,7 +123,7 @@
                     @endforeach
                 </div>
             @elseif ($imageUrl)
-                <img src="{{ $imageUrl }}" alt="Foto Cabang {{ $cleanName }}" loading="lazy" class="size-full object-cover">
+                <x-photo :src="$imageUrl" sizes="(min-width: 64rem) 48vw, 100vw" alt="Foto Cabang {{ $cleanName }}" loading="lazy" class="size-full object-cover" />
             @else
                 <div class="grid aspect-3/2 place-items-center" aria-hidden="true">
                     <img

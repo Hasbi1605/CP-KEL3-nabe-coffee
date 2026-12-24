@@ -7,6 +7,7 @@ use App\Models\Branch;
 use App\Models\Menu;
 use App\Models\Promotion;
 use App\Services\Ai\MenuForecastService;
+use App\Services\Menu\HomepageContentService;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Route;
@@ -308,7 +309,7 @@ class ChatbotReplyService
                 'intent' => 'tanya_promo',
                 'source' => $source,
                 'ai_ready' => $aiReady,
-                'reply' => "Belum ada promo yang aktif saat ini{$branchScope}. Pantau bagian promo di beranda atau Instagram @nabecoffee.id untuk info terbaru.",
+                'reply' => "Belum ada promo yang aktif saat ini{$branchScope}. Pantau bagian promo di beranda atau Instagram {$this->instagram()['handle']} untuk info terbaru.",
                 'items' => [],
                 'actions' => [
                     ['label' => 'Cek Bagian Promo', 'url' => url('/#promo')],
@@ -466,7 +467,7 @@ class ChatbotReplyService
         $reply = "Untuk melakukan reservasi{$detailSuffix}, kamu akan memilih cabang, tanggal & jam, mengecek sisa kuota slot, mengisi jumlah tamu & kebutuhan fasilitas, lalu memilih Pre-Order atau Order di Outlet.";
 
         if (! $hasBookingRoute) {
-            $reply .= ' Form reservasi online sedang dalam proses penggabungan; sementara ini silakan cek info cabang di bagian Outlet atau hubungi @nabecoffee.id.';
+            $reply .= ' Form reservasi online sedang dalam proses penggabungan; sementara ini silakan cek info cabang di bagian Outlet atau hubungi '.$this->instagram()['handle'].'.';
         }
 
         $bookingQuery = array_filter([
@@ -518,17 +519,25 @@ class ChatbotReplyService
             ];
         }
 
+        $instagram = $this->instagram();
+
         return [
             'intent' => 'cek_reservasi',
             'source' => $source,
             'ai_ready' => $aiReady,
-            'reply' => 'Layanan cek, ubah, atau batal reservasi mandiri belum aktif di website saat ini. Untuk bantuan jadwal atau konfirmasi, silakan hubungi kanal resmi @nabecoffee.id.',
+            'reply' => "Layanan cek, ubah, atau batal reservasi mandiri belum aktif di website saat ini. Untuk bantuan jadwal atau konfirmasi, silakan hubungi kanal resmi {$instagram['handle']}.",
             'items' => [],
             'actions' => [
-                ['label' => 'Hubungi @nabecoffee.id', 'url' => 'https://www.instagram.com/nabecoffee.id/'],
+                ['label' => "Hubungi {$instagram['handle']}", 'url' => $instagram['url']],
             ],
             'empty' => false,
         ];
+    }
+
+    /** @return array{url: string, handle: string} */
+    private function instagram(): array
+    {
+        return app(HomepageContentService::class)->instagram();
     }
 
     private function politeFallback(bool $aiReady, string $source): array

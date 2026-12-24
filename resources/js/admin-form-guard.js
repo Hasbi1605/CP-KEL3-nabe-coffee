@@ -260,6 +260,12 @@ function initImagePreviews() {
     });
 }
 
+// Keterangan yang ditulis untuk menu lama tidak boleh menempel ke menu yang baru dipilih.
+document.querySelectorAll('select[data-clears]').forEach((select) => select.addEventListener('change', () => {
+    const target = document.getElementById(select.dataset.clears);
+    if (target) target.value = '';
+}));
+
 initPaymentSettingsForm();
 initCharCounters();
 initImagePreviews();

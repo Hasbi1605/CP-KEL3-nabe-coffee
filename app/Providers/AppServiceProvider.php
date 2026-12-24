@@ -12,6 +12,7 @@ use App\Services\WhatsApp\FakeWhatsAppGateway;
 use App\Services\WhatsApp\HttpWhatsAppGateway;
 use App\Services\WhatsApp\WhatsAppGateway;
 use App\View\Composers\AdminLayoutComposer;
+use App\View\Composers\InstagramComposer;
 use App\View\Composers\PublicLayoutComposer;
 use Illuminate\Support\Facades\View;
 use Illuminate\Support\ServiceProvider;
@@ -45,6 +46,8 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         View::composer('layouts.admin', AdminLayoutComposer::class);
-        View::composer('layouts.app', PublicLayoutComposer::class);
+        // Halaman privasi memakai kontak cabang utama yang sama dengan footer.
+        View::composer(['layouts.app', 'privacy'], PublicLayoutComposer::class);
+        View::composer(['layouts.app', 'career.index', 'reservations.status'], InstagramComposer::class);
     }
 }
