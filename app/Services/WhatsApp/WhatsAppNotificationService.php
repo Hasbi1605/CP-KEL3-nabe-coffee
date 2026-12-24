@@ -3,6 +3,7 @@
 namespace App\Services\WhatsApp;
 
 use App\Enums\NotificationStatus;
+use App\Enums\ReservationStatus;
 use App\Mail\ReservationNotificationMail;
 use App\Models\NotificationLog;
 use App\Models\Reservation;
@@ -17,7 +18,21 @@ class WhatsAppNotificationService
 
     public const KIND_REMINDER = 'reminder';
 
+    public const KIND_REJECTED = 'rejected';
+
+    public const KIND_MOVED = 'moved';
+
     public function __construct(private readonly WhatsAppGateway $gateway) {}
+
+    /** Status reservasi yang membuat satu jenis pesan masih relevan. */
+    public static function statusFor(string $kind): ReservationStatus
+    {
+        return match ($kind) {
+            self::KIND_REJECTED => ReservationStatus::Canceled,
+            self::KIND_MOVED => ReservationStatus::Rescheduled,
+            default => ReservationStatus::Confirmed,
+        };
+    }
 
     /**
      * Kirim e-tiket untuk satu reservasi yang sudah confirmed.
@@ -25,11 +40,7 @@ class WhatsAppNotificationService
      */
     public function sendEticket(Reservation $reservation): NotificationLog
     {
-        return $this->attempt(
-            $reservation,
-            self::KIND_ETICKET,
-            ReservationMessageTemplates::eticket($reservation)
-        );
+        return $this->send($reservation, self::KIND_ETICKET);
     }
 
     /**
@@ -37,11 +48,22 @@ class WhatsAppNotificationService
      */
     public function sendReminder(Reservation $reservation): NotificationLog
     {
-        return $this->attempt(
-            $reservation,
-            self::KIND_REMINDER,
-            ReservationMessageTemplates::reminder($reservation)
-        );
+        return $this->send($reservation, self::KIND_REMINDER);
+    }
+
+    public function send(Reservation $reservation, string $kind): NotificationLog
+    {
+        return $this->attempt($reservation, $kind, $this->message($reservation, $kind));
+    }
+
+    private function message(Reservation $reservation, string $kind): string
+    {
+        return match ($kind) {
+            self::KIND_REMINDER => ReservationMessageTemplates::reminder($reservation),
+            self::KIND_REJECTED => ReservationMessageTemplates::rejected($reservation),
+            self::KIND_MOVED => ReservationMessageTemplates::moved($reservation),
+            default => ReservationMessageTemplates::eticket($reservation),
+        };
     }
 
     /**
@@ -138,9 +160,7 @@ class WhatsAppNotificationService
             ->first();
 
         if ($log === null) {
-            $message = $kind === self::KIND_REMINDER
-                ? ReservationMessageTemplates::reminder($reservation)
-                : ReservationMessageTemplates::eticket($reservation);
+            $message = $this->message($reservation, $kind);
 
             $log = NotificationLog::create([
                 'reservation_id' => $reservation->id,
@@ -209,7 +229,7 @@ class WhatsAppNotificationService
         }
 
         $reservation->loadMissing('customer');
-        $email = trim((string) ($reservation->customer?->email ?? ''));
+        $email = trim($reservation->contactEmail());
 
         if ($email === '' || filter_var($email, FILTER_VALIDATE_EMAIL) === false) {
             return;
@@ -227,9 +247,12 @@ class WhatsAppNotificationService
             return;
         }
 
-        $subject = $kind === self::KIND_REMINDER
-            ? '[Nabe Coffee] Pengingat Reservasi Besok — '.$reservation->reservation_code
-            : '[Nabe Coffee] E-Tiket Reservasi — '.$reservation->reservation_code;
+        $subject = '[Nabe Coffee] '.match ($kind) {
+            self::KIND_REMINDER => 'Pengingat Reservasi Besok',
+            self::KIND_REJECTED => 'Reservasi Dibatalkan',
+            self::KIND_MOVED => 'Jadwal Reservasi Dipindah',
+            default => 'E-Tiket Reservasi',
+        }.' — '.$reservation->reservation_code;
 
         try {
             Mail::to($email)->send(new ReservationNotificationMail($subject, $message));

@@ -8,22 +8,26 @@
         $keep = array_filter(['branch_id' => $branchId, 'search' => $search !== '' ? $search : null], fn ($v) => $v !== null);
         $today = today()->toDateString();
         $tomorrow = today()->addDay()->toDateString();
+        $counts = ['todo' => $todoCount, 'unfinished' => $unfinishedCount];
         $tabs = [
             ['Hari ini', ['date' => $today], ! $todo && $date === $today],
             ['Besok', ['date' => $tomorrow], ! $todo && $date === $tomorrow],
             ['Perlu dikonfirmasi', ['tab' => 'todo'], $todo],
-            ['Semua tanggal', ['date' => 'all'], ! $todo && $date === null],
+            ['Belum beres', ['tab' => 'unfinished'], $unfinished],
+            ['Semua tanggal', ['date' => 'all'], ! $todo && ! $unfinished && $date === null],
         ];
     @endphp
     <nav class="tabs" aria-label="Pilihan daftar reservasi">
         @foreach ($tabs as [$label, $query, $active])
-            <a href="{{ route('admin.reservations.index', $query + $keep) }}" @if ($active) aria-current="page" @endif>{{ $label }}@if (($query['tab'] ?? '') === 'todo' && $todoCount > 0)<span class="nav-count">{{ $todoCount }}</span>@endif</a>
+            <a href="{{ route('admin.reservations.index', $query + $keep) }}" @if ($active) aria-current="page" @endif>{{ $label }}@if (($counts[$query['tab'] ?? ''] ?? 0) > 0)<span class="nav-count">{{ $counts[$query['tab']] }}</span>@endif</a>
         @endforeach
     </nav>
 
     <h2 class="mb-3 text-2xl font-bold">
         @if ($todo)
             Menunggu keputusanmu
+        @elseif ($unfinished)
+            Sudah lewat atau uangnya belum diurus
         @elseif ($date !== null)
             Reservasi {{ \Carbon\Carbon::parse($date)->translatedFormat('l, d F Y') }}
         @else
@@ -35,8 +39,8 @@
         @if ($selectedSlot)
             <input type="hidden" name="capacity_slot_id" value="{{ $selectedSlot->id }}" data-slot-date="{{ $selectedSlot->date->toDateString() }}">
         @endif
-        @if ($todo)
-            <input type="hidden" name="tab" value="todo">
+        @if ($todo || $unfinished)
+            <input type="hidden" name="tab" value="{{ $todo ? 'todo' : 'unfinished' }}">
         @else
             <div>
                 <label for="date" class="mb-1 block text-[13px] font-bold text-ink">Tanggal</label>
@@ -54,7 +58,7 @@
                 </select>
             </div>
         @endif
-        @unless ($todo)
+        @unless ($todo || $unfinished)
         <div>
             <label for="status" class="mb-1 block text-[13px] font-bold text-ink">Status</label>
             <select id="status" name="status" class="rounded-[5px] border border-line bg-white px-3 py-2 text-sm text-ink">
@@ -71,7 +75,7 @@
         </div>
         <button type="submit" class="inline-flex h-[38px] items-center rounded-[5px] bg-primary px-4 text-[13px] font-bold text-white hover:brightness-95">Tampilkan</button>
         @if ($hasFilter ?? false)
-            <a href="{{ route('admin.reservations.index', $todo ? ['tab' => 'todo'] : ($date !== null ? ['date' => $date] : [])) }}" class="inline-flex h-[38px] items-center px-2 text-[13px] font-bold text-primary underline hover:text-primary-dark">Reset</a>
+            <a href="{{ route('admin.reservations.index', $todo || $unfinished ? ['tab' => $todo ? 'todo' : 'unfinished'] : ($date !== null ? ['date' => $date] : [])) }}" class="inline-flex h-[38px] items-center px-2 text-[13px] font-bold text-primary underline hover:text-primary-dark">Reset</a>
         @endif
     </form>
 
@@ -92,10 +96,11 @@
         <div class="empty-note">
             <p>{{ match (true) {
                 $todo => 'Semua reservasi mendatang sudah ditangani.',
+                $unfinished => 'Semua reservasi yang lewat sudah dicatat hasilnya.',
                 $date !== null => 'Belum ada reservasi pada tanggal ini.',
                 default => 'Belum ada reservasi yang cocok dengan filter.',
             } }}</p>
-            @if (! $todo && $todoCount > 0)
+            @if (! $todo && ! $unfinished && $todoCount > 0)
                 <a href="{{ route('admin.reservations.index', ['tab' => 'todo'] + $keep) }}">Lihat {{ $todoCount }} reservasi yang perlu dikonfirmasi</a>
             @endif
         </div>
@@ -104,60 +109,44 @@
         <table class="admin-records w-full text-[13px]">
             <thead>
                 <tr class="border-b border-line text-left text-[11px] uppercase tracking-wider text-muted">
-                    <th class="px-3 py-2">Kode</th>
                     <th class="px-3 py-2">Pelanggan</th>
-                    <th class="px-3 py-2">Cabang</th>
-                    @if ($date === null)
-                        <th class="px-3 py-2">Tanggal</th>
-                    @endif
-                    <th class="px-3 py-2">Jam</th>
-                    <th class="px-3 py-2">Tamu</th>
-                    <th class="px-3 py-2">Status</th>
-                    <th class="px-3 py-2">Pembayaran</th>
+                    <th class="px-3 py-2">Jadwal</th>
+                    <th class="px-3 py-2">Status dan pembayaran</th>
                     <th class="px-3 py-2">Aksi</th>
                 </tr>
             </thead>
             <tbody>
                 @foreach ($reservations as $reservation)
                     <tr class="border-b border-line last:border-b-0">
-                        <td class="px-2.5 py-2.5 text-[12px] font-medium"><a href="{{ route('admin.reservations.show', $reservation) }}" class="hover:underline">{{ $reservation->reservation_code }}</a></td>
                         <td class="px-2.5 py-2.5">
-                            <span class="font-bold">{{ $reservation->customer->name }}</span><br>
-                            <span class="text-[12px] text-muted">{{ $reservation->customer->phone }}</span>
+                            <span class="font-bold">{{ $reservation->contactName() }}</span>
+                            <span class="block text-[12px] text-muted">{{ $reservation->customer->phone }}</span>
+                            <a href="{{ route('admin.reservations.show', $reservation) }}" class="whitespace-nowrap text-[12px] font-medium hover:underline">{{ $reservation->reservation_code }}</a>
                         </td>
                         <td class="px-2.5 py-2.5">
-                            {{ $reservation->branch->name }}
-                            @if ($quotaFullSlots[$reservation->capacity_slot_id] ?? false)
-                                <br><x-badge variant="gagal" class="mt-1 whitespace-nowrap">Kuota penuh</x-badge>
-                            @endif
-                        </td>
-                        @if ($date === null)
-                            <td class="whitespace-nowrap px-2.5 py-2.5 text-[12px]">{{ $reservation->reservation_date?->translatedFormat('d M Y') ?? '-' }}</td>
-                        @endif
-                        <td class="whitespace-nowrap px-2.5 py-2.5 tabular-nums"><span class="md:hidden">Pukul </span>{{ $reservation->capacitySlot ? substr($reservation->capacitySlot->start_time, 0, 5) : '-' }}</td>
-                        <td class="whitespace-nowrap px-2.5 py-2.5">
-                            {{ $reservation->guest_count }} orang
+                            <span class="whitespace-nowrap tabular-nums">@if ($date === null){{ $reservation->reservation_date?->translatedFormat('d M Y') ?? '-' }}, @endif{{ $reservation->capacitySlot ? substr($reservation->capacitySlot->start_time, 0, 5) : '-' }}</span>
+                            <span class="block text-[12px] text-muted">{{ Str::after($reservation->branch->name, 'Nabe Coffee ') }}, {{ $reservation->guest_count }} orang</span>
                             @if ($reservation->is_large_group)
-                                <br><x-badge variant="primary" class="mt-1 whitespace-nowrap">Prioritas tinggi</x-badge>
+                                <x-badge variant="primary" class="mt-1 whitespace-nowrap">Prioritas tinggi</x-badge>
+                            @endif
+                            @if ($quotaFullSlots[$reservation->capacity_slot_id] ?? false)
+                                <x-badge variant="gagal" class="mt-1 whitespace-nowrap">Kuota penuh</x-badge>
                             @endif
                         </td>
-                        <td class="whitespace-nowrap px-2.5 py-2.5"><x-badge :variant="$reservation->status->value">{{ $reservation->status->label() }}</x-badge></td>
                         <td class="px-2.5 py-2.5">
-                            @php
-                                $paymentStatus = $reservation->payment?->status;
-                                $paymentVariant = match ($paymentStatus) {
-                                    \App\Enums\PaymentStatus::PaidInFull, \App\Enums\PaymentStatus::DownPaymentReceived => 'sage',
-                                    \App\Enums\PaymentStatus::AwaitingConfirmation => 'gold',
-                                    default => 'grey',
-                                };
-                            @endphp
-                            <x-badge :variant="$paymentVariant" class="whitespace-nowrap">{{ $paymentStatus?->label() ?? 'Belum tercatat' }}</x-badge>
+                            <x-badge :variant="$reservation->status->value" class="whitespace-nowrap">{{ $reservation->statusLabel() }}</x-badge>
+                            @if ($reservation->hasUnsettledMoney())
+                                <x-badge variant="gagal" class="whitespace-nowrap">Uang belum diurus</x-badge>
+                            @endif
+                            @if ($reservation->status !== \App\Enums\ReservationStatus::Canceled)
+                                <span class="mt-1 block text-[13px]">Pembayaran: {{ $reservation->payment?->status->label() ?? 'Belum tercatat' }}</span>
+                            @endif
                             @if ($reservation->items_count > 0)
-                                <span class="mt-1 block whitespace-nowrap text-[11px] font-semibold text-muted">Pre-order · {{ $reservation->items_count }} menu</span>
+                                <span class="block text-[12px] text-muted">Pre-order {{ $reservation->items_count }} menu</span>
                             @endif
                         </td>
-                        <td class="whitespace-nowrap px-2.5 py-2.5">
-                            <div class="flex flex-wrap items-center gap-1.5 md:flex-nowrap">
+                        <td class="px-2.5 py-2.5">
+                            <div class="flex flex-wrap items-center gap-1.5 xl:flex-nowrap">
                                 @include('admin.reservations._actions')
                                 <a href="{{ route('admin.reservations.show', $reservation) }}" class="act">Lihat</a>
                             </div>

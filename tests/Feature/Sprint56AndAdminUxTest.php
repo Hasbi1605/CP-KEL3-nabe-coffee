@@ -180,7 +180,7 @@ class Sprint56AndAdminUxTest extends TestCase
         $this->get(route('admin.branches.show', $this->branch))
             ->assertSee(route('admin.reservations.index', ['branch_id' => $this->branch->id, 'date' => '']));
         $this->get($url)->assertOk()->assertSee($booking->reservation_code)->assertDontSee($other->reservation_code)
-            ->assertSee('DP diterima')->assertSee('Pre-order · 1 menu')->assertSee('Tampilkan semua slot')
+            ->assertSee('DP diterima')->assertSee('Pre-order 1 menu')->assertSee('Tampilkan semua slot')
             ->assertSee(route('admin.reservations.index', $filters));
         $admin = User::factory()->create(['two_factor_confirmed_at' => now(), 'two_factor_secret' => 'JBSWY3DPEHPK3PXP']);
         $this->actingAs($admin)->get($url)->assertOk()->assertViewHas('selectedSlot', null)
