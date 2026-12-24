@@ -52,7 +52,7 @@
                 </ul>
             @endif
         @else
-            <p class="mt-6 max-w-xl text-lg leading-relaxed text-muted">Belum ada lowongan yang dibuka saat ini. Kabar lowongan baru kami bagikan di <a href="https://www.instagram.com/nabecoffee.id/" target="_blank" rel="noopener" class="font-bold text-primary underline underline-offset-4">Instagram Nabe</a>.</p>
+            <p class="mt-6 max-w-xl text-lg leading-relaxed text-muted">Belum ada lowongan yang dibuka saat ini. Kabar lowongan baru kami bagikan di <a href="{{ $instagram['url'] }}" target="_blank" rel="noopener" class="font-bold text-primary underline underline-offset-4">Instagram Nabe</a>.</p>
         @endif
     </section>
 @endsection

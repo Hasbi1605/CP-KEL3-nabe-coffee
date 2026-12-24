@@ -270,6 +270,7 @@
     scrollbar-width: none;
 }
 .drink-row > li { flex: 0 0 66%; scroll-snap-align: center; }
+:where(.drink) { --tint: var(--color-lime); }
 .drink { display: block; border-radius: 5px; }
 .drink-stage { position: relative; display: block; aspect-ratio: 1; }
 .drink-dome {
@@ -281,6 +282,9 @@
     transform-origin: bottom;
 }
 .drink-cup { position: relative; width: 100%; height: 100%; object-fit: contain; translate: 0 -7%; transition: translate 450ms cubic-bezier(.3, 1.6, .5, 1); }
+/* Menu pilihan tanpa gambar khusus: fotonya tampil utuh, tanpa dipotong. */
+.drink-cup.is-framed { position: absolute; inset: auto 0 7%; margin-inline: auto; width: auto; height: auto; max-width: 74%; max-height: 74%; border-radius: 18px; }
+.drink-cup.is-empty { padding: 24%; }
 .drink-info { display: block; padding: 1.25rem .5rem 0; text-align: center; }
 .lens { position: absolute; top: 0; left: 0; z-index: 3; visibility: hidden; pointer-events: none; scale: 0; transition: translate 350ms cubic-bezier(.17, .84, .44, 1), scale 220ms ease-in, visibility 0s 220ms; }
 .lens.is-on { visibility: visible; scale: 1; transition: translate 350ms cubic-bezier(.17, .84, .44, 1), scale 450ms cubic-bezier(.3, 1.6, .5, 1), visibility 0s; }
@@ -334,13 +338,14 @@
 .charm-row { position: absolute; inset: auto 0 clamp(50px, 6vw, 80px); display: flex; flex-wrap: wrap; align-items: end; justify-content: center; gap: 1.5vw; padding-inline: 12px; }
 .charm { width: var(--size); height: var(--size); perspective: 900px; cursor: grab; touch-action: pan-y; user-select: none; -webkit-user-select: none; }
 .charm.is-held { cursor: grabbing; }
-.charm-body { --deep: 15px; --flat: 1; position: relative; width: 100%; height: 100%; transform-style: preserve-3d; }
+.charm-body { --deep: 15px; position: relative; width: 100%; height: 100%; transform-style: preserve-3d; }
 .charm svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
-.charm-edge { color: var(--edge); transform: translateZ(calc(var(--z) * var(--flat))); }
-@media (min-width: 48rem) { .charm-edge:nth-child(even) { display: none; } }
-.charm-front { transform: translateZ(calc(var(--deep) + .5px)); }
-.charm-back { transform: rotateY(180deg) translateZ(calc(var(--deep) + .5px)); }
-.charm-front, .charm-back { backface-visibility: hidden; }
+.charm-edge, .charm-front, .charm-back { backface-visibility: hidden; }
+.charm-edge { color: var(--edge); transform: translateZ(calc(var(--deep) * -1)); }
+.charm-edge.is-back { transform: rotateY(180deg) translateZ(calc(var(--deep) * -1)); }
+.charm-edge.is-middle { backface-visibility: visible; transform: none; }
+.charm-front { transform: translateZ(var(--deep)); }
+.charm-back { transform: rotateY(180deg) translateZ(var(--deep)); }
 .charm-shine { mix-blend-mode: soft-light; }
 .charm-shadow { display: none; }
 .charm-row.is-live { inset: 0; display: block; padding: 0; pointer-events: none; }
@@ -442,9 +447,8 @@
 @media (max-width: 639px) {
     /* Di HP bendanya bertumpuk dua lapis; sisakan ruang supaya tidak menutupi tombol. */
     .charm-board { padding-bottom: calc(var(--size) * 2.5 + 50px); }
-    /* Bendanya lebih kecil di HP: tebalnya ikut ditipiskan dan cukup lima lapis supaya jatuhnya ringan. */
-    .charm-body { --deep: 11px; --flat: .72; }
-    .charm-edge:not(:nth-child(3n + 2)) { display: none; }
+    /* Bendanya lebih kecil di HP, jadi tebalnya ikut ditipiskan. */
+    .charm-body { --deep: 11px; }
 }
 
 @media (prefers-reduced-motion: no-preference) {

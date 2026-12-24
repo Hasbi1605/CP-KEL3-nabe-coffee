@@ -10,7 +10,7 @@
         <h2 class="mb-1 text-2xl font-bold text-ink">Ubah Cabang: {{ $branch->name }}</h2>
         <p class="mb-6 text-[13px] leading-relaxed text-muted">Isian bertanda <span class="text-red" aria-hidden="true">*</span><span class="sr-only">bintang</span> wajib diisi.</p>
 
-        <form action="{{ route('admin.branches.update', $branch) }}" method="POST" data-submit-guard>
+        <form action="{{ route('admin.branches.update', $branch) }}" method="POST" enctype="multipart/form-data" data-submit-guard>
             @csrf
             @method('PUT')
             @include('admin.branches._form', [

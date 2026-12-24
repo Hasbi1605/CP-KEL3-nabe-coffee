@@ -11,7 +11,7 @@
                 <p class="mt-1 max-w-prose text-[13px] leading-relaxed text-muted">Kelola promo yang tampil di katalog dan halaman utama. Promo tanpa cabang berlaku untuk semua cabang.</p>
             </div>
             <div class="flex flex-wrap items-center gap-3">
-                <x-button variant="outline" :href="route('admin.homepage-content.edit')" class="min-h-11 w-full sm:w-auto">Teks Halaman Utama</x-button>
+                <x-button variant="outline" :href="route('admin.homepage-content.edit')" class="min-h-11 w-full sm:w-auto">Atur Halaman Utama</x-button>
                 <x-button variant="primary" :href="route('admin.promotions.create')" class="min-h-11 w-full sm:w-auto">+ Tambah Promo</x-button>
             </div>
         </div>
@@ -46,6 +46,7 @@
                 <thead>
                     <tr class="border-b border-line text-muted uppercase text-[11px] tracking-wider">
                         <th class="px-4 py-3">Judul</th>
+                        <th class="px-4 py-3">Jenis</th>
                         <th class="px-4 py-3">Cabang</th>
                         <th class="px-4 py-3">Periode</th>
                         <th class="px-4 py-3">Aksi</th>
@@ -55,6 +56,7 @@
                     @forelse ($promotions as $promotion)
                         <tr class="border-b border-line/60">
                             <td class="px-4 py-3 font-bold text-ink">{{ $promotion->title }}</td>
+                            <td class="px-4 py-3">{{ $promotion->kind->label() }}</td>
                             <td class="px-4 py-3">{{ $promotion->branch?->name ?? 'Semua cabang' }}</td>
                             <td class="px-4 py-3">{{ $promotion->starts_at->format('d M Y H:i') }} – {{ $promotion->ends_at->format('d M Y H:i') }}</td>
                             <td class="whitespace-nowrap px-4 py-2.5">
@@ -71,7 +73,7 @@
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="4" class="px-4 py-8 text-center text-muted">
+                            <td colspan="5" class="px-4 py-8 text-center text-muted">
                                 @if ($hasFilter)
                                     Tidak ada promo yang cocok dengan filter.
                                 @else

@@ -2,10 +2,13 @@
 
 namespace App\Services\Menu;
 
+use App\Models\Branch;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
+/** Isi halaman publik yang diatur Owner, disimpan sebagai satu berkas JSON. */
 class HomepageContentService
 {
     private const FILE = 'cms/homepage-content.json';
@@ -18,35 +21,71 @@ class HomepageContentService
         'outlet_info_text' => 'Empat cabang Nabe Coffee siap menyambut hari baikmu. Cek alamat, jam operasional, dan peta tiap cabang di bawah ini.',
         'promo_title' => 'PENAWARAN HARI BAIKMU.',
         'promo_text' => 'Promo aktif dari Nabe Coffee untuk menemani kopi dan camilan favoritmu.',
+        'instagram_url' => 'https://www.instagram.com/nabecoffee.id/',
     ];
+
+    /** Menu yang tampil di beranda sebelum Owner memilih sendiri. */
+    private const DEFAULT_FEATURED = [
+        ['name' => 'Eskopsu Nabe', 'description' => 'Kopi susu khas Nabe dengan rasa lembut dan manis.'],
+        ['name' => 'Eskopsu Honey', 'description' => 'Kopi susu dengan manisnya madu.'],
+        ['name' => 'Eskopsu Aren', 'description' => 'Kopi susu dengan aroma khas gula aren.'],
+        ['name' => 'Eskopsu Salted Caramel', 'description' => 'Kopi susu dengan paduan karamel manis dan asin.'],
+    ];
+
+    public const FEATURED_LIMIT = 4;
 
     /**
      * @return array<string, string>
      */
     public function all(): array
     {
-        if (! Storage::disk('local')->exists(self::FILE)) {
-            return self::DEFAULTS;
-        }
+        return array_merge(self::DEFAULTS, array_filter($this->stored(), fn ($value) => is_string($value)));
+    }
 
-        $decoded = json_decode((string) Storage::disk('local')->get(self::FILE), true);
+    public function get(string $key): string
+    {
+        return $this->all()[$key] ?? '';
+    }
 
-        if (! is_array($decoded)) {
-            return self::DEFAULTS;
-        }
+    /** @return list<array{name: string, description: string}> */
+    public function featured(): array
+    {
+        $featured = $this->stored()['featured'] ?? null;
 
-        return array_merge(self::DEFAULTS, array_filter(
-            $decoded,
-            fn ($value) => is_string($value)
-        ));
+        return is_array($featured) ? $this->cleanFeatured($featured) : self::DEFAULT_FEATURED;
+    }
+
+    /** @return array{url: string, handle: string} */
+    public function instagram(): array
+    {
+        $url = $this->get('instagram_url');
+
+        return ['url' => $url, 'handle' => '@'.Str::before(trim((string) parse_url($url, PHP_URL_PATH), '/'), '/')];
+    }
+
+    /**
+     * Cabang yang kontaknya tampil di bagian bawah situs.
+     *
+     * @param  Collection<int, Branch>  $branches  urut berdasarkan id
+     */
+    public function mainBranch(Collection $branches): ?Branch
+    {
+        $id = (int) $this->get('main_branch_id');
+
+        // Sebelum dipilih, cabang utama adalah Soragan.
+        $chosen = $id > 0
+            ? $branches->firstWhere('id', $id)
+            : $branches->first(fn (Branch $branch): bool => str_contains(strtolower((string) $branch->name), 'soragan'));
+
+        return $chosen ?? $branches->first();
     }
 
     /**
      * @param  array<string, mixed>  $content
-     * @return array<string, string>
      */
-    public function update(array $content): array
+    public function update(array $content): void
     {
+        $stored = $this->stored();
         $clean = [];
 
         foreach (self::DEFAULTS as $key => $default) {
@@ -54,20 +93,82 @@ class HomepageContentService
             $clean[$key] = is_string($value) && trim($value) !== '' ? trim($value) : $default;
         }
 
+        // Pilihan menu dan cabang utama hanya berubah bila ikut dikirim.
+        $mainBranch = array_key_exists('main_branch_id', $content) ? $content['main_branch_id'] : ($stored['main_branch_id'] ?? null);
+
+        if (filled($mainBranch)) {
+            $clean['main_branch_id'] = (string) $mainBranch;
+        }
+
+        $featured = array_key_exists('featured', $content) ? (array) $content['featured'] : ($stored['featured'] ?? null);
+
+        if (is_array($featured)) {
+            $clean['featured'] = $this->cleanFeatured($featured);
+        }
+
+        if (! $this->write($clean)) {
+            throw ValidationException::withMessages(['content' => 'Teks halaman utama gagal disimpan. Silakan coba lagi.']);
+        }
+    }
+
+    /** Ikutkan nama baru menu ke daftar beranda. */
+    public function renameFeatured(string $old, string $new): void
+    {
+        $featured = $this->featured();
+        $matches = fn (array $item): bool => mb_strtolower($item['name']) === mb_strtolower($old);
+
+        if (! collect($featured)->contains($matches)) {
+            return;
+        }
+
+        $renamed = array_map(fn (array $item): array => $matches($item) ? [...$item, 'name' => $new] : $item, $featured);
+
+        $this->write([...$this->stored(), 'featured' => $this->cleanFeatured($renamed)]);
+    }
+
+    /** @return array<string, mixed> */
+    private function stored(): array
+    {
+        if (! Storage::disk('local')->exists(self::FILE)) {
+            return [];
+        }
+
+        $decoded = json_decode((string) Storage::disk('local')->get(self::FILE), true);
+
+        return is_array($decoded) ? $decoded : [];
+    }
+
+    /**
+     * Buang baris kosong dan nama ganda, lalu batasi jumlahnya.
+     *
+     * @return list<array{name: string, description: string}>
+     */
+    private function cleanFeatured(array $rows): array
+    {
+        return collect($rows)
+            ->map(fn (mixed $row): array => [
+                'name' => trim((string) (is_array($row) ? ($row['name'] ?? '') : '')),
+                'description' => trim((string) (is_array($row) ? ($row['description'] ?? '') : '')),
+            ])
+            ->filter(fn (array $row): bool => $row['name'] !== '')
+            ->unique(fn (array $row): string => mb_strtolower($row['name']))
+            ->take(self::FEATURED_LIMIT)
+            ->values()
+            ->all();
+    }
+
+    /** Tulis lewat berkas sementara supaya isi lama tidak rusak bila gagal. */
+    private function write(array $content): bool
+    {
         $disk = Storage::disk('local');
         $temporary = self::FILE.'.'.Str::uuid().'.tmp';
 
-        if (! $disk->put($temporary, json_encode($clean, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE)) || ! $disk->move($temporary, self::FILE)) {
+        if (! $disk->put($temporary, json_encode($content, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE)) || ! $disk->move($temporary, self::FILE)) {
             $disk->delete($temporary);
 
-            throw ValidationException::withMessages(['content' => 'Teks halaman utama gagal disimpan. Silakan coba lagi.']);
+            return false;
         }
 
-        return $clean;
-    }
-
-    public function get(string $key): string
-    {
-        return $this->all()[$key] ?? (self::DEFAULTS[$key] ?? '');
+        return true;
     }
 }

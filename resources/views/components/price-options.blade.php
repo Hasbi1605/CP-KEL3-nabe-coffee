@@ -6,13 +6,13 @@
         @foreach ($menu['price_options'] as $option)
             <div>
                 <dt>{{ $option['label'] }}</dt>
-                <dd>Rp{{ number_format($option['price'], 0, ',', '.') }}</dd>
+                <dd><x-price :price="$option['price']" :sale="$option['sale'] ?? null" /></dd>
             </div>
         @endforeach
     </dl>
 @else
     <p {{ $attributes->class('price-options') }}>
-        <b>Rp{{ number_format($menu['price'], 0, ',', '.') }}</b>
+        <b><x-price :price="$menu['price']" :sale="$menu['sale'] ?? null" /></b>
         @if (! empty($menu['variant'])) {{ $menu['variant'] }} @endif
     </p>
 @endif

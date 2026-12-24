@@ -4,9 +4,11 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\CapacitySlotRequest;
+use App\Http\Requests\Admin\ExtendQuotaRequest;
 use App\Models\Branch;
 use App\Models\CapacitySlot;
 use App\Services\DeletionGuard;
+use App\Services\QuotaExtensionService;
 use App\Services\QuotaService;
 use Carbon\CarbonPeriod;
 use DateTimeImmutable;
@@ -53,8 +55,10 @@ class CapacitySlotController extends Controller
 
         $hasFilter = $branchId !== null || $dateFrom !== null || $dateTo !== null || $showPast;
 
+        $maxExtendDate = today()->addDays(QuotaExtensionService::MAX_DAYS)->toDateString();
+
         return view('admin.capacity-slots.index', compact(
-            'slots', 'branches', 'branchId', 'dateFrom', 'dateTo', 'quota', 'hasFilter', 'upcomingOnly'
+            'slots', 'branches', 'branchId', 'dateFrom', 'dateTo', 'quota', 'hasFilter', 'upcomingOnly', 'maxExtendDate'
         ));
     }
 
@@ -114,6 +118,26 @@ class CapacitySlotController extends Controller
             ->with($created > 0 ? 'success' : 'error', $created > 0
                 ? "{$created} sesi kuota berhasil dibuat.".($skipped > 0 ? " {$skipped} tanggal dilewati karena sudah ada." : '')
                 : 'Semua tanggal pada rentang ini sudah punya sesi dengan jam yang sama.');
+    }
+
+    public function extend(ExtendQuotaRequest $request, QuotaExtensionService $extension): RedirectResponse
+    {
+        $result = $extension->extend($request->integer('branch_id') ?: null, $request->validated('until'));
+
+        $warnings = array_filter([
+            $result['without_pattern'] === [] ? null : 'Belum ada jadwal untuk disalin di '.implode(', ', $result['without_pattern']).'. Tambahkan kuota cabang itu dulu.',
+            $result['with_gaps'] === [] ? null : 'Ada hari yang dilewati di '.implode(', ', $result['with_gaps']).' karena hari itu tidak punya jadwal dalam 4 minggu terakhir.',
+        ]);
+
+        $redirect = redirect()->route('admin.capacity-slots.index');
+
+        if ($result['created'] > 0) {
+            $redirect->with('success', "{$result['created']} sesi kuota berhasil dibuat.");
+        } elseif ($warnings === []) {
+            $warnings = ['Tidak ada sesi baru. Kuota sudah sampai tanggal itu.'];
+        }
+
+        return $warnings === [] ? $redirect : $redirect->with('error', implode(' ', $warnings));
     }
 
     public function show(CapacitySlot $slot): View

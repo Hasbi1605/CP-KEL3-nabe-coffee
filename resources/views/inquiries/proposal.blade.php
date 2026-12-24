@@ -68,7 +68,7 @@
                     @include('inquiries._contact', ['organizationLabel' => 'Komunitas atau organisasi'])
                     <x-pdf-input name="attachment" label="Berkas proposal (opsional)" />
                     <x-button type="submit" class="w-full rounded-full! py-4! text-[14px]!" data-loading-text="Mengirim…">Kirim proposal</x-button>
-                    <p class="text-[12px] leading-relaxed text-muted">Mengirim proposal belum memesan tempat. Tanggal dan fasilitas dipastikan setelah tim Nabe membalas.</p>
+                    <p class="text-[12px] leading-relaxed text-muted">Mengirim proposal belum memesan tempat. Tanggal dan fasilitas dipastikan setelah tim Nabe membalas. <a href="{{ route('privacy') }}" target="_blank" rel="noopener" class="font-bold text-primary underline underline-offset-4">Lihat cara datamu dipakai.</a></p>
                 </form>
             @endif
         </div>

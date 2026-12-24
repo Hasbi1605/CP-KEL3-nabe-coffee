@@ -14,11 +14,11 @@
 
             $status = $reservation?->status;
             $stages = match ($status) {
-                \App\Enums\ReservationStatus::Canceled => ['Menunggu', 'Dibatalkan'],
+                \App\Enums\ReservationStatus::Canceled => ['Menunggu', $reservation->statusLabel()],
                 \App\Enums\ReservationStatus::Rescheduled => ['Dijadwal Ulang', 'Dikonfirmasi', 'Selesai'],
                 default => ['Menunggu', 'Dikonfirmasi', 'Selesai'],
             };
-            $activeStep = array_search($status?->label(), $stages, true);
+            $activeStep = $status === \App\Enums\ReservationStatus::Canceled ? 1 : array_search($status?->label(), $stages, true);
 
             // Hitungan hari hanya untuk kunjungan yang masih akan terjadi.
             $daysLeft = $reservation && ! in_array($status, [\App\Enums\ReservationStatus::Canceled, \App\Enums\ReservationStatus::Completed], true)
@@ -110,14 +110,14 @@
                                 @endif
                             </p>
                             <p class="ticket-where">{{ $reservation->branch->name }}, {{ $reservation->guest_count }} orang</p>
-                            <span class="ticket-stamp" data-status="{{ $status->value }}">{{ $status->label() }}</span>
+                            <span class="ticket-stamp" data-status="{{ $status->value }}">{{ $reservation->statusLabel() }}</span>
                             @if ($countdown)
                                 <p class="ticket-soon">{{ $countdown }}</p>
                             @endif
                         </div>
                         <div class="ticket-tear" aria-hidden="true"></div>
                         <div class="ticket-body space-y-7">
-                    <h2 class="font-sans normal-case tracking-normal text-[24px] font-bold text-ink">Hai, {{ $reservation->customer->name }}.</h2>
+                    <h2 class="font-sans normal-case tracking-normal text-[24px] font-bold text-ink">Hai, {{ $reservation->contactName() }}.</h2>
 
                     {{-- Tahap status --}}
                     <ol class="stage-line" style="grid-template-columns: repeat({{ count($stages) }}, 1fr)" aria-label="Tahap status reservasi" data-timeline="{{ $status->value }}">
@@ -135,7 +135,13 @@
                         </div>
                     @elseif ($reservation->status === \App\Enums\ReservationStatus::Canceled)
                         <div class="rounded-2xl bg-soft p-4 text-[15px] text-ink" role="status">
-                            Reservasi ini telah dibatalkan. Kuota tempat pada slot tersebut sudah dilepaskan.
+                            @if ($reservation->no_show_at)
+                                Kami menunggumu, tapi tidak bertemu. Semoga lain kali bisa mampir.
+                            @elseif ($reservation->cancel_reason)
+                                Maaf, reservasi ini tidak bisa kami terima. Alasannya: {{ $reservation->cancel_reason }}
+                            @else
+                                Reservasi ini telah dibatalkan. Kuota tempat pada slot tersebut sudah dilepaskan.
+                            @endif
                         </div>
                     @endif
 
@@ -195,11 +201,11 @@
                                         </tr>
                                     </thead>
                                     <tbody>
-                                        @foreach ($reservation->items as $item)
+                                        @foreach ($reservation->orderLines() as $line)
                                             <tr class="border-b border-line/60 last:border-b-0">
-                                                <td class="px-3.5 py-2 font-medium text-ink">{{ $item->label() }}</td>
-                                                <td class="px-3.5 py-2 text-center text-muted">{{ $item->quantity }}×</td>
-                                                <td class="px-3.5 py-2 text-right font-medium text-ink">Rp{{ number_format((int) $item->subtotal, 0, ',', '.') }}</td>
+                                                <td class="px-3.5 py-2 font-medium text-ink">{{ $line['label'] }}@if ($line['detail'])<small class="block text-muted">{{ $line['detail'] }}</small>@endif</td>
+                                                <td class="px-3.5 py-2 text-center text-muted">{{ $line['quantity'] }}×</td>
+                                                <td class="px-3.5 py-2 text-right font-medium text-ink">Rp{{ number_format($line['subtotal'], 0, ',', '.') }}</td>
                                             </tr>
                                         @endforeach
                                     </tbody>
@@ -232,8 +238,8 @@
 
                     {{-- Aksi Ubah Jadwal & Batalkan Reservasi (sesuai transisi ReservationStatus) --}}
                     @php
-                        $canReschedule = $reservation->status->canTransitionTo(\App\Enums\ReservationStatus::Rescheduled);
-                        $canCancel = $reservation->status->canTransitionTo(\App\Enums\ReservationStatus::Canceled);
+                        $canReschedule = ! $reservation->hasStarted() && $reservation->status->canTransitionTo(\App\Enums\ReservationStatus::Rescheduled);
+                        $canCancel = ! $reservation->hasStarted() && $reservation->status->canTransitionTo(\App\Enums\ReservationStatus::Canceled);
                     @endphp
 
                     @if ($canReschedule || $canCancel)
@@ -304,6 +310,7 @@
                                                             data-time="{{ $slotOption['time'] }}"
                                                             data-left="{{ $slotOption['remaining_quota'] }}"
                                                             data-enough="{{ $slotOption['enough'] ? '1' : '0' }}"
+                                                            data-closed="{{ $slotOption['closed'] ? '1' : '0' }}"
                                                             @selected((string) old('capacity_slot_id') === (string) $slotOption['id'])
                                                             @disabled($slotOption['is_current'])
                                                         >
@@ -380,7 +387,7 @@
                         @if ($adminWhatsappUrl)
                             <a href="{{ $adminWhatsappUrl }}" target="_blank" rel="noopener noreferrer">Hubungi Admin {{ $reservation->branch->name }} via WhatsApp <span aria-hidden="true">&nearr;</span></a>
                         @else
-                            <a href="https://www.instagram.com/nabecoffee.id/" target="_blank" rel="noopener noreferrer">Bantuan Admin (@nabecoffee.id) <span aria-hidden="true">&nearr;</span></a>
+                            <a href="{{ $instagram['url'] }}" target="_blank" rel="noopener noreferrer">Bantuan Admin ({{ $instagram['handle'] }}) <span aria-hidden="true">&nearr;</span></a>
                         @endif
                         <form method="POST" action="{{ route('reservation.status.reset') }}">
                             @csrf

@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Admin\AnalyticsController;
+use App\Http\Controllers\Admin\BranchClosureController;
 use App\Http\Controllers\Admin\BranchController;
 use App\Http\Controllers\Admin\CapacitySlotController;
 use App\Http\Controllers\Admin\DashboardController;
@@ -28,39 +29,27 @@ use App\Http\Controllers\Reservation\ReservationStatusController;
 use App\Http\Controllers\Telegram\TelegramWebhookController;
 use App\Models\Branch;
 use App\Models\Promotion;
+use App\Services\Menu\FeaturedMenuService;
 use App\Services\Menu\HomepageContentService;
-use App\Services\Menu\MenuCatalogService;
+use App\Services\Promotion\PromotionService;
 use Illuminate\Foundation\Http\Middleware\ValidateCsrfToken;
 use Illuminate\Support\Facades\Route;
 
-Route::get('/', function (HomepageContentService $content, MenuCatalogService $catalog) {
-    $flavors = [
-        'Eskopsu Nabe' => 'Kopi susu khas Nabe dengan rasa lembut dan manis.',
-        'Eskopsu Honey' => 'Kopi susu dengan manisnya madu.',
-        'Eskopsu Aren' => 'Kopi susu dengan aroma khas gula aren.',
-        'Eskopsu Salted Caramel' => 'Kopi susu dengan paduan karamel manis dan asin.',
-    ];
-    $prices = $catalog->query(['category' => 'coffee'])
-        ->without('branch')
-        ->whereIn('name', array_keys($flavors))
-        ->groupBy('name')
-        ->selectRaw('name, MIN(price) as starting_price')
-        ->pluck('starting_price', 'name');
+Route::get('/', function (HomepageContentService $content, FeaturedMenuService $featured, PromotionService $promos) {
+    $promotions = Promotion::activeNow()->with('branch')->orderByDesc('starts_at')->get();
 
     return view('welcome', [
-        'signatureDrinks' => collect($flavors)->intersectByKeys($prices)
-            ->map(fn (string $description, string $name) => [
-                'name' => $name,
-                'description' => $description,
-                'price' => $prices[$name],
-            ])->values(),
+        'signatureDrinks' => $featured->drinks(),
         'homepageContent' => $content->all(),
-        'promotions' => Promotion::activeNow()->with('branch')->orderByDesc('starts_at')->get(),
+        'promotions' => $promotions,
+        'promotionBranches' => $promos->branchesFor($promotions),
         // Cabang publik selalu dari database agar perubahan admin
         // (nama, alamat, jam, maps, WA) langsung tercermin di storefront.
         'branches' => Branch::query()->orderBy('id')->get(),
     ]);
 })->name('home');
+
+Route::view('/privasi', 'privacy')->name('privacy');
 
 // Halaman login menangani sendiri pengguna yang sudah masuk agar diarahkan
 // ke dashboard perannya; middleware `guest` bawaan akan mengirim mereka ke
@@ -88,9 +77,8 @@ Route::middleware('auth')->group(function (): void {
 
 Route::middleware(['owner', 'two-factor'])->prefix('admin')->name('admin.')->group(function (): void {
     Route::resource('branches', BranchController::class);
-    Route::resource('menus', MenuController::class);
-    Route::patch('menus/{menu}/toggle-availability', [MenuController::class, 'toggleAvailability'])
-        ->name('menus.toggle-availability');
+    Route::resource('menus', MenuController::class)->except(['index']);
+    Route::post('capacity-slots/extend', [CapacitySlotController::class, 'extend'])->name('capacity-slots.extend');
     // Parameter route disamakan dengan nama variabel di controller ($slot)
     // agar implicit model binding Laravel berjalan.
     Route::resource('capacity-slots', CapacitySlotController::class)
@@ -114,12 +102,20 @@ Route::middleware(['auth', 'role:owner,branch_admin', 'two-factor'])->prefix('ad
 // cabang ditegakkan di ReservationPolicy + scope query di controller.
 Route::middleware(['auth', 'role:owner,branch_admin', 'two-factor'])->prefix('admin')->name('admin.')->group(function (): void {
     Route::resource('reservations', AdminReservationController::class)->only(['index', 'show']);
+    // Admin Cabang hanya menandai menu habis dan menutup cabangnya sendiri.
+    Route::get('menus', [MenuController::class, 'index'])->name('menus.index');
+    Route::patch('menus/{menu}/toggle-availability', [MenuController::class, 'toggleAvailability'])
+        ->name('menus.toggle-availability');
+    Route::resource('closures', BranchClosureController::class)->only(['index', 'store', 'destroy']);
     Route::post('reservations/{reservation}/accept', [AdminReservationController::class, 'accept'])->name('reservations.accept');
     Route::post('reservations/{reservation}/reject', [AdminReservationController::class, 'reject'])->name('reservations.reject');
     Route::post('reservations/{reservation}/reschedule', [AdminReservationController::class, 'reschedule'])->name('reservations.reschedule');
     Route::post('reservations/{reservation}/check-in', [AdminReservationController::class, 'checkIn'])->name('reservations.check-in');
+    Route::post('reservations/{reservation}/no-show', [AdminReservationController::class, 'noShow'])->name('reservations.no-show');
+    Route::post('reservations/{reservation}/refund', [AdminReservationController::class, 'settleRefund'])->name('reservations.refund');
     Route::post('reservations/{reservation}/payment', [AdminReservationController::class, 'markPayment'])->name('reservations.payment');
     Route::resource('inquiries', AdminInquiryController::class)->only(['index', 'show', 'update', 'destroy']);
+    Route::post('inquiries/{inquiry}/book', [AdminInquiryController::class, 'book'])->name('inquiries.book');
     Route::get('inquiries/{inquiry}/attachment', [AdminInquiryController::class, 'attachment'])->name('inquiries.attachment');
     Route::resource('openings', JobOpeningController::class)->except(['show']);
     Route::get('openings/{opening}/preview', [JobOpeningController::class, 'preview'])->name('openings.preview');

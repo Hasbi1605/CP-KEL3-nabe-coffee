@@ -42,6 +42,13 @@ class Menu extends Model
         return $this->hasMany(ReservationItem::class);
     }
 
+    /** Tag "Varian: ..." yang memuat harga per ukuran atau pilihan. */
+    public static function isPriceTag(mixed $tag): bool
+    {
+        return is_string($tag) && str_starts_with($tag, 'Varian: ')
+            && self::parsePriceOptions(trim(substr($tag, strlen('Varian: ')))) !== [];
+    }
+
     public static function resolvePhotoUrl(?string $photo): ?string
     {
         if ($photo === null || trim($photo) === '') {
@@ -80,22 +87,29 @@ class Menu extends Model
         return self::resolvePhotoUrl($this->photo);
     }
 
+    /** Keterangan singkat dari tag selain tag varian. */
+    public function description(): string
+    {
+        $tags = collect($this->tags ?? [])
+            ->filter(fn (mixed $tag) => is_string($tag) && trim($tag) !== '')
+            ->values();
+        $variantTag = $tags->first(fn (string $tag) => str_starts_with($tag, 'Varian: '));
+        $descriptionTags = $tags->reject(
+            fn (string $tag) => $tag === $variantTag || $tag === 'Varian Chicken/Beef'
+        );
+
+        return $descriptionTags->isNotEmpty()
+            ? $descriptionTags->map(fn (string $tag) => ucfirst($tag))->join(', ').'.'
+            : 'Menu pilihan Nabe Coffee, disiapkan segar setiap hari.';
+    }
+
     /**
      * @return array{id: int, branch_id: int, branch_name: string|null, name: string, category: string, description: string, price_options: list<array{label: string, price: int}>, variant: string|null, price: int, image: string|null, image_url: string|null, cutout_url: string|null, thumb_url: string|null, best_seller: bool, promo: bool}
      */
     public function toCatalogArray(bool $hasActivePromotion = false): array
     {
-        $tags = collect($this->tags ?? [])
-            ->filter(fn (mixed $tag) => is_string($tag) && trim($tag) !== '')
-            ->values();
         $variant = $this->variantNote();
         $priceOptions = $this->priceOptions();
-        $descriptionTags = $tags->reject(
-            fn (string $tag) => str_starts_with($tag, 'Varian: ') || $tag === 'Varian Chicken/Beef'
-        );
-        $description = $descriptionTags->isNotEmpty()
-            ? $descriptionTags->map(fn (string $tag) => ucfirst($tag))->join(', ').'.'
-            : 'Menu pilihan Nabe Coffee, disiapkan segar setiap hari.';
 
         return [
             'id' => $this->id,
@@ -103,7 +117,7 @@ class Menu extends Model
             'branch_name' => $this->branch?->name,
             'name' => $this->name,
             'category' => MenuCategory::from($this->category)->label(),
-            'description' => $description,
+            'description' => $this->description(),
             'price_options' => $priceOptions,
             // Keterangan di samping harga tunggal; pilihan yang lebih dari satu sudah lengkap di price_options.
             'variant' => match (count($priceOptions)) {
@@ -136,6 +150,14 @@ class Menu extends Model
         }
 
         return $options;
+    }
+
+    /** Harga satu pilihan, atau null kalau pilihannya tidak ada. */
+    public function priceOf(string $variant): ?int
+    {
+        return $variant === ''
+            ? (int) $this->price
+            : collect($this->priceOptions())->firstWhere('label', $variant)['price'] ?? null;
     }
 
     private function variantNote(): ?string

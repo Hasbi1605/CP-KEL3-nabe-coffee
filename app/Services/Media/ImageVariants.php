@@ -18,7 +18,7 @@ class ImageVariants
     {
         $path = self::path($image);
 
-        if (! preg_match('#^(images/(?:[a-z-]+/)+|storage/(?:menus|promotions)/)([A-Za-z0-9_-]+)\.(?:jpg|png|webp)$#', $path, $match)) {
+        if (! preg_match('#^(images/(?:[a-z-]+/)+|storage/(?:branches|menus|promotions)/)([A-Za-z0-9_-]+)\.(?:jpg|png|webp)$#', $path, $match)) {
             return [];
         }
 

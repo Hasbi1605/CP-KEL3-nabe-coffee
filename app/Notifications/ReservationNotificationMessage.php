@@ -50,7 +50,7 @@ class ReservationNotificationMessage
             $timeRange = "{$start} - {$end} WIB";
         }
 
-        $customerName = $reservation->customer?->name ?? '-';
+        $customerName = $reservation->contactName();
         $customerPhone = $reservation->customer?->phone ?? '-';
         $statusLabel = $reservation->status->label();
         $isHighPriority = ReservationPriorityDetector::isHighPriority($reservation, $context);

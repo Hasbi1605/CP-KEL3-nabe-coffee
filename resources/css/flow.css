@@ -35,8 +35,9 @@
 /* Harga: nama pilihan di atas, harganya di bawah, berjajar seperti kolom. */
 .price-options { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 18px; color: var(--color-muted); font-size: 12px; line-height: 1.35; }
 .price-options :is(dd, b) { color: var(--color-ink); font-size: 14px; font-weight: 700; }
+:is(.price-options, .preorder-options) s { margin-right: 2px; color: var(--color-muted); font-size: .86em; font-weight: 400; }
 .menu-card .price-options :is(dd, b) { font-size: 16px; }
-p.price-options.price-options { column-gap: 6px; }
+p.price-options.price-options { align-items: last baseline; column-gap: 6px; }
 #menu-modal-price .price-options { column-gap: 18px; font-size: 13px; }
 #menu-modal-price .price-options :is(dd, b) { color: var(--color-primary); font-size: 17px; }
 .menu-card .menu-detail-trigger { position: absolute; inset: 0; width: auto; min-height: 0; margin: 0; border: 0; border-radius: 26px; font-size: 0; }
@@ -200,6 +201,7 @@ button.chip[aria-pressed="true"] { border-color: var(--color-primary-dark); back
 .ticket-order :is(li, p) { display: flex; align-items: baseline; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--color-line); font-size: 15px; line-height: 1.35; }
 .ticket-order :is(li, p) span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .ticket-order li strong { font-weight: 500; }
+.ticket-order li small { display: block; color: var(--color-muted); font-size: 13px; }
 .ticket-order p { border: 0; font-weight: 700; }
 .ticket-order p strong { font-size: 18px; color: var(--color-primary); }
 .ticket-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 18px; }
@@ -209,6 +211,7 @@ button.chip[aria-pressed="true"] { border-color: var(--color-primary-dark); back
 
 /* ---------- Reservasi ---------- */
 .resv-grid { display: grid; gap: 28px; align-items: start; }
+.resv-promo { margin-bottom: 20px; padding: 14px 20px; border-radius: 20px; background: var(--color-lime); font-size: 15px; line-height: 1.5; }
 .resv-card { min-width: 0; padding: clamp(20px, 2.8vw, 44px); padding-bottom: 0; border: 1px solid var(--color-line); border-radius: 28px; background: white; }
 .resv-heading { margin-bottom: 22px; font-size: clamp(38px, 4vw, 64px); line-height: .95; outline: none; }
 #step-heading { scroll-margin-top: 13rem; }
@@ -289,6 +292,7 @@ div:not(.date-field) > .date-open { width: 100%; }
 .preorder-bar.is-stuck::before { opacity: 1; }
 .preorder-tabs { display: flex; gap: 8px; padding: 8px 6px; overflow-x: auto; scrollbar-width: none; }
 .preorder-tabs .chip { flex-shrink: 0; }
+.preorder-tabs .chip[hidden] { display: none; }
 .preorder-list { display: grid; }
 /* Nama kategori memisahkan kopi, non-kopi, dan makanan. */
 .preorder-group { display: flex; align-items: center; gap: 16px; margin-top: 30px; font-family: var(--font-display); font-size: clamp(28px, 2.6vw, 38px); font-weight: 700; line-height: 1; text-transform: uppercase; color: var(--color-primary); }
@@ -422,6 +426,8 @@ div:not(.date-field) > .date-open { width: 100%; }
     .preorder-thumb.preorder-thumb { width: 60px; height: 60px; background: radial-gradient(circle 30px at 50% 100%, var(--color-soft) 98%, transparent); }
     .preorder-row { padding-block: 7px; }
     .preorder-options { padding-left: clamp(24px, 52vw - 144px, 70px); }
+    :is(.price-options, .preorder-options) s { display: block; margin: 0; line-height: 1.2; }
+    .preorder-options li > b { text-align: right; line-height: 1.2; }
     .preorder-options li { grid-template-columns: 1fr auto 116px; gap: 8px; min-height: 48px; font-size: 13px; }
     .preorder-row.is-picked .preorder-thumb { background: radial-gradient(circle 30px at 50% 100%, var(--color-lime) 98%, transparent); }
     .step-nav { gap: 9px; margin: 18px -18px 0; padding: 9px 18px; border-radius: 0 0 24px 24px; }

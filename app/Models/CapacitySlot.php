@@ -42,6 +42,11 @@ class CapacitySlot extends Model
         );
     }
 
+    public function timeLabel(): string
+    {
+        return str_replace(':', '.', substr((string) $this->start_time, 0, 5).'–'.substr((string) $this->end_time, 0, 5));
+    }
+
     public function branch()
     {
         return $this->belongsTo(Branch::class);

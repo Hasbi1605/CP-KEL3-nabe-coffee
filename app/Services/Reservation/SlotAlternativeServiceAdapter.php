@@ -97,6 +97,7 @@ class SlotAlternativeServiceAdapter implements SlotAlternativeServiceInterface
             ->orderBy('start_time')
             ->get();
 
+        $quota = $this->quotaService->checkAvailabilityBatch($upcomingSlots);
         $pickedDates = [];
         $secondarySlots = [];
         foreach ($upcomingSlots as $slot) {
@@ -112,7 +113,7 @@ class SlotAlternativeServiceAdapter implements SlotAlternativeServiceInterface
                 continue;
             }
 
-            $remaining = $this->remainingFor($slot);
+            $remaining = $quota[$slot->id]['remaining_quota'];
             if ($remaining < $guests) {
                 continue;
             }
@@ -129,7 +130,7 @@ class SlotAlternativeServiceAdapter implements SlotAlternativeServiceInterface
         // pilihan dari jam lain pada tanggal mendatang yang sama.
         if (count($result) < 3) {
             foreach ($secondarySlots as $slot) {
-                $remaining = $this->remainingFor($slot);
+                $remaining = $quota[$slot->id]['remaining_quota'];
                 if ($remaining < $guests) {
                     continue;
                 }
@@ -145,22 +146,10 @@ class SlotAlternativeServiceAdapter implements SlotAlternativeServiceInterface
         return $result;
     }
 
-    private function remainingFor(CapacitySlot $slot): int
-    {
-        // Konsisten dengan SlotAvailabilityService (PRD BR-2):
-        // sisa = kuota admin - tamu terbooked (pending + confirmed + rescheduled) - estimasi walk-in.
-        return max(
-            0,
-            (int) $slot->max_quota
-                - $this->quotaService->bookedGuests($slot)
-                - max(0, (int) $slot->estimated_walk_in)
-        );
-    }
-
     /**
      * @return array<string, mixed>
      */
-    private function toAlternativeArray(CapacitySlot $slot, string $title, ?int $remaining = null): array
+    private function toAlternativeArray(CapacitySlot $slot, string $title, int $remaining): array
     {
         $time = substr((string) $slot->start_time, 0, 5);
         $endTime = substr((string) $slot->end_time, 0, 5);
@@ -172,7 +161,7 @@ class SlotAlternativeServiceAdapter implements SlotAlternativeServiceInterface
             'date' => Carbon::parse($slot->date)->toDateString(),
             'time' => $time,
             'label' => str_replace(':', '.', $time).' - '.str_replace(':', '.', $endTime),
-            'remaining' => $remaining ?? $this->remainingFor($slot),
+            'remaining' => $remaining,
         ];
     }
 

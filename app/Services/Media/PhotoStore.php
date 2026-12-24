@@ -47,6 +47,16 @@ class PhotoStore
         Storage::disk('public')->delete([$path, dirname($path).'/w'.self::SMALL_WIDTH.'/'.basename($path)]);
     }
 
+    /** Hapus hanya berkas unggahan admin. Foto bawaan repo (images/...) dan alamat luar dibiarkan. */
+    public static function deleteUpload(?string $path): void
+    {
+        $path = preg_replace('#^/?(storage/)?#', '', (string) $path);
+
+        if ($path !== '' && ! str_starts_with($path, 'images/') && ! str_contains($path, '://') && ! str_contains($path, '..')) {
+            self::delete($path);
+        }
+    }
+
     private static function read(File $file): ?GdImage
     {
         $path = $file->getPathname();

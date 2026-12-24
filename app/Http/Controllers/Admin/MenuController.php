@@ -8,16 +8,25 @@ use App\Models\Branch;
 use App\Models\Menu;
 use App\Services\DeletionGuard;
 use App\Services\Media\PhotoStore;
+use App\Services\Menu\FeaturedMenuService;
+use App\Services\Menu\MenuPriceService;
+use App\Services\Reservation\AffectedReservations;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\View\View;
 
 class MenuController extends Controller
 {
     public function index(Request $request): View
     {
-        $branchId = $this->parseBranchFilter($request->query('branch_id'));
+        Gate::authorize('viewAny', Menu::class);
+
+        $user = $request->user();
+        $canManage = $user->can('manage', Menu::class);
+        // Admin Cabang selalu ter-scope ke cabangnya.
+        $branchId = $user->isOwner() ? $this->parseBranchFilter($request->query('branch_id')) : $user->branch_id;
         $category = in_array($request->query('category'), Menu::CATEGORIES, true)
             ? $request->query('category')
             : null;
@@ -38,12 +47,12 @@ class MenuController extends Controller
             ->paginate(15)
             ->withQueryString();
 
-        $branches = Branch::query()->orderBy('name')->get();
+        $branches = $canManage ? Branch::query()->orderBy('name')->get() : collect();
 
-        $hasFilter = $branchId !== null || $category !== null || $available !== null || $search !== '';
+        $hasFilter = ($canManage && $branchId !== null) || $category !== null || $available !== null || $search !== '';
 
         return view('admin.menus.index', compact(
-            'menus', 'branches', 'branchId', 'category', 'available', 'search', 'hasFilter'
+            'menus', 'branches', 'branchId', 'category', 'available', 'search', 'hasFilter', 'canManage'
         ));
     }
 
@@ -100,16 +109,19 @@ class MenuController extends Controller
         return view('admin.menus.show', compact('menu'));
     }
 
-    public function edit(Menu $menu): View
+    public function edit(Menu $menu, MenuPriceService $prices): View
     {
         $branches = Branch::query()->orderBy('name')->get();
+        $siblings = $prices->siblings($menu);
 
-        return view('admin.menus.edit', compact('menu', 'branches'));
+        return view('admin.menus.edit', compact('menu', 'branches', 'siblings'));
     }
 
-    public function update(MenuRequest $request, Menu $menu): RedirectResponse
+    public function update(MenuRequest $request, Menu $menu, MenuPriceService $prices, FeaturedMenuService $featured): RedirectResponse
     {
-        $data = $request->validated();
+        $data = $request->safe()->except('apply_to');
+        $applyTo = $request->validated('apply_to') ?? [];
+        $oldName = $menu->name;
         $data['is_best_seller'] = $request->boolean('is_best_seller');
         $data['is_available'] = $request->boolean('is_available');
 
@@ -136,7 +148,11 @@ class MenuController extends Controller
         }
 
         try {
-            $menu->update($data);
+            $branchCount = DB::transaction(function () use ($menu, $data, $applyTo, $prices): int {
+                $menu->update($data);
+
+                return $applyTo === [] ? 0 : $prices->apply($menu, $applyTo);
+            });
         } catch (\Throwable $exception) {
             // Record gagal diperbarui: bersihkan foto baru yang
             // sempat terunggah, foto lama tetap utuh.
@@ -147,26 +163,50 @@ class MenuController extends Controller
             throw $exception;
         }
 
-        if ($newPhotoPath !== null && $oldPhoto !== null && ! str_starts_with(ltrim($oldPhoto, '/'), 'images/')) {
-            PhotoStore::delete($oldPhoto);
+        if ($newPhotoPath !== null) {
+            PhotoStore::deleteUpload($oldPhoto);
         }
 
-        return redirect()
+        if ($menu->name !== $oldName) {
+            $featured->renamed($oldName, $menu->name);
+        }
+
+        $redirect = redirect()
             ->route('admin.menus.show', $menu)
-            ->with('success', 'Menu berhasil diperbarui.');
+            ->with('success', 'Menu berhasil diperbarui.'
+                .($branchCount > 0 ? " Harga juga diterapkan ke {$branchCount} cabang lain." : ''));
+
+        return $menu->wasChanged('is_available') && ! $menu->is_available
+            ? $this->warnSoldOut($redirect, $menu)
+            : $redirect;
     }
 
     public function toggleAvailability(Menu $menu): RedirectResponse
     {
+        Gate::authorize('toggleAvailability', $menu);
+
         $menu->update([
             'is_available' => ! $menu->is_available,
         ]);
 
         $statusLabel = $menu->is_available ? 'diaktifkan kembali' : 'dinonaktifkan';
 
-        return redirect()
+        $redirect = redirect()
             ->back()
             ->with('success', "Menu \"{$menu->name}\" berhasil {$statusLabel}.");
+
+        return $menu->is_available ? $redirect : $this->warnSoldOut($redirect, $menu);
+    }
+
+    private function warnSoldOut(RedirectResponse $redirect, Menu $menu): RedirectResponse
+    {
+        $reservations = AffectedReservations::forMenu($menu);
+
+        return $reservations->isEmpty() ? $redirect : $redirect->with('affected_reservations', AffectedReservations::notice(
+            "{$reservations->count()} reservasi mendatang sudah memesan {$menu->name}. Hubungi pelanggannya.",
+            $reservations,
+            5,
+        ));
     }
 
     public function destroy(Menu $menu): RedirectResponse
@@ -192,9 +232,7 @@ class MenuController extends Controller
         // Foto seed resmi (images/...) adalah aset repo bersama dan tidak
         // boleh dihapus dari disk saat satu menu dihapus; hanya unggahan
         // admin yang berkasnya dimiliki record ini yang dibersihkan.
-        if ($result['photo'] !== null && ! str_starts_with(ltrim($result['photo'], '/'), 'images/')) {
-            PhotoStore::delete($result['photo']);
-        }
+        PhotoStore::deleteUpload($result['photo']);
 
         return redirect()
             ->route('admin.menus.index')

@@ -39,7 +39,7 @@ class SendReservationEticket implements ShouldQueue
     {
         $reservation = Reservation::find($this->reservationId);
 
-        if ($reservation === null || $reservation->status !== ReservationStatus::Confirmed) {
+        if ($reservation === null || $reservation->status !== ReservationStatus::Confirmed || $reservation->hasStarted()) {
             return;
         }
 

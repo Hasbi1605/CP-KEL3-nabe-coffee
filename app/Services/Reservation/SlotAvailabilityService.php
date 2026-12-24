@@ -48,12 +48,15 @@ class SlotAvailabilityService implements SlotAvailabilityServiceInterface
             return [];
         }
 
-        return $slots->map(function (CapacitySlot $slot) use ($guests): array {
+        $availability = $this->quotaService->checkAvailabilityBatch($slots);
+
+        return $slots->map(function (CapacitySlot $slot) use ($guests, $availability): array {
             $maxQuota = max(0, (int) $slot->max_quota);
 
             // Delegasi ke QuotaService 4.1 (PRD BR-2): sisa = kuota admin
             // - tamu terbooked (pending + confirmed + rescheduled) - estimasi walk-in.
-            $remaining = (int) $this->quotaService->checkAvailability($slot)['remaining_quota'];
+            $remaining = (int) $availability[$slot->id]['remaining_quota'];
+            $isClosed = $availability[$slot->id]['is_closed'];
 
             $time = $this->normalizeTime((string) $slot->start_time);
 
@@ -62,8 +65,9 @@ class SlotAvailabilityService implements SlotAvailabilityServiceInterface
                 'label' => str_replace(':', '.', $time),
                 'max_quota' => $maxQuota,
                 'remaining' => $remaining,
-                'density' => $this->resolveDensity($maxQuota, $remaining),
+                'density' => $isClosed ? 'Tutup' : $this->resolveDensity($maxQuota, $remaining),
                 'is_available' => $remaining >= $guests,
+                'is_closed' => $isClosed,
                 'is_configured' => true,
             ];
         })->values()->all();
@@ -87,6 +91,7 @@ class SlotAvailabilityService implements SlotAvailabilityServiceInterface
             'remaining' => 0,
             'density' => 'Penuh',
             'is_available' => false,
+            'is_closed' => false,
             'is_configured' => $slots !== [],
         ];
     }

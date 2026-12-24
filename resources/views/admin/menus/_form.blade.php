@@ -71,6 +71,33 @@
         </div>
     </div>
 
+    @if (! empty($siblings) && $siblings->isNotEmpty())
+        <fieldset aria-describedby="apply_to-hint">
+            <legend class="{{ $labelClass }}">Terapkan harga ini juga ke:</legend>
+            <div class="grid gap-1 sm:grid-cols-2 sm:gap-x-6">
+                @foreach ($siblings as $sibling)
+                    @php
+                        $row = $sibling->toCatalogArray();
+                    @endphp
+                    <label class="flex min-h-11 cursor-pointer items-center gap-3 py-1 text-[14px] text-ink">
+                        <input type="checkbox" name="apply_to[]" value="{{ $sibling->id }}" class="h-5 w-5 shrink-0 cursor-pointer rounded border-line accent-primary" @checked(in_array($sibling->id, (array) old('apply_to', [])))>
+                        <span>{{ Str::after($sibling->branch->name, 'Nabe Coffee ') }}
+                            <span class="block text-[12px] text-muted">
+                                @if (count($row['price_options']) > 1)
+                                    {{ collect($row['price_options'])->map(fn (array $option): string => $option['label'].' Rp'.number_format($option['price'], 0, ',', '.'))->join(', ') }}
+                                @else
+                                    Rp{{ number_format($sibling->price, 0, ',', '.') }}
+                                @endif
+                            </span>
+                        </span>
+                    </label>
+                @endforeach
+            </div>
+            <p id="apply_to-hint" class="{{ $hintClass }}">Hanya harga yang disalin, termasuk harga per ukuran.</p>
+            @include('admin.partials.field-error', ['errorKey' => 'apply_to.*', 'errorId' => 'apply_to-error'])
+        </fieldset>
+    @endif
+
     <div>
         <label for="photo" class="{{ $labelClass }}">{{ $menu ? 'Foto Menu (kosongkan jika tidak diganti)' : 'Foto Menu' }}</label>
         <div class="mb-3 flex items-center gap-3 @if (! $menu?->photoUrl()) hidden @endif" data-image-preview-wrapper="menu-photo">

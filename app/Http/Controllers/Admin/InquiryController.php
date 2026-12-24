@@ -5,8 +5,10 @@ namespace App\Http\Controllers\Admin;
 use App\Enums\InquiryStatus;
 use App\Enums\InquiryType;
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Admin\EventBookingRequest;
 use App\Http\Requests\Admin\InquiryUpdateRequest;
 use App\Models\Inquiry;
+use App\Services\Inquiry\EventBookingService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -42,14 +44,24 @@ class InquiryController extends Controller
         ]);
     }
 
-    public function show(Inquiry $inquiry): View
+    public function show(Inquiry $inquiry, EventBookingService $events): View
     {
         Gate::authorize('view', $inquiry);
 
         return view('admin.inquiries.show', [
             'inquiry' => $inquiry->load('branch'),
             'statuses' => InquiryStatus::cases(),
+            'booked' => $inquiry->activeReservations()->get(),
+            'sessions' => $events->canBook($inquiry) ? $events->sessions($inquiry) : null,
         ]);
+    }
+
+    /** Pesankan tempat untuk acara yang proposalnya disetujui. */
+    public function book(EventBookingRequest $request, Inquiry $inquiry, EventBookingService $events): RedirectResponse
+    {
+        $count = $events->book($inquiry, array_map('intval', $request->validated('slots')));
+
+        return redirect()->route('admin.inquiries.show', $inquiry)->with('status', $count.' sesi dipesan dan kuotanya sudah terpotong.');
     }
 
     public function update(InquiryUpdateRequest $request, Inquiry $inquiry): RedirectResponse

@@ -96,7 +96,9 @@ class ReservationRescheduleRequest extends FormRequest
 
             $availability = (new QuotaService)->checkAvailability($targetSlot);
 
-            if ((int) $availability['remaining_quota'] < (int) $reservation->guest_count) {
+            if ($availability['is_closed']) {
+                $validator->errors()->add('reservation_date', 'Cabang tutup pada tanggal itu. Pilih tanggal lain.');
+            } elseif ((int) $availability['remaining_quota'] < (int) $reservation->guest_count) {
                 $validator->errors()->add(
                     'reservation_time',
                     'Sisa kuota slot tujuan ('.$availability['remaining_quota'].' tamu) tidak mencukupi untuk '.$reservation->guest_count.' tamu.'
