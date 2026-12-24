@@ -334,13 +334,14 @@
 .charm-row { position: absolute; inset: auto 0 clamp(50px, 6vw, 80px); display: flex; flex-wrap: wrap; align-items: end; justify-content: center; gap: 1.5vw; padding-inline: 12px; }
 .charm { width: var(--size); height: var(--size); perspective: 900px; cursor: grab; touch-action: pan-y; user-select: none; -webkit-user-select: none; }
 .charm.is-held { cursor: grabbing; }
-.charm-body { --deep: 15px; --flat: 1; position: relative; width: 100%; height: 100%; transform-style: preserve-3d; }
+.charm-body { --deep: 15px; position: relative; width: 100%; height: 100%; transform-style: preserve-3d; }
 .charm svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
-.charm-edge { color: var(--edge); transform: translateZ(calc(var(--z) * var(--flat))); }
-@media (min-width: 48rem) { .charm-edge:nth-child(even) { display: none; } }
-.charm-front { transform: translateZ(calc(var(--deep) + .5px)); }
-.charm-back { transform: rotateY(180deg) translateZ(calc(var(--deep) + .5px)); }
-.charm-front, .charm-back { backface-visibility: hidden; }
+.charm-edge, .charm-front, .charm-back { backface-visibility: hidden; }
+.charm-edge { color: var(--edge); transform: translateZ(calc(var(--deep) * -1)); }
+.charm-edge.is-back { transform: rotateY(180deg) translateZ(calc(var(--deep) * -1)); }
+.charm-edge.is-middle { backface-visibility: visible; transform: none; }
+.charm-front { transform: translateZ(var(--deep)); }
+.charm-back { transform: rotateY(180deg) translateZ(var(--deep)); }
 .charm-shine { mix-blend-mode: soft-light; }
 .charm-shadow { display: none; }
 .charm-row.is-live { inset: 0; display: block; padding: 0; pointer-events: none; }
@@ -442,9 +443,8 @@
 @media (max-width: 639px) {
     /* Di HP bendanya bertumpuk dua lapis; sisakan ruang supaya tidak menutupi tombol. */
     .charm-board { padding-bottom: calc(var(--size) * 2.5 + 50px); }
-    /* Bendanya lebih kecil di HP: tebalnya ikut ditipiskan dan cukup lima lapis supaya jatuhnya ringan. */
-    .charm-body { --deep: 11px; --flat: .72; }
-    .charm-edge:not(:nth-child(3n + 2)) { display: none; }
+    /* Bendanya lebih kecil di HP, jadi tebalnya ikut ditipiskan. */
+    .charm-body { --deep: 11px; }
 }
 
 @media (prefers-reduced-motion: no-preference) {

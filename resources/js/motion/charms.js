@@ -33,8 +33,6 @@ if (row) {
         return {
             node, shadow, index,
             body: node.querySelector('.charm-body'),
-            faces: node.querySelectorAll('.charm-front, .charm-back'),
-            light: '',
             radius: Number(node.dataset.radius),
             foot: Number(node.dataset.foot),
             x: 0, y: 0, vx: 0, vy: 0,
@@ -86,7 +84,6 @@ if (row) {
             frames,
             animations: charms.flatMap((charm, index) => {
                 const poses = frames.map(frame => frame[index]);
-                shade(charm);
                 return [
                     charm.node.animate({ transform: poses.map(item => item.node) }, timing),
                     charm.body.animate({ transform: poses.map(item => item.body) }, timing),
@@ -112,16 +109,16 @@ if (row) {
         if (fallen) wake();
     }
 
-    function step() {
+    function step(span = STEP) {
         charms.forEach(charm => {
             if (charm.hold) {
                 charm.vx = (charm.hold.x - charm.x) * 16;
                 charm.vy = (charm.hold.y - charm.y) * 16;
             } else {
-                charm.vy += GRAVITY * STEP;
+                charm.vy += GRAVITY * span;
             }
-            charm.x += charm.vx * STEP;
-            charm.y += charm.vy * STEP;
+            charm.x += charm.vx * span;
+            charm.y += charm.vy * span;
 
             const base = floor - charm.foot * size;
             charm.resting = !charm.hold && charm.y >= base - 1;
@@ -141,19 +138,19 @@ if (row) {
 
             // Seperti boneka tegak: miring karena gerakan, lalu kembali berdiri.
             const sway = Math.max(-38, Math.min(38, charm.vx * 0.045));
-            charm.vz += ((charm.lean + sway - charm.z) * 70 - charm.vz * 7) * STEP;
-            charm.z += charm.vz * STEP;
+            charm.vz += ((charm.lean + sway - charm.z) * 70 - charm.vz * 7) * span;
+            charm.z += charm.vz * span;
 
             if (charm.hold) charm.vspin += (charm.vx * 0.55 - charm.vspin) * 0.04;
             const face = Math.round(charm.spin / 360) * 360 + (charm.hover ? charm.hover.x : charm.yaw + gaze);
             const settle = Math.abs(charm.vspin) < 420 && !charm.hold ? 46 : 0;
-            charm.vspin += ((face - charm.spin) * settle - charm.vspin * (settle ? 7 : 0.9)) * STEP;
-            charm.spin += charm.vspin * STEP;
+            charm.vspin += ((face - charm.spin) * settle - charm.vspin * (settle ? 7 : 0.9)) * span;
+            charm.spin += charm.vspin * span;
 
             const pitch = (charm.hover?.y ?? 0) - Math.max(-30, Math.min(30, charm.hold ? charm.vy * 0.03 : 0));
             const flat = Math.round(charm.tip / 360) * 360 + pitch;
-            charm.vtip += ((flat - charm.tip) * 60 - charm.vtip * 7) * STEP;
-            charm.tip += charm.vtip * STEP;
+            charm.vtip += ((flat - charm.tip) * 60 - charm.vtip * 7) * span;
+            charm.tip += charm.vtip * span;
         });
 
         for (let i = 0; i < charms.length; i++) {
@@ -192,14 +189,6 @@ if (row) {
         };
     }
 
-    /** Cahaya hanya dipasang di dua sisinya, bukan diwariskan ke semua lapisan tebalnya. */
-    function shade(charm) {
-        const light = (1 - Math.sin(charm.spin * Math.PI / 180) * 0.16).toFixed(2);
-        if (light === charm.light) return;
-        charm.light = light;
-        charm.faces.forEach(face => { face.style.filter = `brightness(${light})`; });
-    }
-
     function draw() {
         charms.forEach(charm => {
             const next = pose(charm);
@@ -207,7 +196,6 @@ if (row) {
             charm.body.style.transform = next.body;
             charm.shadow.style.transform = next.shadow;
             charm.shadow.style.opacity = next.dark;
-            shade(charm);
         });
     }
 
@@ -217,9 +205,11 @@ if (row) {
     }
 
     function tick(now) {
-        const passed = Math.min(0.034, (now - last) / 1000);
+        const passed = Math.max(0, Math.min(0.034, (now - last) / 1000));
         last = now;
-        for (let time = 0; time < passed; time += STEP) step();
+        // Waktunya dibagi rata, supaya jaraknya sama di layar 60 maupun 144 Hz.
+        const steps = Math.max(1, Math.round(passed / STEP));
+        for (let turn = 0; turn < steps; turn++) step(passed / steps);
         draw();
         calm = moving() ? 0 : calm + passed;
         frame = visible && calm < 0.5 ? requestAnimationFrame(tick) : 0;
