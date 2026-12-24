@@ -3,6 +3,7 @@
 namespace App\Http\Requests\Admin;
 
 use App\Models\Menu;
+use App\Services\Menu\MenuPriceService;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -55,7 +56,18 @@ class MenuRequest extends FormRequest
             'tags.*' => ['string', 'max:100'],
             'is_best_seller' => ['sometimes', 'boolean'],
             'is_available' => ['sometimes', 'boolean'],
+            'apply_to' => ['nullable', 'array'],
+            // Hanya menu bernama sama (sebelum diubah) di cabang lain.
+            'apply_to.*' => ['integer', Rule::in($this->siblingIds())],
         ];
+    }
+
+    /** @return list<int> */
+    private function siblingIds(): array
+    {
+        $menu = $this->route('menu');
+
+        return $menu instanceof Menu ? app(MenuPriceService::class)->siblings($menu)->modelKeys() : [];
     }
 
     /**
@@ -81,6 +93,9 @@ class MenuRequest extends FormRequest
             'tags.*.max' => 'Setiap tag menu maksimal 100 karakter.',
             'is_best_seller.boolean' => 'Penanda terlaris harus berupa ya atau tidak.',
             'is_available.boolean' => 'Penanda ketersediaan harus berupa ya atau tidak.',
+            'apply_to.array' => 'Pilihan cabang tidak valid.',
+            'apply_to.*.integer' => 'Pilihan cabang tidak valid.',
+            'apply_to.*.in' => 'Pilihan cabang tidak cocok dengan menu ini.',
         ];
     }
 

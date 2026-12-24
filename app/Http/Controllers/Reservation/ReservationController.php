@@ -3,12 +3,14 @@
 namespace App\Http\Controllers\Reservation;
 
 use App\Enums\MenuCategory;
+use App\Enums\PromotionKind;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Reservation\StoreReservationRequest;
 use App\Models\Branch;
 use App\Models\CapacitySlot;
 use App\Services\Menu\MenuCatalogService;
 use App\Services\Payment\PaymentSettingsService;
+use App\Services\Promotion\PromotionService;
 use App\Services\Reservation\Contracts\ReservationCreatorInterface;
 use App\Services\Reservation\Contracts\SlotAlternativeServiceInterface;
 use App\Services\Reservation\Contracts\SlotAvailabilityServiceInterface;
@@ -26,12 +28,16 @@ class ReservationController extends Controller
         private SlotAlternativeServiceInterface $slotAlternatives,
         private ReservationCreatorInterface $reservationCreator,
         private MenuCatalogService $menuCatalog,
+        private PromotionService $promotions,
     ) {}
 
     public function create(Request $request, PaymentSettingsService $settings): View
     {
         $branches = Branch::query()->orderBy('id')->get();
-        $requestedBranch = $request->query('branch');
+        $promotion = $this->requestedPromotion($request);
+        // Promo yang hanya ada di satu cabang langsung memilih cabang itu.
+        $requestedBranch = $request->query('branch')
+            ?? (count($promotion['branches'] ?? []) === 1 ? (string) $promotion['branches'][0]->id : null);
         $selectedBranchId = null;
 
         if ($branches->isNotEmpty()) {
@@ -89,9 +95,9 @@ class ReservationController extends Controller
 
         // Urut per kategori supaya kopi, non-kopi, dan makanan tidak tercampur di daftar pre-order.
         $categoryOrder = array_flip(array_values(MenuCategory::options()));
-        $menusByBranch = $this->menuCatalog
-            ->catalog()
-            ->sortBy(fn (array $menu): int => $categoryOrder[$menu['category']] ?? count($categoryOrder))
+        $menusByBranch = $this->promotions->bundleCatalog()
+            ->concat($this->menuCatalog->catalog())
+            ->sortBy(fn (array $menu): int => $categoryOrder[$menu['category']] ?? -1)
             ->groupBy('branch_id')
             ->map(fn ($items) => $items->values()->all())
             ->all();
@@ -107,9 +113,28 @@ class ReservationController extends Controller
             'dpRequired' => (bool) $settings->get('dp_required'),
             'initialSlots' => $initialSlots,
             'initialAlternatives' => $initialAlternatives,
+            'promotion' => $promotion,
             'initialStep' => $initialStep,
             'ticket' => $ticket,
         ]);
+    }
+
+    /**
+     * Promo dari tautan "Pesan promo ini", kalau masih berjalan dan bisa dipesan.
+     *
+     * @return array{title: string, is_bundle: bool, key: string, branches: list<Branch>}|null
+     */
+    private function requestedPromotion(Request $request): ?array
+    {
+        $promotion = $this->promotions->orderableNow()->firstWhere('id', $request->integer('promo'));
+        $branches = $promotion === null ? [] : $this->promotions->branchesFor(collect([$promotion]))[$promotion->id];
+
+        return $branches === [] ? null : [
+            'title' => $promotion->title,
+            'is_bundle' => $promotion->kind === PromotionKind::Bundle,
+            'key' => 'promo:'.$promotion->id,
+            'branches' => $branches,
+        ];
     }
 
     public function slots(Request $request): JsonResponse

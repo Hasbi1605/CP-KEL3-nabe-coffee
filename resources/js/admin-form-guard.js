@@ -37,6 +37,19 @@ function unlockForm(form) {
     });
 }
 
+// Alasan penolakan untuk pelanggan: ketik sendiri atau pakai kalimat siap pakai.
+function reasonField() {
+    const box = Object.assign(document.createElement('div'), { className: 'ask-reason' });
+    const label = Object.assign(document.createElement('label'), { htmlFor: 'ask-reason', textContent: 'Alasan untuk pelanggan' });
+    const input = Object.assign(document.createElement('textarea'), { id: 'ask-reason', rows: 2, maxLength: 200, required: true });
+    box.append(label, input, ...['Tempat sudah penuh', 'Cabang tutup di hari itu', 'Nomor tidak bisa dihubungi'].map((words) => {
+        const pick = Object.assign(document.createElement('button'), { type: 'button', className: 'act', textContent: words });
+        pick.addEventListener('click', () => { input.value = words; });
+        return pick;
+    }));
+    return { box, input };
+}
+
 // Dialog konfirmasi yang menyebut datanya, pengganti kotak bawaan peramban.
 function askFirst(form, message) {
     const danger = form.hasAttribute('data-danger') || form.querySelector('[name="_method"]')?.value === 'DELETE';
@@ -52,19 +65,24 @@ function askFirst(form, message) {
     });
     const row = document.createElement('div');
     row.append(cancel, confirm);
-    dialog.append(text, row);
+    const reason = form.hasAttribute('data-ask-reason') ? reasonField() : null;
+    dialog.append(text, ...(reason ? [reason.box] : []), row);
     document.body.append(dialog);
 
     return new Promise((resolve) => {
         cancel.addEventListener('click', () => dialog.close());
-        confirm.addEventListener('click', () => dialog.close('yes'));
+        confirm.addEventListener('click', () => {
+            if (reason && !reason.input.reportValidity()) return;
+            if (reason) form.append(Object.assign(document.createElement('input'), { type: 'hidden', name: 'reason', value: reason.input.value.trim() }));
+            dialog.close('yes');
+        });
         dialog.addEventListener('click', (event) => event.target === dialog && dialog.close());
         dialog.addEventListener('close', () => {
             dialog.remove();
             resolve(dialog.returnValue === 'yes');
         });
         dialog.showModal();
-        (danger ? cancel : confirm).focus();
+        (reason?.input ?? (danger ? cancel : confirm)).focus();
     });
 }
 
@@ -113,6 +131,10 @@ if (document.body.classList.contains('admin-app')) {
     document.querySelectorAll('main form[method="GET" i]').forEach((filter) => filter.addEventListener('change', (event) => {
         if (event.target.matches('select') || (event.target.type === 'date' && event.target.value >= '2000')) filter.requestSubmit();
     }));
+
+    // Di HP deretan tab bisa digeser; tab yang aktif harus langsung terlihat.
+    const activeTab = document.querySelector('.tabs [aria-current]');
+    activeTab?.parentElement.scrollTo({ left: activeTab.offsetLeft - 24, behavior: 'instant' });
 
     document.querySelectorAll('[data-toast]').forEach((toast) => setTimeout(() => toast.classList.add('is-leaving'), 6000));
 }
@@ -259,6 +281,12 @@ function initImagePreviews() {
         });
     });
 }
+
+// Keterangan yang ditulis untuk menu lama tidak boleh menempel ke menu yang baru dipilih.
+document.querySelectorAll('select[data-clears]').forEach((select) => select.addEventListener('change', () => {
+    const target = document.getElementById(select.dataset.clears);
+    if (target) target.value = '';
+}));
 
 initPaymentSettingsForm();
 initCharCounters();

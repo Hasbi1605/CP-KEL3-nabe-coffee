@@ -134,12 +134,13 @@ class Sprint56AndAdminUxTest extends TestCase
         $this->assertLessThanOrEqual($queries, count(DB::getQueryLog()));
     }
 
-    public function test_hanya_owner_bisa_mengubah_ketersediaan_tanpa_menghapus_histori(): void
+    public function test_ketersediaan_diubah_tanpa_menghapus_histori_dan_ditolak_untuk_cabang_lain(): void
     {
         $menu = Menu::factory()->for($this->branch)->create();
         $booking = $this->booking(menu: $menu);
         $toggle = route('admin.menus.toggle-availability', $menu);
-        $this->actingAs(User::factory()->for($this->branch)->create())->patch($toggle)->assertForbidden();
+        $otherAdmin = User::factory()->create(['two_factor_secret' => 'JBSWY3DPEHPK3PXP', 'two_factor_confirmed_at' => now()]);
+        $this->withSession(['two_factor.passed' => true])->actingAs($otherAdmin)->patch($toggle)->assertForbidden();
         $this->owner();
         $this->patch($toggle)->assertRedirect();
         $this->assertFalse($menu->refresh()->is_available);
@@ -180,7 +181,7 @@ class Sprint56AndAdminUxTest extends TestCase
         $this->get(route('admin.branches.show', $this->branch))
             ->assertSee(route('admin.reservations.index', ['branch_id' => $this->branch->id, 'date' => '']));
         $this->get($url)->assertOk()->assertSee($booking->reservation_code)->assertDontSee($other->reservation_code)
-            ->assertSee('DP diterima')->assertSee('Pre-order · 1 menu')->assertSee('Tampilkan semua slot')
+            ->assertSee('DP diterima')->assertSee('Pre-order 1 menu')->assertSee('Tampilkan semua slot')
             ->assertSee(route('admin.reservations.index', $filters));
         $admin = User::factory()->create(['two_factor_confirmed_at' => now(), 'two_factor_secret' => 'JBSWY3DPEHPK3PXP']);
         $this->actingAs($admin)->get($url)->assertOk()->assertViewHas('selectedSlot', null)

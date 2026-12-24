@@ -59,7 +59,7 @@ if (picker && slots.length) {
             const usable = !slot.disabled && slot.dataset.enough === '1';
             return make('button', { type: 'button', value: slot.value, disabled: !usable, className: 'slot-choice-btn' },
                 make('strong', { textContent: slot.dataset.time.split('–')[0] }),
-                make('small', { textContent: slot.disabled ? 'Jadwalmu sekarang' : usable ? `Sisa ${slot.dataset.left} kursi` : 'Tidak cukup' }));
+                make('small', { textContent: slot.disabled ? 'Jadwalmu sekarang' : usable ? `Sisa ${slot.dataset.left} kursi` : slot.dataset.closed === '1' ? 'Tutup' : 'Tidak cukup' }));
         }));
         pressed(times, select.value);
     }

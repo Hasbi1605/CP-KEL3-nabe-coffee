@@ -70,11 +70,12 @@ class SubmissionStatusService
         return [
             'title' => $record->event_name,
             'where' => $branch,
-            'facts' => [
+            'facts' => array_filter([
                 'Acara' => $record->event_name,
                 'Tanggal acara' => $record->event_date?->translatedFormat('l, j F Y') ?? '-',
                 'Cabang' => $branch,
-            ] + $sent,
+                'Jam' => $record->bookedSessions(),
+            ]) + $sent,
         ];
     }
 

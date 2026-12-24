@@ -24,6 +24,10 @@ Di akhir setiap sprint, PM memindahkan isi `[Unreleased]` ke versi baru dengan t
 
 ## [Unreleased]
 - Maskot yang jatuh di bagian "Kapan mampir?" jauh lebih ringan, terutama di desktop: tiap benda kini digambar tiga lapis, bukan sembilan, dengan ketebalan yang sama (8.1)
+- Owner bisa mengunggah, mengganti, dan menghapus foto cabang; memilih sampai 4 menu di beranda beserta keterangannya; mengatur alamat Instagram dan cabang utama; serta menerapkan harga menu ke cabang lain sekaligus. Halaman Privasi baru di `/privasi` ditautkan dari footer dan formulir publik (3.4, 2.2)
+- Kuota dan stok cabang: Admin Cabang bisa menandai menu cabangnya habis (dengan peringatan bila menu itu sudah dipesan reservasi mendatang), Owner dan Admin Cabang bisa menutup cabang pada tanggal tertentu lewat halaman Tutup cabang sehingga tidak bisa dipesan atau dijadwal ulang ke sana, serta dashboard Owner memperingatkan cabang yang kuotanya hampir habis dengan tombol Perpanjang kuota. Perlu `php artisan migrate` (2.2, 4.1)
+- Proposal acara yang disetujui bisa langsung dipesankan tempat dari halaman admin, sehingga kuota sesinya terpotong dan jamnya terlihat di Cek Status; jalankan `php artisan migrate` (8.5)
+- Pelanggan dikabari lewat WhatsApp (atau email) saat reservasinya ditolak atau dipindah admin, lengkap dengan alasannya. Admin bisa mencatat tamu yang tidak datang, menandai uang reservasi batal sudah dikembalikan atau hangus, dan melihat yang tertinggal di tab Belum beres. Nomor yang sama tidak bisa memesan dua kali di jam yang sama, dan reservasi yang jamnya sudah lewat tidak bisa diubah pelanggan; jalankan `php artisan migrate` (5.2, 5.3, 4.4)
 - Pelamar dan pengaju bisa mengecek status di halaman Cek Status memakai kode dan nomor WhatsApp, staf mendapat kabar Telegram/email untuk lamaran dan pengajuan baru, dan lowongan yang sudah ditutup menampilkan halaman yang ramah; jalankan `php artisan migrate` (8.4, 8.5)
 - Gulir halaman publik lebih ringan di HP dan desktop: animasi beranda menempel ke gulir tanpa JavaScript per bingkai, bilah atas tanpa blur, dan peta Google dimuat saat diminta (8.1)
 - Teks pembuka cerita di beranda jadi satu kalimat pendek tanpa foto kecil di sela kata, dan ukurannya tidak lagi bersaing dengan judul (8.1)
@@ -34,6 +38,7 @@ Di akhir setiap sprint, PM memindahkan isi `[Unreleased]` ke versi baru dengan t
 - Detail menu membuka dan menutup lebih ringan di HP karena browser tidak lagi memotret seluruh halaman untuk animasinya (8.2)
 - Tanda promo di katalog menu dihapus karena promo berlaku per cabang, bukan per menu, sehingga semua menu ikut tertulis promo (8.2)
 - Pelanggan bisa memilih ukuran, suhu, atau pilihan lauk saat pre-order dan totalnya mengikuti harga pilihan itu; pilihannya tercatat di tiket, cek status, pesan WhatsApp, dan halaman admin. Perlu `php artisan migrate` (5.1)
+- Promo bisa berupa info, paket dengan satu harga, atau diskon menu. Paket dan diskon bisa dipesan lewat pre-order, harganya dihitung server sesuai jadwal kunjungan, dan tercatat di tiket, cek status, WhatsApp, serta admin. Perlu `php artisan migrate` (3.4, 5.1)
 - Maskot yang jatuh di bagian "Kapan mampir?" lebih mulus saat halaman digulir: lintasannya dihitung lebih dulu dan lapisannya lebih sedikit di HP (8.1)
 - Halaman publik di HP lebih proporsional: beranda lebih pendek (cerita berdampingan dengan fotonya, nama cabang dua kolom, banner promo dan galeri lebih kecil), footer lebih ringkas, poster Proposal menjadi spanduk pendek, dan halaman login muat satu layar (8.1, 8.5, 1.2)
 - Halaman Career di HP lebih ringkas: kartu lowongan menjadi tiket pendek sehingga beberapa posisi terlihat sekaligus, kartu nama berdampingan dengan kalimat pembuka, dan pilihan cabang satu baris yang bisa digeser (8.3)

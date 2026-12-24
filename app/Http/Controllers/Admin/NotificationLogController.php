@@ -3,11 +3,11 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Enums\NotificationStatus;
-use App\Enums\ReservationStatus;
 use App\Http\Controllers\Controller;
 use App\Jobs\SendBranchEmailNotification;
 use App\Jobs\SendBranchTelegramNotification;
 use App\Jobs\SendReservationEticket;
+use App\Jobs\SendReservationNotice;
 use App\Jobs\SendReservationReminder;
 use App\Models\Branch;
 use App\Models\Inquiry;
@@ -99,8 +99,8 @@ class NotificationLogController extends Controller
         }
 
         if ($notificationLog->channel === 'whatsapp') {
-            if ($reservation->status !== ReservationStatus::Confirmed) {
-                return redirect()->back()->with('error', 'Notifikasi WhatsApp hanya dapat dikirim ulang untuk reservasi berstatus Terkonfirmasi.');
+            if ($reservation->status !== WhatsAppNotificationService::statusFor($notificationLog->kind)) {
+                return redirect()->back()->with('error', 'Status reservasinya sudah berubah, jadi pesan WhatsApp ini tidak dikirim ulang.');
             }
 
             $hasNewerLog = NotificationLog::query()
@@ -125,11 +125,12 @@ class NotificationLogController extends Controller
             if ($record !== null) {
                 app(SubmissionNotificationDispatcher::class)->queue($notificationLog);
             } elseif ($notificationLog->channel === 'whatsapp') {
-                if ($notificationLog->kind === WhatsAppNotificationService::KIND_REMINDER) {
-                    SendReservationReminder::dispatch($reservation->id);
-                } else {
-                    SendReservationEticket::dispatch($reservation->id);
-                }
+                match ($notificationLog->kind) {
+                    WhatsAppNotificationService::KIND_REMINDER => SendReservationReminder::dispatch($reservation->id),
+                    WhatsAppNotificationService::KIND_REJECTED,
+                    WhatsAppNotificationService::KIND_MOVED => SendReservationNotice::dispatch($reservation->id, $notificationLog->kind),
+                    default => SendReservationEticket::dispatch($reservation->id),
+                };
             } elseif ($notificationLog->channel === BranchNotificationDispatcher::CHANNEL_TELEGRAM) {
                 SendBranchTelegramNotification::dispatch(
                     $notificationLog->id,

@@ -174,7 +174,7 @@
                 <ul class="footer-branches">
                     @foreach ($footerBranches as $row)
                         <li>
-                            <a href="{{ url('/#outlet') }}" data-footer-branch="{{ implode(',', $row['minutes']) }}" @class(['is-open' => $row['open']])>
+                            <a href="{{ url('/#outlet') }}" data-footer-branch="{{ implode(',', $row['minutes']) }}" @if ($row['closed_today']) data-footer-closed @endif @class(['is-open' => $row['open']])>
                                 <strong>{{ $row['name'] }}</strong>
                                 <span>{{ $row['hours'] }}</span>
                                 <span class="footer-state">{{ $row['open'] ? 'Buka' : 'Tutup' }}</span>
@@ -188,13 +188,13 @@
                 <div>
                     <h2>HUBUNGI KAMI</h2>
                     <p class="font-bold">{{ $footerMainBranch['title'] }}</p>
-                    <p>{{ $footerMainBranch['address'] }}</p>
-                    <p>{{ $footerMainBranch['hours'] }}</p>
+                    @if ($footerMainBranch['address'])<p>{{ $footerMainBranch['address'] }}</p>@endif
+                    @if ($footerMainBranch['hours'])<p>{{ $footerMainBranch['hours'] }}</p>@endif
                     <p class="mt-3 flex flex-wrap gap-x-6">
                         @if (! empty($footerMainBranch['whatsapp_url']))
                             <a href="{{ $footerMainBranch['whatsapp_url'] }}" target="_blank" rel="noopener noreferrer">WhatsApp {{ $footerMainBranch['whatsapp_display'] }}</a>
                         @endif
-                        <a href="https://www.instagram.com/nabecoffee.id/" target="_blank" rel="noopener noreferrer">Instagram @nabecoffee.id</a>
+                        <a href="{{ $instagram['url'] }}" target="_blank" rel="noopener noreferrer">Instagram {{ $instagram['handle'] }}</a>
                     </p>
                 </div>
                 <nav aria-label="Jelajah">
@@ -207,6 +207,7 @@
                         @foreach ($joinLinks as $link)
                             <li><a href="{{ route($link['route']) }}">{{ $link['label'] }}</a></li>
                         @endforeach
+                        <li><a href="{{ route('privacy') }}">Privasi</a></li>
                     </ul>
                 </nav>
             </div>

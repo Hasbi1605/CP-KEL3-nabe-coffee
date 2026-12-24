@@ -3,14 +3,19 @@
 namespace App\Services\Menu;
 
 use App\Enums\MenuCategory;
+use App\Enums\PromotionKind;
 use App\Models\Branch;
 use App\Models\Menu;
 use App\Models\Promotion;
+use App\Services\Promotion\PromotionService;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Collection;
 
 class MenuCatalogService
 {
+    public function __construct(private readonly PromotionService $promotions) {}
+
     /**
      * Ambil katalog publik: hanya menu tersedia, bisa difilter kategori,
      * rentang harga, cabang, dan kata kunci nama/tag.
@@ -21,22 +26,25 @@ class MenuCatalogService
     public function catalog(array $filters = [], bool $deduplicateAcrossBranches = false): Collection
     {
         // Menandai cabang yang sedang punya promo, untuk catatan di langkah pre-order.
-        // Bukan berarti menunya ikut promo: data promo tidak menyebut menu tertentu.
+        // Hanya promo berupa pengumuman; paket dan diskon sudah terlihat di harganya.
         $promotionBranchIds = Promotion::query()
             ->activeNow()
+            ->where('kind', PromotionKind::Info)
             ->pluck('branch_id')
             ->map(fn ($id) => $id === null ? 0 : (int) $id)
             ->unique()
             ->all();
         $hasGlobalPromotion = in_array(0, $promotionBranchIds, true);
 
+        $orderable = $this->promotions->orderableNow();
+
         $items = $this->query($filters)
             ->orderByDesc('is_best_seller')
             ->orderBy('name')
             ->get()
-            ->map(fn (Menu $menu) => $menu->toCatalogArray(
+            ->map(fn (Menu $menu) => $this->promotions->withSale($menu->toCatalogArray(
                 $hasGlobalPromotion || in_array((int) $menu->branch_id, $promotionBranchIds, true)
-            ))
+            ), $menu, $orderable))
             ->values();
 
         if (! $deduplicateAcrossBranches || $this->nullableInt($filters['branch_id'] ?? null) !== null) {
@@ -82,6 +90,12 @@ class MenuCatalogService
                 $representative['branch_label'] = count($branchNames) > 1
                     ? 'Tersedia di '.count($branchNames).' cabang'
                     : ($branchNames[0] ?? null);
+
+                // Harga promo hanya ditulis kalau berlaku di semua cabang yang menjualnya.
+                if ($group->contains(fn (array $item): bool => $item['discounts'] === [])) {
+                    unset($representative['sale']);
+                    $representative['price_options'] = array_map(fn (array $option): array => Arr::except($option, 'sale'), $representative['price_options']);
+                }
 
                 return $representative;
             })

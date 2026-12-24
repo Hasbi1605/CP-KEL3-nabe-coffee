@@ -16,6 +16,7 @@
         <textarea name="description" id="description" rows="3" maxlength="2000" class="w-full bg-white text-ink px-3 py-2.5 rounded-[5px] border border-line focus:border-primary focus:ring-1 focus:ring-primary">{{ $descriptionValue }}</textarea>
         <p class="mt-1 text-right text-[11px] text-muted" data-char-counter="description">{{ mb_strlen($descriptionValue) }} / 2000 karakter</p>
     </div>
+    @include('admin.promotions._offer')
     <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <x-input name="starts_at" type="datetime-local" label="Mulai" :value="old('starts_at', isset($promotion) ? $promotion->starts_at->format('Y-m-d\TH:i') : '')" required />
         <x-input name="ends_at" type="datetime-local" label="Selesai" :value="old('ends_at', isset($promotion) ? $promotion->ends_at->format('Y-m-d\TH:i') : '')" required />

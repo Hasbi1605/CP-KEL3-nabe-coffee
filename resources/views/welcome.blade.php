@@ -95,18 +95,21 @@
 
     @if ($signatureDrinks->isNotEmpty())
         <section id="signature" class="signature" aria-labelledby="signature-title">
-            <h2 id="signature-title" data-rise>MEET YOUR <span>ESKOPSU.</span></h2>
+            <h2 id="signature-title" data-rise>MEET YOUR <span>{{ $signatureDrinks->every(fn (array $drink): bool => Str::contains($drink['name'], 'Eskopsu', true)) ? 'ESKOPSU.' : 'PICKS.' }}</span></h2>
             <ul class="drink-row">
                 @foreach ($signatureDrinks as $drink)
                     @php
-                        $flavor = Str::slug($drink['name']);
                         $price = 'Mulai Rp'.number_format($drink['price'], 0, ',', '.');
                     @endphp
                     <li>
-                        <a href="{{ route('menu.index', ['search' => $drink['name']]) }}" class="drink" data-flavor="{{ $flavor }}" data-name="{{ $drink['name'] }}" data-price="{{ $price }}">
+                        <a href="{{ route('menu.index', ['search' => $drink['name']]) }}" class="drink" data-flavor="{{ $drink['flavor'] }}" data-name="{{ $drink['name'] }}" data-price="{{ $price }}">
                             <span class="drink-stage">
                                 <span class="drink-dome"></span>
-                                <x-photo :src="'images/signature/'.$flavor.'.webp'" sizes="(min-width: 64rem) 22vw, 60vw" alt="" width="900" height="900" loading="lazy" class="drink-cup" />
+                                @if ($drink['image'])
+                                    <x-photo :src="$drink['image']" sizes="(min-width: 64rem) 22vw, 60vw" alt="" :width="$drink['size']" :height="$drink['size']" loading="lazy" :class="$drink['framed'] ? 'drink-cup is-framed' : 'drink-cup'" />
+                                @else
+                                    <img src="{{ asset('images/brand/logo-nabe-480.png') }}" alt="" loading="lazy" class="drink-cup is-empty">
+                                @endif
                             </span>
                             <span class="drink-info">
                                 <strong class="font-display text-3xl font-bold uppercase leading-none">{{ $drink['name'] }}</strong>
@@ -144,6 +147,7 @@
             @else
                 <div class="promo-row">
                     @foreach ($promotions as $promotion)
+                        @php $sellers = $promotionBranches[$promotion->id] ?? []; @endphp
                         <article data-promo @class(['promo-panel', 'is-open' => $loop->first])>
                             @if ($promotion->banner)
                                 <x-photo :src="'storage/'.ltrim($promotion->banner, '/')" sizes="(min-width: 64rem) 50vw, 100vw" :alt="$promotion->title" loading="lazy" class="promo-banner" />
@@ -152,7 +156,10 @@
                             <div id="promo-{{ $loop->index }}" class="promo-detail wrap-anywhere">
                                 <p>{{ $promotion->description }}</p>
                                 @if ($promotion->terms)<p class="text-[13px]">Syarat: {{ $promotion->terms }}</p>@endif
-                                <p class="text-[13px] font-bold text-primary-dark">{{ $promotion->branch?->name ?? 'Seluruh Cabang' }} &middot; {{ $promotion->starts_at->format('d/m/Y H:i') }} &ndash; {{ $promotion->ends_at->format('d/m/Y H:i') }}</p>
+                                <p class="text-[13px] font-bold text-primary-dark">{{ $sellers !== [] && count($sellers) < count($branches) ? collect($sellers)->pluck('name')->join(', ', ' dan ') : ($promotion->branch?->name ?? 'Seluruh Cabang') }} &middot; {{ $promotion->starts_at->format('d/m/Y H:i') }} &ndash; {{ $promotion->ends_at->format('d/m/Y H:i') }}</p>
+                                @if ($sellers !== [])
+                                    <p><x-button :href="route('reservation.create', ['promo' => $promotion->id])" class="rounded-full!">Pesan promo ini <span aria-hidden="true">↗</span></x-button></p>
+                                @endif
                             </div>
                         </article>
                     @endforeach
