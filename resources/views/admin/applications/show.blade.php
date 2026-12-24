@@ -3,10 +3,6 @@
 @section('title', 'Lamaran '.$application->name)
 @section('page_title', 'Karier')
 
-@php
-    $greeting = 'Halo '.$application->name.', kami dari Nabe Coffee. Terima kasih sudah melamar sebagai '.$application->opening->title.' ('.$application->code.').';
-@endphp
-
 @section('content')
     <div class="w-full">
         <a href="{{ route('admin.applications.index') }}" class="inline-flex min-h-11 items-center text-[13px] font-bold text-primary hover:underline">Kembali ke daftar</a>
@@ -24,7 +20,7 @@
                 </dl>
                 <div class="mt-5 flex flex-wrap gap-3">
                     <x-button :href="route('admin.applications.cv', $application)" class="min-h-11">Unduh CV</x-button>
-                    <x-button variant="outline" :href="App\Services\WhatsApp\WaMeLink::url($application->whatsapp, $greeting)" target="_blank" rel="noopener" class="min-h-11">Hubungi di WhatsApp</x-button>
+                    <x-button variant="outline" :href="App\Services\WhatsApp\WaMeLink::url($application->whatsapp, $application->whatsappMessage())" target="_blank" rel="noopener" class="min-h-11">Hubungi lewat WhatsApp</x-button>
                 </div>
                 @if ($application->answers)
                     <dl class="mt-6 grid gap-5 border-t border-line pt-5 text-sm">

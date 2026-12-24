@@ -2,12 +2,15 @@
 
 namespace App\Http\Controllers\Career;
 
+use App\Enums\JobStatus;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Career\StoreApplicationRequest;
 use App\Models\Branch;
 use App\Models\JobOpening;
+use App\Notifications\SubmissionNotificationDispatcher;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\View\View;
 
 class CareerController extends Controller
@@ -33,16 +36,27 @@ class CareerController extends Controller
         ]);
     }
 
-    public function show(JobOpening $opening): View
+    public function show(JobOpening $opening): View|Response
     {
-        abort_unless($opening->isAccepting(), 404);
+        if ($opening->isAccepting()) {
+            return view('career.show', ['opening' => $opening->load('branch'), 'preview' => false]);
+        }
 
-        return view('career.show', ['opening' => $opening->load('branch'), 'preview' => false]);
+        abort_if($opening->status === JobStatus::Draft, 404);
+
+        return response()->view('career.closed', [
+            'opening' => $opening,
+            'others' => JobOpening::query()->accepting()->with('branch')->latest()->latest('id')->limit(6)->get(),
+        ], 410)->header('X-Robots-Tag', 'noindex');
     }
 
-    public function store(StoreApplicationRequest $request, JobOpening $opening): RedirectResponse
+    public function store(StoreApplicationRequest $request, JobOpening $opening, SubmissionNotificationDispatcher $notifications): RedirectResponse
     {
-        abort_unless($opening->isAccepting(), 404);
+        if (! $opening->isAccepting()) {
+            abort_if($opening->status === JobStatus::Draft, 404);
+
+            return redirect()->route('career.show', $opening);
+        }
 
         // Kolom jebakan untuk bot: pengunjung biasa tidak pernah melihatnya.
         if ($request->filled('website')) {
@@ -60,6 +74,8 @@ class CareerController extends Controller
             'cv' => $path,
             'answers' => $request->answers(),
         ]);
+
+        $notifications->dispatch($application);
 
         return redirect()->to(route('career.show', $opening).'#form')
             ->with('application', ['code' => $application->code, 'name' => $application->name]);

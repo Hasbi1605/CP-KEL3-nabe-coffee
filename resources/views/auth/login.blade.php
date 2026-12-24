@@ -82,6 +82,8 @@
                 </label>
             </div>
 
+            <p class="text-[12px] text-muted">Lupa kata sandi? Minta Owner meresetnya.</p>
+
             <!-- Submit Button -->
             <div class="pt-2">
                 <x-button

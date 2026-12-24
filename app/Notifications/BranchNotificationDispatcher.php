@@ -179,7 +179,7 @@ class BranchNotificationDispatcher
             ->exists();
     }
 
-    private function resolveTelegramChatId(Branch $branch): string
+    public function resolveTelegramChatId(Branch $branch): string
     {
         $fromDb = trim((string) ($branch->telegram_chat_id ?? ''));
         if ($fromDb !== '') {

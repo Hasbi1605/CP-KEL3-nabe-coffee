@@ -7,6 +7,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Inquiry\StoreInquiryRequest;
 use App\Models\Branch;
 use App\Models\Inquiry;
+use App\Notifications\SubmissionNotificationDispatcher;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Str;
 use Illuminate\View\View;
@@ -29,7 +30,7 @@ class InquiryController extends Controller
         ]);
     }
 
-    public function store(StoreInquiryRequest $request): RedirectResponse
+    public function store(StoreInquiryRequest $request, SubmissionNotificationDispatcher $notifications): RedirectResponse
     {
         $page = $request->type()->value;
 
@@ -52,6 +53,7 @@ class InquiryController extends Controller
         }
 
         $inquiry = Inquiry::create($data);
+        $notifications->dispatch($inquiry);
 
         return redirect()->to(route($page.'.create').'#form')
             ->with('inquiry', ['code' => $inquiry->code, 'name' => $inquiry->name])

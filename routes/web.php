@@ -14,6 +14,7 @@ use App\Http\Controllers\Admin\PaymentSettingsController;
 use App\Http\Controllers\Admin\PromotionController;
 use App\Http\Controllers\Admin\ReservationController as AdminReservationController;
 use App\Http\Controllers\Admin\UserController;
+use App\Http\Controllers\Auth\AccountController;
 use App\Http\Controllers\Auth\AuthenticatedSessionController;
 use App\Http\Controllers\Auth\TwoFactorChallengeController;
 use App\Http\Controllers\Auth\TwoFactorResetController;
@@ -98,7 +99,19 @@ Route::middleware(['owner', 'two-factor'])->prefix('admin')->name('admin.')->gro
     // agar implicit model binding Laravel berjalan.
     Route::resource('capacity-slots', CapacitySlotController::class)
         ->parameters(['capacity-slots' => 'slot']);
-    Route::resource('users', UserController::class)->only(['index']);
+    Route::resource('users', UserController::class)->except(['show', 'destroy']);
+    Route::patch('users/{user}/deactivate', [UserController::class, 'deactivate'])->name('users.deactivate');
+    Route::patch('users/{user}/activate', [UserController::class, 'activate'])->name('users.activate');
+    Route::post('users/{user}/reset-password', [UserController::class, 'resetPassword'])->name('users.reset-password');
+});
+
+// Akun saya: semua admin yang login.
+Route::middleware(['auth', 'role:owner,branch_admin', 'two-factor'])->prefix('admin/account')->name('admin.account.')->group(function (): void {
+    Route::get('/', [AccountController::class, 'edit'])->name('edit');
+    Route::put('password', [AccountController::class, 'updatePassword'])
+        ->middleware('throttle:5,1,account-password')->name('password');
+    Route::post('recovery-codes', [AccountController::class, 'regenerateRecoveryCodes'])
+        ->middleware('throttle:5,1,account-recovery')->name('recovery-codes');
 });
 
 // Kelola status reservasi (5.3): Owner dan Admin Cabang. Isolasi per
