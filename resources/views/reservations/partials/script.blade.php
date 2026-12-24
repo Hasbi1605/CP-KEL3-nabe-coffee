@@ -219,10 +219,26 @@ document.addEventListener('DOMContentLoaded', function () {
                 title.appendChild(best);
             }
 
-            const price = document.createElement('small');
-            price.className = 'block text-[12px] text-muted';
-            price.textContent = formatRupiah(menu.price);
-            if (menu.variant) price.textContent += ' · Pilihan varian: ' + menu.variant;
+            // Bentuknya sama dengan komponen price-options.
+            const options = menu.price_options || [];
+            const price = document.createElement(options.length > 1 ? 'dl' : 'p');
+            price.className = 'price-options mt-1';
+            const addText = (parent, tag, text) => {
+                const node = document.createElement(tag);
+                node.textContent = text;
+                parent.appendChild(node);
+                return node;
+            };
+            if (options.length > 1) {
+                options.forEach(option => {
+                    const pair = addText(price, 'div', '');
+                    addText(pair, 'dt', option.label);
+                    addText(pair, 'dd', formatRupiah(option.price));
+                });
+            } else {
+                addText(price, 'b', formatRupiah(menu.price));
+                if (menu.variant) price.append(' ' + menu.variant);
+            }
 
             meta.appendChild(title);
             meta.appendChild(price);

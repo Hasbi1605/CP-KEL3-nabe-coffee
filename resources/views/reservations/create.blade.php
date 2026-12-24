@@ -522,12 +522,7 @@
                                                             <span class="ml-1 inline-block rounded-[4px] bg-gold px-2 py-0.5 text-[11px] font-bold text-gold-ink">Terlaris</span>
                                                         @endif
                                                     </strong>
-                                                    <small class="block text-[12px] text-muted">
-                                                        Rp{{ number_format($menu['price'], 0, ',', '.') }}
-                                                        @if (! empty($menu['variant']))
-                                                            · Pilihan varian: {{ $menu['variant'] }}
-                                                        @endif
-                                                    </small>
+                                                    <x-price-options :menu="$menu" class="mt-1" />
                                                 </div>
                                             </div>
 

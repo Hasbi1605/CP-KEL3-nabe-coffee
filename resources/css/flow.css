@@ -32,7 +32,13 @@
 .menu-card .card-heading { font-size: 12px; }
 .menu-card h3 { margin-top: 4px; font-family: var(--font-display); font-size: clamp(23px, 2vw, 31px); line-height: 1; text-transform: uppercase; }
 .menu-card .card-extra { display: -webkit-box; overflow: hidden; -webkit-line-clamp: 2; -webkit-box-orient: vertical; line-height: 1.5; }
-.menu-card strong { padding-top: 10px; font-size: 16px; }
+/* Harga: nama pilihan di atas, harganya di bawah, berjajar seperti kolom. */
+.price-options { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 18px; color: var(--color-muted); font-size: 12px; line-height: 1.35; }
+.price-options :is(dd, b) { color: var(--color-ink); font-size: 14px; font-weight: 700; }
+.menu-card .price-options :is(dd, b) { font-size: 16px; }
+p.price-options.price-options { column-gap: 6px; }
+#menu-modal-price .price-options { column-gap: 18px; font-size: 13px; }
+#menu-modal-price .price-options :is(dd, b) { color: var(--color-primary); font-size: 17px; }
 .menu-card .menu-detail-trigger { position: absolute; inset: 0; width: auto; min-height: 0; margin: 0; border: 0; border-radius: 26px; font-size: 0; }
 .menu-card .menu-detail-trigger > span { position: absolute; right: 12px; top: 12px; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: white; font-size: 16px; }
 .menu-card .menu-detail-trigger::after { content: none; }
@@ -66,8 +72,10 @@
     .menu-card .card-heading > p { display: none; }
     .menu-card h3 { margin-top: 0; font-size: 21px; }
     .menu-card .card-extra { margin-top: 5px; -webkit-line-clamp: 1; font-size: 13px; }
-    .menu-card .card-extra + .card-extra { display: none; }
-    .menu-card strong { padding-top: 5px; font-size: 15px; }
+    .menu-card .price-options { padding-top: 6px; column-gap: 12px; font-size: 11px; }
+    .menu-card .price-options :is(dd, b) { font-size: 14px; }
+    .preorder-row .price-options { column-gap: 11px; }
+    .preorder-row .price-options :is(dd, b) { font-size: 13px; }
     .menu-category-tab.menu-category-tab { padding-inline: 17px; }
     /* Barisnya berlanjut sampai tepi layar supaya jelas masih bisa digeser. */
     .menu-bar nav { margin-right: -22px; padding-right: 22px; }

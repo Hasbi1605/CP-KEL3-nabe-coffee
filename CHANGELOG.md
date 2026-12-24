@@ -27,6 +27,7 @@ Di akhir setiap sprint, PM memindahkan isi `[Unreleased]` ke versi baru dengan t
 - Halaman Partnership di HP lebih ringkas: empat pilihan kerja sama menjadi kisi 2×2 sehingga formulirnya terlihat lebih cepat (8.5)
 - Perjalanan siang ke malam di hero beranda lebih mulus saat digulir di HP: animasinya menempel langsung ke gulir di kartu grafis dan tidak lagi menggambar ulang seluruh hero di setiap bingkai (8.1)
 - Reservasi di HP lebih ringkas: pilih cabang serta pilih tanggal, tamu, dan jam masing-masing muat dalam satu layar, dan saringan serta kartu menu lebih padat (8.2)
+- Harga menu dengan beberapa ukuran atau pilihan ditulis berjajar dengan nama pilihannya (Regular, Large, Hot, Ice), tidak lagi dalam satu kalimat dengan harga ganda (8.2)
 - Detail menu membuka dan menutup lebih ringan di HP karena browser tidak lagi memotret seluruh halaman untuk animasinya (8.2)
 - Tanda promo di katalog menu dihapus karena promo berlaku per cabang, bukan per menu, sehingga semua menu ikut tertulis promo (8.2)
 - Maskot yang jatuh di bagian "Kapan mampir?" lebih mulus saat halaman digulir: lintasannya dihitung lebih dulu dan lapisannya lebih sedikit di HP (8.1)
