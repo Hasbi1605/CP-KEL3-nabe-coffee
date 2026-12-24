@@ -7,6 +7,7 @@ use App\Models\Branch;
 use App\Models\Menu;
 use App\Models\Promotion;
 use App\Services\Ai\MenuForecastService;
+use App\Services\Promotion\PromotionService;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Route;
@@ -317,7 +318,8 @@ class ChatbotReplyService
             ];
         }
 
-        $items = $promotions->map(function (Promotion $promotion): array {
+        $sellers = app(PromotionService::class)->branchesFor($promotions);
+        $items = $promotions->map(function (Promotion $promotion) use ($sellers): array {
             $targetBranch = $promotion->branch?->name ?? 'Semua Cabang';
             $period = $promotion->starts_at && $promotion->ends_at
                 ? $promotion->starts_at->format('d M').' – '.$promotion->ends_at->format('d M Y')
@@ -328,7 +330,9 @@ class ChatbotReplyService
                 'title' => $promotion->title,
                 'meta' => "{$targetBranch} · {$period}{$terms}",
                 'badges' => ['Promo'],
-                'url' => url('/#promo'),
+                'url' => ($sellers[$promotion->id] ?? []) !== []
+                    ? route('reservation.create', ['promo' => $promotion->id])
+                    : url('/#promo'),
             ];
         })->values()->all();
 

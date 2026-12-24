@@ -196,9 +196,9 @@ class InquiryTest extends TestCase
         $this->patch(route('admin.inquiries.update', $inquiry), ['status' => 'entah'])->assertSessionHasErrors('status');
 
         $this->assertSame('approved', $inquiry->refresh()->status->value);
-        // Balasan WhatsApp proposal yang disetujui membawa tautan reservasi cabangnya.
+        // Tempatnya dipesankan admin, jadi balasan WhatsApp mengajak membicarakan jamnya.
         $this->get(route('admin.inquiries.show', $inquiry))->assertSee('Oke, 40 kursi.')
-            ->assertSee(rawurlencode(route('reservation.create', ['branch' => $inquiry->branch_id])), false);
+            ->assertSee(rawurlencode('Yuk bicarakan jam dan tempatnya'), false);
     }
 
     public function test_pdf_bisa_diunduh_dan_ikut_terhapus(): void

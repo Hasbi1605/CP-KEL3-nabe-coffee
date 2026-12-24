@@ -62,7 +62,8 @@ function refreshPicks() {
         const item = make('span', 'trip-pick');
         const photo = row.querySelector('img');
         if (photo) item.append(Object.assign(new Image(), { src: photo.src, alt: '' }));
-        item.append(make('b', '', row.querySelector('[data-qty-display]').textContent));
+        const total = [...row.querySelectorAll('[data-qty-display]')].reduce((sum, node) => sum + Number(node.textContent), 0);
+        item.append(make('b', '', String(total)));
         return item;
     }));
     if (picked.length > 5) picks.append(make('span', 'trip-pick is-more', '+' + (picked.length - 5)));

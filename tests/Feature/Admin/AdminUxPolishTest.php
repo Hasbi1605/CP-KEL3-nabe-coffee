@@ -42,6 +42,7 @@ class AdminUxPolishTest extends TestCase
 
     public function test_aksi_reservasi_pada_daftar_punya_hirarki_visual_konsisten_dan_patuh_state_machine(): void
     {
+        $this->travelTo(today()->setTime(6, 0));
         $this->actingAsVerifiedOwner();
 
         $branch = Branch::factory()->create(['name' => 'Nabe Coffee Kusumanegara']);
@@ -79,7 +80,7 @@ class AdminUxPolishTest extends TestCase
         $htmlConfirmed = (string) $this->get(route('admin.reservations.index', ['date' => $today]))
             ->assertOk()
             ->assertSee('Check-in')
-            ->assertSee('Tolak')
+            ->assertSee('Batalkan')
             ->assertDontSee('Terima')
             ->getContent();
 
@@ -246,9 +247,9 @@ class AdminUxPolishTest extends TestCase
 
         $usersHtml = (string) $this->get(route('admin.users.index'))
             ->assertOk()
-            ->assertSee('Pantau daftar akun owner dan admin tiap cabang serta reset 2FA admin cabang bila diperlukan.')
-            ->assertSee('Akun Owner')
-            ->assertSee('2FA belum aktif')
+            ->assertSee('Buat, ubah, atau nonaktifkan akun Owner dan Admin Cabang.')
+            ->assertSee('Peran dan cabang')
+            ->assertSee('Belum aktif')
             ->getContent();
 
         $this->assertStringNotContainsString('break-all', $usersHtml);

@@ -93,9 +93,11 @@ class CareerTest extends TestCase
             ->assertSee('Barista Pagi')->assertSee('Kasir Hari Ini')
             ->assertDontSee('Posisi Draf')->assertDontSee('Posisi Tutup')->assertDontSee('Posisi Lewat');
 
-        foreach ([$draft, $closed, $late] as $opening) {
-            $this->get(route('career.show', $opening))->assertNotFound();
-            $this->post(route('career.store', $opening), $this->application())->assertNotFound();
+        $this->get(route('career.show', $draft))->assertNotFound();
+        $this->post(route('career.store', $draft), $this->application())->assertNotFound();
+        foreach ([$closed, $late] as $opening) {
+            $this->get(route('career.show', $opening))->assertStatus(410);
+            $this->post(route('career.store', $opening), $this->application())->assertRedirect(route('career.show', $opening));
         }
         $this->assertDatabaseCount('job_applications', 0);
     }

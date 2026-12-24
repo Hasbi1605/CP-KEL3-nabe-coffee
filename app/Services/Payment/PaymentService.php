@@ -3,6 +3,8 @@
 namespace App\Services\Payment;
 
 use App\Enums\PaymentStatus;
+use App\Enums\RefundStatus;
+use App\Enums\ReservationStatus;
 use App\Models\Payment;
 use App\Models\Reservation;
 use App\Models\User;
@@ -104,7 +106,9 @@ class PaymentService
         $paidAmount = match ($target) {
             PaymentStatus::PaidInFull => $paidAmount ?? $total,
             PaymentStatus::DownPaymentReceived => $paidAmount ?? (int) ($payment->down_payment_amount ?? 0),
-            PaymentStatus::Canceled, PaymentStatus::NotRequired => null,
+            // Uang yang sudah masuk tetap tercatat supaya pengembaliannya bisa diurus.
+            PaymentStatus::Canceled => $payment->paid_amount,
+            PaymentStatus::NotRequired => null,
             default => $paidAmount,
         };
 
@@ -156,6 +160,20 @@ class PaymentService
         ]);
     }
 
+    /** Catat uang dari reservasi yang batal: dikembalikan atau hangus. */
+    public function settleRefund(Reservation $reservation, User $admin, RefundStatus $outcome): void
+    {
+        $payment = $reservation->payment;
+
+        if ($reservation->status !== ReservationStatus::Canceled || (int) ($payment?->paid_amount ?? 0) <= 0) {
+            throw ValidationException::withMessages([
+                'refund_status' => 'Hanya untuk reservasi batal yang uangnya sudah diterima.',
+            ]);
+        }
+
+        $payment->update(['refund_status' => $outcome, 'marked_by' => $admin->id, 'marked_at' => now()]);
+    }
+
     /**
      * Pesan aman untuk tautan wa.me. Tidak menyertakan email atau nomor
      * telepon pelanggan; bukti transfer tetap dikirim pelanggan di chat.
@@ -179,7 +197,7 @@ class PaymentService
                 ? 'Halo admin '.($reservation->branch?->name ?? 'Nabe Coffee').', saya ingin mengonfirmasi reservasi (bayar di outlet).'
                 : 'Halo admin '.($reservation->branch?->name ?? 'Nabe Coffee').', saya ingin menyelesaikan pembayaran reservasi.',
             'Kode reservasi: '.$reservation->reservation_code,
-            'Nama: '.($reservation->customer?->name ?? '-'),
+            'Nama: '.($reservation->contactName()),
             'Tanggal: '.$date,
             'Jam: '.$time,
             'Jumlah tamu: '.$reservation->guest_count.' orang',
@@ -188,9 +206,9 @@ class PaymentService
 
         if ($reservation->items->isNotEmpty()) {
             $lines[] = 'Pre-order:';
-            foreach ($reservation->items as $item) {
-                $name = $item->menu?->name ?? 'Menu';
-                $lines[] = '- '.$name.' x'.$item->quantity.' ('.$this->formatRupiah((int) $item->subtotal).')';
+            foreach ($reservation->orderLines() as $line) {
+                $detail = $line['detail'] === null ? '' : ' ['.$line['detail'].']';
+                $lines[] = '- '.$line['label'].$detail.' x'.$line['quantity'].' ('.$this->formatRupiah($line['subtotal']).')';
             }
         }
 

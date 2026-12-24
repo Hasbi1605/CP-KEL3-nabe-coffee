@@ -3,20 +3,24 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Enums\PaymentStatus;
+use App\Enums\RefundStatus;
 use App\Enums\ReservationStatus;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\PaymentMarkRequest;
 use App\Http\Requests\Admin\ReservationRescheduleRequest;
 use App\Http\Requests\Admin\ReservationStatusRequest;
 use App\Jobs\SendReservationEticket;
+use App\Jobs\SendReservationNotice;
 use App\Models\Branch;
 use App\Models\CapacitySlot;
+use App\Models\Promotion;
 use App\Models\Reservation;
 use App\Models\User;
 use App\Notifications\BranchNotificationDispatcher;
 use App\Services\Payment\PaymentService;
 use App\Services\QuotaService;
 use App\Services\WhatsApp\WaMeLink;
+use App\Services\WhatsApp\WhatsAppNotificationService;
 use Carbon\Carbon;
 use DateTimeImmutable;
 use Illuminate\Http\RedirectResponse;
@@ -24,6 +28,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 use Throwable;
@@ -37,7 +42,9 @@ class ReservationController extends Controller
         $user = $request->user();
         // Tab "Perlu dikonfirmasi" lintas tanggal, jadi filter tanggal dan status tidak dipakai.
         $todo = $request->query('tab') === 'todo';
-        $date = $todo ? null : $this->parseDate($request->query('date'), $request->query->has('date'));
+        $unfinished = $request->query('tab') === 'unfinished';
+        $anyTab = $todo || $unfinished;
+        $date = $anyTab ? null : $this->parseDate($request->query('date'), $request->query->has('date'));
 
         // Admin Cabang selalu ter-scope ke cabangnya; Owner boleh
         // memfilter per cabang atau melihat semua cabang.
@@ -49,7 +56,7 @@ class ReservationController extends Controller
             ? $this->parseBranchFilter($request->query('branch_id'))
             : $user->branch_id;
         $slotFilter = $this->parseBranchFilter($request->query('capacity_slot_id'));
-        $statusFilter = $todo ? null : $this->parseStatusFilter($request->query('status'));
+        $statusFilter = $anyTab ? null : $this->parseStatusFilter($request->query('status'));
         $search = is_string($request->query('search')) ? trim($request->query('search')) : '';
 
         $selectedSlot = null;
@@ -66,6 +73,7 @@ class ReservationController extends Controller
         $reservations = Reservation::query()
             ->with(['branch', 'customer', 'capacitySlot', 'payment'])
             ->when($todo, fn ($query) => $query->needsAction()->orderBy('reservations.reservation_date'))
+            ->when($unfinished, fn ($query) => $query->unfinished())
             ->when($date !== null, fn ($query) => $query->whereDate('reservations.reservation_date', $date))
             ->when($branchId !== null, fn ($query) => $query->where('reservations.branch_id', $branchId))
             ->when($slotFilter !== null, fn ($query) => $query->where('reservations.capacity_slot_id', $slotFilter))
@@ -73,6 +81,7 @@ class ReservationController extends Controller
             ->when($search !== '', function ($query) use ($search): void {
                 $query->where(function ($inner) use ($search): void {
                     $inner->where('reservations.reservation_code', 'like', '%'.$search.'%')
+                        ->orWhere('reservations.contact_name', 'like', '%'.$search.'%')
                         ->orWhereHas('customer', function ($cust) use ($search): void {
                             $cust->where('name', 'like', '%'.$search.'%')
                                 ->orWhere('phone', 'like', '%'.$search.'%');
@@ -92,15 +101,18 @@ class ReservationController extends Controller
             ? Branch::query()->orderBy('name')->get()
             : collect();
 
-        $todoCount = Reservation::query()->needsAction()
-            ->when($branchId !== null, fn ($query) => $query->where('branch_id', $branchId))
-            ->count();
+        [$todoCount, $unfinishedCount] = array_map(
+            fn (string $scope): int => Reservation::query()->{$scope}()
+                ->when($branchId !== null, fn ($query) => $query->where('branch_id', $branchId))
+                ->count(),
+            ['needsAction', 'unfinished'],
+        );
 
-        $hasFilter = ($date === null && ! $todo) || $slotFilter !== null || $statusFilter !== null || $search !== '' || ($user->isOwner() && $branchId !== null);
+        $hasFilter = ($date === null && ! $anyTab) || $slotFilter !== null || $statusFilter !== null || $search !== '' || ($user->isOwner() && $branchId !== null);
 
         return view('admin.reservations.index', array_merge(
             $this->layoutData($user),
-            compact('reservations', 'branches', 'date', 'branchId', 'slotFilter', 'selectedSlot', 'statusFilter', 'search', 'hasFilter', 'todo', 'todoCount'),
+            compact('reservations', 'branches', 'date', 'branchId', 'slotFilter', 'selectedSlot', 'statusFilter', 'search', 'hasFilter', 'todo', 'todoCount', 'unfinished', 'unfinishedCount'),
             ['slotFlags' => $this->slotFlags($date, $branchId, $reservations->getCollection())]
         ));
     }
@@ -114,6 +126,7 @@ class ReservationController extends Controller
             'customer',
             'capacitySlot',
             'items.menu',
+            'items.promotion',
             'payment.markedBy',
             'notificationLogs' => fn ($query) => $query->latest('id'),
         ]);
@@ -156,15 +169,49 @@ class ReservationController extends Controller
                 'slotFlag' => $reservation->capacitySlot
                     ? $this->slotFlag((new QuotaService)->checkAvailability($reservation->capacitySlot))
                     : null,
+                'expiredPromotions' => $this->expiredPromotions($reservation),
+                'soldOutMenus' => $this->soldOutMenus($reservation),
                 'upcomingSlots' => $upcomingSlots,
                 'slotAvailability' => $slotAvailability,
                 'allowedPaymentStatuses' => $allowedPaymentStatuses,
                 'customerWhatsappUrl' => WaMeLink::url(
                     (string) $reservation->customer->phone,
-                    "Halo {$reservation->customer->name}, kami dari {$reservation->branch->name} mengenai reservasi {$reservation->reservation_code}.",
+                    "Halo {$reservation->contactName()}, kami dari {$reservation->branch->name} mengenai reservasi {$reservation->reservation_code}.",
                 ),
             ]
         ));
+    }
+
+    /**
+     * Promo yang tidak lagi mencakup jadwal kunjungan, mis. setelah pelanggan pindah tanggal.
+     *
+     * @return list<string>
+     */
+    private function expiredPromotions(Reservation $reservation): array
+    {
+        if ($reservation->capacitySlot === null) {
+            return [];
+        }
+
+        $visit = Carbon::parse($reservation->reservation_date->toDateString().' '.$reservation->capacitySlot->start_time);
+
+        return $reservation->items->pluck('promotion')->filter()->unique('id')
+            ->reject(fn (Promotion $promotion): bool => $promotion->coversVisit($visit))
+            ->pluck('title')->values()->all();
+    }
+
+    /**
+     * Menu pre-order yang belakangan habis, selama tamunya belum datang.
+     *
+     * @return list<string>
+     */
+    private function soldOutMenus(Reservation $reservation): array
+    {
+        if ($reservation->reservation_date->lt(today()) || in_array($reservation->status, [ReservationStatus::Canceled, ReservationStatus::Completed], true)) {
+            return [];
+        }
+
+        return $reservation->items->pluck('menu')->filter()->where('is_available', false)->unique('id')->pluck('name')->values()->all();
     }
 
     public function markPayment(PaymentMarkRequest $request, Reservation $reservation, PaymentService $payments): RedirectResponse
@@ -210,8 +257,9 @@ class ReservationController extends Controller
         Gate::authorize('update', $reservation);
 
         $previousStatus = $reservation->status->label();
-        $reservation->update(['status' => ReservationStatus::Canceled]);
+        $reservation->update(['status' => ReservationStatus::Canceled, 'cancel_reason' => $request->validated('reason')]);
         $payments->cancelForReservation($reservation, $request->user());
+        SendReservationNotice::notify($reservation, WhatsAppNotificationService::KIND_REJECTED);
         $this->notifyBranch($reservation, $previousStatus, isCanceled: true);
 
         return redirect()->back()->with('success', 'Reservasi berhasil dibatalkan.');
@@ -260,7 +308,7 @@ class ReservationController extends Controller
         });
 
         $reservation->refresh();
-
+        SendReservationNotice::notify($reservation, WhatsAppNotificationService::KIND_MOVED);
         $this->notifyBranch($reservation, $previousStatus);
 
         return redirect()
@@ -277,6 +325,30 @@ class ReservationController extends Controller
         $this->notifyBranch($reservation, $previousStatus);
 
         return redirect()->back()->with('success', 'Check-in reservasi berhasil dicatat.');
+    }
+
+    /** Tamu yang sudah dikonfirmasi tidak datang. Dicatat sebagai batal dengan penanda tersendiri. */
+    public function noShow(ReservationStatusRequest $request, Reservation $reservation, PaymentService $payments): RedirectResponse
+    {
+        Gate::authorize('update', $reservation);
+
+        $reservation->update(['status' => ReservationStatus::Canceled, 'no_show_at' => now()]);
+        $payments->cancelForReservation($reservation, $request->user());
+
+        return redirect()->back()->with('success', 'Reservasi ditandai tidak datang.');
+    }
+
+    public function settleRefund(Request $request, Reservation $reservation, PaymentService $payments): RedirectResponse
+    {
+        Gate::authorize('update', $reservation);
+
+        $outcome = $request->validate(
+            ['refund_status' => ['required', Rule::enum(RefundStatus::class)]],
+            ['refund_status.*' => 'Pilih uangnya dikembalikan atau hangus.'],
+        )['refund_status'];
+        $payments->settleRefund($reservation, $request->user(), RefundStatus::from($outcome));
+
+        return redirect()->back()->with('success', 'Uang reservasi dicatat: '.RefundStatus::from($outcome)->label().'.');
     }
 
     private function notifyBranch(Reservation $reservation, string $previousStatus, bool $isCanceled = false): void

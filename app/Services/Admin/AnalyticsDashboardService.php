@@ -609,7 +609,7 @@ class AnalyticsDashboardService
             $items[] = [
                 'id' => $reservation->id,
                 'reservation_code' => $reservation->reservation_code,
-                'customer_name' => $reservation->customer?->name ?? '-',
+                'customer_name' => $reservation->contactName(),
                 'customer_phone' => $reservation->customer?->phone ?? '-',
                 'branch_name' => $reservation->branch?->name ?? '-',
                 'reservation_date' => $reservation->reservation_date->translatedFormat('d M Y'),

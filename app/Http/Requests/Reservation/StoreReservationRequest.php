@@ -130,7 +130,7 @@ class StoreReservationRequest extends FormRequest
                 }
 
                 try {
-                    $resolved = app(PreorderService::class)->resolveAndValidateItems($branchId, $rawItems);
+                    $resolved = app(PreorderService::class)->resolveAndValidateItems($branchId, $rawItems, Carbon::parse($date.' '.$normalizedTime));
                     $preorderTotal = (int) $resolved['total'];
 
                     $branchHasMenus = Menu::query()

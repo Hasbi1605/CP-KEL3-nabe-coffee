@@ -31,6 +31,15 @@ class ReservationFormUxTest extends TestCase
             'estimated_walk_in' => 0,
         ]);
 
+        CapacitySlot::factory()->create([
+            'branch_id' => $branch->id,
+            'date' => $date,
+            'start_time' => '15:00:00',
+            'end_time' => '18:00:00',
+            'max_quota' => 30,
+            'estimated_walk_in' => 0,
+        ]);
+
         // Reservasi 1 memakai format 0812-3456-7890
         $this->post(route('reservation.store'), [
             'branch_id' => $branch->id,
@@ -48,7 +57,7 @@ class ReservationFormUxTest extends TestCase
         $this->post(route('reservation.store'), [
             'branch_id' => $branch->id,
             'reservation_date' => $date,
-            'reservation_time' => '11:00',
+            'reservation_time' => '15:00',
             'guests' => 2,
             'preorder_pathway' => 'outlet',
             'customer_name' => 'Ayu Lestari',

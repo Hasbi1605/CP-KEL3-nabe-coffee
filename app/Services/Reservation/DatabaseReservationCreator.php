@@ -12,7 +12,8 @@ use App\Notifications\BranchNotificationDispatcher;
 use App\Services\Payment\PaymentService;
 use App\Services\QuotaService;
 use App\Services\Reservation\Contracts\ReservationCreatorInterface;
-use App\Services\WhatsApp\WaMeLink;
+use Carbon\Carbon;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use Throwable;
@@ -33,8 +34,9 @@ class DatabaseReservationCreator implements ReservationCreatorInterface
     {
         $branch = Branch::query()->find($data['branch_id']);
 
+        $visit = Carbon::parse($data['reservation_date'].' '.$this->normalizeStartTime((string) $data['reservation_time']));
         $preorder = $data['preorder_pathway'] === 'preorder'
-            ? $this->preorderService->resolveAndValidateItems((int) $data['branch_id'], (array) ($data['preorder_items'] ?? []))
+            ? $this->preorderService->resolveAndValidateItems((int) $data['branch_id'], (array) ($data['preorder_items'] ?? []), $visit)
             : ['items' => [], 'total' => 0];
 
         if ($data['preorder_pathway'] === 'outlet') {
@@ -82,30 +84,18 @@ class DatabaseReservationCreator implements ReservationCreatorInterface
                 ]);
             }
 
-            // Reservasi, item pre-order, dan catatan status pembayaran dibuat
-            // atomik. Pencocokan lintas format (08.. / 628.. / +628..) mencegah
-            // duplikasi baris Customer sambil mempertahankan format lokal bersih.
-            $rawPhone = (string) $data['customer_phone'];
-            $normalizedPhone = WaMeLink::normalizePhone($rawPhone);
-            $localPhone = str_starts_with($normalizedPhone, '62')
-                ? '0'.substr($normalizedPhone, 2)
-                : $rawPhone;
-            $phoneCandidates = array_values(array_unique(array_filter([
-                $rawPhone,
-                $normalizedPhone,
-                $localPhone,
-                $normalizedPhone !== '' ? '+'.$normalizedPhone : null,
-            ])));
+            // Reservasi, item pre-order, dan catatan status pembayaran dibuat atomik.
+            $customer = Customer::forPhone((string) $data['customer_phone'], $data['customer_name'], $data['customer_email']);
 
-            $customer = Customer::query()
-                ->whereIn('phone', $phoneCandidates)
-                ->first();
+            $alreadyBooked = Reservation::query()
+                ->where('customer_id', $customer->id)
+                ->where('capacity_slot_id', $slot->id)
+                ->whereNotIn('status', [ReservationStatus::Canceled, ReservationStatus::Completed])
+                ->exists();
 
-            if ($customer === null) {
-                $customer = Customer::create([
-                    'phone' => $localPhone !== '' ? $localPhone : $rawPhone,
-                    'name' => $data['customer_name'],
-                    'email' => $data['customer_email'],
+            if ($alreadyBooked) {
+                throw ValidationException::withMessages([
+                    'customer_phone' => 'Nomor ini sudah punya reservasi di jam yang sama. Buka Cek Status untuk melihat atau mengubahnya.',
                 ]);
             }
 
@@ -119,16 +109,12 @@ class DatabaseReservationCreator implements ReservationCreatorInterface
                 'event_purpose' => $eventPurpose,
                 'facilities' => $facilities !== [] ? $facilities : null,
                 'notes' => $notes,
+                'contact_name' => $data['customer_name'],
+                'contact_email' => $data['customer_email'],
             ]);
 
             foreach ($preorder['items'] as $item) {
-                ReservationItem::create([
-                    'reservation_id' => $reservation->id,
-                    'menu_id' => $item['menu_id'],
-                    'quantity' => $item['quantity'],
-                    'unit_price' => $item['unit_price'],
-                    'subtotal' => $item['subtotal'],
-                ]);
+                ReservationItem::create(['reservation_id' => $reservation->id, ...Arr::except($item, ['name', 'label', 'image'])]);
             }
 
             $this->paymentService->createForReservation(
@@ -140,9 +126,9 @@ class DatabaseReservationCreator implements ReservationCreatorInterface
             return $reservation;
         });
 
-        $preorderItemCount = (int) collect($preorder['items'])->sum('quantity');
         $reservation->loadMissing(['branch', 'customer', 'capacitySlot', 'items.menu', 'payment']);
         $payment = $reservation->payment;
+        $orderLines = $reservation->orderLines();
 
         try {
             app(BranchNotificationDispatcher::class)->dispatchNewReservation($reservation, [
@@ -172,8 +158,8 @@ class DatabaseReservationCreator implements ReservationCreatorInterface
             'preorder_pathway_label' => $data['preorder_pathway'] === 'preorder'
                 ? 'Pre-Order Menu'
                 : 'Order Langsung di Outlet',
-            'preorder_items' => $preorder['items'],
-            'preorder_item_count' => $preorderItemCount,
+            'preorder_items' => $orderLines,
+            'preorder_item_count' => array_sum(array_column($orderLines, 'quantity')),
             'preorder_total' => $preorder['total'],
             'event_purpose' => $data['event_purpose'] ?? null,
             'facilities' => array_values($data['facilities'] ?? []),
