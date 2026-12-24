@@ -38,7 +38,7 @@
 
 /* Langit footer mengikuti jam di Jogja. Teks ikut berganti supaya tetap terbaca. */
 .site-footer {
-    --sky-top: var(--color-cream);
+    --sky-top: color-mix(in srgb, var(--color-gold) 42%, var(--color-cream));
     --sky-low: var(--color-gold);
     --body-a: var(--color-gold);
     --body-b: var(--color-orange);

@@ -78,19 +78,30 @@
     position: absolute;
     top: calc(100% + 18px);
     left: 50%;
-    width: 330px;
+    display: grid;
+    grid-auto-rows: 1fr;
+    width: 340px;
     padding: 10px;
-    border-radius: 24px;
-    background: var(--color-cream);
+    border-radius: 26px;
+    background: white;
     box-shadow: 0 18px 50px color-mix(in srgb, var(--color-ink) 22%, transparent);
     translate: -50% 0;
+    isolation: isolate;
 }
 .nav-panel::before { content: ''; position: absolute; inset: -20px 0 auto; height: 20px; }
-.nav-panel a { display: block; padding: 12px 16px; border-radius: 16px; }
-.nav-panel a:is(:hover, :focus-visible, [aria-current]) { background: var(--color-lime); }
+.nav-panel[hidden] { display: none; }
+/* Satu sorotan yang bergeser antarbaris, sama seperti penanda di menu atas. Tanpa kursor, ia kembali ke halaman yang sedang dibuka. */
+.nav-panel::after { content: ''; grid-area: 1 / 1; z-index: -1; border-radius: 16px; background: var(--color-lime); opacity: 0; translate: 0 calc(var(--row, 0) * 100%); transition: translate 320ms cubic-bezier(.2, .8, .2, 1), opacity 160ms; }
+.nav-panel:has([aria-current], a:hover, a:focus-visible)::after { opacity: 1; }
+.nav-panel:has(a:nth-child(2)[aria-current]) { --row: 1; }
+.nav-panel:has(a:nth-child(3)[aria-current]) { --row: 2; }
+.nav-panel:has(a:nth-child(1):is(:hover, :focus-visible)) { --row: 0; }
+.nav-panel:has(a:nth-child(2):is(:hover, :focus-visible)) { --row: 1; }
+.nav-panel:has(a:nth-child(3):is(:hover, :focus-visible)) { --row: 2; }
+.nav-panel a { grid-column: 1; padding: 14px 18px; border-radius: 16px; }
+.nav-panel a:nth-of-type(1) { grid-row: 1; }
 .nav-panel strong { display: block; font-family: var(--font-display); font-size: 27px; line-height: 1; text-transform: uppercase; }
-.nav-panel span { font-size: 13px; color: var(--color-muted); }
-.nav-panel a:is(:hover, :focus-visible, [aria-current]) span { color: var(--color-ink); }
+.nav-panel span { display: block; margin-top: 5px; font-size: 14px; line-height: 1.3; color: var(--color-ink); }
 
 @media (min-width: 64rem) {
     .proposal { grid-template: auto 1fr / minmax(0, 1.12fr) minmax(0, 1fr); column-gap: 7%; }
@@ -99,6 +110,8 @@
 }
 
 @media (prefers-reduced-motion: no-preference) {
+    @keyframes unfold { from { opacity: 0; transform: translateY(-8px) scale(.97); } }
+    .nav-panel { transform-origin: top; animation: unfold 200ms cubic-bezier(.2, .8, .2, 1); }
     @keyframes meet-left { from { transform: translateX(-46%) rotate(-9deg); } }
     @keyframes meet-right { from { transform: translateX(46%) rotate(9deg); } }
     @keyframes bump { 45% { transform: scale(1.025, .97); } }

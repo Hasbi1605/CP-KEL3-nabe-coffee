@@ -10,14 +10,17 @@
     <div class="menu-stage">
         @if ($imageUrl)
             {{-- Unggahan admin belum tentu tanpa latar; latar putihnya dilebur ke warna panggung lewat CSS. --}}
-            <img
-                src="{{ $cutoutUrl ?? $imageUrl }}"
-                alt="{{ $menu['name'] }}"
-                width="800"
-                height="800"
-                @class(['menu-photo', 'is-cutout' => $cutoutUrl])
-                loading="lazy"
-            >
+            <div class="menu-float">
+                <img
+                    src="{{ $cutoutUrl ?? $imageUrl }}"
+                    alt="{{ $menu['name'] }}"
+                    width="800"
+                    height="800"
+                    @class(['menu-photo', 'is-cutout' => $cutoutUrl])
+                    loading="lazy"
+                    decoding="async"
+                >
+            </div>
         @else
             <div class="grid size-full place-items-center" aria-hidden="true">
                 <img

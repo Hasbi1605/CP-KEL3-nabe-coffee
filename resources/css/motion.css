@@ -28,8 +28,4 @@
     @media (max-width: 47.999rem) {
         #menu-detail-modal[open] { --distance: 24px; animation-name: enter; }
     }
-    @media (hover: hover) and (pointer: fine) {
-        .menu-card img[alt]:not([alt=""]) { transition: transform 350ms ease-out; }
-        .menu-card:hover img:not([alt=""]) { transform: translateY(-4px); }
-    }
 }
