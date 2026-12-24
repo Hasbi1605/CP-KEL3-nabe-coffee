@@ -132,7 +132,7 @@ Ide besarnya **"dari pagi sampai malam"**: tiga kubah logo adalah matahari terbi
 Gayanya di `resources/css/flow.css`, geraknya di `resources/js/motion/{menu,reservation,status}.js`.
 
 - **Kepala halaman** hanya judul besar `.flow-title`, tanpa foto latar, supaya isi langsung terlihat di layar pertama.
-- **Gerak saat digulir** di daftar panjang harus terikat ke gulungan (`animation-timeline: view()`), bukan dipicu saat elemen masuk layar. Foto tidak boleh tampil lalu hilang lagi, dan kartu di bawah kursor diam selama halaman bergeser.
+- **Kemunculan saat digulir** di daftar panjang: kartu disembunyikan selagi masih di bawah layar (`.is-waiting`), lalu muncul sekali dengan pudar dan naik, tanpa pantulan. Elemen yang sudah terlihat tidak boleh hilang lagi, dan kartu di bawah kursor diam selama halaman bergeser.
 - **Kolom tanggal** di halaman publik memakai `resources/js/motion/calendar.js`. Cukup tulis `<input type="date">`; kalendernya terpasang sendiri dan mengikuti `min`/`max`.
 - **Daftar pilihan** cukup `<select>` biasa; gayanya dari `app.css` dan browser lama kembali ke daftar bawaan.
 - **Tiket** (`.ticket`) memakai kepala biru, garis sobek, dan badan putih. Dipakai di ringkasan reservasi, tiket terbit, dan hasil cek status. Statusnya ditulis sebagai cap `.ticket-stamp`.

@@ -27,8 +27,41 @@ const ahead = new IntersectionObserver(entries => entries.filter(entry => entry.
 }), { rootMargin: '1600px 0px' });
 const prepare = () => results.querySelectorAll('.menu-photo').forEach(photo => ahead.observe(photo));
 
+/** Baris yang masuk layar muncul berurutan dari kiri. Yang sudah pernah tampil tidak diulang. */
+const arrivals = new IntersectionObserver(entries => {
+    const rows = new Map();
+    const fresh = entries.filter(entry => entry.isIntersecting);
+    fresh.forEach(({ target, boundingClientRect: box }) => {
+        const row = Math.round(box.top);
+        const order = rows.get(row) ?? 0;
+        rows.set(row, order + 1);
+        arrivals.unobserve(target);
+        target.style.setProperty('--wait', order * 80 + 'ms');
+        target.classList.add('is-arriving');
+        target.classList.remove('is-waiting');
+        setTimeout(() => target.classList.remove('is-arriving'), 1300 + order * 80);
+    });
+    // Kartu yang terlewati karena halaman melompat jauh langsung ditampilkan.
+    if (fresh.length) results.querySelectorAll('.is-waiting').forEach(card => {
+        if (card.getBoundingClientRect().bottom < 0) {
+            arrivals.unobserve(card);
+            card.classList.remove('is-waiting');
+        }
+    });
+}, { rootMargin: '0px 0px -5% 0px' });
+
+function hideBelow() {
+    if (calm.matches) return;
+    const below = [...results.querySelectorAll('.menu-card, .menu-group')].filter(node => node.getBoundingClientRect().top > innerHeight);
+    below.forEach(node => {
+        node.classList.add('is-waiting');
+        arrivals.observe(node);
+    });
+}
+
 if (results) {
     prepare();
+    hideBelow();
 
     // Selama digulir, kartu yang kebetulan lewat di bawah kursor tidak ikut bergerak.
     const bar = document.querySelector('.menu-bar');
@@ -63,6 +96,7 @@ function swapResults(html) {
         const [x, y] = [old.left - now.left, old.top - now.top];
         if (x || y) card.animate([{ transform: `translate(${x}px, ${y}px)` }, { transform: 'none' }], { duration: 460, easing: 'cubic-bezier(.3, 1.1, .4, 1)' });
     });
+    hideBelow();
 }
 
 if (filters && results) {
