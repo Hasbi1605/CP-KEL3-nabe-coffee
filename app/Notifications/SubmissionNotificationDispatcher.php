@@ -1,0 +1,142 @@
+<?php
+
+namespace App\Notifications;
+
+use App\Enums\InquiryType;
+use App\Enums\NotificationStatus;
+use App\Enums\UserRole;
+use App\Jobs\SendSubmissionNotification;
+use App\Models\Branch;
+use App\Models\Inquiry;
+use App\Models\JobApplication;
+use App\Models\NotificationLog;
+use App\Models\User;
+use Illuminate\Support\Str;
+use Throwable;
+
+/**
+ * Kabar lamaran dan pengajuan baru ke staf. Yang terikat cabang pergi ke
+ * Telegram dan email cabang, sisanya ke email semua Owner.
+ */
+class SubmissionNotificationDispatcher
+{
+    public const KIND_APPLICATION = 'new_application';
+
+    public const KIND_INQUIRY = 'new_inquiry';
+
+    public function __construct(private readonly BranchNotificationDispatcher $branches) {}
+
+    /** Tidak pernah melempar: kiriman pengunjung harus tetap tersimpan. */
+    public function dispatch(JobApplication|Inquiry $record): void
+    {
+        try {
+            $kind = $record instanceof JobApplication ? self::KIND_APPLICATION : self::KIND_INQUIRY;
+            $body = $this->body($record);
+
+            foreach ($this->destinations($record) as [$channel, $recipient]) {
+                $log = $record->notificationLogs()->create([
+                    'kind' => $kind,
+                    'recipient' => $recipient,
+                    'channel' => $channel,
+                    'status' => $recipient === '' ? NotificationStatus::Failed : NotificationStatus::Queued,
+                    'attempts' => $recipient === '' ? 1 : 0,
+                    'last_error' => $recipient === '' ? $this->missing($record, $channel) : null,
+                    'message' => $body,
+                ]);
+
+                if ($recipient === '') {
+                    continue;
+                }
+
+                try {
+                    $this->queue($log);
+                } catch (Throwable $e) {
+                    // Satu kanal gagal tidak menghentikan kanal berikutnya.
+                    report($e);
+                }
+            }
+        } catch (Throwable $e) {
+            report($e);
+        }
+    }
+
+    /** Kirim ulang dari halaman log. Tujuan yang dulu kosong dicari lagi. */
+    public function queue(NotificationLog $log): void
+    {
+        $record = $log->subject;
+
+        if ($log->recipient === '' && $record !== null) {
+            foreach ($this->destinations($record) as [$channel, $recipient]) {
+                if ($channel === $log->channel && $recipient !== '') {
+                    $log->update(['recipient' => $recipient]);
+                    break;
+                }
+            }
+        }
+
+        SendSubmissionNotification::dispatch($log->id, $this->subject($record));
+    }
+
+    /** @return list<array{0: string, 1: string}> pasangan kanal dan tujuan */
+    private function destinations(JobApplication|Inquiry $record): array
+    {
+        $email = BranchNotificationDispatcher::CHANNEL_EMAIL;
+        $branch = $this->branch($record);
+
+        if ($branch !== null) {
+            return [
+                [BranchNotificationDispatcher::CHANNEL_TELEGRAM, $this->branches->resolveTelegramChatId($branch)],
+                [$email, trim((string) $branch->pic_email)],
+            ];
+        }
+
+        $owners = User::query()->where('role', UserRole::Owner)->orderBy('id')->pluck('email')->filter()->unique();
+
+        return $owners->isEmpty()
+            ? [[$email, '']]
+            : $owners->map(fn (string $owner): array => [$email, $owner])->values()->all();
+    }
+
+    private function branch(JobApplication|Inquiry $record): ?Branch
+    {
+        if ($record instanceof JobApplication) {
+            return $record->opening?->branch;
+        }
+
+        return $record->type === InquiryType::Proposal ? $record->branch : null;
+    }
+
+    private function missing(JobApplication|Inquiry $record, string $channel): string
+    {
+        if ($this->branch($record) === null) {
+            return 'Email Owner belum tersedia.';
+        }
+
+        return $channel === BranchNotificationDispatcher::CHANNEL_TELEGRAM
+            ? 'Telegram chat ID cabang belum dikonfigurasi.'
+            : 'Email penanggung jawab cabang belum dikonfigurasi.';
+    }
+
+    private function subject(JobApplication|Inquiry $record): string
+    {
+        $type = $record instanceof JobApplication ? 'Lamaran' : $record->type->label();
+
+        return "[Nabe Coffee] {$type} baru {$record->code}";
+    }
+
+    /** Sengaja tanpa nomor, email, CV, dan jawaban. */
+    private function body(JobApplication|Inquiry $record): string
+    {
+        $isApplication = $record instanceof JobApplication;
+
+        return implode("\n", [
+            $isApplication ? 'LAMARAN BARU' : Str::upper($record->type->label()).' BARU',
+            'Kode: '.$record->code,
+            'Nama: '.Str::squish($record->name),
+            $isApplication
+                ? 'Posisi: '.$record->opening->title.' ('.$record->opening->placeName().')'
+                : 'Tentang: '.Str::squish($record->event_name ?? $record->category),
+            'Buka di admin: '.$record->adminUrl(),
+        ]);
+    }
+}

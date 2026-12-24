@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\MorphMany;
 use Illuminate\Support\Str;
 
 class Inquiry extends Model
@@ -43,6 +44,31 @@ class Inquiry extends Model
     public function branch(): BelongsTo
     {
         return $this->belongsTo(Branch::class);
+    }
+
+    public function notificationLogs(): MorphMany
+    {
+        return $this->morphMany(NotificationLog::class, 'subject');
+    }
+
+    public function adminUrl(): string
+    {
+        return route('admin.inquiries.show', $this);
+    }
+
+    /** Pesan awal admin di WhatsApp, mengikuti status. */
+    public function whatsappMessage(): string
+    {
+        $message = 'Halo '.$this->name.', kami dari Nabe Coffee. Terima kasih atas pengajuan '.($this->event_name ?? $this->category).' ('.$this->code.'). ';
+
+        return $message.match ($this->status) {
+            InquiryStatus::New => 'Pengajuanmu sudah kami terima.',
+            InquiryStatus::Discussing => 'Boleh kami tanyakan beberapa hal?',
+            InquiryStatus::Approved => $this->type === InquiryType::Proposal && $this->branch_id
+                ? 'Proposalmu kami setujui. Lanjutkan pemesanan tempat di '.route('reservation.create', ['branch' => $this->branch_id])
+                : 'Pengajuanmu kami setujui. Yuk bicarakan langkah berikutnya.',
+            InquiryStatus::Rejected => 'Untuk kali ini pengajuanmu belum bisa kami lanjutkan. Semoga ada kesempatan lain.',
+        };
     }
 
     /**
