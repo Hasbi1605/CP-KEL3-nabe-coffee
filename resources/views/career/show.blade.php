@@ -18,15 +18,41 @@
             @else
                 <a href="{{ route('career.index') }}#lowongan" class="inline-flex min-h-11 items-center text-sm font-bold text-primary underline-offset-4 hover:underline">Semua lowongan</a>
                 <h1>{{ $opening->title }}</h1>
-                <p class="mt-5 text-lg font-bold">{{ $opening->type }}, {{ $opening->placeName() }}</p>
-                @if ($opening->closes_at)
-                    <p class="mt-1 text-muted">Lamaran diterima sampai {{ $opening->closes_at->translatedFormat('j F Y') }}</p>
-                @endif
-                <p class="mt-8 max-w-prose whitespace-pre-line text-[17px] leading-relaxed [overflow-wrap:anywhere]">{{ $opening->description }}</p>
+                <p class="mt-6 max-w-prose text-xl leading-relaxed [overflow-wrap:anywhere] sm:text-2xl">{{ $opening->summary }}</p>
 
-                <form method="POST" action="{{ route('career.store', $opening) }}" enctype="multipart/form-data" data-submit-guard class="form-card mt-12">
+                <dl class="job-facts">
+                    <div><dt>Jenis kerja</dt><dd>{{ $opening->type }}</dd></div>
+                    <div><dt>Penempatan</dt><dd>{{ $opening->placeName() }}</dd></div>
+                    <div><dt>Lamaran</dt><dd>{{ $opening->closes_at ? 'Sampai '.$opening->closes_at->translatedFormat('j F Y') : 'Masih dibuka' }}</dd></div>
+                </dl>
+                <x-button href="#lamar" class="mt-8 rounded-full! px-9! py-4! text-[15px]!">Lamar posisi ini</x-button>
+
+                <div class="job-sections">
+                    @foreach ($opening->sections() as $section)
+                        <section @class(['is-wide' => $section['items'] === []])>
+                            @if ($section['title'])<h2>{{ $section['title'] }}</h2>@endif
+                            @foreach ($section['text'] as $text)<p>{{ $text }}</p>@endforeach
+                            @if ($section['items'])
+                                <ul>@foreach ($section['items'] as $entry)<li>{{ $entry }}</li>@endforeach</ul>
+                            @endif
+                        </section>
+                    @endforeach
+                    <section class="is-wide">
+                        <h2>Setelah kamu melamar</h2>
+                        <ol class="job-steps">
+                            <li><strong>Lamaran dibaca</strong>Tim Nabe membaca jawaban dan CV kamu.</li>
+                            <li><strong>Wawancara</strong>Kalau cocok, kamu dihubungi lewat WhatsApp atau email.</li>
+                            <li><strong>Mulai bekerja</strong>Kalau diterima, tanggal mulai dibicarakan bersama.</li>
+                        </ol>
+                    </section>
+                </div>
+
+                <form id="lamar" method="POST" action="{{ route('career.store', $opening) }}" enctype="multipart/form-data" data-submit-guard class="form-card mt-14 scroll-mt-4">
                     @csrf
-                    <h2 class="text-4xl sm:text-5xl">LAMAR POSISI INI</h2>
+                    <div>
+                        <h2 class="text-4xl sm:text-5xl">LAMAR POSISI INI</h2>
+                        <p class="mt-3 leading-relaxed text-muted">Siapkan CV dalam bentuk PDF, maksimal 2 MB.@if ($opening->questions) Ada {{ count($opening->questions) }} pertanyaan singkat tentang posisi ini.@endif</p>
+                    </div>
                     <fieldset @disabled($preview) class="grid min-w-0 gap-6">
                         <x-input name="name" label="Nama lengkap" required maxlength="120" autocomplete="name" data-badge-from />
                         <div class="grid gap-5 sm:grid-cols-2">

@@ -52,7 +52,7 @@ class CareerController extends Controller
         $path = $request->file('cv')->store('applications', 'local');
 
         if ($path === false) {
-            return back()->withErrors(['cv' => 'CV gagal disimpan. Silakan coba lagi.'])->withInput();
+            return back()->withFragment('lamar')->withErrors(['cv' => 'CV gagal disimpan. Silakan coba lagi.'])->withInput();
         }
 
         $application = $opening->applications()->create([

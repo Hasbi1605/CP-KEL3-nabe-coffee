@@ -135,6 +135,31 @@ class CareerTest extends TestCase
         $this->assertSame('081234567890', $application->whatsapp);
     }
 
+    public function test_penjelasan_lowongan_tampil_per_bagian(): void
+    {
+        $opening = JobOpening::factory()->create([
+            'title' => 'Barista', 'summary' => 'Menyeduh kopi di balik bar.', 'closes_at' => today()->addWeek(),
+            'description' => "Kami mencari teman kerja baru.\r\n\r\nYang kami cari\r\n- Teliti\r\n• Ramah <b>\r\n\r\nJam kerja:\r\nDibagi per shift.\r\n\r\nGaji\r\n- ",
+        ]);
+
+        $this->assertSame([
+            ['title' => null, 'text' => ['Kami mencari teman kerja baru.'], 'items' => []],
+            ['title' => 'Yang kami cari', 'text' => [], 'items' => ['Teliti', 'Ramah <b>']],
+            ['title' => 'Jam kerja', 'text' => ['Dibagi per shift.'], 'items' => []],
+        ], $opening->sections());
+        $this->assertSame([['title' => null, 'text' => [], 'items' => ['Satu', 'Dua']]], (new JobOpening(['description' => "- Satu\n- Dua"]))->sections());
+
+        $this->get(route('career.show', $opening))->assertOk()
+            ->assertSee('Menyeduh kopi di balik bar.')
+            ->assertSee('Sampai '.today()->addWeek()->translatedFormat('j F Y'))
+            ->assertSee('<h2>Yang kami cari</h2>', false)
+            ->assertSee('<li>Ramah &lt;b&gt;</li>', false)
+            ->assertDontSee('<h2>Gaji</h2>', false);
+
+        $this->from(route('career.show', $opening))->post(route('career.store', $opening), [])
+            ->assertRedirect(route('career.show', $opening).'#lamar');
+    }
+
     public function test_lamaran_yang_salah_ditolak(): void
     {
         $opening = JobOpening::factory()->create(['questions' => self::QUESTIONS]);

@@ -54,6 +54,39 @@ class JobOpening extends Model
         return $this->branch ? Str::after($this->branch->name, 'Nabe Coffee ') : 'Semua cabang';
     }
 
+    /**
+     * Penjelasan diurai menjadi bagian supaya bisa dipindai. Baris yang diawali "- " adalah daftar,
+     * baris tepat di atas daftar atau yang diakhiri titik dua adalah judul, sisanya paragraf.
+     *
+     * @return list<array{title: ?string, text: list<string>, items: list<string>}>
+     */
+    public function sections(): array
+    {
+        $lines = array_values(array_filter(array_map('trim', preg_split('/\R/u', (string) $this->description)), fn (string $line): bool => $line !== ''));
+        $item = fn (?string $line): ?string => preg_match('/^[-•*](?:\s+(.+))?$/u', (string) $line, $match) ? ($match[1] ?? '') : null;
+        $sections = [];
+
+        foreach ($lines as $i => $line) {
+            $last = array_key_last($sections);
+
+            if (($entry = $item($line)) !== null) {
+                $sections[$last ?? 0] ??= ['title' => null, 'text' => [], 'items' => []];
+                if ($entry !== '') {
+                    $sections[$last ?? 0]['items'][] = $entry;
+                }
+            } elseif (mb_strlen($line) <= 60 && (str_ends_with($line, ':') || (! str_ends_with($line, '.') && $item($lines[$i + 1] ?? null) !== null))) {
+                $sections[] = ['title' => rtrim($line, ' :'), 'text' => [], 'items' => []];
+            } elseif ($last === null || $sections[$last]['items'] !== []) {
+                $sections[] = ['title' => null, 'text' => [$line], 'items' => []];
+            } else {
+                $sections[$last]['text'][] = $line;
+            }
+        }
+
+        // Judul yang belum diisi tidak ditampilkan.
+        return array_values(array_filter($sections, fn (array $section): bool => $section['text'] !== [] || $section['items'] !== []));
+    }
+
     public function isAccepting(): bool
     {
         return $this->status === JobStatus::Open && ($this->closes_at === null || $this->closes_at->gte(today()));

@@ -159,6 +159,33 @@
 .job-page h1 { font-size: clamp(68px, 9vw, 150px); line-height: .86; letter-spacing: -.02em; color: var(--color-primary); overflow-wrap: anywhere; }
 .job-page .receipt h1 { font-size: clamp(44px, 6vw, 92px); color: inherit; }
 
+/* Keterangan lowongan: tiga fakta utama, lalu bagian yang bisa dipindai. */
+.job-facts { display: grid; gap: 0 28px; margin-top: 34px; border-bottom: 1px solid var(--color-line); }
+.job-facts div { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; padding: 14px 0; border-top: 1px solid var(--color-line); }
+.job-facts dt { color: var(--color-muted); font-size: 15px; }
+.job-facts dd { font-size: 18px; font-weight: 700; text-align: right; overflow-wrap: anywhere; }
+.job-sections { display: grid; gap: 48px 44px; margin-top: 60px; }
+.job-sections section { min-width: 0; overflow-wrap: anywhere; }
+.job-sections h2 { margin-bottom: 16px; font-size: 31px; line-height: 1; text-transform: uppercase; }
+.job-sections p { max-width: 62ch; font-size: 17px; line-height: 1.65; }
+.job-sections p + :is(p, ul) { margin-top: 12px; }
+.job-sections ul { border-bottom: 1px solid var(--color-line); }
+.job-sections ul li { padding: 13px 0; border-top: 1px solid var(--color-line); font-size: 17px; line-height: 1.45; }
+.job-steps { display: grid; gap: 22px 28px; counter-reset: step; }
+.job-steps li { display: grid; grid-template-columns: 44px 1fr; column-gap: 14px; counter-increment: step; font-size: 16px; line-height: 1.5; }
+.job-steps li::before { content: counter(step); grid-row: span 2; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: var(--color-primary); color: white; font-weight: 700; }
+.job-steps strong { font-size: 18px; }
+@media (min-width: 48rem) {
+    .job-facts { grid-template-columns: repeat(3, auto); justify-content: space-between; border-top: 1px solid var(--color-line); }
+    .job-facts div { display: block; padding: 18px 0; border: 0; }
+    .job-facts dd { margin-top: 2px; font-size: 21px; text-align: left; }
+    .job-sections { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .job-sections .is-wide { grid-column: 1 / -1; }
+    .job-steps { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .job-steps li { display: block; }
+    .job-steps strong { display: block; margin: 14px 0 2px; }
+}
+
 @media (max-width: 63.99rem) {
     /* Di HP kartu nama hanya tampil di papan lowongan, supaya formulir lamaran cepat terlihat. */
     .job-page .badge-hang { display: none; }
