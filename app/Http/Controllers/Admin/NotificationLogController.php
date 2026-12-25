@@ -98,20 +98,26 @@ class NotificationLogController extends Controller
             return redirect()->back()->with('error', 'Hanya notifikasi berstatus gagal yang dapat dikirim ulang.');
         }
 
-        if ($notificationLog->channel === 'whatsapp') {
+        $isCustomerNotification = $reservation !== null && WhatsAppNotificationService::isCustomerKind($notificationLog->kind);
+
+        if ($isCustomerNotification) {
+            if ($notificationLog->channel !== WhatsAppNotificationService::CHANNEL_EMAIL) {
+                return redirect()->back()->with('error', 'Notifikasi pelanggan kini memakai email sebagai kanal utama, sehingga catatan kanal lama tidak dikirim ulang.');
+            }
+
             if ($reservation->status !== WhatsAppNotificationService::statusFor($notificationLog->kind)) {
-                return redirect()->back()->with('error', 'Status reservasinya sudah berubah, jadi pesan WhatsApp ini tidak dikirim ulang.');
+                return redirect()->back()->with('error', 'Status reservasinya sudah berubah, jadi notifikasi pelanggan ini tidak dikirim ulang.');
             }
 
             $hasNewerLog = NotificationLog::query()
                 ->where('reservation_id', $reservation->id)
                 ->where('kind', $notificationLog->kind)
-                ->where('channel', 'whatsapp')
+                ->where('channel', WhatsAppNotificationService::CHANNEL_EMAIL)
                 ->where('id', '>', $notificationLog->id)
                 ->exists();
 
             if ($hasNewerLog) {
-                return redirect()->back()->with('error', 'Sudah ada catatan pengiriman WhatsApp yang lebih baru untuk reservasi ini.');
+                return redirect()->back()->with('error', 'Sudah ada catatan pengiriman email pelanggan yang lebih baru untuk reservasi ini.');
             }
         }
 
@@ -124,7 +130,7 @@ class NotificationLogController extends Controller
         try {
             if ($record !== null) {
                 app(SubmissionNotificationDispatcher::class)->queue($notificationLog);
-            } elseif ($notificationLog->channel === 'whatsapp') {
+            } elseif ($isCustomerNotification) {
                 match ($notificationLog->kind) {
                     WhatsAppNotificationService::KIND_REMINDER => SendReservationReminder::dispatch($reservation->id),
                     WhatsAppNotificationService::KIND_REJECTED,

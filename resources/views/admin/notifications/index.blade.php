@@ -7,7 +7,7 @@
     <div class="w-full">
         <div class="mb-6">
             <p class="max-w-prose text-[13px] leading-relaxed text-muted">
-                Riwayat pengiriman WhatsApp (e-tiket &amp; pengingat H-1), Telegram, dan email untuk reservasi, lamaran, dan pengajuan. Untuk pengiriman gagal, gunakan tautan fallback WhatsApp manual atau tombol coba kirim ulang.
+                Riwayat pengiriman email pelanggan (e-tiket, kabar status, &amp; pengingat H-1), WhatsApp grup admin, Telegram, dan email cabang untuk reservasi, lamaran, dan pengajuan. Untuk pengiriman gagal, gunakan tautan fallback WhatsApp manual atau tombol coba kirim ulang.
             </p>
         </div>
 

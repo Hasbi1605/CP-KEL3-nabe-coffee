@@ -16,6 +16,7 @@ use App\Models\User;
 use App\Services\WhatsApp\FakeWhatsAppGateway;
 use App\Services\WhatsApp\WhatsAppGateway;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\MessageBag;
 use Illuminate\Support\ViewErrorBag;
 use Tests\TestCase;
@@ -89,22 +90,22 @@ class AdminOperationalUxTest extends TestCase
         $logA = NotificationLog::create([
             'reservation_id' => $resA->id,
             'kind' => 'eticket',
-            'recipient' => '6281234567890',
-            'channel' => 'whatsapp',
+            'recipient' => $resA->contactEmail(),
+            'channel' => 'email',
             'status' => NotificationStatus::Failed,
             'attempts' => 3,
-            'last_error' => 'Gateway mati.',
+            'last_error' => 'SMTP tidak tersedia.',
             'message' => 'Halo e-tiket',
             'fallback_url' => 'https://wa.me/6281234567890?text=Halo',
         ]);
         $logB = NotificationLog::create([
             'reservation_id' => $resB->id,
             'kind' => 'eticket',
-            'recipient' => '6281234567899',
-            'channel' => 'whatsapp',
+            'recipient' => $resB->contactEmail(),
+            'channel' => 'email',
             'status' => NotificationStatus::Failed,
             'attempts' => 3,
-            'last_error' => 'Gateway mati.',
+            'last_error' => 'SMTP tidak tersedia.',
             'message' => 'Halo B',
             'fallback_url' => 'https://wa.me/6281234567899?text=Halo',
         ]);
@@ -122,7 +123,8 @@ class AdminOperationalUxTest extends TestCase
         $this->post(route('admin.notifications.retry', $logB))
             ->assertForbidden();
 
-        // Retry log cabang A dengan fake gateway aktif -> terkirim!
+        // Retry log email cabang A -> terkirim via email (tanpa menyentuh gateway WA).
+        Mail::fake();
         $fake = new FakeWhatsAppGateway;
         $this->app->instance(WhatsAppGateway::class, $fake);
         config(['services.whatsapp.enabled' => true]);
@@ -132,7 +134,7 @@ class AdminOperationalUxTest extends TestCase
             ->assertSessionHas('success');
 
         $this->assertSame(NotificationStatus::Sent, $logA->fresh()->status);
-        $this->assertCount(1, $fake->sent);
+        $this->assertCount(0, $fake->sent);
 
         // Panel riwayat notifikasi juga muncul di halaman detail reservasi.
         $this->get(route('admin.reservations.show', $resA))
@@ -235,18 +237,18 @@ class AdminOperationalUxTest extends TestCase
             ->assertSee('data-confirm=', false)
             ->assertDontSee('onsubmit="return confirm(', false);
 
-        // 2. Retry WA pada reservasi yang sudah dibatalkan ditolak rapi (tidak macet di Queued).
+        // 2. Retry email pelanggan pada reservasi yang sudah dibatalkan ditolak rapi (tidak macet di Queued).
         $canceledRes = Reservation::factory()->forStatus(ReservationStatus::Canceled)->create([
             'branch_id' => $branchA->id,
         ]);
         $canceledLog = NotificationLog::create([
             'reservation_id' => $canceledRes->id,
             'kind' => 'eticket',
-            'recipient' => '6281234567890',
-            'channel' => 'whatsapp',
+            'recipient' => $canceledRes->contactEmail(),
+            'channel' => 'email',
             'status' => NotificationStatus::Failed,
             'attempts' => 3,
-            'last_error' => 'Gateway mati.',
+            'last_error' => 'SMTP mati.',
             'message' => 'Halo e-tiket',
         ]);
 
@@ -255,23 +257,22 @@ class AdminOperationalUxTest extends TestCase
             ->assertSessionHas('error');
         $this->assertSame(NotificationStatus::Failed, $canceledLog->fresh()->status);
 
-        // 3. Retry WA ketika gateway masih gagal pada sync queue tidak menghasilkan 500.
+        // 3. Retry email ketika SMTP masih gagal pada sync queue tidak menghasilkan 500.
         $confirmedRes = Reservation::factory()->forStatus(ReservationStatus::Confirmed)->create([
             'branch_id' => $branchA->id,
         ]);
         $failedLog = NotificationLog::create([
             'reservation_id' => $confirmedRes->id,
             'kind' => 'eticket',
-            'recipient' => '6281234567890',
-            'channel' => 'whatsapp',
+            'recipient' => $confirmedRes->contactEmail(),
+            'channel' => 'email',
             'status' => NotificationStatus::Failed,
             'attempts' => 3,
-            'last_error' => 'Gateway mati.',
+            'last_error' => 'SMTP mati.',
             'message' => 'Halo e-tiket',
         ]);
 
-        $this->app->instance(WhatsAppGateway::class, new FakeWhatsAppGateway(fail: true));
-        config(['services.whatsapp.enabled' => true]);
+        Mail::shouldReceive('to')->andThrow(new \RuntimeException('SMTP mati.'));
 
         $this->post(route('admin.notifications.retry', $failedLog))
             ->assertRedirect()

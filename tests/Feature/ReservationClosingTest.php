@@ -97,14 +97,15 @@ class ReservationClosingTest extends TestCase
         $this->signIn()->post(route('admin.reservations.reject', $reservation), ['reason' => 'Cabang tutup di hari itu'])->assertSessionHasNoErrors();
 
         $this->assertSame('Cabang tutup di hari itu', $reservation->refresh()->cancel_reason);
-        $log = NotificationLog::query()->where('kind', WhatsAppNotificationService::KIND_REJECTED)->where('channel', 'whatsapp')->sole();
+        $log = NotificationLog::query()->where('kind', WhatsAppNotificationService::KIND_REJECTED)->where('channel', 'email')->sole();
+        $this->assertSame('rina@example.com', $log->recipient);
+        $this->assertSame(NotificationStatus::Sent, $log->status);
         $this->assertStringContainsString('Alasan: Cabang tutup di hari itu', $log->message);
         $this->assertStringContainsString('uang yang sudah Anda bayarkan', $log->message);
-        $this->assertNotNull($log->fallback_url);
-        $this->assertDatabaseHas('notification_logs', ['kind' => 'rejected', 'channel' => 'email', 'recipient' => 'rina@example.com']);
+        $this->assertDatabaseMissing('notification_logs', ['kind' => 'rejected', 'channel' => 'whatsapp']);
 
         $this->verified($reservation)->get(route('reservation.status'))->assertSee('Alasannya: Cabang tutup di hari itu');
-        $this->signIn()->get(route('admin.reservations.show', $reservation))->assertSee('Cabang tutup di hari itu')->assertSee('Coba kirim ulang');
+        $this->signIn()->get(route('admin.reservations.show', $reservation))->assertSee('Cabang tutup di hari itu');
     }
 
     public function test_alasan_dibatasi_dan_boleh_kosong(): void
@@ -112,7 +113,7 @@ class ReservationClosingTest extends TestCase
         $reservation = $this->reservation();
         $this->signIn()->post(route('admin.reservations.reject', $reservation), ['reason' => str_repeat('a', 201)])->assertSessionHasErrors('reason');
         $this->post(route('admin.reservations.reject', $reservation))->assertSessionHasNoErrors();
-        $this->assertStringNotContainsString('Alasan', NotificationLog::query()->where('kind', 'rejected')->where('channel', 'whatsapp')->sole()->message);
+        $this->assertStringNotContainsString('Alasan', NotificationLog::query()->where('kind', 'rejected')->where('channel', 'email')->sole()->message);
     }
 
     public function test_jadwal_yang_dipindah_admin_dikabarkan_ke_pelanggan(): void
@@ -122,7 +123,7 @@ class ReservationClosingTest extends TestCase
 
         $this->signIn()->post(route('admin.reservations.reschedule', $reservation), ['reservation_date' => '2026-12-28', 'reservation_time' => '13:00'])->assertSessionHasNoErrors();
 
-        $message = NotificationLog::query()->where('kind', WhatsAppNotificationService::KIND_MOVED)->where('channel', 'whatsapp')->sole()->message;
+        $message = NotificationLog::query()->where('kind', WhatsAppNotificationService::KIND_MOVED)->where('channel', 'email')->sole()->message;
         $this->assertStringContainsString('28 Desember 2026', $message);
         $this->assertStringContainsString('13:00 WIB', $message);
     }
@@ -137,7 +138,8 @@ class ReservationClosingTest extends TestCase
         $active = $this->reservation('confirmed');
         (new SendReservationNotice($active->id, 'rejected'))->handle(app(WhatsAppNotificationService::class));
         (new SendReservationEticket($this->reservation('confirmed', '2026-12-19')->id))->handle(app(WhatsAppNotificationService::class));
-        $this->assertDatabaseMissing('notification_logs', ['channel' => 'whatsapp']);
+        $this->assertDatabaseMissing('notification_logs', ['kind' => 'rejected']);
+        $this->assertDatabaseMissing('notification_logs', ['kind' => 'eticket']);
     }
 
     public function test_kirim_ulang_mengikuti_status_terbaru(): void
@@ -145,7 +147,7 @@ class ReservationClosingTest extends TestCase
         Queue::fake();
         $reservation = $this->reservation('canceled');
         $log = fn (string $kind): NotificationLog => NotificationLog::create([
-            'reservation_id' => $reservation->id, 'kind' => $kind, 'channel' => 'whatsapp', 'recipient' => '628123456789', 'status' => NotificationStatus::Failed, 'message' => 'x',
+            'reservation_id' => $reservation->id, 'kind' => $kind, 'channel' => 'email', 'recipient' => 'rina@example.com', 'status' => NotificationStatus::Failed, 'message' => 'x',
         ]);
         $this->signIn()->post(route('admin.notifications.retry', $log('rejected')))->assertSessionHas('success');
         Queue::assertPushed(SendReservationNotice::class, fn (SendReservationNotice $job): bool => $job->kind === 'rejected');
@@ -259,6 +261,6 @@ class ReservationClosingTest extends TestCase
         app(TelegramBotCommandHandler::class)->handle('777', "/batal {$reservation->reservation_code} mesin kopi rusak");
 
         $this->assertSame('mesin kopi rusak', $reservation->refresh()->cancel_reason);
-        $this->assertDatabaseHas('notification_logs', ['kind' => 'rejected', 'channel' => 'whatsapp']);
+        $this->assertDatabaseHas('notification_logs', ['kind' => 'rejected', 'channel' => 'email', 'recipient' => 'rina@example.com']);
     }
 }

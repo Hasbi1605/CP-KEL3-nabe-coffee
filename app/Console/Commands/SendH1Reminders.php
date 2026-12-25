@@ -22,7 +22,7 @@ class SendH1Reminders extends Command
     /**
      * @var string
      */
-    protected $description = 'Kirim pengingat H-1 lewat WhatsApp untuk reservasi confirmed besok';
+    protected $description = 'Kirim pengingat H-1 lewat email untuk reservasi confirmed besok';
 
     public function handle(NoShowScoreService $noShowScores): int
     {

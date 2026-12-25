@@ -33,10 +33,24 @@ class NotificationLog extends Model
 
     public function isRetryable(): bool
     {
-        return $this->isFailed() && ($this->subject !== null || $this->reservation !== null
-            && ($this->channel === 'whatsapp'
-                ? $this->reservation->status === WhatsAppNotificationService::statusFor($this->kind)
-                : $this->reservation->status !== ReservationStatus::Canceled));
+        if (! $this->isFailed()) {
+            return false;
+        }
+
+        if ($this->subject !== null) {
+            return true;
+        }
+
+        if ($this->reservation === null) {
+            return false;
+        }
+
+        if (WhatsAppNotificationService::isCustomerKind($this->kind)) {
+            return $this->channel === WhatsAppNotificationService::CHANNEL_EMAIL
+                && $this->reservation->status === WhatsAppNotificationService::statusFor($this->kind);
+        }
+
+        return $this->reservation->status !== ReservationStatus::Canceled;
     }
 
     /** Lamaran atau pengajuan, untuk notifikasi yang bukan reservasi. */
