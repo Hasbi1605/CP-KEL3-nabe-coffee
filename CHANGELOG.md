@@ -23,6 +23,7 @@ Di akhir setiap sprint, PM memindahkan isi `[Unreleased]` ke versi baru dengan t
 ---
 
 ## [Unreleased]
+- Label "Promo" di rekomendasi menu Nabe Buddy hanya muncul di menu yang ikut paket atau diskon, bukan di semua menu cabang yang punya promo (6.1)
 - Nabe Buddy menampilkan promo khusus satu cabang saat pilihannya "Semua cabang" (6.1)
 - Hero beranda tidak lagi bergetar saat digulir di iPhone (Safari maupun Chrome), dan tidak ada lagi celah krem di bawahnya saat bilah alamat browser mengecil (8.1)
 - Foto hero beranda tajam di layar besar dan layar rapat: foto siang diambil ulang dari foto resmi 4500 piksel, detailnya dipakai juga untuk foto senja dan malam, dan browser memilih ukuran sesuai layarnya (8.1)
