@@ -16,7 +16,6 @@ use App\Models\CapacitySlot;
 use App\Models\Promotion;
 use App\Models\Reservation;
 use App\Models\User;
-use App\Notifications\BranchNotificationDispatcher;
 use App\Services\Payment\PaymentService;
 use App\Services\QuotaService;
 use App\Services\WhatsApp\WaMeLink;
@@ -218,13 +217,25 @@ class ReservationController extends Controller
     {
         Gate::authorize('update', $reservation);
 
-        $payments->mark(
+        $previousPaymentStatus = $reservation->payment?->status;
+
+        $payment = $payments->mark(
             $reservation,
             $request->user(),
             $request->targetStatus(),
             $request->validated('paid_amount') !== null ? (int) $request->validated('paid_amount') : null,
             $request->validated('payment_notes'),
         );
+
+        if (
+            $payment->status !== $previousPaymentStatus
+            && in_array($payment->status, [PaymentStatus::DownPaymentReceived, PaymentStatus::PaidInFull], true)
+        ) {
+            app(WhatsAppNotificationService::class)->sendCustomerNotice(
+                $reservation->fresh(),
+                WhatsAppNotificationService::KIND_PAYMENT,
+            );
+        }
 
         return redirect()
             ->route('admin.reservations.show', $reservation)
@@ -235,7 +246,6 @@ class ReservationController extends Controller
     {
         Gate::authorize('update', $reservation);
 
-        $previousStatus = $reservation->status->label();
         $reservation->update(['status' => ReservationStatus::Confirmed]);
 
         // E-tiket dikirim lewat job (tugas 7.3) setelah status tersimpan.
@@ -247,8 +257,6 @@ class ReservationController extends Controller
             report($e);
         }
 
-        $this->notifyBranch($reservation, $previousStatus);
-
         return redirect()->back()->with('success', 'Reservasi berhasil dikonfirmasi.');
     }
 
@@ -256,11 +264,9 @@ class ReservationController extends Controller
     {
         Gate::authorize('update', $reservation);
 
-        $previousStatus = $reservation->status->label();
         $reservation->update(['status' => ReservationStatus::Canceled, 'cancel_reason' => $request->validated('reason')]);
         $payments->cancelForReservation($reservation, $request->user());
         SendReservationNotice::notify($reservation, WhatsAppNotificationService::KIND_REJECTED);
-        $this->notifyBranch($reservation, $previousStatus, isCanceled: true);
 
         return redirect()->back()->with('success', 'Reservasi berhasil dibatalkan.');
     }
@@ -272,7 +278,6 @@ class ReservationController extends Controller
         // Pindah ke slot kuota yang dipilih (sudah divalidasi ada di
         // Form Request): kunci baris slot dalam transaksi agar tidak overbook.
         $slot = $request->targetSlot();
-        $previousStatus = $reservation->status->label();
 
         DB::transaction(function () use ($request, $reservation, $slot): void {
             $lockedSlot = CapacitySlot::query()->lockForUpdate()->findOrFail($slot->id);
@@ -309,7 +314,6 @@ class ReservationController extends Controller
 
         $reservation->refresh();
         SendReservationNotice::notify($reservation, WhatsAppNotificationService::KIND_MOVED);
-        $this->notifyBranch($reservation, $previousStatus);
 
         return redirect()
             ->route('admin.reservations.show', $reservation)
@@ -320,9 +324,7 @@ class ReservationController extends Controller
     {
         Gate::authorize('update', $reservation);
 
-        $previousStatus = $reservation->status->label();
         $reservation->update(['status' => ReservationStatus::Completed]);
-        $this->notifyBranch($reservation, $previousStatus);
 
         return redirect()->back()->with('success', 'Check-in reservasi berhasil dicatat.');
     }
@@ -348,24 +350,12 @@ class ReservationController extends Controller
         )['refund_status'];
         $payments->settleRefund($reservation, $request->user(), RefundStatus::from($outcome));
 
+        app(WhatsAppNotificationService::class)->sendCustomerNotice(
+            $reservation->fresh(),
+            WhatsAppNotificationService::KIND_REFUND,
+        );
+
         return redirect()->back()->with('success', 'Uang reservasi dicatat: '.RefundStatus::from($outcome)->label().'.');
-    }
-
-    private function notifyBranch(Reservation $reservation, string $previousStatus, bool $isCanceled = false): void
-    {
-        try {
-            $dispatcher = app(BranchNotificationDispatcher::class);
-
-            if ($isCanceled) {
-                $dispatcher->dispatchCanceled($reservation, ['previous_status' => $previousStatus]);
-
-                return;
-            }
-
-            $dispatcher->dispatchStatusChanged($reservation, $previousStatus);
-        } catch (Throwable $e) {
-            report($e);
-        }
     }
 
     /**

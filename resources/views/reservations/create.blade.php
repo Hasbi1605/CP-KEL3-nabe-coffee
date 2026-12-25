@@ -123,7 +123,11 @@
                         <div class="ticket-tear" aria-hidden="true"></div>
                         <div class="ticket-body">
                         <p class="text-[16px] text-ink">
-                            Hai <strong>{{ $ticket['customer_name'] }}</strong>, simpan kode di atas. Admin cabang akan mengonfirmasi reservasimu.
+                            @if (($ticket['status'] ?? 'pending') === 'confirmed')
+                                Hai <strong>{{ $ticket['customer_name'] }}</strong>, reservasimu langsung terkonfirmasi. E-tiket sudah dikirim ke <strong>{{ $ticket['customer_email'] }}</strong>.
+                            @else
+                                Hai <strong>{{ $ticket['customer_name'] }}</strong>, simpan kode di atas. Admin cabang akan mengonfirmasi reservasimu.
+                            @endif
                         </p>
 
                         <div class="ticket-columns">

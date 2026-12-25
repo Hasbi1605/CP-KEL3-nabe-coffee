@@ -270,6 +270,7 @@ class PaymentWhatsappManualTest extends TestCase
         $this->storeReservation($branch, $date, 'dp', [])
             ->assertRedirect(route('reservation.create', ['step' => 6]));
         $reservation = Reservation::query()->firstOrFail();
+        $initialStatus = $reservation->status;
 
         $otherBranch = Branch::factory()->create();
         $otherAdmin = User::factory()->branchAdmin()->create([
@@ -298,6 +299,6 @@ class PaymentWhatsappManualTest extends TestCase
 
         $this->assertSame(PaymentStatus::Canceled, $reservation->payment->refresh()->status);
         // Penandaan pembayaran tidak mengubah status reservasi.
-        $this->assertSame(ReservationStatus::Pending, $reservation->refresh()->status);
+        $this->assertSame($initialStatus, $reservation->refresh()->status);
     }
 }

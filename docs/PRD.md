@@ -9,7 +9,7 @@
 | **Pemilik dokumen** | Product Owner (Muhammad Hasbi Ash Shiddiqi) |
 | **Sumber** | Form Usulan Judul Capstone, Laporan Capstone (Bab I–III), Sprint Backlog, Pedoman Wawancara |
 | **Sumber aset resmi mitra** | Folder Google Drive “KEBUTUHAN OSCAR” dari pihak Nabe Coffee (aset menu/foto; ambil hanya file yang dipakai dan catat sumbernya, jangan menyalin seluruh folder): https://drive.google.com/drive/folders/1D8hxfs0uwPzhMlQS1dLtNvQ9krV6OgoA?usp=sharing |
-| **Status** | Draft v1, 7 Nov 2026; keputusan D1/D2/D6/D7 ditutup 26 Nov 2026; pembaruan kanal notifikasi D4/D6/BR-7 oleh PM pada 25 Des 2026 |
+| **Status** | Draft v1, 7 Nov 2026; keputusan D1/D2/D6/D7 ditutup 26 Nov 2026; pembaruan kanal notifikasi, Hybrid Auto-Confirm, & ringkasan harian oleh PM pada 25 Des 2026 |
 
 Kalau dokumen ini berbeda dengan laporan, **laporan resmi yang menjadi acuan**. Perbedaan dicatat di §10.
 
@@ -123,12 +123,19 @@ Penomoran mengikuti tabel use case description di laporan Bab 3.3.
 ### UC-10 Merespons Notifikasi Admin (Grup WhatsApp / Email / Telegram)
 - Saat ada reservasi baru, sistem mengirim notifikasi ke **satu grup WhatsApp admin** (semua cabang, tanpa nomor HP pelanggan) dan email cabang terkait. Kode Telegram tetap tersedia sebagai cadangan.
 - Perintah bot dari admin di grup:
-  - `/hariini` menampilkan daftar reservasi hari ini;
-  - `/konfirmasi <ID>` mengubah status ke `confirmed`;
-  - `/batal <ID>` mengubah status ke `canceled`.
-- Kalau dikonfirmasi, e-tiket terbit ke pelanggan lewat **Email** (kanal utama, §10 D4/D6).
-- Kalau 15 menit belum dikonfirmasi, sistem melakukan **eskalasi** ke penanggung jawab cabang.
-- Perintah tidak valid dijawab "Perintah tidak dikenali".
+  - `/hariini [cabang]` menampilkan daftar reservasi hari ini;
+  - `/besok [cabang]` menampilkan daftar reservasi besok;
+  - `/pending [cabang]` menampilkan daftar reservasi menunggu konfirmasi;
+  - `/detail <kode>` menampilkan detail reservasi (tanpa nomor HP pelanggan);
+  - `/konfirmasi <kode>` mengubah status ke `confirmed` dan mengirim e-tiket ke email pelanggan;
+  - `/batal <kode> [alasan]` mengubah status ke `canceled` dan mengabari email pelanggan;
+  - `/checkin <kode>` menandai kehadiran tamu (`completed`);
+  - `/dp <kode> [nominal]` menandai DP diterima dan mengirim konfirmasi DP ke email pelanggan;
+  - `/bantuan` menampilkan daftar perintah.
+- **Hybrid Auto-Confirm (keputusan PM 25 Des 2026):** reservasi reguler (≤9 orang, bukan acara/meeting room, tanpa DP wajib — termasuk pre-order Bayar di Outlet) langsung otomatis `confirmed` dan langsung menerbitkan e-tiket ke email pelanggan; reservasi rombongan ≥10 orang, meeting room/acara, atau yang memerlukan verifikasi DP tetap `pending` menunggu admin.
+- **Ringkasan harian 08.00 WIB:** sistem mengirim ringkasan jadwal reservasi hari ini dan daftar `pending` setiap pukul 08.00 WIB ke email admin (dan grup WA admin pada #177).
+- Kalau 15 menit belum dikonfirmasi (prioritas tinggi), sistem melakukan **eskalasi** ke penanggung jawab cabang.
+- Perintah tidak valid dijawab "Perintah tidak dikenali" beserta petunjuk `/bantuan`.
 
 ### UC-11 Mengelola Status Reservasi Outlet (Admin Cabang, web)
 - Daftar reservasi harian outlet. Aksi yang tersedia:
@@ -163,7 +170,7 @@ Penomoran mengikuti tabel use case description di laporan Bab 3.3.
 | BR-4 | Rombongan ≥ 10 orang, event, atau meeting room ditandai prioritas tinggi |
 | BR-5 | Admin Cabang hanya mengakses data cabangnya (`branch_id`). Owner mengakses semua cabang. |
 | BR-6 | Skema DP (wajib/opsional, nominal/persen) bisa dikonfigurasi Owner sebagai acuan admin. Penyelesaian DP/pelunasan terjadi lewat WhatsApp; website tidak memproses pembayaran (keputusan D1/D2) |
-| BR-7 | Notifikasi internal lewat satu grup WhatsApp admin semua cabang (Baileys, notifikasi + perintah admin) dan email cabang (Telegram tetap sebagai cadangan). E-tiket, kabar perubahan status, dan pengingat H-1 ke pelanggan lewat **Email** sebagai kanal utama (keputusan PM 25 Des 2026, D4/D6); bot WhatsApp tidak mengirim pesan ke pelanggan; tautan `wa.me` dipakai manual untuk DP atau cadangan manual bila email gagal |
+| BR-7 | Notifikasi internal lewat satu grup WhatsApp admin semua cabang (Baileys, notifikasi + 9 perintah admin) dan email cabang (Telegram tetap sebagai cadangan), ditambah ringkasan harian 08.00 WIB. Seluruh notifikasi pelanggan (tanda terima pending, e-tiket, pembayaran/refund, perubahan status, pengingat H-1, serta tanda terima & update status Karier/Kerja Sama/Proposal) dikirim lewat **Email** sebagai kanal utama (keputusan PM 25 Des 2026, D4/D6); bot WhatsApp tidak mengirim pesan ke pelanggan; tautan `wa.me` dipakai manual untuk DP atau cadangan manual bila email gagal |
 | BR-8 | Notifikasi yang gagal dikirim ulang (retry) dan setiap pengiriman dicatat di `notification_logs` |
 | BR-9 | Reservasi prioritas tinggi yang 15 menit belum dikonfirmasi dieskalasi |
 
@@ -213,7 +220,7 @@ Diagram layer sistem untuk UTS (dari bawah ke atas, mengikuti format dosen):
 | D8 | Hosting | **Diputuskan (8 Nov 2026):** AWS EC2 Free Tier |
 | D4 | E-tiket di UC-10 tertulis "Telegram/Email pelanggan", sedangkan Batasan Masalah menyebut WhatsApp/email | **Diperbarui PM (25 Des 2026):** **Email** menjadi kanal utama ke pelanggan (e-tiket, pembatalan, pindah jadwal, pengingat H-1) via Resend SMTP. Bot WhatsApp tidak dipakai untuk mengirim pesan ke pelanggan; tautan `wa.me` hanya untuk komunikasi manual DP/cadangan manual. |
 | D5 | Jam operasional Soragan (laporan 07.00–00.00, form 10.00–24.00) | Konfirmasi ke mitra |
-| D6 | Kanal WhatsApp: API resmi, gateway pihak ketiga, atau tautan `wa.me` | **Diperbarui PM (25 Des 2026):** gateway WhatsApp memakai **Baileys** (service Node.js terpisah, satu nomor khusus bot) dan **hanya aktif di satu grup WhatsApp admin semua cabang** untuk: (1) mengirim notifikasi operasional tanpa nomor HP pelanggan, dan (2) menerima perintah admin (`/hariini`, `/konfirmasi`, `/batal`). Bot **tidak** mengirim pesan otomatis ke pelanggan (pelanggan menggunakan **Email** sebagai kanal utama, D4). Tautan manual `wa.me` tetap dipakai untuk penyelesaian DP bersama admin. Session Baileys disimpan di storage privat dan tidak ter-commit. |
+| D6 | Kanal WhatsApp: API resmi, gateway pihak ketiga, atau tautan `wa.me` | **Diperbarui PM (25 Des 2026):** gateway WhatsApp memakai **Baileys** (service Node.js terpisah, satu nomor khusus bot) dan **hanya aktif di satu grup WhatsApp admin semua cabang** untuk: (1) mengirim notifikasi operasional tanpa nomor HP pelanggan + ringkasan pagi 08.00 WIB, dan (2) menerima 9 perintah admin (`/hariini`, `/besok`, `/pending`, `/detail`, `/konfirmasi`, `/batal`, `/checkin`, `/dp`, `/bantuan`). Bot **tidak** mengirim pesan otomatis ke pelanggan (pelanggan menggunakan **Email** sebagai kanal utama, D4). Tautan manual `wa.me` tetap dipakai untuk penyelesaian DP bersama admin. Session Baileys disimpan di storage privat dan tidak ter-commit. |
 | D7 | Framework service Python (FastAPI/Flask) | **Diputuskan (26 Nov 2026):** **FastAPI** (Uvicorn 1 worker, Pydantic v2, scikit-learn). Dipakai tugas 6.1 (chatbot) dan 6.3 (forecasting & skor no-show). Laravel memanggil lewat HTTP (`PYTHON_AI_SERVICE_URL`) dan tetap menjadi sumber data; service Python tidak mengakses MySQL secara langsung pada tahap awal. Bila service Python tidak tersedia, Laravel memakai fallback: label Terlaris dari admin, fallback chatbot, dan skor no-show kosong. |
 
 ## 11. Di luar lingkup

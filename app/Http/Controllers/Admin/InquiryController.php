@@ -9,6 +9,7 @@ use App\Http\Requests\Admin\EventBookingRequest;
 use App\Http\Requests\Admin\InquiryUpdateRequest;
 use App\Models\Inquiry;
 use App\Services\Inquiry\EventBookingService;
+use App\Services\Notifications\SubmissionCustomerNotifier;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -57,16 +58,31 @@ class InquiryController extends Controller
     }
 
     /** Pesankan tempat untuk acara yang proposalnya disetujui. */
-    public function book(EventBookingRequest $request, Inquiry $inquiry, EventBookingService $events): RedirectResponse
-    {
-        $count = $events->book($inquiry, array_map('intval', $request->validated('slots')));
+    public function book(
+        EventBookingRequest $request,
+        Inquiry $inquiry,
+        EventBookingService $events,
+        SubmissionCustomerNotifier $customerNotifier,
+    ): RedirectResponse {
+        $slotIds = array_map('intval', $request->validated('slots'));
+        $count = $events->book($inquiry, $slotIds);
+        $bookedSessions = $inquiry->activeReservations()
+            ->whereIn('capacity_slot_id', $slotIds)
+            ->with(['branch', 'capacitySlot'])
+            ->get();
+        $customerNotifier->sendEventBooked($inquiry, $bookedSessions);
 
         return redirect()->route('admin.inquiries.show', $inquiry)->with('status', $count.' sesi dipesan dan kuotanya sudah terpotong.');
     }
 
-    public function update(InquiryUpdateRequest $request, Inquiry $inquiry): RedirectResponse
-    {
+    public function update(
+        InquiryUpdateRequest $request,
+        Inquiry $inquiry,
+        SubmissionCustomerNotifier $customerNotifier,
+    ): RedirectResponse {
+        $previousStatus = $inquiry->status->value;
         $inquiry->update($request->validated());
+        $customerNotifier->sendStatusUpdated($inquiry->refresh(), $previousStatus);
 
         return redirect()->route('admin.inquiries.show', $inquiry)->with('status', 'Pengajuan diperbarui.');
     }

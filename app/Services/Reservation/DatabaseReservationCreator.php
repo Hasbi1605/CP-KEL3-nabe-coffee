@@ -3,6 +3,7 @@
 namespace App\Services\Reservation;
 
 use App\Enums\ReservationStatus;
+use App\Jobs\SendReservationEticket;
 use App\Models\Branch;
 use App\Models\CapacitySlot;
 use App\Models\Customer;
@@ -12,6 +13,7 @@ use App\Notifications\BranchNotificationDispatcher;
 use App\Services\Payment\PaymentService;
 use App\Services\QuotaService;
 use App\Services\Reservation\Contracts\ReservationCreatorInterface;
+use App\Services\WhatsApp\WhatsAppNotificationService;
 use Carbon\Carbon;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
@@ -113,6 +115,19 @@ class DatabaseReservationCreator implements ReservationCreatorInterface
                 'contact_email' => $data['customer_email'],
             ]);
 
+            if (app(ReservationAutoConfirmPolicy::class)->shouldAutoConfirmOnCreate(
+                $reservation,
+                (string) $data['payment_scheme'],
+                (int) $preorder['total'],
+                [
+                    'event_purpose' => $eventPurpose,
+                    'facilities' => $facilities,
+                    'notes' => $notes,
+                ],
+            )) {
+                $reservation->update(['status' => ReservationStatus::Confirmed]);
+            }
+
             foreach ($preorder['items'] as $item) {
                 ReservationItem::create(['reservation_id' => $reservation->id, ...Arr::except($item, ['name', 'label', 'image'])]);
             }
@@ -130,6 +145,8 @@ class DatabaseReservationCreator implements ReservationCreatorInterface
         $payment = $reservation->payment;
         $orderLines = $reservation->orderLines();
 
+        $autoConfirmed = $reservation->status === ReservationStatus::Confirmed;
+
         try {
             app(BranchNotificationDispatcher::class)->dispatchNewReservation($reservation, [
                 'event_purpose' => $data['event_purpose'] ?? null,
@@ -140,11 +157,26 @@ class DatabaseReservationCreator implements ReservationCreatorInterface
             report($e);
         }
 
+        // Pelanggan langsung mendapat E-Tiket (bila Hybrid auto-confirm) atau Tanda Terima Pending.
+        try {
+            if ($autoConfirmed) {
+                SendReservationEticket::dispatch($reservation->id);
+            } else {
+                app(WhatsAppNotificationService::class)->sendCustomerNotice(
+                    $reservation,
+                    WhatsAppNotificationService::KIND_RECEIVED,
+                );
+            }
+        } catch (Throwable $e) {
+            report($e);
+        }
+
         $ticket = [
             'code' => $reservation->reservation_code,
             'reservation_id' => $reservation->id,
-            'status' => 'pending',
-            'status_label' => 'Pending',
+            'status' => $reservation->status->value,
+            'status_label' => $autoConfirmed ? 'Confirmed' : 'Pending',
+            'auto_confirmed' => $autoConfirmed,
             'branch_id' => (int) $data['branch_id'],
             'branch_name' => $branch?->name ?? 'Nabe Coffee',
             'branch_address' => $branch?->address ?? '',

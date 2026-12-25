@@ -170,13 +170,13 @@ class ReservationStatusPageTest extends TestCase
         ]);
 
         $response->assertStatus(200)
-            ->assertSee('Jadwal reservasi berhasil diperbarui.')
-            ->assertSee('Dijadwal Ulang')
+            ->assertSee('Jadwal reservasi berhasil diperbarui dan langsung terkonfirmasi.')
+            ->assertSee('Dikonfirmasi')
             ->assertSee('14:00–17:00 WIB');
 
         $reservation->refresh();
         $this->assertSame($newSlot->id, $reservation->capacity_slot_id);
-        $this->assertSame(ReservationStatus::Rescheduled, $reservation->status);
+        $this->assertSame(ReservationStatus::Confirmed, $reservation->status);
     }
 
     public function test_customer_reschedule_rejects_full_slot_and_shows_alternatives(): void

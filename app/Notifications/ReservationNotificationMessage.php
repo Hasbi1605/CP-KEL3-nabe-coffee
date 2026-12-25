@@ -70,6 +70,14 @@ class ReservationNotificationMessage
             $lines[] = 'Status Sebelumnya: '.$context['previous_status'];
         }
 
+        if (! empty($context['previous_schedule'])) {
+            $lines[] = 'Jadwal Sebelumnya: '.$context['previous_schedule'];
+        }
+
+        if (filled($reservation->cancel_reason)) {
+            $lines[] = 'Alasan Pembatalan: '.$reservation->cancel_reason;
+        }
+
         if (! empty($context['event_purpose'])) {
             $lines[] = 'Acara / Tujuan: '.$context['event_purpose'];
         }

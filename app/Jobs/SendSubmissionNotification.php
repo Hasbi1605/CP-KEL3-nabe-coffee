@@ -2,8 +2,11 @@
 
 namespace App\Jobs;
 
+use App\Models\Inquiry;
+use App\Models\JobApplication;
 use App\Models\NotificationLog;
 use App\Notifications\BranchNotificationDispatcher;
+use App\Notifications\EmailViewDataBuilder;
 
 /** Notifikasi staf untuk lamaran dan pengajuan baru. */
 class SendSubmissionNotification extends SendLoggedNotificationJob
@@ -15,8 +18,19 @@ class SendSubmissionNotification extends SendLoggedNotificationJob
 
     protected function deliver(NotificationLog $log): ?array
     {
-        return $log->channel === BranchNotificationDispatcher::CHANNEL_TELEGRAM
-            ? $this->sendTelegram($log)
-            : $this->sendEmail($log);
+        if ($log->channel === BranchNotificationDispatcher::CHANNEL_TELEGRAM) {
+            return $this->sendTelegram($log);
+        }
+
+        $record = $log->subject;
+        if ($record instanceof JobApplication || $record instanceof Inquiry) {
+            return $this->sendEmail(
+                $log,
+                'emails.admin-notification',
+                EmailViewDataBuilder::forAdminSubmission($record),
+            );
+        }
+
+        return $this->sendEmail($log);
     }
 }

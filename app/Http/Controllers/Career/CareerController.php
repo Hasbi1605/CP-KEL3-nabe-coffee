@@ -8,6 +8,7 @@ use App\Http\Requests\Career\StoreApplicationRequest;
 use App\Models\Branch;
 use App\Models\JobOpening;
 use App\Notifications\SubmissionNotificationDispatcher;
+use App\Services\Notifications\SubmissionCustomerNotifier;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -50,8 +51,12 @@ class CareerController extends Controller
         ], 410)->header('X-Robots-Tag', 'noindex');
     }
 
-    public function store(StoreApplicationRequest $request, JobOpening $opening, SubmissionNotificationDispatcher $notifications): RedirectResponse
-    {
+    public function store(
+        StoreApplicationRequest $request,
+        JobOpening $opening,
+        SubmissionNotificationDispatcher $notifications,
+        SubmissionCustomerNotifier $customerNotifier,
+    ): RedirectResponse {
         if (! $opening->isAccepting()) {
             abort_if($opening->status === JobStatus::Draft, 404);
 
@@ -76,6 +81,7 @@ class CareerController extends Controller
         ]);
 
         $notifications->dispatch($application);
+        $customerNotifier->sendReceived($application);
 
         return redirect()->to(route('career.show', $opening).'#form')
             ->with('application', ['code' => $application->code, 'name' => $application->name]);

@@ -89,10 +89,8 @@ class BranchNotificationDispatcherTest extends TestCase
         });
         Http::assertNotSent(fn (HttpRequest $request): bool => $request['chat_id'] === '-100222222');
 
-        Mail::assertSent(ReservationNotificationMail::class, 1);
-        Mail::assertSent(ReservationNotificationMail::class, function (ReservationNotificationMail $mail): bool {
-            return $mail->hasTo('pic-a@nabe.test');
-        });
+        $branchEmails = Mail::sent(ReservationNotificationMail::class, fn (ReservationNotificationMail $mail): bool => $mail->hasTo('pic-a@nabe.test'));
+        $this->assertCount(1, $branchEmails);
         Mail::assertNotSent(ReservationNotificationMail::class, function (ReservationNotificationMail $mail): bool {
             return $mail->hasTo('pic-b@nabe.test');
         });
@@ -186,7 +184,8 @@ class BranchNotificationDispatcherTest extends TestCase
 
         $this->assertNotNull($emailLog);
         $this->assertSame(NotificationStatus::Sent, $emailLog->status);
-        Mail::assertSent(ReservationNotificationMail::class, 1);
+        $branchMails = Mail::sent(ReservationNotificationMail::class, fn (ReservationNotificationMail $mail): bool => $mail->hasTo('pic@nabe.test'));
+        $this->assertCount(1, $branchMails);
     }
 
     public function test_mekanisme_retry_mencatat_percobaan_dan_berhasil_saat_percobaan_ulang(): void
@@ -353,7 +352,7 @@ class BranchNotificationDispatcherTest extends TestCase
             'guest_count' => 3,
         ]);
 
-        // Admin accept -> status_changed
+        // Admin accept di web mengirim E-Tiket ke pelanggan tanpa spam status_changed ke admin sendiri.
         $this->actingAs($admin)
             ->withSession(['two_factor.passed' => true])
             ->post(route('admin.reservations.accept', $reservation))
@@ -361,12 +360,16 @@ class BranchNotificationDispatcherTest extends TestCase
 
         $this->assertDatabaseHas('notification_logs', [
             'reservation_id' => $reservation->id,
-            'kind' => ReservationNotificationKind::STATUS_CHANGED,
-            'channel' => BranchNotificationDispatcher::CHANNEL_TELEGRAM,
+            'kind' => 'eticket',
+            'channel' => 'email',
             'status' => NotificationStatus::Sent->value,
         ]);
+        $this->assertDatabaseMissing('notification_logs', [
+            'reservation_id' => $reservation->id,
+            'kind' => ReservationNotificationKind::STATUS_CHANGED,
+        ]);
 
-        // Customer cancel via service -> canceled
+        // Customer cancel via service -> canceled ke cabang (Telegram & email cabang) + konfirmasi ke pelanggan.
         $cancelled = app(ReservationStatusService::class)->cancel($reservation->refresh());
         $this->assertTrue($cancelled);
 
@@ -374,6 +377,7 @@ class BranchNotificationDispatcherTest extends TestCase
             'reservation_id' => $reservation->id,
             'kind' => ReservationNotificationKind::CANCELED,
             'channel' => BranchNotificationDispatcher::CHANNEL_EMAIL,
+            'recipient' => 'status@nabe.test',
             'status' => NotificationStatus::Sent->value,
         ]);
     }
