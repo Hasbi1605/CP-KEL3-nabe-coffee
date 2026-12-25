@@ -297,7 +297,8 @@ class ChatbotReplyService
     {
         $promotions = Promotion::query()
             ->activeNow()
-            ->forBranch($branch?->id)
+            // "Semua cabang" berarti semua promo, termasuk yang hanya berlaku di satu cabang.
+            ->when($branch !== null, fn ($query) => $query->forBranch($branch->id))
             ->with('branch')
             ->orderByDesc('starts_at')
             ->limit(3)

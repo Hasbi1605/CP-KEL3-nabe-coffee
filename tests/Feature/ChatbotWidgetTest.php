@@ -159,6 +159,25 @@ class ChatbotWidgetTest extends TestCase
             ->assertJsonCount(0, 'items');
     }
 
+    public function test_chatbot_shows_branch_promotions_when_all_branches_selected(): void
+    {
+        [$soragan, $demangan] = Branch::factory()->count(2)->create();
+        Promotion::factory()->create([
+            'title' => 'Paket Soragan',
+            'branch_id' => $soragan->id,
+            'starts_at' => now()->subDay(),
+            'ends_at' => now()->addDay(),
+        ]);
+
+        $ask = fn (?int $branchId) => $this->postJson('/chatbot/message', ['message' => 'Promo hari ini', 'branch_id' => $branchId])->assertOk();
+
+        $ask(null)->assertJsonPath('empty', false)
+            ->assertJsonPath('items.0.title', 'Paket Soragan')
+            ->assertJsonPath('items.0.meta', fn (string $meta): bool => str_starts_with($meta, $soragan->name));
+        $ask($soragan->id)->assertJsonPath('items.0.title', 'Paket Soragan');
+        $ask($demangan->id)->assertJsonPath('empty', true);
+    }
+
     public function test_chatbot_returns_active_promotions_branch_hours_and_guides(): void
     {
         $branch = Branch::factory()->create([
