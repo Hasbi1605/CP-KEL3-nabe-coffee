@@ -16,10 +16,12 @@ use App\Services\WhatsApp\HttpWhatsAppGateway;
 use App\Services\WhatsApp\ReservationMessageTemplates;
 use App\Services\WhatsApp\WaMeLink;
 use App\Services\WhatsApp\WhatsAppGateway;
+use App\Services\WhatsApp\WhatsAppGatewayException;
 use App\Services\WhatsApp\WhatsAppNotificationService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Mail;
+use RuntimeException;
 use Tests\TestCase;
 
 class ReservationWhatsAppTest extends TestCase
@@ -36,7 +38,7 @@ class ReservationWhatsAppTest extends TestCase
         ]);
     }
 
-    /** Pasang gateway palsu yang aktif supaya tidak ada pesan sungguhan. */
+    /** Pasang gateway palsu yang aktif untuk memastikan WA bot tidak pernah mengirim ke pelanggan. */
     private function useFakeGateway(bool $fail = false): FakeWhatsAppGateway
     {
         $fake = new FakeWhatsAppGateway($fail);
@@ -46,10 +48,19 @@ class ReservationWhatsAppTest extends TestCase
         return $fake;
     }
 
-    /** Buat reservasi untuk pelanggan dengan nama/telepon tertentu. */
-    private function reservationFor(string $name, string $phone, ReservationStatus $status, array $overrides = []): Reservation
-    {
-        $customer = Customer::factory()->create(['name' => $name, 'phone' => $phone]);
+    /** Buat reservasi untuk pelanggan dengan nama/telepon/email tertentu. */
+    private function reservationFor(
+        string $name,
+        string $phone,
+        ReservationStatus $status,
+        array $overrides = [],
+        ?string $email = 'tamu@example.com',
+    ): Reservation {
+        $customer = Customer::factory()->create([
+            'name' => $name,
+            'phone' => $phone,
+            'email' => $email,
+        ]);
 
         return Reservation::factory()->forStatus($status)->create(array_merge(
             ['customer_id' => $customer->id],
@@ -57,10 +68,11 @@ class ReservationWhatsAppTest extends TestCase
         ));
     }
 
-    public function test_accept_mengirim_etiket_dan_mencatat_log(): void
+    public function test_accept_mengirim_etiket_lewat_email_tanpa_mengirim_wa_ke_pelanggan(): void
     {
+        Mail::fake();
         $fake = $this->useFakeGateway();
-        $reservation = $this->reservationFor('Tamu', '081234567890', ReservationStatus::Pending);
+        $reservation = $this->reservationFor('Tamu', '081234567890', ReservationStatus::Pending, email: 'pembeli@example.com');
 
         $this->actingAs($this->owner())
             ->post(route('admin.reservations.accept', $reservation))
@@ -74,25 +86,33 @@ class ReservationWhatsAppTest extends TestCase
         $this->assertDatabaseHas('notification_logs', [
             'reservation_id' => $reservation->id,
             'kind' => 'eticket',
-            'recipient' => '6281234567890',
-            'channel' => 'whatsapp',
+            'recipient' => 'pembeli@example.com',
+            'channel' => 'email',
             'status' => NotificationStatus::Sent->value,
             'attempts' => 1,
         ]);
 
-        $this->assertNotNull(
-            NotificationLog::where('reservation_id', $reservation->id)->first()->sent_at
-        );
+        $log = NotificationLog::where('reservation_id', $reservation->id)
+            ->where('kind', 'eticket')
+            ->sole();
 
-        $this->assertCount(1, $fake->sent);
-        $this->assertSame('6281234567890', $fake->sent[0]['to']);
-        $this->assertStringContainsString('NABE-', $fake->sent[0]['message']);
-        $this->assertStringContainsString($reservation->branch->name, $fake->sent[0]['message']);
+        $this->assertNotNull($log->sent_at);
+        $this->assertStringContainsString('NABE-', (string) $log->message);
+        $this->assertStringContainsString($reservation->branch->name, (string) $log->message);
+
+        // Email terkirim ke pembeli, dan bot WA tidak mengirim apa pun ke nomor pembeli.
+        Mail::assertSent(
+            ReservationNotificationMail::class,
+            fn (ReservationNotificationMail $mail): bool => $mail->hasTo('pembeli@example.com')
+                && str_contains($mail->messageBody, $reservation->reservation_code)
+        );
+        $this->assertCount(0, $fake->sent);
+        $this->assertDatabaseMissing('notification_logs', ['reservation_id' => $reservation->id, 'channel' => 'whatsapp']);
     }
 
     public function test_etiket_tidak_terkirim_dua_kali(): void
     {
-        $fake = $this->useFakeGateway();
+        Mail::fake();
         $reservation = Reservation::factory()->forStatus(ReservationStatus::Pending)->create();
 
         $this->actingAs($this->owner())
@@ -102,34 +122,45 @@ class ReservationWhatsAppTest extends TestCase
         // Job yang sama dijalankan lagi: log yang sudah terkirim tidak diulang.
         SendReservationEticket::dispatch($reservation->id);
 
-        $this->assertCount(1, $fake->sent);
+        $customerEmails = Mail::sent(
+            ReservationNotificationMail::class,
+            fn (ReservationNotificationMail $mail): bool => $mail->hasTo($reservation->contactEmail())
+        );
+        $this->assertCount(1, $customerEmails);
         $this->assertSame(1, NotificationLog::where('reservation_id', $reservation->id)
             ->where('kind', 'eticket')->count());
     }
 
-    public function test_pengingat_h1_terkirim_untuk_reservasi_besok(): void
+    public function test_pengingat_h1_terkirim_lewat_email_untuk_reservasi_besok(): void
     {
+        Mail::fake();
         $fake = $this->useFakeGateway();
-        $reservation = Reservation::factory()->forStatus(ReservationStatus::Confirmed)->create([
+        $reservation = $this->reservationFor('Tamu Besok', '081234567890', ReservationStatus::Confirmed, [
             'reservation_date' => today()->addDay()->format('Y-m-d'),
-        ]);
+        ], email: 'besok@example.com');
 
         $this->artisan('app:send-h1-reminders')->assertSuccessful();
 
         $this->assertDatabaseHas('notification_logs', [
             'reservation_id' => $reservation->id,
             'kind' => 'reminder',
+            'channel' => 'email',
+            'recipient' => 'besok@example.com',
             'status' => NotificationStatus::Sent->value,
         ]);
 
-        $this->assertCount(1, $fake->sent);
-        $this->assertStringContainsString('BESOK', $fake->sent[0]['message']);
-        $this->assertStringContainsString('NABE-', $fake->sent[0]['message']);
+        Mail::assertSent(
+            ReservationNotificationMail::class,
+            fn (ReservationNotificationMail $mail): bool => $mail->hasTo('besok@example.com')
+                && str_contains($mail->messageBody, 'BESOK')
+                && str_contains($mail->messageBody, 'NABE-')
+        );
+        $this->assertCount(0, $fake->sent);
     }
 
     public function test_pengingat_h1_tidak_terkirim_untuk_reservasi_batal(): void
     {
-        $fake = $this->useFakeGateway();
+        Mail::fake();
         Reservation::factory()->forStatus(ReservationStatus::Canceled)->create([
             'reservation_date' => today()->addDay()->format('Y-m-d'),
         ]);
@@ -137,12 +168,12 @@ class ReservationWhatsAppTest extends TestCase
         $this->artisan('app:send-h1-reminders')->assertSuccessful();
 
         $this->assertSame(0, NotificationLog::count());
-        $this->assertCount(0, $fake->sent);
+        Mail::assertNothingSent();
     }
 
     public function test_pengingat_h1_tidak_duplikat(): void
     {
-        $fake = $this->useFakeGateway();
+        Mail::fake();
         $reservation = Reservation::factory()->forStatus(ReservationStatus::Confirmed)->create([
             'reservation_date' => today()->addDay()->format('Y-m-d'),
         ]);
@@ -152,12 +183,12 @@ class ReservationWhatsAppTest extends TestCase
 
         $this->assertSame(1, NotificationLog::where('reservation_id', $reservation->id)
             ->where('kind', 'reminder')->count());
-        $this->assertCount(1, $fake->sent);
+        Mail::assertSent(ReservationNotificationMail::class, 1);
     }
 
     public function test_command_hanya_menargetkan_reservasi_besok(): void
     {
-        $fake = $this->useFakeGateway();
+        Mail::fake();
 
         Reservation::factory()->forStatus(ReservationStatus::Confirmed)->create([
             'reservation_date' => today()->format('Y-m-d'),
@@ -169,40 +200,38 @@ class ReservationWhatsAppTest extends TestCase
         $this->artisan('app:send-h1-reminders')->assertSuccessful();
 
         $this->assertSame(0, NotificationLog::count());
-        $this->assertCount(0, $fake->sent);
+        Mail::assertNothingSent();
     }
 
     public function test_rombongan_besar_didahulukan_dalam_pengingat(): void
     {
-        $fake = $this->useFakeGateway();
+        Mail::fake();
         $tomorrow = today()->addDay()->format('Y-m-d');
 
         Reservation::factory()->forStatus(ReservationStatus::Confirmed)->create([
             'reservation_date' => $tomorrow,
             'guest_count' => 2,
-            'customer_id' => Customer::factory()->create(['name' => 'Tamu Biasa'])->id,
+            'customer_id' => Customer::factory()->create(['name' => 'Tamu Biasa', 'email' => 'biasa@example.com'])->id,
         ]);
         Reservation::factory()->forStatus(ReservationStatus::Confirmed)->create([
             'reservation_date' => $tomorrow,
             'guest_count' => 12,
-            'customer_id' => Customer::factory()->create(['name' => 'Tamu Rombongan'])->id,
+            'customer_id' => Customer::factory()->create(['name' => 'Tamu Rombongan', 'email' => 'rombongan@example.com'])->id,
         ]);
 
         $this->artisan('app:send-h1-reminders')->assertSuccessful();
 
-        $this->assertCount(2, $fake->sent);
-        $this->assertStringContainsString('Tamu Rombongan', $fake->sent[0]['message']);
+        $logs = NotificationLog::where('kind', 'reminder')->orderBy('id')->get();
+        $this->assertCount(2, $logs);
+        $this->assertStringContainsString('Tamu Rombongan', (string) $logs[0]->message);
     }
 
-    public function test_gateway_gagal_reservasi_tetap_confirmed_dan_fallback_tercatat(): void
+    public function test_smtp_gagal_reservasi_tetap_confirmed_dan_fallback_wame_tercatat(): void
     {
-        $fake = $this->useFakeGateway(fail: true);
+        Mail::shouldReceive('to')->andThrow(new RuntimeException('SMTP tidak tersedia.'));
         $reservation = $this->reservationFor('Tamu', '081234567890', ReservationStatus::Pending);
 
-        // Proses utama (konfirmasi) harus tetap berhasil meski gateway mati.
-        // Driver sync tidak mengulang job: kegagalan pertama langsung
-        // difinalisasi oleh failed() — di queue database, job diulang
-        // sampai $tries dengan backoff sebelum difinalisasi.
+        // Proses utama (konfirmasi) harus tetap berhasil meski SMTP gagal.
         $this->actingAs($this->owner())
             ->post(route('admin.reservations.accept', $reservation))
             ->assertRedirect();
@@ -213,24 +242,24 @@ class ReservationWhatsAppTest extends TestCase
         ]);
 
         $log = NotificationLog::where('reservation_id', $reservation->id)
-            ->where('kind', 'eticket')->firstOrFail();
+            ->where('kind', 'eticket')
+            ->where('channel', 'email')
+            ->firstOrFail();
 
         $this->assertSame(NotificationStatus::Failed, $log->status);
         $this->assertSame(1, $log->attempts);
-        $this->assertNotNull($log->last_error);
+        $this->assertStringContainsString('SMTP tidak tersedia', $log->last_error ?? '');
         $this->assertStringStartsWith('https://wa.me/6281234567890', $log->fallback_url ?? '');
-        $this->assertSame(1, $fake->attempts);
-        $this->assertCount(0, $fake->sent);
     }
 
     public function test_service_mencoba_tiga_kali_lalu_menyatakan_gagal(): void
     {
-        $fake = $this->useFakeGateway(fail: true);
+        Mail::shouldReceive('to')->times(3)->andThrow(new RuntimeException('SMTP gagal sementara.'));
         $reservation = $this->reservationFor('Tamu', '081234567890', ReservationStatus::Confirmed);
 
         $service = app(WhatsAppNotificationService::class);
 
-        // Percobaan 1–2: masih antre; percobaan 3: gagal final + fallback.
+        // Percobaan 1–2: masih antre; percobaan 3: gagal final + fallback wa.me.
         $service->sendEticket($reservation);
         $log = $service->sendEticket($reservation);
         $this->assertSame(NotificationStatus::Queued, $log->status);
@@ -244,14 +273,12 @@ class ReservationWhatsAppTest extends TestCase
 
         // Percobaan ke-4 tidak mengirim lagi.
         $service->sendEticket($reservation);
-        $this->assertSame(3, $fake->attempts);
     }
 
-    public function test_gateway_tidak_aktif_accept_tetap_berhasil_dan_fallback_tercatat(): void
+    public function test_email_pelanggan_kosong_accept_tetap_berhasil_dan_fallback_tercatat(): void
     {
-        config(['services.whatsapp.enabled' => false]);
-
-        $reservation = $this->reservationFor('Tamu', '081234567890', ReservationStatus::Pending);
+        Mail::fake();
+        $reservation = $this->reservationFor('Tamu', '081234567890', ReservationStatus::Pending, email: null);
 
         $this->actingAs($this->owner())
             ->post(route('admin.reservations.accept', $reservation))
@@ -263,37 +290,27 @@ class ReservationWhatsAppTest extends TestCase
         ]);
 
         $log = NotificationLog::where('reservation_id', $reservation->id)
-            ->where('kind', 'eticket')->firstOrFail();
+            ->where('kind', 'eticket')
+            ->where('channel', 'email')
+            ->firstOrFail();
 
         $this->assertSame(NotificationStatus::Failed, $log->status);
-        $this->assertStringContainsString('tidak aktif', $log->last_error ?? '');
+        $this->assertStringContainsString('Email pelanggan', $log->last_error ?? '');
         $this->assertStringStartsWith('https://wa.me/6281234567890', $log->fallback_url ?? '');
-    }
-
-    public function test_nomor_dinormalisasi_sebelum_kirim(): void
-    {
-        $fake = $this->useFakeGateway();
-        $reservation = $this->reservationFor('Tamu', '0812-3456-7890', ReservationStatus::Pending);
-
-        $this->actingAs($this->owner())
-            ->post(route('admin.reservations.accept', $reservation))
-            ->assertRedirect();
-
-        $this->assertDatabaseHas('notification_logs', [
-            'reservation_id' => $reservation->id,
-            'recipient' => '6281234567890',
-        ]);
-        $this->assertSame('6281234567890', $fake->sent[0]['to']);
+        Mail::assertNotSent(
+            ReservationNotificationMail::class,
+            fn (ReservationNotificationMail $mail): bool => str_contains($mail->mailSubject, 'E-Tiket')
+        );
     }
 
     public function test_job_melewati_reservasi_yang_dibatalkan(): void
     {
-        $fake = $this->useFakeGateway();
+        Mail::fake();
         $reservation = Reservation::factory()->forStatus(ReservationStatus::Canceled)->create();
 
         SendReservationReminder::dispatch($reservation->id);
 
-        $this->assertCount(0, $fake->sent);
+        Mail::assertNothingSent();
         $this->assertSame(0, NotificationLog::count());
     }
 
@@ -316,8 +333,7 @@ class ReservationWhatsAppTest extends TestCase
         $this->assertStringContainsString($reservation->reservation_date->translatedFormat('d F Y'), $message);
     }
 
-    /** Gateway HTTP memakai gateway sungguhan (Http::fake), bukan palsu. */
-    private function useHttpGateway(): void
+    public function test_http_gateway_mengirim_header_secret_dan_menolak_401(): void
     {
         config([
             'services.whatsapp.enabled' => true,
@@ -325,59 +341,31 @@ class ReservationWhatsAppTest extends TestCase
             'services.whatsapp.secret' => 'dummy-test-secret',
             'services.whatsapp.gateway_url' => 'http://127.0.0.1:3001',
         ]);
-        $this->app->instance(WhatsAppGateway::class, new HttpWhatsAppGateway);
-    }
-
-    public function test_http_gateway_mengirim_header_secret(): void
-    {
-        $this->useHttpGateway();
 
         Http::fake([
-            'http://127.0.0.1:3001/send' => Http::response(['ok' => true, 'messageId' => 'msg-9'], 200),
+            'http://127.0.0.1:3001/send' => Http::sequence()
+                ->push(['ok' => true, 'messageId' => 'msg-9'], 200)
+                ->push(['ok' => false, 'error' => 'unauthorized'], 401),
         ]);
 
-        $reservation = $this->reservationFor('Tamu', '081234567890', ReservationStatus::Confirmed);
+        $gateway = new HttpWhatsAppGateway;
+        $ok = $gateway->send('6281234567890', 'Halo grup admin');
 
-        $log = app(WhatsAppNotificationService::class)->sendEticket($reservation);
-
-        $this->assertSame(NotificationStatus::Sent, $log->status);
+        $this->assertTrue($ok->ok);
+        $this->assertSame('msg-9', $ok->messageId);
         Http::assertSent(fn ($request) => $request->header('X-WhatsApp-Secret') === ['dummy-test-secret']
             && $request->url() === 'http://127.0.0.1:3001/send');
-    }
 
-    public function test_gateway_menolak_401_etiket_gagal_dan_fallback_tercatat(): void
-    {
-        $this->useHttpGateway();
-
-        Http::fake([
-            'http://127.0.0.1:3001/send' => Http::response(['ok' => false, 'error' => 'unauthorized'], 401),
-        ]);
-
-        $reservation = $this->reservationFor('Tamu', '081234567890', ReservationStatus::Confirmed);
-
-        $service = app(WhatsAppNotificationService::class);
-
-        // Percobaan 1–2: masih antre; percobaan 3: gagal final + fallback.
-        $service->sendEticket($reservation);
-        $log = $service->sendEticket($reservation);
-        $this->assertSame(NotificationStatus::Queued, $log->status);
-        $this->assertSame(2, $log->attempts);
-
-        $log = $service->sendEticket($reservation);
-        $this->assertSame(NotificationStatus::Failed, $log->status);
-        $this->assertSame(3, $log->attempts);
-        $this->assertStringContainsString('unauthorized', $log->last_error ?? '');
-        $this->assertStringStartsWith('https://wa.me/6281234567890', $log->fallback_url ?? '');
-
-        Http::assertSentCount(3);
+        $this->expectException(WhatsAppGatewayException::class);
+        $gateway->send('6281234567890', 'Harus gagal 401');
     }
 
     public function test_etiket_dikirim_ulang_setelah_reschedule_dan_last_error_direset_saat_retry_sukses(): void
     {
-        $fake = $this->useFakeGateway();
+        Mail::fake();
         $reservation = $this->reservationFor('Tamu Reschedule', '081234567890', ReservationStatus::Confirmed, [
             'reservation_date' => today()->addDay()->format('Y-m-d'),
-        ]);
+        ], email: 'reschedule@example.com');
 
         $service = app(WhatsAppNotificationService::class);
 
@@ -391,20 +379,24 @@ class ReservationWhatsAppTest extends TestCase
         $secondLog = $service->sendEticket($reservation->fresh());
         $this->assertNotSame($firstLog->id, $secondLog->id);
         $this->assertSame(NotificationStatus::Sent, $secondLog->status);
-        $this->assertCount(2, $fake->sent);
+        Mail::assertSent(ReservationNotificationMail::class, 2);
 
         // Retry sukses mereset last_error menjadi null.
-        $failingFake = $this->useFakeGateway(fail: true);
-        $retryRes = $this->reservationFor('Tamu Retry', '081234567891', ReservationStatus::Confirmed);
-        $retryLog = app(WhatsAppNotificationService::class)->sendEticket($retryRes);
+        $mailFake = Mail::getFacadeRoot();
+        Mail::shouldReceive('to')->once()->andThrow(new RuntimeException('SMTP sementara putus.'));
+        $retryRes = $this->reservationFor('Tamu Retry', '081234567891', ReservationStatus::Confirmed, email: 'retry@example.com');
+        $retryLog = $service->sendEticket($retryRes);
         $this->assertNotNull($retryLog->last_error);
 
-        $this->useFakeGateway(fail: false);
-        $succeededLog = app(WhatsAppNotificationService::class)->sendEticket($retryRes);
+        Mail::swap($mailFake);
+        $succeededLog = $service->sendEticket($retryRes);
         $this->assertSame(NotificationStatus::Sent, $succeededLog->status);
         $this->assertNull($succeededLog->last_error);
         $this->assertNull($succeededLog->fallback_url);
-        $this->assertSame(1, $failingFake->attempts);
+        Mail::assertSent(
+            ReservationNotificationMail::class,
+            fn (ReservationNotificationMail $mail): bool => $mail->hasTo('retry@example.com')
+        );
     }
 
     public function test_wame_link_memakai_rawurlencode_dan_h1_mengecualikan_status_queued(): void
@@ -413,7 +405,7 @@ class ReservationWhatsAppTest extends TestCase
         $this->assertStringContainsString('Halo%20Nabe%20Coffee', $url);
         $this->assertStringNotContainsString('Halo+Nabe', $url);
 
-        $fake = $this->useFakeGateway();
+        Mail::fake();
         $reservation = Reservation::factory()->forStatus(ReservationStatus::Confirmed)->create([
             'reservation_date' => today()->addDay()->format('Y-m-d'),
         ]);
@@ -421,30 +413,31 @@ class ReservationWhatsAppTest extends TestCase
         NotificationLog::create([
             'reservation_id' => $reservation->id,
             'kind' => WhatsAppNotificationService::KIND_REMINDER,
-            'recipient' => '6281234567890',
-            'channel' => 'whatsapp',
+            'recipient' => $reservation->contactEmail(),
+            'channel' => 'email',
             'status' => NotificationStatus::Queued,
             'message' => 'queued',
         ]);
 
         $this->artisan('app:send-h1-reminders')->assertSuccessful();
-        $this->assertCount(0, $fake->sent);
+        Mail::assertNothingSent();
     }
 
-    public function test_pengingat_h1_memprioritaskan_skor_noshow_tertinggi_dan_fallback_email_saat_wa_gagal(): void
+    public function test_pengingat_h1_memprioritaskan_skor_noshow_tertinggi(): void
     {
+        Mail::fake();
         $fake = $this->useFakeGateway();
         $tomorrow = today()->addDay()->format('Y-m-d');
 
         $lowRisk = Reservation::factory()->forStatus(ReservationStatus::Confirmed)->create([
             'reservation_date' => $tomorrow,
             'guest_count' => 12,
-            'customer_id' => Customer::factory()->create(['name' => 'Rombongan Risiko Rendah'])->id,
+            'customer_id' => Customer::factory()->create(['name' => 'Rombongan Risiko Rendah', 'email' => 'rendah@example.com'])->id,
         ]);
         $highRisk = Reservation::factory()->forStatus(ReservationStatus::Confirmed)->create([
             'reservation_date' => $tomorrow,
             'guest_count' => 3,
-            'customer_id' => Customer::factory()->create(['name' => 'Tamu Risiko Tinggi'])->id,
+            'customer_id' => Customer::factory()->create(['name' => 'Tamu Risiko Tinggi', 'email' => 'tinggi@example.com'])->id,
         ]);
 
         config(['services.ai.url' => 'http://127.0.0.1:5000']);
@@ -463,37 +456,15 @@ class ReservationWhatsAppTest extends TestCase
 
         $this->artisan('app:send-h1-reminders')->assertSuccessful();
 
-        $this->assertCount(2, $fake->sent);
-        $this->assertStringContainsString('Tamu Risiko Tinggi', $fake->sent[0]['message']);
-        $this->assertStringContainsString('Rombongan Risiko Rendah', $fake->sent[1]['message']);
+        $logs = NotificationLog::where('kind', WhatsAppNotificationService::KIND_REMINDER)
+            ->where('channel', 'email')
+            ->orderBy('id')
+            ->get();
+
+        $this->assertCount(2, $logs);
+        $this->assertStringContainsString('Tamu Risiko Tinggi', (string) $logs[0]->message);
+        $this->assertStringContainsString('Rombongan Risiko Rendah', (string) $logs[1]->message);
         $this->assertNotSame($lowRisk->id, $highRisk->id);
-
-        // Bila gateway WhatsApp tidak aktif/gagal, pelanggan dengan email valid menerima email fallback.
-        Mail::fake();
-        config(['services.whatsapp.enabled' => false, 'services.ai.url' => null]);
-
-        $customerWithEmail = Customer::factory()->create([
-            'name' => 'Tamu Email Fallback',
-            'phone' => '081234500001',
-            'email' => 'fallback-tamu@example.com',
-        ]);
-        $resFallback = Reservation::factory()->forStatus(ReservationStatus::Confirmed)->create([
-            'reservation_date' => $tomorrow,
-            'customer_id' => $customerWithEmail->id,
-        ]);
-
-        $this->artisan('app:send-h1-reminders')->assertSuccessful();
-
-        Mail::assertSent(
-            ReservationNotificationMail::class,
-            fn ($mail) => $mail->hasTo('fallback-tamu@example.com')
-        );
-        $this->assertDatabaseHas('notification_logs', [
-            'reservation_id' => $resFallback->id,
-            'kind' => WhatsAppNotificationService::KIND_REMINDER,
-            'channel' => 'email',
-            'recipient' => 'fallback-tamu@example.com',
-            'status' => NotificationStatus::Sent->value,
-        ]);
+        $this->assertCount(0, $fake->sent);
     }
 }

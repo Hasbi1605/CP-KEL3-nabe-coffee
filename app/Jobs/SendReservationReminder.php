@@ -5,10 +5,10 @@ namespace App\Jobs;
 use App\Enums\NotificationStatus;
 use App\Enums\ReservationStatus;
 use App\Models\Reservation;
-use App\Services\WhatsApp\WhatsAppGatewayException;
 use App\Services\WhatsApp\WhatsAppNotificationService;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
+use RuntimeException;
 use Throwable;
 
 class SendReservationReminder implements ShouldQueue
@@ -43,8 +43,8 @@ class SendReservationReminder implements ShouldQueue
         $log = $service->sendReminder($reservation);
 
         if ($log->status === NotificationStatus::Queued) {
-            throw new WhatsAppGatewayException(
-                $log->last_error ?? 'Pengiriman pengingat WhatsApp gagal.'
+            throw new RuntimeException(
+                $log->last_error ?? 'Pengiriman pengingat email pelanggan gagal.'
             );
         }
     }

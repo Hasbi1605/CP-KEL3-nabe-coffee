@@ -24,6 +24,8 @@ use App\Services\WhatsApp\WhatsAppGateway;
 use Carbon\Carbon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Mail;
+use RuntimeException;
 use Tests\TestCase;
 
 /**
@@ -80,9 +82,12 @@ class IntegrationEndToEndTest extends TestCase
         ]);
     }
 
-    private function makeReservation(Branch $branch, CapacitySlot $slot, string $date, int $guests, ReservationStatus $status, string $phone = '081234567890'): Reservation
+    private function makeReservation(Branch $branch, CapacitySlot $slot, string $date, int $guests, ReservationStatus $status, string $phone = '081234567890', ?string $email = null): Reservation
     {
-        $customer = Customer::factory()->create(['phone' => $phone]);
+        $customer = Customer::factory()->create(array_filter([
+            'phone' => $phone,
+            'email' => $email,
+        ], fn (mixed $v): bool => $v !== null));
 
         return Reservation::factory()->forStatus($status)->create([
             'customer_id' => $customer->id,
@@ -95,6 +100,7 @@ class IntegrationEndToEndTest extends TestCase
 
     public function test_alur_utama_katalog_sampai_checkin_lolos(): void
     {
+        Mail::fake();
         $fake = $this->useFakeGateway();
         $tomorrow = Carbon::tomorrow()->format('Y-m-d');
 
@@ -137,20 +143,27 @@ class IntegrationEndToEndTest extends TestCase
         // Kode reservasi tidak berubah saat reschedule.
         $this->assertSame($codeBeforeReschedule, $reservation->reservation_code);
 
-        // 5) Admin mengonfirmasi → e-tiket WhatsApp terkirim, tercatat.
+        // 5) Admin mengonfirmasi → e-tiket terkirim lewat email (bot WA tidak mengirim ke pelanggan).
         $this->actingAs($this->owner())
             ->post(route('admin.reservations.accept', $reservation))
             ->assertRedirect();
 
         $this->assertSame(ReservationStatus::Confirmed, $reservation->fresh()->status);
-        // Pesan pertama mengabarkan jadwal yang dipindah, pesan kedua e-tiketnya.
-        $this->assertCount(2, $fake->sent);
-        $this->assertStringContainsString('kami pindahkan', $fake->sent[0]['message']);
-        $this->assertStringContainsString($reservation->reservation_code, $fake->sent[1]['message']);
+        $this->assertCount(0, $fake->sent);
+        $customerLogs = NotificationLog::query()
+            ->where('reservation_id', $reservation->id)
+            ->where('channel', 'email')
+            ->whereIn('kind', ['moved', 'eticket'])
+            ->orderBy('id')
+            ->get();
+        $this->assertCount(2, $customerLogs);
+        $this->assertStringContainsString('kami pindahkan', (string) $customerLogs[0]->message);
+        $this->assertStringContainsString($reservation->reservation_code, (string) $customerLogs[1]->message);
         $this->assertDatabaseHas('notification_logs', [
             'reservation_id' => $reservation->id,
             'kind' => 'eticket',
-            'recipient' => '6281234567890',
+            'channel' => 'email',
+            'recipient' => $reservation->contactEmail(),
             'status' => NotificationStatus::Sent->value,
         ]);
 
@@ -160,16 +173,17 @@ class IntegrationEndToEndTest extends TestCase
             ->assertOk()
             ->assertSee($reservation->reservation_code);
 
-        // 7) Pengingat H-1 terkirim sekali, tidak ganda walau command jalan dua kali.
+        // 7) Pengingat H-1 terkirim sekali lewat email, tidak ganda walau command jalan dua kali.
         $this->artisan('app:send-h1-reminders')->assertSuccessful();
         $this->artisan('app:send-h1-reminders')->assertSuccessful();
-        $this->assertCount(3, $fake->sent); // jadwal pindah + e-tiket + satu pengingat
-        $this->assertStringContainsString($reservation->reservation_code, $fake->sent[2]['message']);
-        $this->assertSame(1, NotificationLog::query()
+        $this->assertCount(0, $fake->sent);
+        $reminderLog = NotificationLog::query()
             ->where('reservation_id', $reservation->id)
             ->where('kind', 'reminder')
+            ->where('channel', 'email')
             ->where('status', NotificationStatus::Sent)
-            ->count());
+            ->sole();
+        $this->assertStringContainsString($reservation->reservation_code, (string) $reminderLog->message);
 
         // 8) Check-in → completed. Alur utama selesai.
         $this->actingAs($this->owner())
@@ -344,13 +358,14 @@ class IntegrationEndToEndTest extends TestCase
         $branch = Branch::factory()->create();
         $slot = $this->makeSlot($branch, $tomorrow, '09:00:00', '12:00:00');
 
-        // Ditolak saat pending → pelanggan dikabari, tetapi tidak ada e-tiket.
+        // Ditolak saat pending → pelanggan dikabari lewat email, tetapi tidak ada e-tiket.
+        Mail::fake();
         $canceled = $this->makeReservation($branch, $slot, $tomorrow, 2, ReservationStatus::Pending);
         $this->actingAs($this->owner())
             ->post(route('admin.reservations.reject', $canceled))
             ->assertRedirect();
         $this->assertSame(ReservationStatus::Canceled, $canceled->fresh()->status);
-        $this->assertSame(['rejected'], $canceled->notificationLogs()->where('channel', 'whatsapp')->pluck('kind')->all());
+        $this->assertSame(['rejected'], $canceled->notificationLogs()->where('channel', 'email')->where('kind', 'rejected')->pluck('kind')->all());
 
         // Yang batal tidak dapat pengingat H-1.
         $this->artisan('app:send-h1-reminders')->assertSuccessful();
@@ -358,7 +373,7 @@ class IntegrationEndToEndTest extends TestCase
             'reservation_id' => $canceled->id, 'kind' => 'reminder',
         ]);
 
-        // Dikonfirmasi → e-tiket terkirim tepat sekali.
+        // Dikonfirmasi → e-tiket terkirim tepat sekali lewat email.
         $confirmed = $this->makeReservation($branch, $slot, $tomorrow, 2, ReservationStatus::Pending);
         $this->actingAs($this->owner())
             ->post(route('admin.reservations.accept', $confirmed))
@@ -366,6 +381,7 @@ class IntegrationEndToEndTest extends TestCase
         $this->assertSame(1, NotificationLog::query()
             ->where('reservation_id', $confirmed->id)
             ->where('kind', 'eticket')
+            ->where('channel', 'email')
             ->count());
 
         // Konfirmasi ulang ditolak state machine; tidak ada e-tiket kedua.
@@ -376,20 +392,21 @@ class IntegrationEndToEndTest extends TestCase
         $this->assertSame(1, NotificationLog::query()
             ->where('reservation_id', $confirmed->id)
             ->where('kind', 'eticket')
+            ->where('channel', 'email')
             ->count());
-        // Satu kabar penolakan dan satu e-tiket.
-        $this->assertCount(2, $fake->sent);
+        // Bot WA tidak mengirim ke pelanggan.
+        $this->assertCount(0, $fake->sent);
     }
 
     public function test_gateway_gagal_status_tetap_berubah_dan_fallback_tercatat(): void
     {
-        $this->useFakeGateway(true); // gateway selalu gagal
+        Mail::shouldReceive('to')->andThrow(new RuntimeException('SMTP tidak tersedia.'));
         $tomorrow = Carbon::tomorrow()->format('Y-m-d');
         $branch = Branch::factory()->create();
         $slot = $this->makeSlot($branch, $tomorrow, '09:00:00', '12:00:00');
         $reservation = $this->makeReservation($branch, $slot, $tomorrow, 2, ReservationStatus::Pending);
 
-        // Konfirmasi tetap berhasil walau Baileys mati/gagal.
+        // Konfirmasi tetap berhasil walau SMTP gagal.
         $this->actingAs($this->owner())
             ->post(route('admin.reservations.accept', $reservation))
             ->assertRedirect();
@@ -398,11 +415,13 @@ class IntegrationEndToEndTest extends TestCase
         $this->assertDatabaseHas('notification_logs', [
             'reservation_id' => $reservation->id,
             'kind' => 'eticket',
+            'channel' => 'email',
             'status' => NotificationStatus::Failed->value,
         ]);
         $log = NotificationLog::query()
             ->where('reservation_id', $reservation->id)
             ->where('kind', 'eticket')
+            ->where('channel', 'email')
             ->firstOrFail();
         $this->assertNotNull($log->fallback_url);
         $this->assertStringContainsString('wa.me', $log->fallback_url);
@@ -411,24 +430,28 @@ class IntegrationEndToEndTest extends TestCase
 
     public function test_pengingat_h1_rombongan_besar_didahulukan(): void
     {
+        Mail::fake();
         $fake = $this->useFakeGateway();
         $tomorrow = Carbon::tomorrow()->format('Y-m-d');
         $branch = Branch::factory()->create();
         $slot = $this->makeSlot($branch, $tomorrow, '09:00:00', '12:00:00');
 
-        $this->makeReservation($branch, $slot, $tomorrow, 2, ReservationStatus::Confirmed, '082222222222');
-        $this->makeReservation($branch, $slot, $tomorrow, 12, ReservationStatus::Confirmed, '081111111111');
+        $this->makeReservation($branch, $slot, $tomorrow, 2, ReservationStatus::Confirmed, '082222222222', 'biasa@example.com');
+        $this->makeReservation($branch, $slot, $tomorrow, 12, ReservationStatus::Confirmed, '081111111111', 'rombongan@example.com');
 
         $this->artisan('app:send-h1-reminders')->assertSuccessful();
 
-        $this->assertCount(2, $fake->sent);
+        $logs = NotificationLog::query()->where('kind', 'reminder')->where('channel', 'email')->orderBy('id')->get();
+        $this->assertCount(2, $logs);
         // Rombongan besar (BR-4) dikirim lebih dulu.
-        $this->assertSame('6281111111111', $fake->sent[0]['to']);
-        $this->assertSame('6282222222222', $fake->sent[1]['to']);
+        $this->assertSame('rombongan@example.com', $logs[0]->recipient);
+        $this->assertSame('biasa@example.com', $logs[1]->recipient);
+        $this->assertCount(0, $fake->sent);
     }
 
     public function test_alur_final_form_reservasi_preorder_dp_admin_bot_dan_dashboard_lolos(): void
     {
+        Mail::fake();
         $fake = $this->useFakeGateway();
         config([
             'services.telegram.enabled' => true,
@@ -517,12 +540,19 @@ class IntegrationEndToEndTest extends TestCase
         $this->assertSame(ReservationStatus::Pending, $reservation->refresh()->status);
         $this->assertSame(30000, (int) $reservation->payment->refresh()->paid_amount);
 
-        // Perintah bot cabang mengonfirmasi reservasi yang sama dan memicu e-tiket.
+        // Perintah bot cabang mengonfirmasi reservasi yang sama dan memicu e-tiket lewat email.
         $botResult = app(TelegramBotCommandHandler::class)
             ->handle('-100777', '/konfirmasi '.$reservation->reservation_code);
         $this->assertStringContainsString('berhasil dikonfirmasi', (string) $botResult['reply']);
         $this->assertSame(ReservationStatus::Confirmed, $reservation->refresh()->status);
-        $this->assertCount(1, $fake->sent);
+        $this->assertCount(0, $fake->sent);
+        $this->assertDatabaseHas('notification_logs', [
+            'reservation_id' => $reservation->id,
+            'kind' => 'eticket',
+            'channel' => 'email',
+            'recipient' => 'final@example.com',
+            'status' => NotificationStatus::Sent->value,
+        ]);
         $this->assertDatabaseHas('notification_logs', [
             'reservation_id' => $reservation->id,
             'kind' => 'status_changed',

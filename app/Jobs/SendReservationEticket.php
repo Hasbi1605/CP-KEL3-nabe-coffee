@@ -5,10 +5,10 @@ namespace App\Jobs;
 use App\Enums\NotificationStatus;
 use App\Enums\ReservationStatus;
 use App\Models\Reservation;
-use App\Services\WhatsApp\WhatsAppGatewayException;
 use App\Services\WhatsApp\WhatsAppNotificationService;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
+use RuntimeException;
 use Throwable;
 
 class SendReservationEticket implements ShouldQueue
@@ -46,8 +46,8 @@ class SendReservationEticket implements ShouldQueue
         $log = $service->sendEticket($reservation);
 
         if ($log->status === NotificationStatus::Queued) {
-            throw new WhatsAppGatewayException(
-                $log->last_error ?? 'Pengiriman e-tiket WhatsApp gagal.'
+            throw new RuntimeException(
+                $log->last_error ?? 'Pengiriman e-tiket email pelanggan gagal.'
             );
         }
     }
