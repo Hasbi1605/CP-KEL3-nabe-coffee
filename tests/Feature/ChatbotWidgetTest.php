@@ -159,6 +159,42 @@ class ChatbotWidgetTest extends TestCase
             ->assertJsonCount(0, 'items');
     }
 
+    public function test_menu_recommendations_only_label_menus_in_the_promotion(): void
+    {
+        [$soragan, $demangan] = Branch::factory()->count(2)->create();
+        foreach (['Eskopsu Nabe' => 'coffee', 'Croffle' => 'snack', 'Matcha' => 'non_coffee'] as $name => $category) {
+            Menu::factory()->create(['branch_id' => $soragan->id, 'name' => $name, 'category' => $category, 'is_available' => true]);
+        }
+        Menu::factory()->create(['branch_id' => $demangan->id, 'name' => 'Croffle', 'category' => 'snack', 'is_available' => true]);
+        $period = ['starts_at' => now()->subDay(), 'ends_at' => now()->addDay()];
+        $bundle = Promotion::factory()->create([
+            ...$period,
+            'kind' => 'bundle',
+            'branch_id' => $soragan->id,
+            'price' => 38000,
+            'items' => [
+                ['name' => 'Eskopsu Nabe', 'variant' => 'Regular', 'quantity' => 1],
+                ['name' => 'Croffle', 'variant' => '', 'quantity' => 1],
+            ],
+        ]);
+        // Pengumuman tidak menunjuk menu tertentu.
+        Promotion::factory()->create([...$period, 'branch_id' => null]);
+
+        $labelled = fn (Branch $branch): array => collect($this->postJson('/chatbot/message', [
+            'message' => 'Rekomendasi menu',
+            'branch_id' => $branch->id,
+        ])->assertOk()->json('items'))
+            ->filter(fn (array $item): bool => in_array('Promo', $item['badges'], true))
+            ->pluck('title')->sort()->values()->all();
+
+        $this->assertSame(['Croffle', 'Eskopsu Nabe'], $labelled($soragan));
+        $this->assertSame([], $labelled($demangan));
+
+        $bundle->update(['kind' => 'discount', 'branch_id' => null, 'discount_type' => 'percent', 'discount_value' => 10, 'applies_to' => 'snack', 'items' => null]);
+        $this->assertSame(['Croffle'], $labelled($soragan));
+        $this->assertSame(['Croffle'], $labelled($demangan));
+    }
+
     public function test_chatbot_shows_branch_promotions_when_all_branches_selected(): void
     {
         [$soragan, $demangan] = Branch::factory()->count(2)->create();

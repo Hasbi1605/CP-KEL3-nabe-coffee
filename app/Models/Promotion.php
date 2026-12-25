@@ -82,6 +82,17 @@ class Promotion extends Model
         };
     }
 
+    /** Menu yang disebut promo ini. Pengumuman biasa tidak menunjuk menu mana pun. */
+    public function includes(Menu $menu): bool
+    {
+        return match ($this->kind) {
+            PromotionKind::Discount => $this->discounts($menu),
+            PromotionKind::Bundle => ($this->branch_id === null || $this->branch_id === $menu->branch_id)
+                && in_array($menu->name, array_column($this->items ?? [], 'name'), true),
+            PromotionKind::Info => false,
+        };
+    }
+
     /** Potongan untuk satu porsi, tidak pernah melebihi harganya. */
     public function discountOn(int $price): int
     {

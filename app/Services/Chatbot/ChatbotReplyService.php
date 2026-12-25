@@ -178,13 +178,7 @@ class ChatbotReplyService
      */
     private function menuRecommendations(?Branch $branch, bool $aiReady, string $source): array
     {
-        $promotionBranchIds = Promotion::query()
-            ->activeNow()
-            ->pluck('branch_id')
-            ->map(fn ($id) => $id === null ? 0 : (int) $id)
-            ->unique()
-            ->all();
-        $hasGlobalPromotion = in_array(0, $promotionBranchIds, true);
+        $promotions = app(PromotionService::class)->orderableNow();
 
         $menus = collect();
 
@@ -258,12 +252,12 @@ class ChatbotReplyService
             ];
         }
 
-        $items = $menus->map(function (Menu $menu) use ($hasGlobalPromotion, $promotionBranchIds): array {
+        $items = $menus->map(function (Menu $menu) use ($promotions): array {
             $badges = [];
             if ($menu->is_best_seller) {
                 $badges[] = 'Terlaris';
             }
-            if ($hasGlobalPromotion || in_array((int) $menu->branch_id, $promotionBranchIds, true)) {
+            if ($promotions->contains(fn (Promotion $promotion): bool => $promotion->includes($menu))) {
                 $badges[] = 'Promo';
             }
 

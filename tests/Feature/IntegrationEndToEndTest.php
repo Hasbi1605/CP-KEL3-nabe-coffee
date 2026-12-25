@@ -244,6 +244,7 @@ class IntegrationEndToEndTest extends TestCase
         ]);
         $promo = Promotion::factory()->create([
             'title' => 'Promo Akhir Tahun', 'branch_id' => null,
+            'kind' => 'discount', 'discount_type' => 'percent', 'discount_value' => 10, 'applies_to' => 'coffee',
             'starts_at' => now()->subDay(), 'ends_at' => now()->addDay(),
         ]);
 
@@ -259,6 +260,7 @@ class IntegrationEndToEndTest extends TestCase
         $bestSellerItem = collect($reply['items'])->firstWhere('title', 'Eskopsu Lait');
         $this->assertContains('Terlaris', $bestSellerItem['badges']);
         $this->assertContains('Promo', $bestSellerItem['badges']);
+        $this->assertNotContains('Promo', collect($reply['items'])->firstWhere('title', 'Matcha Latte')['badges']);
 
         $catalog = app(MenuCatalogService::class)->catalog(['branch_id' => $branch->id]);
         $catalogNames = $catalog->pluck('name')->all();
