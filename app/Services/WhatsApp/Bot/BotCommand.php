@@ -23,6 +23,19 @@ final class BotCommand
 
     public const HELP = 'bantuan';
 
+    public const APPLICATIONS = 'lamaran';
+
+    public const PROPOSALS = 'proposal';
+
+    public const PARTNERSHIPS = 'partnership';
+
+    public const DISCUSSING = 'dibahas';
+
+    /** Daftar dan aksi untuk lamaran, proposal, dan partnership (lihat SubmissionDesk). */
+    public const SUBMISSION_LISTS = [self::APPLICATIONS, self::PROPOSALS, self::PARTNERSHIPS];
+
+    public const SUBMISSION_ACTIONS = [self::DISCUSSING];
+
     public const LISTS = [self::TODAY, self::TOMORROW, self::PENDING];
 
     /**
@@ -41,7 +54,17 @@ final class BotCommand
 
     public function isList(): bool
     {
-        return in_array($this->name, self::LISTS, true);
+        return in_array($this->name, [...self::LISTS, ...self::SUBMISSION_LISTS], true);
+    }
+
+    public function isSubmissionList(): bool
+    {
+        return in_array($this->name, self::SUBMISSION_LISTS, true);
+    }
+
+    public function isSubmissionAction(): bool
+    {
+        return in_array($this->name, self::SUBMISSION_ACTIONS, true);
     }
 
     public function text(): string

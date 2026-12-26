@@ -32,7 +32,7 @@ class ReservationPicker
                 $number = (int) $found[1];
             }
 
-            if (preg_match('/^\s*(?:[├└│]\s*)?(?:Kode:\s*)?`?(NABE-[A-Z0-9]+(?:-[A-Z0-9]+)*)`?\s*$/iu', $line, $found) === 1) {
+            if (preg_match('/^\s*(?:[├└│]\s*)?(?:Kode:\s*)?`?((?:NABE|JOB|PRO|PAR)-[A-Z0-9]+(?:-[A-Z0-9]+)*)`?\s*$/iu', $line, $found) === 1) {
                 $codes[] = strtoupper($found[1]);
                 if ($number !== null) {
                     $list[$number] = strtoupper($found[1]);

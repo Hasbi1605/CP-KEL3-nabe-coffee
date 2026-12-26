@@ -145,7 +145,7 @@ function looksLikeCommand(text, quoted) {
 
     return text.split(/\s+/).length <= 4
         && ((quoted !== null && /\bNABE-/i.test(quoted))
-            || /^(nabe-|hari ?ini|besok|pending|detail|konfirm|batal|check ?-?in|cek ?in|dp\b|bantuan)/i.test(text));
+            || /^(nabe-|hari ?ini|besok|pending|detail|konfirm|batal|check ?-?in|cek ?in|dp\b|bantuan|help|lamaran|proposal|partnership|dibahas)/i.test(text));
 }
 
 /**
@@ -270,7 +270,7 @@ function createIncomingCommandHandler({
                 try {
                     await sendReply(
                         allowedGroup,
-                        'Perintah gagal diproses (server tidak terjangkau atau timeout). Cek *detail* reservasinya sebelum mengulang.',
+                        'Server sedang sibuk atau tidak terjangkau, jadi perintahnya belum tentu jalan (timeout). Coba lagi sebentar. Kalau tadi mengubah data, cek *detail*-nya dulu.',
                         msg,
                     );
                 } catch (replyError) {

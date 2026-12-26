@@ -17,7 +17,7 @@ sesuai keputusan PM 25 Des 2026:
 | Bagian | Keterangan |
 |---|---|
 | Service Node.js | `whatsapp-service/` — endpoint HTTP `/health`, `/status`, `/qr`, `/groups`, `/admin-group`, `/reconnect`, `/reset-session`, `/send` + listener grup admin (`messages.upsert`) |
-| Sisi Laravel | Panel Owner `/admin/whatsapp-bot` (`WhatsAppBotController`, `WhatsAppBotAdminClient`, `WhatsAppBotSettingsService`), `WhatsAppWebhookController`, `WhatsAppGroupCommandHandler` (9 perintah), `BranchNotificationDispatcher`, `SubmissionNotificationDispatcher`, `SendDailyAdminDigest` |
+| Sisi Laravel | Panel Owner `/admin/whatsapp-bot` (`WhatsAppBotController`, `WhatsAppBotAdminClient`, `WhatsAppBotSettingsService`), `WhatsAppWebhookController`, `WhatsAppGroupCommandHandler` (perintah admin), `SubmissionDesk` (lamaran, proposal, partnership), `BranchNotificationDispatcher`, `SubmissionNotificationDispatcher`, `SendDailyAdminDigest` |
 | Pencatatan | `notification_logs` (tujuan grup `@g.us`, channel `whatsapp`, status, retry, error terakhir) & jejak audit internal panel Owner |
 
 ## Fungsi Bot Grup Admin
@@ -28,7 +28,7 @@ sesuai keputusan PM 25 Des 2026:
    - Pembatalan & ubah jadwal mandiri oleh pelanggan dari halaman Cek Status
    - Lamaran kerja, Partnership, dan Proposal baru masuk (ringkas + tautan admin)
    - Ringkasan jadwal harian otomatis pukul **08.00 WIB** (`app:send-daily-digest`)
-2. **9 perintah admin lintas cabang di grup WA.** Ditulis seperti bicara biasa; awalan `/` tetap boleh.
+2. **Perintah admin lintas cabang di grup WA.** Ditulis seperti bicara biasa; awalan `/` tetap boleh.
 
    | Tulis | Hasil |
    |---|---|
@@ -39,6 +39,8 @@ sesuai keputusan PM 25 Des 2026:
    | `batal [alasan]` | Dibatalkan, kabar ke **email pembeli** |
    | `checkin` | Tamu hadir (`completed`) |
    | `dp [nominal]` | DP diterima (`down_payment_received`), kabar ke **email pembeli** |
+   | `lamaran [cabang]`, `proposal [cabang]`, `partnership` | Kiriman yang belum selesai diproses |
+   | `dibahas` | Tandai proposal atau partnership, kabar ke **email pengirim** |
    | `bantuan` | Daftar perintah |
 
    **Memilih reservasinya**, dari yang paling mudah:
@@ -50,6 +52,8 @@ sesuai keputusan PM 25 Des 2026:
    **Yang perlu diketahui:**
    - Salah ketik sedikit tetap dikenali (`konfrimasi`, `bsok dmangan`).
    - Kalau pilihannya masih tebakan (dari nama, 4 angka, atau nomor dari daftar admin lain), bot bertanya dulu dan menunggu `ya`/`tidak` dari admin yang sama selama 5 menit. `batal` dan `checkin` hanya langsung jalan kalau reservasinya ditunjuk dengan balasan atau kode lengkap.
+   - `detail` proposal memuat kontak dan ceritanya. Lamaran dan partnership hanya nama, posisi atau jenisnya, dan tautan, karena keduanya khusus Owner.
+   - Menerima, menyetujui, menolak, CV, dan lampiran tetap di web. Status dari bot hanya bisa maju; pembetulan juga lewat web.
    - Obrolan biasa didiamkan. Pesan tanpa `/` hanya dijawab kalau jelas perintah, jadi "besok libur ya" tidak memunculkan apa-apa.
    - Kode reservasi di pesan bot harus tetap di barisnya sendiri, karena itulah yang dibaca saat pesannya dibalas (`ReservationPicker::fromQuote`).
 
