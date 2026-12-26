@@ -20,6 +20,12 @@ class CommandParser
         BotCommand::CANCEL => ['batal', 'batalkan', 'batalin', 'cancel', 'tolak', 'reject'],
         BotCommand::CHECK_IN => ['checkin', 'check-in', 'cekin', 'hadir', 'datang', 'selesai'],
         BotCommand::DOWN_PAYMENT => ['dp'],
+        BotCommand::APPLICATIONS => ['lamaran', 'pelamar', 'karier', 'karir', 'career'],
+        BotCommand::PROPOSALS => ['proposal'],
+        BotCommand::PARTNERSHIPS => ['partnership', 'kemitraan', 'kerjasama'],
+        BotCommand::REVIEWED => ['ditinjau', 'tinjau', 'review', 'dibaca'],
+        BotCommand::INTERVIEW => ['wawancara', 'interview'],
+        BotCommand::DISCUSSING => ['dibahas', 'bahas'],
         BotCommand::HELP => ['bantuan', 'help', 'perintah'],
     ];
 
@@ -27,13 +33,15 @@ class CommandParser
     private const GUESSABLE = [
         'hariini', 'besok', 'pending', 'detail', 'rincian', 'konfirmasi', 'konfirm', 'confirm',
         'batal', 'batalkan', 'cancel', 'checkin', 'bantuan',
+        'lamaran', 'career', 'proposal', 'partnership', 'ditinjau', 'wawancara', 'interview', 'dibahas',
     ];
 
     /** Perintah yang juga sering muncul di obrolan, jadi tidak dijawab kalau berdiri sendiri. */
-    private const CASUAL = ['acc', 'terima', 'setujui', 'approve', 'cancel', 'tolak', 'reject', 'hadir', 'datang', 'selesai'];
+    private const CASUAL = ['acc', 'terima', 'setujui', 'approve', 'cancel', 'tolak', 'reject', 'hadir', 'datang', 'selesai',
+        'ditinjau', 'tinjau', 'review', 'dibaca', 'wawancara', 'interview', 'dibahas', 'bahas'];
 
     /** Kata lain yang mirip perintah tetapi bukan. */
-    private const NOT_COMMANDS = ['batas', 'batak', 'batang', 'batalyon', 'besar', 'besi', 'retail', 'bantu', 'bantuin', 'detik'];
+    private const NOT_COMMANDS = ['batas', 'batak', 'batang', 'batalyon', 'besar', 'besi', 'retail', 'bantu', 'bantuin', 'detik', 'dibalas', 'dibatas', 'dibawa'];
 
     private const OPENERS = ['tolong', 'tlg', 'mohon', 'minta', 'coba', 'bot', 'halo', 'hai', 'pls', 'please'];
 
@@ -55,8 +63,12 @@ class CommandParser
             return null;
         }
 
-        // "hari ini" dan "check in" biasa ditulis terpisah.
-        $text = (string) preg_replace(['/\bhari\s+ini\b/iu', '/\b(?:check|chek|cek)\s+in\b/iu'], ['hariini', 'checkin'], $text);
+        // "hari ini", "check in", dan "kerja sama" biasa ditulis terpisah.
+        $text = (string) preg_replace(
+            ['/\bhari\s+ini\b/iu', '/\b(?:check|chek|cek)\s+in\b/iu', '/\bkerja\s+sama\b/iu'],
+            ['hariini', 'checkin', 'kerjasama'],
+            $text,
+        );
         $words = explode(' ', $text);
 
         while (count($words) > 1 && in_array(self::normalize($words[0]), self::OPENERS, true)) {
@@ -101,7 +113,13 @@ class CommandParser
 
     public static function isCode(string $word): bool
     {
-        return preg_match('/^NABE-[A-Z0-9]+(?:-[A-Z0-9]+)*$/i', trim($word, ' .,;:!?*_`')) === 1;
+        return preg_match('/^(?:NABE-[A-Z0-9]+(?:-[A-Z0-9]+)*|(?:JOB|PRO|PAR)-[A-Z0-9]{6})$/i', trim($word, ' .,;:!?*_`')) === 1;
+    }
+
+    /** Kode lamaran, proposal, atau partnership. */
+    public static function isSubmissionCode(string $word): bool
+    {
+        return self::isCode($word) && preg_match('/^\W*NABE-/i', $word) !== 1;
     }
 
     public static function listNumber(string $word): ?int
@@ -207,17 +225,20 @@ class CommandParser
         $rest = array_slice($words, $skip);
         [$name] = $rest === [] ? [null] : $this->match($rest);
 
-        return $skip > 0 && in_array($name, BotCommand::LISTS, true) ? $rest : $words;
+        return $skip > 0 && in_array($name, [...BotCommand::LISTS, ...BotCommand::SUBMISSION_LISTS], true) ? $rest : $words;
     }
 
     private function finish(BotCommand $command): BotCommand
     {
-        $words = $command->words;
+        // Yang tadi digabung dipisah lagi: "batal 2 hari ini tutup" dipakai utuh sebagai alasan.
+        $words = array_map(fn (string $word): string => ['hariini' => 'hari ini', 'checkin' => 'check in', 'kerjasama' => 'kerja sama'][$word] ?? $word, $command->words);
 
         if ($command->isList()) {
+            $fillers = $command->isSubmissionList() ? [...self::LIST_FILLERS, 'baru', 'masuk'] : self::LIST_FILLERS;
+
             return $command->with(array_filter(
                 $words,
-                fn (string $word): bool => ! in_array(self::normalize($word), self::LIST_FILLERS, true),
+                fn (string $word): bool => ! in_array(self::normalize($word), $fillers, true),
             ));
         }
 

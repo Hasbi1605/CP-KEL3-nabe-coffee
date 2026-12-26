@@ -229,7 +229,7 @@ class WhatsAppAdminGroupTest extends TestCase
         $this->assertStringNotContainsString('jawaban-rahasia', $jobMsg);
 
         $this->assertStringContainsString('PARTNERSHIP BARU', $partnerMsg);
-        $this->assertStringContainsString('Semua Cabang', $partnerMsg);
+        $this->assertStringContainsString('Semua cabang', $partnerMsg);
         $this->assertStringNotContainsString('081255554444', $partnerMsg);
         $this->assertStringNotContainsString('sinta-partner@example.com', $partnerMsg);
     }

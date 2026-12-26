@@ -7,13 +7,17 @@ use App\Enums\ReservationStatus;
 use App\Jobs\SendReservationEticket;
 use App\Jobs\SendReservationNotice;
 use App\Models\Branch;
+use App\Models\Inquiry;
+use App\Models\JobApplication;
 use App\Models\Reservation;
 use App\Services\Payment\PaymentService;
 use App\Services\WhatsApp\Bot\BotCommand;
 use App\Services\WhatsApp\Bot\BotText;
 use App\Services\WhatsApp\Bot\CommandParser;
 use App\Services\WhatsApp\Bot\ReservationPicker;
+use App\Services\WhatsApp\Bot\SubmissionDesk;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Str;
@@ -49,6 +53,7 @@ class WhatsAppGroupCommandHandler
     public function __construct(
         private readonly CommandParser $parser,
         private readonly ReservationPicker $picker,
+        private readonly SubmissionDesk $submissions,
     ) {}
 
     /**
@@ -98,7 +103,7 @@ class WhatsAppGroupCommandHandler
                 return $command->slash || $command->words === [] ? $this->help() : null;
             }
 
-            return $this->list($command);
+            return $command->isSubmissionList() ? $this->submissionList($command) : $this->list($command);
         }
 
         return $this->act($command);
@@ -119,18 +124,21 @@ class WhatsAppGroupCommandHandler
 
         // 1. Kode lengkap selalu menang.
         if (CommandParser::isCode($first)) {
-            $reservation = $this->picker->byCode($first);
+            $record = $this->byCode($first);
+            $asked = BotText::clean($first, 40);
 
-            return $reservation === null
-                ? 'Reservasi '.BotText::clean($first, 40).' tidak ditemukan. Periksa kodenya, atau ketik *pending* untuk memilih dari daftar.'
-                : $this->perform($command, $reservation, array_slice($words, 1), sure: true);
+            return match (true) {
+                $record !== null => $this->performOn($command, $record, array_slice($words, 1), sure: true),
+                CommandParser::isSubmissionCode($first) => "{$asked} tidak ditemukan. Periksa kodenya, atau ketik *lamaran*, *proposal*, atau *partnership*.",
+                default => "Reservasi {$asked} tidak ditemukan. Periksa kodenya, atau ketik *pending* untuk memilih dari daftar.",
+            };
         }
 
-        // 2. Membalas pesan yang isinya satu reservasi.
+        // 2. Membalas pesan yang isinya satu reservasi atau satu kiriman.
         if ($this->quote['single'] !== null && ! ($number !== null && isset($this->quote['list'][$number]))) {
-            $reservation = $this->picker->byCode($this->quote['single']);
+            $record = $this->byCode($this->quote['single']);
 
-            return $reservation === null ? null : $this->perform($command, $reservation, $words, sure: true);
+            return $record === null ? null : $this->performOn($command, $record, $words, sure: true);
         }
 
         if ($words === []) {
@@ -142,14 +150,16 @@ class WhatsAppGroupCommandHandler
             $quoted = $this->quote['list'] !== [];
             $last = $this->picker->lastList($this->group);
             $list = $quoted ? $this->quote['list'] : $last['codes'];
-            $reservation = isset($list[$number]) ? $this->picker->byCode($list[$number]) : null;
+            $record = isset($list[$number]) ? $this->byCode($list[$number]) : null;
 
-            if ($reservation !== null) {
-                return $this->perform($command, $reservation, array_slice($words, 1), sure: $quoted, listed: ! $command->casual && $last['sender'] === $this->sender);
+            if ($record !== null) {
+                $listed = $last['sender'] === $this->sender && (! $command->casual || $command->isSubmissionAction());
+
+                return $this->performOn($command, $record, array_slice($words, 1), sure: $quoted, listed: $listed);
             }
 
             return $command->slash || ($command->exact && ! $command->casual && count($words) === 1)
-                ? "Nomor {$number} tidak ada di daftar terakhir. Ketik *pending* atau *hari ini* dulu, lalu pilih nomornya."
+                ? "Nomor {$number} tidak ada di daftar terakhir. Minta daftarnya dulu, misalnya *pending* atau *lamaran*, lalu pilih nomornya."
                 : null;
         }
 
@@ -167,23 +177,29 @@ class WhatsAppGroupCommandHandler
         $takesTail = in_array($command->name, [BotCommand::CANCEL, BotCommand::DOWN_PAYMENT], true);
         $name = $takesTail ? $first : implode(' ', $words);
 
-        return $this->fromMatches($command, $this->picker->byName($name), $takesTail ? array_slice($words, 1) : [], $name);
+        $matches = $command->isSubmissionAction() ? collect() : $this->picker->byName($name)->toBase();
+
+        if ($command->isSubmissionAction() || $command->name === BotCommand::DETAIL) {
+            $matches = $matches->concat($this->submissions->byName($name, $command->name));
+        }
+
+        return $this->fromMatches($command, $matches, $takesTail ? array_slice($words, 1) : [], $name);
     }
 
     /**
-     * @param  Collection<int, Reservation>  $matches
+     * @param  Collection<int, Reservation|JobApplication|Inquiry>  $matches
      * @param  list<string>  $tail
      */
     private function fromMatches(BotCommand $command, Collection $matches, array $tail, string $asked): ?string
     {
         if ($matches->isEmpty()) {
             return $command->slash
-                ? 'Reservasi "'.BotText::clean($asked, 40).'" tidak ditemukan. Ketik *pending* untuk memilih dari daftar.'
+                ? '"'.BotText::clean($asked, 40).'" tidak ditemukan. Ketik *'.($command->isSubmissionAction() ? BotCommand::APPLICATIONS : BotCommand::PENDING).'* untuk memilih dari daftar.'
                 : null;
         }
 
         if ($matches->count() === 1) {
-            return $this->perform($command, $matches->first(), $tail, sure: false);
+            return $this->performOn($command, $matches->first(), $tail, sure: false);
         }
 
         return $this->choose($command->with($tail), $matches, 'YANG MANA?', '🔎');
@@ -194,6 +210,14 @@ class WhatsAppGroupCommandHandler
     {
         if ($command->casual && ! $command->slash) {
             return null;
+        }
+
+        if ($command->isSubmissionAction()) {
+            $candidates = $this->submissions->candidates($command->name)->take(10);
+
+            return $candidates->isEmpty()
+                ? "Tidak ada yang bisa ditandai *{$command->name}* sekarang."
+                : $this->choose($command, $candidates, Str::upper($command->name).' YANG MANA?', '🔎');
         }
 
         $upcoming = Reservation::query()->whereDate('reservations.reservation_date', '>=', today());
@@ -215,13 +239,52 @@ class WhatsAppGroupCommandHandler
         return $this->choose($command, $candidates, Str::upper($command->name).' YANG MANA?', '🔎');
     }
 
-    /** @param  Collection<int, Reservation>  $reservations */
-    private function choose(BotCommand $command, Collection $reservations, string $title, string $icon): string
+    /** @param  Collection<int, Reservation|JobApplication|Inquiry>  $records */
+    private function choose(BotCommand $command, Collection $records, string $title, string $icon): string
     {
-        $items = $this->items($reservations, fn (Reservation $r): string => BotText::date($r).' · ');
+        $items = $this->items($records, fn (Reservation $r): string => BotText::date($r).' · ');
         $this->expectNumber($command->name, $command->words);
 
         return BotText::header($title, null, $icon)."\n\n{$items}\n\n".BotText::hint('Balas dengan nomornya saja');
+    }
+
+    private function byCode(string $code): Reservation|JobApplication|Inquiry|null
+    {
+        return CommandParser::isSubmissionCode($code) ? $this->submissions->byCode($code) : $this->picker->byCode($code);
+    }
+
+    /** @param  list<string>  $tail */
+    private function performOn(BotCommand $command, Reservation|JobApplication|Inquiry $record, array $tail, bool $sure, bool $listed = false): ?string
+    {
+        return $record instanceof Reservation
+            ? $this->perform($command, $record, $tail, $sure, $listed)
+            : $this->performSubmission($command, $record, $tail, $sure, $listed);
+    }
+
+    /** @param  list<string>  $tail */
+    private function performSubmission(BotCommand $command, JobApplication|Inquiry $record, array $tail, bool $sure, bool $listed): ?string
+    {
+        // Hanya "tolak" yang wajar diikuti alasan. Selain itu, sisa kata berarti sedang mengobrol.
+        if ($tail !== [] && ! $command->slash && $command->name !== BotCommand::CANCEL) {
+            return null;
+        }
+
+        if ($command->name === BotCommand::DETAIL) {
+            return $this->submissions->detail($record);
+        }
+
+        if (! $command->isSubmissionAction()) {
+            return $this->submissions->refuse($record, $command->name);
+        }
+
+        // Pengirimnya langsung dapat email, jadi pilihan yang masih tebakan ditanyakan dulu.
+        if ((! $command->exact || (! $sure && ! $listed)) && $this->submissions->canMove($record, $command->name)) {
+            $this->remember(['ask' => 'yes', 'command' => $command->name, 'code' => $record->code, 'text' => '']);
+
+            return $this->submissions->question($record, $command->name);
+        }
+
+        return $this->submissions->move($record, $command->name);
     }
 
     /**
@@ -241,6 +304,10 @@ class WhatsAppGroupCommandHandler
 
         if ($command->name === BotCommand::DOWN_PAYMENT && $text !== '' && ! $command->slash && preg_match('/\d/', $text) !== 1) {
             return null;
+        }
+
+        if ($command->isSubmissionAction()) {
+            return "*{$command->name}* hanya untuk lamaran, proposal, dan partnership.";
         }
 
         $reservation->loadMissing(['branch', 'customer', 'capacitySlot', 'items.menu', 'payment']);
@@ -311,9 +378,9 @@ class WhatsAppGroupCommandHandler
         if ($state['ask'] === 'number') {
             $number = CommandParser::listNumber($text);
             $list = $this->quote['list'] !== [] ? $this->quote['list'] : $state['codes'];
-            $reservation = $number !== null && isset($list[$number]) ? $this->picker->byCode($list[$number]) : null;
+            $record = $number !== null && isset($list[$number]) ? $this->byCode($list[$number]) : null;
 
-            if ($reservation === null) {
+            if ($record === null) {
                 return null;
             }
 
@@ -323,7 +390,7 @@ class WhatsAppGroupCommandHandler
             }
 
             // Pilihannya sudah ditunjuk sendiri oleh admin, jadi tidak perlu ditanya lagi.
-            return $this->perform(new BotCommand($state['command'], [], slash: true), $reservation, $state['words'], sure: true);
+            return $this->performOn(new BotCommand($state['command'], [], slash: true), $record, $state['words'], sure: true);
         }
 
         if (in_array($word, self::NO, true)) {
@@ -340,9 +407,13 @@ class WhatsAppGroupCommandHandler
 
         // Diambil sekaligus dihapus, supaya dua jawaban "ya" tidak menjalankannya dua kali.
         $state = Cache::pull($this->stateKey());
-        $reservation = is_array($state) ? $this->picker->byCode($state['code']) : null;
+        $reservation = is_array($state) ? $this->byCode($state['code']) : null;
         if ($reservation === null) {
             return null;
+        }
+
+        if (! $reservation instanceof Reservation) {
+            return $this->performSubmission(new BotCommand($state['command'], slash: true, exact: ! $repeated), $reservation, [], sure: true, listed: false);
         }
 
         $reservation->loadMissing(['branch', 'customer', 'capacitySlot', 'items.menu', 'payment']);
@@ -439,20 +510,60 @@ class WhatsAppGroupCommandHandler
         return implode("\n", $lines);
     }
 
+    private function submissionList(BotCommand $command): ?string
+    {
+        $resolved = $command->name === BotCommand::PARTNERSHIPS && $command->words !== []
+            ? ['branch' => null, 'error' => 'Partnership berlaku untuk semua cabang. Ketik *partnership* saja.']
+            : $this->resolveBranchFilter($command->text());
+        if ($resolved['error'] !== null) {
+            return $command->slash ? $resolved['error'] : null;
+        }
+
+        $branch = $resolved['branch'];
+        $records = $this->submissions->open($command->name, $branch);
+        $header = BotText::header(Str::upper($command->name), $branch !== null ? BotText::branch($branch->name) : 'Semua cabang', '📬');
+
+        if ($records->isEmpty()) {
+            return "{$header}\nTidak ada yang menunggu diproses 👍";
+        }
+
+        $shown = $records->take(self::LIST_LIMIT);
+        $lines = [$header, '', $this->items($shown, fn (): string => ''), ''];
+        $this->expectNumber(BotCommand::DETAIL);
+
+        if ($records->count() > $shown->count()) {
+            $lines[] = '… dan '.($records->count() - $shown->count()).' lagi di dashboard.';
+        }
+
+        $lines[] = BotText::hint('Ketik nomornya untuk rincian, atau '.($command->name === BotCommand::APPLICATIONS
+            ? '*ditinjau 1*, *wawancara 1*'
+            : '*dibahas 1*'));
+
+        return implode("\n", $lines);
+    }
+
     /**
      * Daftar bernomor. Nomornya diingat supaya "konfirmasi 2" bisa langsung dipakai.
      *
-     * @param  Collection<int, Reservation>  $reservations
+     * @param  Collection<int, Reservation|JobApplication|Inquiry>  $records
      * @param  callable(Reservation): string  $prefix
      */
-    private function items(Collection $reservations, callable $prefix, bool $withPrep = false): string
+    private function items(Collection $records, callable $prefix, bool $withPrep = false): string
     {
-        $reservations->loadMissing(['branch', 'customer', 'capacitySlot', 'payment', 'items.menu']);
+        EloquentCollection::make($records->whereInstanceOf(Reservation::class))->loadMissing(['branch', 'customer', 'capacitySlot', 'payment', 'items.menu']);
 
         $codes = [];
         $blocks = [];
-        foreach ($reservations->values() as $index => $reservation) {
+        foreach ($records->values() as $index => $reservation) {
             $number = $index + 1;
+
+            if (! $reservation instanceof Reservation) {
+                $codes[$number] = $reservation->code;
+                $blocks[] = $this->submissions->item($number, $reservation);
+
+                continue;
+            }
+
             $codes[$number] = $reservation->reservation_code;
             $blocks[] = BotText::item(
                 $number,
@@ -741,6 +852,14 @@ class WhatsAppGroupCommandHandler
                 'Nomor: *konfirmasi 2*',
                 'Nama: *detail radit*',
                 '4 angka terakhir kode: *batal 0003*',
+            ]),
+            '',
+            '*Lamaran dan kerja sama*',
+            BotText::tree([
+                '*lamaran*, *proposal*, atau *partnership*',
+                '*ditinjau* atau *wawancara* · untuk lamaran',
+                '*dibahas* · untuk proposal dan partnership',
+                'Terima, tolak, dan CV lewat web',
             ]),
             BotText::hint('Salah ketik sedikit tidak apa-apa. Ketik *bantuan* untuk melihat ini lagi.'),
         ]);
