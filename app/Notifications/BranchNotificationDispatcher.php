@@ -5,6 +5,7 @@ namespace App\Notifications;
 use App\Enums\NotificationStatus;
 use App\Jobs\SendBranchEmailNotification;
 use App\Jobs\SendBranchTelegramNotification;
+use App\Jobs\SendBranchWhatsAppNotification;
 use App\Models\Branch;
 use App\Models\NotificationLog;
 use App\Models\Reservation;
@@ -15,6 +16,8 @@ class BranchNotificationDispatcher
     public const CHANNEL_TELEGRAM = 'telegram';
 
     public const CHANNEL_EMAIL = 'email';
+
+    public const CHANNEL_WHATSAPP = 'whatsapp';
 
     /**
      * Dispatch notifikasi reservasi baru + event prioritas tinggi bila memenuhi syarat BR-4.
@@ -104,6 +107,24 @@ class BranchNotificationDispatcher
             $body,
             $context,
         );
+
+        $adminGroupJid = $this->resolveWhatsAppAdminGroupJid();
+        $whatsappActive = (bool) config('services.whatsapp.enabled', false);
+        $skipWhatsApp = ($context['skip_whatsapp_group'] ?? false) === true;
+
+        if (! $skipWhatsApp && ($adminGroupJid !== '' || $whatsappActive)) {
+            $whatsappBody = ReservationNotificationMessage::whatsappGroupBody($reservation, $kind, $context);
+            $this->dispatchForChannel(
+                $reservation,
+                $branch,
+                self::CHANNEL_WHATSAPP,
+                $adminGroupJid,
+                $kind,
+                $subject,
+                $whatsappBody,
+                $context,
+            );
+        }
     }
 
     /**
@@ -126,6 +147,12 @@ class BranchNotificationDispatcher
         $contextPayload = $context !== [] ? json_encode(['context' => $context]) : null;
 
         if ($recipient === '') {
+            $missingError = match ($channel) {
+                self::CHANNEL_TELEGRAM => 'Telegram chat ID cabang belum dikonfigurasi.',
+                self::CHANNEL_WHATSAPP => 'Grup WhatsApp admin (WHATSAPP_ADMIN_GROUP_JID) belum dikonfigurasi.',
+                default => 'Email penanggung jawab cabang belum dikonfigurasi.',
+            };
+
             NotificationLog::create([
                 'reservation_id' => $reservation->id,
                 'kind' => $kind,
@@ -133,9 +160,7 @@ class BranchNotificationDispatcher
                 'channel' => $channel,
                 'status' => NotificationStatus::Failed,
                 'attempts' => 1,
-                'last_error' => $channel === self::CHANNEL_TELEGRAM
-                    ? 'Telegram chat ID cabang belum dikonfigurasi.'
-                    : 'Email penanggung jawab cabang belum dikonfigurasi.',
+                'last_error' => $missingError,
                 'message' => $body,
                 'payload' => $contextPayload,
             ]);
@@ -157,6 +182,12 @@ class BranchNotificationDispatcher
         try {
             if ($channel === self::CHANNEL_TELEGRAM) {
                 SendBranchTelegramNotification::dispatch($log->id, $reservation->id, $branch->id, $subject);
+
+                return;
+            }
+
+            if ($channel === self::CHANNEL_WHATSAPP) {
+                SendBranchWhatsAppNotification::dispatch($log->id, $reservation->id, $branch->id, $subject);
 
                 return;
             }
@@ -202,5 +233,10 @@ class BranchNotificationDispatcher
         }
 
         return trim((string) config("services.telegram.branch_chat_ids.{$branch->id}", ''));
+    }
+
+    public function resolveWhatsAppAdminGroupJid(): string
+    {
+        return trim((string) config('services.whatsapp.admin_group_jid', ''));
     }
 }

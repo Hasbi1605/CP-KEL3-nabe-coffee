@@ -55,7 +55,7 @@ class PaymentService
      * boleh melebihi total reservasi dan transisi terminal tidak dapat
      * dibuka kembali dari halaman ini.
      */
-    public function mark(Reservation $reservation, User $admin, PaymentStatus $target, ?int $paidAmount = null, ?string $notes = null): Payment
+    public function mark(Reservation $reservation, ?User $admin, PaymentStatus $target, ?int $paidAmount = null, ?string $notes = null): Payment
     {
         $payment = $reservation->payment()->first()
             ?? $this->createForReservation($reservation, $this->schemeFor($reservation), $reservation->preorderTotal());
@@ -72,7 +72,7 @@ class PaymentService
         if ($target === $payment->status) {
             $update = [
                 'notes' => $notes !== null && trim($notes) !== '' ? trim($notes) : $payment->notes,
-                'marked_by' => $admin->id,
+                'marked_by' => $admin?->id ?? $payment->marked_by,
                 'marked_at' => now(),
             ];
 
@@ -134,7 +134,7 @@ class PaymentService
             'status' => $target,
             'paid_amount' => $paidAmount,
             'notes' => $notes !== null && trim($notes) !== '' ? trim($notes) : $payment->notes,
-            'marked_by' => $admin->id,
+            'marked_by' => $admin?->id ?? $payment->marked_by,
             'marked_at' => now(),
         ]);
 

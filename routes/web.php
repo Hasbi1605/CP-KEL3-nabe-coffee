@@ -27,6 +27,7 @@ use App\Http\Controllers\Menu\MenuCatalogController;
 use App\Http\Controllers\Reservation\ReservationController as CustomerReservationController;
 use App\Http\Controllers\Reservation\ReservationStatusController;
 use App\Http\Controllers\Telegram\TelegramWebhookController;
+use App\Http\Controllers\WhatsApp\WhatsAppWebhookController;
 use App\Models\Branch;
 use App\Models\Promotion;
 use App\Services\Menu\FeaturedMenuService;
@@ -158,6 +159,10 @@ Route::post('/telegram/webhook', TelegramWebhookController::class)
     ->withoutMiddleware([ValidateCsrfToken::class])
     ->middleware('throttle:60,1')
     ->name('telegram.webhook');
+Route::post('/whatsapp/webhook', WhatsAppWebhookController::class)
+    ->withoutMiddleware([ValidateCsrfToken::class])
+    ->middleware('throttle:60,1')
+    ->name('whatsapp.webhook');
 Route::post('/chatbot/message', [ChatbotController::class, 'message'])
     ->middleware('throttle:30,1')
     ->name('chatbot.message');

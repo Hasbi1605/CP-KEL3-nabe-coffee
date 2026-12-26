@@ -31,9 +31,12 @@ class SubmissionNotificationDispatcher
     {
         try {
             $kind = $record instanceof JobApplication ? self::KIND_APPLICATION : self::KIND_INQUIRY;
-            $body = $this->body($record);
 
             foreach ($this->destinations($record) as [$channel, $recipient]) {
+                $body = $channel === BranchNotificationDispatcher::CHANNEL_WHATSAPP
+                    ? $this->whatsappGroupBody($record)
+                    : $this->body($record);
+
                 $log = $record->notificationLogs()->create([
                     'kind' => $kind,
                     'recipient' => $recipient,
@@ -86,43 +89,51 @@ class SubmissionNotificationDispatcher
     {
         $email = BranchNotificationDispatcher::CHANNEL_EMAIL;
         $branch = $this->branch($record);
+        $destinations = [];
 
         if ($branch !== null) {
-            return [
+            $destinations = [
                 [BranchNotificationDispatcher::CHANNEL_TELEGRAM, $this->branches->resolveTelegramChatId($branch)],
                 [$email, trim((string) $branch->pic_email)],
             ];
+        } else {
+            $configuredAdmin = trim((string) config('services.notifications.admin_email', ''));
+            if ($configuredAdmin !== '' && filter_var($configuredAdmin, FILTER_VALIDATE_EMAIL) !== false) {
+                $destinations = [[$email, $configuredAdmin]];
+            } else {
+                $owners = User::query()
+                    ->where('role', UserRole::Owner)
+                    ->whereNull('disabled_at')
+                    ->orderBy('id')
+                    ->pluck('email')
+                    ->filter(fn (?string $addr): bool => is_string($addr)
+                        && trim($addr) !== ''
+                        && ! str_ends_with(strtolower(trim($addr)), '@nabe.coffee'))
+                    ->unique();
+
+                if ($owners->isNotEmpty()) {
+                    $destinations = $owners->map(fn (string $owner): array => [$email, $owner])->values()->all();
+                } else {
+                    $branchEmails = Branch::query()
+                        ->orderBy('id')
+                        ->pluck('pic_email')
+                        ->map(fn (?string $addr): string => trim((string) $addr))
+                        ->filter(fn (string $addr): bool => $addr !== '' && filter_var($addr, FILTER_VALIDATE_EMAIL) !== false)
+                        ->unique();
+
+                    $destinations = $branchEmails->isEmpty()
+                        ? [[$email, '']]
+                        : $branchEmails->map(fn (string $addr): array => [$email, $addr])->values()->all();
+                }
+            }
         }
 
-        $configuredAdmin = trim((string) config('services.notifications.admin_email', ''));
-        if ($configuredAdmin !== '' && filter_var($configuredAdmin, FILTER_VALIDATE_EMAIL) !== false) {
-            return [[$email, $configuredAdmin]];
+        $adminGroupJid = $this->branches->resolveWhatsAppAdminGroupJid();
+        if ($adminGroupJid !== '' || (bool) config('services.whatsapp.enabled', false)) {
+            $destinations[] = [BranchNotificationDispatcher::CHANNEL_WHATSAPP, $adminGroupJid];
         }
 
-        $owners = User::query()
-            ->where('role', UserRole::Owner)
-            ->whereNull('disabled_at')
-            ->orderBy('id')
-            ->pluck('email')
-            ->filter(fn (?string $addr): bool => is_string($addr)
-                && trim($addr) !== ''
-                && ! str_ends_with(strtolower(trim($addr)), '@nabe.coffee'))
-            ->unique();
-
-        if ($owners->isNotEmpty()) {
-            return $owners->map(fn (string $owner): array => [$email, $owner])->values()->all();
-        }
-
-        $branchEmails = Branch::query()
-            ->orderBy('id')
-            ->pluck('pic_email')
-            ->map(fn (?string $addr): string => trim((string) $addr))
-            ->filter(fn (string $addr): bool => $addr !== '' && filter_var($addr, FILTER_VALIDATE_EMAIL) !== false)
-            ->unique();
-
-        return $branchEmails->isEmpty()
-            ? [[$email, '']]
-            : $branchEmails->map(fn (string $addr): array => [$email, $addr])->values()->all();
+        return $destinations;
     }
 
     private function branch(JobApplication|Inquiry $record): ?Branch
@@ -136,6 +147,10 @@ class SubmissionNotificationDispatcher
 
     private function missing(JobApplication|Inquiry $record, string $channel): string
     {
+        if ($channel === BranchNotificationDispatcher::CHANNEL_WHATSAPP) {
+            return 'Grup WhatsApp admin (WHATSAPP_ADMIN_GROUP_JID) belum dikonfigurasi.';
+        }
+
         if ($this->branch($record) === null) {
             return 'Email Owner belum tersedia.';
         }
@@ -165,6 +180,26 @@ class SubmissionNotificationDispatcher
                 ? 'Posisi: '.$record->opening->title.' ('.$record->opening->placeName().')'
                 : 'Tentang: '.Str::squish($record->event_name ?? $record->category),
             'Buka di admin: '.$record->adminUrl(),
+        ]);
+    }
+
+    /** Format grup WA admin: cabang/area di baris pertama, tetap tanpa data sensitif. */
+    private function whatsappGroupBody(JobApplication|Inquiry $record): string
+    {
+        $isApplication = $record instanceof JobApplication;
+        $place = $isApplication
+            ? $record->opening->placeName()
+            : ($record->branch?->name ?? 'Semua Cabang');
+        $header = $isApplication ? 'LAMARAN BARU' : Str::upper($record->type->label()).' BARU';
+
+        return implode("\n", [
+            "[{$place}] {$header}",
+            'Kode: '.$record->code,
+            'Nama: '.Str::squish($record->name),
+            $isApplication
+                ? 'Posisi: '.$record->opening->title
+                : 'Tentang: '.Str::squish($record->event_name ?? $record->category),
+            'Admin: '.$record->adminUrl(),
         ]);
     }
 }

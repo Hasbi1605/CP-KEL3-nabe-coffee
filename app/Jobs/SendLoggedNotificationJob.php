@@ -5,7 +5,9 @@ namespace App\Jobs;
 use App\Enums\NotificationStatus;
 use App\Mail\ReservationNotificationMail;
 use App\Models\NotificationLog;
+use App\Notifications\BranchNotificationDispatcher;
 use App\Notifications\TelegramBotClient;
+use App\Services\WhatsApp\WhatsAppGateway;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
 use Illuminate\Support\Facades\Mail;
@@ -40,6 +42,7 @@ abstract class SendLoggedNotificationJob implements ShouldQueue
         }
 
         $blocker = $this->blocker($log)
+            ?? $this->channelBlocker($log)
             ?? (trim((string) $log->recipient) === '' ? 'Tujuan notifikasi cabang belum dikonfigurasi.' : null);
 
         if ($blocker !== null) {
@@ -113,6 +116,35 @@ abstract class SendLoggedNotificationJob implements ShouldQueue
     protected function sendTelegram(NotificationLog $log): array
     {
         return app(TelegramBotClient::class)->sendMessage($log->recipient, (string) $log->message);
+    }
+
+    /** @return array<string, mixed> */
+    protected function sendWhatsAppGroup(NotificationLog $log): array
+    {
+        $result = app(WhatsAppGateway::class)->send($log->recipient, (string) $log->message);
+
+        if (! $result->ok) {
+            throw new RuntimeException($result->error ?? 'Gateway WhatsApp menolak pengiriman.');
+        }
+
+        return ['message_id' => $result->messageId, 'group_jid' => $log->recipient];
+    }
+
+    private function channelBlocker(NotificationLog $log): ?string
+    {
+        if ($log->channel !== BranchNotificationDispatcher::CHANNEL_WHATSAPP) {
+            return null;
+        }
+
+        if (trim((string) $log->recipient) === '') {
+            return 'Grup WhatsApp admin (WHATSAPP_ADMIN_GROUP_JID) belum dikonfigurasi.';
+        }
+
+        if (! (bool) config('services.whatsapp.enabled', false)) {
+            return 'Gateway WhatsApp tidak aktif.';
+        }
+
+        return null;
     }
 
     /**

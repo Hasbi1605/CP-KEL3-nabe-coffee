@@ -23,6 +23,7 @@ Di akhir setiap sprint, PM memindahkan isi `[Unreleased]` ke versi baru dengan t
 ---
 
 ## [Unreleased]
+- Bot WhatsApp (Baileys) difokuskan khusus untuk **1 grup admin lintas cabang** (`WHATSAPP_ADMIN_GROUP_JID` berakhiran `@g.us`): `whatsapp-service/` menolak pengiriman ke nomor pribadi/grup lain, menambahkan endpoint `/groups` & listener perintah `/` grup admin, mengirim notifikasi operasional tanpa data sensitif (reservasi baru 1 pesan + badge prioritas/auto-confirm, eskalasi >15 menit, batal/ubah jadwal mandiri pelanggan, lamaran/partnership/proposal baru, dan ringkasan harian 08.00 WIB), serta menyediakan webhook `/whatsapp/webhook` dan 9 perintah admin (`/hariini`, `/besok`, `/pending`, `/detail`, `/konfirmasi`, `/batal`, `/checkin`, `/dp`, `/bantuan`) (7.1, 7.2, 7.3, #177)
 - Tampilan email HTML editorial Nabe Coffee (pembeli & admin), 12 skenario email eksternal (reservasi, DP/refund, ubah/batal mandiri, Karier, Kerja Sama/Proposal), ringkasan harian 08.00 WIB, perbaikan email admin non-cabang, dan Hybrid Auto-Confirm reservasi reguler (7.3)
 - Email menjadi kanal utama untuk e-tiket konfirmasi, kabar batal/pindah jadwal, dan pengingat H-1 ke pelanggan (bot WhatsApp tidak mengirim ke pelanggan dan difokuskan untuk grup admin) (7.3)
 - Label "Promo" di rekomendasi menu Nabe Buddy hanya muncul di menu yang ikut paket atau diskon, bukan di semua menu cabang yang punya promo (6.1)

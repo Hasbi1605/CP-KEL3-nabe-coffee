@@ -6,6 +6,7 @@ use App\Enums\NotificationStatus;
 use App\Http\Controllers\Controller;
 use App\Jobs\SendBranchEmailNotification;
 use App\Jobs\SendBranchTelegramNotification;
+use App\Jobs\SendBranchWhatsAppNotification;
 use App\Jobs\SendCustomerReservationEmail;
 use App\Jobs\SendReservationEticket;
 use App\Jobs\SendReservationNotice;
@@ -160,6 +161,13 @@ class NotificationLogController extends Controller
                 );
             } elseif ($notificationLog->channel === BranchNotificationDispatcher::CHANNEL_EMAIL) {
                 SendBranchEmailNotification::dispatch(
+                    $notificationLog->id,
+                    $reservation->id,
+                    $reservation->branch_id,
+                    ReservationNotificationMessage::subject($reservation, $notificationLog->kind),
+                );
+            } elseif ($notificationLog->channel === BranchNotificationDispatcher::CHANNEL_WHATSAPP) {
+                SendBranchWhatsAppNotification::dispatch(
                     $notificationLog->id,
                     $reservation->id,
                     $reservation->branch_id,

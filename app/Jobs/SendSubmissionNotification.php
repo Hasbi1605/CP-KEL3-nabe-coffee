@@ -22,6 +22,10 @@ class SendSubmissionNotification extends SendLoggedNotificationJob
             return $this->sendTelegram($log);
         }
 
+        if ($log->channel === BranchNotificationDispatcher::CHANNEL_WHATSAPP) {
+            return $this->sendWhatsAppGroup($log);
+        }
+
         $record = $log->subject;
         if ($record instanceof JobApplication || $record instanceof Inquiry) {
             return $this->sendEmail(
