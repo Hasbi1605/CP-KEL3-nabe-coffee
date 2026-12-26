@@ -32,7 +32,7 @@ class DatabaseReservationCreator implements ReservationCreatorInterface
      * @param  array<string, mixed>  $data
      * @return array<string, mixed>
      */
-    public function createPending(array $data): array
+    public function createPending(array $data, bool $notifyAfterResponse = false): array
     {
         $branch = Branch::query()->find($data['branch_id']);
 
@@ -147,28 +147,11 @@ class DatabaseReservationCreator implements ReservationCreatorInterface
 
         $autoConfirmed = $reservation->status === ReservationStatus::Confirmed;
 
-        try {
-            app(BranchNotificationDispatcher::class)->dispatchNewReservation($reservation, [
-                'event_purpose' => $data['event_purpose'] ?? null,
-                'facilities' => array_values($data['facilities'] ?? []),
-                'notes' => $data['notes'] ?? null,
-            ]);
-        } catch (Throwable $e) {
-            report($e);
-        }
-
-        // Pelanggan langsung mendapat E-Tiket (bila Hybrid auto-confirm) atau Tanda Terima Pending.
-        try {
-            if ($autoConfirmed) {
-                SendReservationEticket::dispatch($reservation->id);
-            } else {
-                app(WhatsAppNotificationService::class)->sendCustomerNotice(
-                    $reservation,
-                    WhatsAppNotificationService::KIND_RECEIVED,
-                );
-            }
-        } catch (Throwable $e) {
-            report($e);
+        // Email, WhatsApp, dan Telegram butuh beberapa detik; pelanggan tidak perlu menunggunya.
+        if ($notifyAfterResponse) {
+            defer(fn () => $this->notify($reservation, $data, $autoConfirmed));
+        } else {
+            $this->notify($reservation, $data, $autoConfirmed);
         }
 
         $ticket = [
@@ -216,6 +199,34 @@ class DatabaseReservationCreator implements ReservationCreatorInterface
         session(['reservation_ticket' => $ticket]);
 
         return $ticket;
+    }
+
+    /** @param  array<string, mixed>  $data */
+    private function notify(Reservation $reservation, array $data, bool $autoConfirmed): void
+    {
+        try {
+            app(BranchNotificationDispatcher::class)->dispatchNewReservation($reservation, [
+                'event_purpose' => $data['event_purpose'] ?? null,
+                'facilities' => array_values($data['facilities'] ?? []),
+                'notes' => $data['notes'] ?? null,
+            ]);
+        } catch (Throwable $e) {
+            report($e);
+        }
+
+        // Pelanggan langsung mendapat E-Tiket (bila Hybrid auto-confirm) atau Tanda Terima Pending.
+        try {
+            if ($autoConfirmed) {
+                SendReservationEticket::dispatch($reservation->id);
+            } else {
+                app(WhatsAppNotificationService::class)->sendCustomerNotice(
+                    $reservation,
+                    WhatsAppNotificationService::KIND_RECEIVED,
+                );
+            }
+        } catch (Throwable $e) {
+            report($e);
+        }
     }
 
     private function normalizeStartTime(string $time): string

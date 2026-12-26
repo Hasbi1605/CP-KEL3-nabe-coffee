@@ -29,6 +29,7 @@ use App\Http\Controllers\Reservation\ReservationController as CustomerReservatio
 use App\Http\Controllers\Reservation\ReservationStatusController;
 use App\Http\Controllers\Telegram\TelegramWebhookController;
 use App\Http\Controllers\WhatsApp\WhatsAppWebhookController;
+use App\Http\Middleware\PreventDuplicateReservation;
 use App\Models\Branch;
 use App\Models\Promotion;
 use App\Services\Menu\FeaturedMenuService;
@@ -173,7 +174,7 @@ Route::get('/reservasi/slots', [CustomerReservationController::class, 'slots'])
     ->middleware('throttle:60,1')
     ->name('reservation.slots');
 Route::post('/reservasi', [CustomerReservationController::class, 'store'])
-    ->middleware('throttle:20,1')
+    ->middleware(['throttle:20,1', PreventDuplicateReservation::class])
     ->name('reservation.store');
 
 Route::middleware(['auth', 'role:owner', 'two-factor'])->prefix('admin')->name('admin.')->group(function (): void {

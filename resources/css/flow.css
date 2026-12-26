@@ -206,7 +206,8 @@ button.chip[aria-pressed="true"] { border-color: var(--color-primary-dark); back
 .ticket-order li small { display: block; color: var(--color-muted); font-size: 13px; }
 .ticket-order p { border: 0; font-weight: 700; }
 .ticket-order p strong { font-size: 18px; color: var(--color-primary); }
-.ticket-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 18px; }
+.ticket-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.ticket-actions .btn { padding-inline: 18px; }
 
 /* Pesanan panjang dan layar pendek memakai jarak lebih rapat supaya tiket tetap muat satu layar. */
 .ticket-order:has(li:nth-child(7)) li { padding-block: 4px; font-size: 14px; }
@@ -451,6 +452,7 @@ div:not(.date-field) > .date-open { width: 100%; }
     .ticket-soon { position: static; display: inline-block; margin-top: 18px; color: var(--color-lime); }
     .ticket-soon::before { content: none; }
     .ticket-stamp { position: relative; right: auto; top: auto; display: inline-block; margin-top: 16px; }
+    .ticket-actions .btn { width: 100%; }
     .progress-step-btn.progress-step-btn small { font-size: min(11px, 2.85vw); white-space: nowrap; }
     .reservation-progress .progress-step-btn[aria-current] > span { width: 54px; height: 29px; margin-top: 5px; }
 }

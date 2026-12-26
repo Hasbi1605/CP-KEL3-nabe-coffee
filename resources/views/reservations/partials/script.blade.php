@@ -936,12 +936,75 @@ document.addEventListener('DOMContentLoaded', function () {
         });
     });
 
+    // Satu klik satu reservasi. Kuota diperiksa sekali lagi sebelum dikirim, supaya jam yang
+    // keburu penuh ketahuan di sini dan isian pembeli tidak hilang.
+    const submitBtn = document.getElementById('btn-submit-reservation');
+    const submitLabel = submitBtn?.querySelector('span');
+    const submitText = submitLabel?.textContent;
+    let submitting = false;
+
+    function setSubmitting(value) {
+        submitting = value;
+        if (!submitBtn) return;
+        submitBtn.disabled = value;
+        submitBtn.classList.toggle('opacity-60', value);
+        submitLabel.textContent = value ? 'Mengirim…' : submitText;
+    }
+
+    async function chosenSlotIsOpen() {
+        const params = new URLSearchParams({
+            branch_id: branchInput.value,
+            date: dateInput.value,
+            guests: guestsInput.value,
+            selected_time: timeInput.value,
+        });
+        try {
+            const response = await fetch(slotsEndpoint + '?' + params, {
+                headers: { 'Accept': 'application/json' },
+                signal: AbortSignal.timeout?.(5000),
+            });
+            const data = response.ok ? await response.json() : null;
+            const slot = data?.slots?.find(item => item.time === timeInput.value);
+            return !data || Boolean(slot?.is_available);
+        } catch {
+            // Server tetap memeriksa kuota saat menyimpan.
+            return true;
+        }
+    }
+
+    form.addEventListener('submit', async function (event) {
+        event.preventDefault();
+        if (submitting) return;
+        // Enter di langkah awal berarti lanjut, bukan mengirim.
+        if (currentStep < 5) {
+            nextBtn?.click();
+            return;
+        }
+        setSubmitting(true);
+
+        if (await chosenSlotIsOpen()) {
+            form.submit();
+            return;
+        }
+
+        setSubmitting(false);
+        updateStepView(2);
+        refreshSlots();
+        showError('Jam ' + timeInput.value.replace(':', '.') + ' baru saja penuh. Pilih jam lain, isianmu yang lain tetap tersimpan.');
+    });
+
+    // Tombol kembali di browser memunculkan halaman lama dengan tombol yang masih terkunci.
+    window.addEventListener('pageshow', event => { if (event.persisted) setSubmitting(false); });
+
     bindSlotButtons();
     bindPreorderRowButtons();
     updateSummary();
     updateStepView(currentStep);
     if (Array.isArray(initialAlternatives) && initialAlternatives.length > 0) {
         renderAlternatives(false, initialAlternatives, true);
+    } else if (errors && currentStep === 2 && timeInput?.value) {
+        // Ditolak server karena penuh: tampilkan pilihan jam dan cabang lain.
+        refreshSlots();
     }
 });
 </script>
