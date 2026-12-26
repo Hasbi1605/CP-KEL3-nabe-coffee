@@ -192,11 +192,15 @@ class ReservationController extends Controller
 
     public function store(StoreReservationRequest $request): RedirectResponse
     {
-        $ticket = $this->reservationCreator->createPending($request->validated());
+        // Tiket disimpan di session oleh pembuatnya, jadi tetap ada saat halamannya dimuat ulang.
+        $this->reservationCreator->createPending($request->validated(), notifyAfterResponse: true);
 
-        return redirect()
-            ->route('reservation.create', ['step' => 6])
-            ->with('reservation_ticket', $ticket);
+        $response = redirect()->route('reservation.create', ['step' => 6]);
+
+        // Panjang isi dikirim supaya browser tidak menunggu kabar yang dikirim setelahnya.
+        $response->headers->set('Content-Length', (string) strlen((string) $response->getContent()));
+
+        return $response;
     }
 
     /**

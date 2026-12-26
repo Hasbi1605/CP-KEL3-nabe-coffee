@@ -124,10 +124,11 @@
                         <div class="ticket-body">
                         <p class="text-[16px] text-ink">
                             @if (($ticket['status'] ?? 'pending') === 'confirmed')
-                                Hai <strong>{{ $ticket['customer_name'] }}</strong>, reservasimu langsung terkonfirmasi. E-tiket sudah dikirim ke <strong>{{ $ticket['customer_email'] }}</strong>.
+                                Hai <strong>{{ $ticket['customer_name'] }}</strong>, reservasimu langsung terkonfirmasi. E-tiket dan setiap perubahannya dikirim ke <strong class="[overflow-wrap:anywhere]">{{ $ticket['customer_email'] }}</strong>.
                             @else
-                                Hai <strong>{{ $ticket['customer_name'] }}</strong>, simpan kode di atas. Admin cabang akan mengonfirmasi reservasimu.
+                                Hai <strong>{{ $ticket['customer_name'] }}</strong>, simpan kode ini. Konfirmasi admin dan setiap perubahannya dikirim ke <strong class="[overflow-wrap:anywhere]">{{ $ticket['customer_email'] }}</strong>.
                             @endif
+                            Belum ada di kotak masuk? Cek folder spam.
                         </p>
 
                         <div class="ticket-columns">
@@ -215,12 +216,12 @@
                             @endif
 
                             <x-button variant="outline" href="{{ url('/status') }}">
-                                Cek Status Reservasi <span>&nearr;</span>
+                                Cek Status <span>&nearr;</span>
                             </x-button>
 
-                            <a href="{{ route('reservation.create') }}" class="text-[14px] font-bold text-primary hover:underline">
-                                Buat Reservasi Baru &rarr;
-                            </a>
+                            <x-button variant="outline" href="{{ route('reservation.create') }}">
+                                Buat Reservasi Baru <span>&rarr;</span>
+                            </x-button>
                         </div>
                         </div>
                     </div>
