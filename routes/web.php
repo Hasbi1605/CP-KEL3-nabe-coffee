@@ -15,6 +15,7 @@ use App\Http\Controllers\Admin\PaymentSettingsController;
 use App\Http\Controllers\Admin\PromotionController;
 use App\Http\Controllers\Admin\ReservationController as AdminReservationController;
 use App\Http\Controllers\Admin\UserController;
+use App\Http\Controllers\Admin\WhatsAppBotController;
 use App\Http\Controllers\Auth\AccountController;
 use App\Http\Controllers\Auth\AuthenticatedSessionController;
 use App\Http\Controllers\Auth\TwoFactorChallengeController;
@@ -182,4 +183,13 @@ Route::middleware(['auth', 'role:owner', 'two-factor'])->prefix('admin')->name('
     Route::resource('promotions', PromotionController::class);
     Route::get('homepage-content', [HomepageContentController::class, 'edit'])->name('homepage-content.edit');
     Route::put('homepage-content', [HomepageContentController::class, 'update'])->name('homepage-content.update');
+
+    // Panel Owner Bot WhatsApp (7.3): status, scan QR, pilih grup admin, reconnect, reset sesi, tes kirim.
+    // Prefix throttle unik per aksi agar polling QR tidak menghabiskan kuota tombol lain.
+    Route::get('whatsapp-bot', [WhatsAppBotController::class, 'index'])->name('whatsapp-bot.index');
+    Route::get('whatsapp-bot/poll', [WhatsAppBotController::class, 'poll'])->middleware('throttle:60,1,wa-bot-poll')->name('whatsapp-bot.poll');
+    Route::put('whatsapp-bot/group', [WhatsAppBotController::class, 'updateGroup'])->middleware('throttle:15,1,wa-bot-group')->name('whatsapp-bot.group.update');
+    Route::post('whatsapp-bot/reconnect', [WhatsAppBotController::class, 'reconnect'])->middleware('throttle:10,1,wa-bot-reconnect')->name('whatsapp-bot.reconnect');
+    Route::post('whatsapp-bot/reset-session', [WhatsAppBotController::class, 'resetSession'])->middleware('throttle:5,1,wa-bot-reset')->name('whatsapp-bot.reset-session');
+    Route::post('whatsapp-bot/test-send', [WhatsAppBotController::class, 'testSend'])->middleware('throttle:5,1,wa-bot-test-send')->name('whatsapp-bot.test-send');
 });

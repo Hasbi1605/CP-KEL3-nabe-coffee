@@ -35,18 +35,25 @@ Jangan mengekspos port service langsung ke internet.
 
 ## Endpoint
 
-- `GET /health` — `{ ok, enabled, connected, adminGroupConfigured }`
-- `GET /status` — `{ ok, enabled, connected, phone, adminGroupJid }`
+Semua endpoint selain `/health` wajib header `X-WhatsApp-Secret` dan mengirim `Cache-Control: no-store`.
+
+- `GET /health` — `{ ok, enabled, connected, state, adminGroupConfigured }`
+- `GET /status` — `{ ok, enabled, connected, state, hasQr, qrUpdatedAt, phone, adminGroupJid, lastError }`
+- `GET /qr` — `{ ok, state, qr, updatedAt }` (QR terbaru di memori saja; tidak dicetak ke log kecuali `WHATSAPP_PRINT_TERMINAL_QR=true`)
 - `GET /groups` — `{ ok, groups: [{ jid, subject }] }` (daftar grup `@g.us` yang diikuti bot)
-- `POST /send` — body JSON `{ "to": "<id-grup>@g.us", "message": "..." }`
-  + header `X-WhatsApp-Secret`, hanya mengizinkan `WHATSAPP_ADMIN_GROUP_JID`
-  (nomor pribadi ditolak `403`, grup lain ditolak `403`).
+- `PUT /admin-group` — body JSON `{ "admin_group_jid": "<id>@g.us" | null }`, memperbarui allowlist & listener grup secara langsung serta menyimpannya ke `WHATSAPP_STATE_FILE` (default `.runtime-state.json`, di luar `auth_info/`)
+- `POST /reconnect` — menyambungkan ulang tanpa menghapus sesi `auth_info/`
+- `POST /reset-session` — mutex 1 operasi: logout selagi socket terbuka, bersihkan `auth_info/`, lalu mulai ulang agar QR baru terbit (`loggedOut: true/false`)
+- `POST /send` — body JSON `{ "to": "<id-grup>@g.us", "message": "..." }`, hanya mengizinkan grup admin aktif (nomor pribadi / grup lain ditolak `403`).
 
-## Session
+## Session & Panel Admin
 
-Session Baileys tersimpan di `whatsapp-service/auth_info/` (dibuat otomatis
-saat pairing pertama dengan **nomor khusus bot**). Folder itu masuk `.gitignore`
-— jangan pernah commit isi session, QR, atau nomor bot.
+Session Baileys tersimpan di `whatsapp-service/auth_info/` (atau env `AUTH_DIR`),
+sedangkan JID grup admin dinamis disimpan di `WHATSAPP_STATE_FILE` (default
+`whatsapp-service/.runtime-state.json`). Keduanya masuk `.gitignore` — jangan
+pernah commit isi session, state, QR, atau nomor bot. Owner dapat memantau
+status, memindai QR, mengganti nomor, dan memilih grup admin langsung dari
+dashboard **`/admin/whatsapp-bot`**.
 
 ## Test
 

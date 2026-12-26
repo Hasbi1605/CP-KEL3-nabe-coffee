@@ -9,6 +9,7 @@ use App\Jobs\SendBranchWhatsAppNotification;
 use App\Models\Branch;
 use App\Models\NotificationLog;
 use App\Models\Reservation;
+use App\Services\WhatsApp\WhatsAppBotSettingsService;
 use Throwable;
 
 class BranchNotificationDispatcher
@@ -237,6 +238,6 @@ class BranchNotificationDispatcher
 
     public function resolveWhatsAppAdminGroupJid(): string
     {
-        return trim((string) config('services.whatsapp.admin_group_jid', ''));
+        return app(WhatsAppBotSettingsService::class)->adminGroupJid();
     }
 }

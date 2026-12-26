@@ -16,9 +16,9 @@ sesuai keputusan PM 25 Des 2026:
 
 | Bagian | Keterangan |
 |---|---|
-| Service Node.js | `whatsapp-service/` — endpoint HTTP `/health`, `/status`, `/groups`, `/send` + listener grup admin (`messages.upsert`) |
-| Sisi Laravel | `WhatsAppWebhookController`, `WhatsAppGroupCommandHandler` (9 perintah), `BranchNotificationDispatcher`, `SubmissionNotificationDispatcher`, `SendDailyAdminDigest` |
-| Pencatatan | `notification_logs` (tujuan grup `@g.us`, channel `whatsapp`, status, retry, error terakhir) |
+| Service Node.js | `whatsapp-service/` — endpoint HTTP `/health`, `/status`, `/qr`, `/groups`, `/admin-group`, `/reconnect`, `/reset-session`, `/send` + listener grup admin (`messages.upsert`) |
+| Sisi Laravel | Panel Owner `/admin/whatsapp-bot` (`WhatsAppBotController`, `WhatsAppBotAdminClient`, `WhatsAppBotSettingsService`), `WhatsAppWebhookController`, `WhatsAppGroupCommandHandler` (9 perintah), `BranchNotificationDispatcher`, `SubmissionNotificationDispatcher`, `SendDailyAdminDigest` |
+| Pencatatan | `notification_logs` (tujuan grup `@g.us`, channel `whatsapp`, status, retry, error terakhir) & jejak audit internal panel Owner |
 
 ## Fungsi Bot Grup Admin
 
@@ -54,23 +54,28 @@ Tanpa `BAILEYS_ENABLED=true`, service berjalan dalam mode nonaktif
 (`GET /health` menjawab `connected: false`, `POST /send` menjawab `503`).
 Mode ini dipakai untuk pengembangan dan test.
 
-## Melihat ID Grup (`@g.us`)
+## Panel Owner di Web (`/admin/whatsapp-bot`)
 
-Saat bot baru terhubung (`connection === 'open'`), `gateway.js` mencetak
-daftar grup yang diikuti beserta JID `@g.us`-nya di log console. Anda juga
-bisa mengecek lewat endpoint terproteksi:
+Owner (wajib login + verifikasi 2FA; Admin Cabang ditolak `403`) dapat mengelola
+bot 100% dari dashboard **`/admin/whatsapp-bot`** tanpa terminal/SSH:
 
-```bash
-curl -H "X-WhatsApp-Secret: <WHATSAPP_SECRET>" http://127.0.0.1:3001/groups
-```
-
-Salin JID grup admin (`120363...@g.us`) ke `WHATSAPP_ADMIN_GROUP_JID` pada
-`.env` Laravel dan environment service Node.
+1. **Pairing & ganti nomor lewat QR:** klik tombol tampilkan QR (QR disimpan di
+   memori Node saja, dirender lokal dengan `bacon-qr-code`, `Cache-Control: no-store`,
+   dan tidak dicetak ke log service secara default).
+2. **Pilih grup admin:** setelah bot terhubung dan dimasukkan ke grup admin,
+   pilih grup dari daftar (`GET /groups`). Penyimpanan otomatis memperbarui
+   storage privat Laravel (`storage/app/private/cms/whatsapp-bot-settings.json`)
+   sekaligus menyinkronkan ke Node (`PUT /admin-group` → `WHATSAPP_STATE_FILE`)
+   tanpa restart service.
+3. **Pemulihan & tes kirim:** tombol **Sambungkan Ulang** (`POST /reconnect`),
+   **Putuskan & Ganti Nomor** (`POST /reset-session`, logout selagi socket terbuka
+   + hapus `auth_info/` dengan mutex), dan **Tes Kirim** pesan tetap ke grup aktif.
 
 ## Autentikasi & Allowlist Grup
 
-- `POST /send`, `GET /status`, dan `GET /groups` dilindungi shared secret
-  (`X-WhatsApp-Secret`). Fail-closed `503` bila `WHATSAPP_SECRET` kosong,
+- `/status`, `/qr`, `/groups`, `/admin-group`, `/reconnect`, `/reset-session`,
+  dan `/send` dilindungi shared secret (`X-WhatsApp-Secret`) dengan
+  `Cache-Control: no-store`. Fail-closed `503` bila `WHATSAPP_SECRET` kosong,
   `401` bila header salah.
 - `POST /send` menolak **semua** nomor pribadi (`403 personal_recipient_forbidden`),
   menolak bila `WHATSAPP_ADMIN_GROUP_JID` belum diatur (`503 admin_group_not_configured`),
@@ -100,12 +105,14 @@ Variabel environment Laravel (lihat `.env.example`):
 
 1. Siapkan **1 nomor baru khusus bot** (bukan nomor pribadi anggota atau nomor
    resmi 4 cabang).
-2. Jalankan service dengan `BAILEYS_ENABLED=true`, lalu scan QR dari menu
-   **WhatsApp → Perangkat Tertaut**.
-3. Session tersimpan di `whatsapp-service/auth_info/` (**sudah diabaikan Git** —
-   jangan pernah commit session, QR, atau nomor bot).
-4. Bila service logout, hentikan service, hapus `whatsapp-service/auth_info/`,
-   lalu jalankan ulang dan scan QR kembali.
+2. Jalankan service dengan `BAILEYS_ENABLED=true`, lalu buka **`/admin/whatsapp-bot`**
+   dan pindai QR dari **WhatsApp → Perangkat Tertaut** (untuk pengembangan lokal
+   lewat terminal, cetak QR hanya aktif bila `WHATSAPP_PRINT_TERMINAL_QR=true`).
+3. Session tersimpan di `whatsapp-service/auth_info/` (atau `AUTH_DIR`) dan state
+   grup admin di `WHATSAPP_STATE_FILE` (**keduanya diabaikan Git** — jangan pernah
+   commit session, state, QR, atau nomor bot).
+4. Bila service logout atau perlu ganti nomor, gunakan tombol **Putuskan & Ganti Nomor**
+   di panel `/admin/whatsapp-bot`.
 5. Bila bot mati atau terputus, proses reservasi/pengajuan di website **tetap
    berhasil** dan kegagalan pengiriman ke grup tercatat di `notification_logs`.
 

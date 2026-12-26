@@ -1,6 +1,8 @@
 const crypto = require('node:crypto');
+const fs = require('node:fs');
+const path = require('node:path');
 const express = require('express');
-const { BaileysGateway } = require('./gateway');
+const { BaileysGateway, maskWhatsAppPhone } = require('./gateway');
 
 const GROUP_JID_PATTERN = /^[A-Za-z0-9_-]+@g\.us$/;
 const PHONE_PATTERN = /^\d{8,15}$/;
@@ -19,6 +21,69 @@ function normalizeGroupJid(value) {
     const trimmed = value.trim();
 
     return GROUP_JID_PATTERN.test(trimmed) ? trimmed : null;
+}
+
+/**
+ * Penyimpanan dinamis & persisten untuk WHATSAPP_ADMIN_GROUP_JID.
+ * File state disimpan DI LUAR folder auth_info/ agar tidak terhapus saat reset sesi.
+ *
+ * @param {{initialJid?: string|null, stateFile?: string|null}} [options]
+ */
+function createAdminGroupStore({ initialJid = null, stateFile = null } = {}) {
+    let currentJid = normalizeGroupJid(initialJid);
+
+    if (typeof stateFile === 'string' && stateFile.trim() !== '') {
+        try {
+            if (fs.existsSync(stateFile)) {
+                const parsed = JSON.parse(fs.readFileSync(stateFile, 'utf8'));
+                if (parsed && Object.prototype.hasOwnProperty.call(parsed, 'admin_group_jid')) {
+                    currentJid = normalizeGroupJid(parsed.admin_group_jid);
+                }
+            }
+        } catch {
+            // Bila file state korup/tidak terbaca, tetap pakai fallback env.
+        }
+    }
+
+    return {
+        get() {
+            return currentJid;
+        },
+        set(nextValue) {
+            const normalized = nextValue === null || (typeof nextValue === 'string' && nextValue.trim() === '')
+                ? null
+                : normalizeGroupJid(nextValue);
+
+            if (nextValue !== null && !(typeof nextValue === 'string' && nextValue.trim() === '') && normalized === null) {
+                throw new Error('invalid_group_jid');
+            }
+
+            if (typeof stateFile === 'string' && stateFile.trim() !== '') {
+                const dir = path.dirname(stateFile);
+                fs.mkdirSync(dir, { recursive: true });
+                const tmpFile = `${stateFile}.${process.pid}.${Date.now()}.tmp`;
+                try {
+                    fs.writeFileSync(
+                        tmpFile,
+                        JSON.stringify({ admin_group_jid: normalized, updated_at: new Date().toISOString() }, null, 2),
+                        { mode: 0o600 },
+                    );
+                    fs.renameSync(tmpFile, stateFile);
+                } catch (error) {
+                    try {
+                        fs.rmSync(tmpFile, { force: true });
+                    } catch {
+                        // Abaikan kegagalan pembersihan file sementara.
+                    }
+                    throw error;
+                }
+            }
+
+            currentJid = normalized;
+
+            return currentJid;
+        },
+    };
 }
 
 /**
@@ -50,7 +115,8 @@ function extractMessageText(msg) {
  * terdaftar (WHATSAPP_ADMIN_GROUP_JID) dan bukan pesan milik bot sendiri.
  *
  * @param {{
- *   adminGroupJid: string|null,
+ *   adminGroupJid?: string|null,
+ *   getAdminGroupJid?: () => string|null,
  *   webhookUrl: string|null,
  *   secret: string|null,
  *   sendReply: (to: string, message: string) => Promise<unknown>,
@@ -59,14 +125,17 @@ function extractMessageText(msg) {
  * }} config
  */
 function createIncomingCommandHandler({
-    adminGroupJid,
+    adminGroupJid = null,
+    getAdminGroupJid = null,
     webhookUrl,
     secret,
     sendReply,
     fetchImpl = fetch,
     logger = console,
 }) {
-    const allowedGroup = normalizeGroupJid(adminGroupJid);
+    const resolveAllowedGroup = typeof getAdminGroupJid === 'function'
+        ? () => normalizeGroupJid(getAdminGroupJid())
+        : () => normalizeGroupJid(adminGroupJid);
     const targetUrl = typeof webhookUrl === 'string' && webhookUrl.trim() !== ''
         ? webhookUrl.trim()
         : null;
@@ -74,6 +143,7 @@ function createIncomingCommandHandler({
 
     return async (upsert) => {
         const type = upsert && upsert.type ? upsert.type : 'notify';
+        const allowedGroup = resolveAllowedGroup();
         if (type !== 'notify' || allowedGroup === null || targetUrl === null || sharedSecret === null) {
             return { processed: 0 };
         }
@@ -146,7 +216,7 @@ function createIncomingCommandHandler({
                 try {
                     await sendReply(
                         allowedGroup,
-                        'Perintah gagal diproses (server tidak terjangkau atau timeout). Coba lagi sebentar.',
+                        'Perintah gagal diproses (server tidak terjangkau atau timeout — cek /detail sebelum mengulang).',
                     );
                 } catch (replyError) {
                     if (logger && typeof logger.error === 'function') {
@@ -174,26 +244,84 @@ function createIncomingCommandHandler({
 }
 
 /**
+ * Bangun ringkasan status terstandar dari gateway (atau null bila nonaktif).
+ *
+ * @param {any} gateway
+ * @param {string|null} adminGroupJid
+ */
+function buildGatewayStatus(gateway, adminGroupJid) {
+    if (gateway === null) {
+        return {
+            ok: true,
+            enabled: false,
+            connected: false,
+            state: 'disabled',
+            hasQr: false,
+            qrUpdatedAt: null,
+            phone: null,
+            adminGroupJid,
+            lastError: null,
+        };
+    }
+
+    if (typeof gateway.getStatus === 'function') {
+        const snapshot = gateway.getStatus();
+
+        return {
+            ok: true,
+            enabled: true,
+            connected: Boolean(snapshot.connected),
+            state: snapshot.state || (snapshot.connected ? 'connected' : 'disconnected'),
+            hasQr: Boolean(snapshot.hasQr),
+            qrUpdatedAt: snapshot.qrUpdatedAt || null,
+            phone: snapshot.phone || null,
+            adminGroupJid,
+            lastError: snapshot.lastError || null,
+        };
+    }
+
+    const connected = Boolean(gateway.isConnected());
+    const rawPhone = typeof gateway.getPhone === 'function' ? gateway.getPhone() : null;
+
+    return {
+        ok: true,
+        enabled: true,
+        connected,
+        state: connected ? 'connected' : 'disconnected',
+        hasQr: false,
+        qrUpdatedAt: null,
+        phone: rawPhone,
+        adminGroupJid,
+        lastError: null,
+    };
+}
+
+/**
  * @param {{
  *   isConnected: () => boolean,
  *   getPhone: () => string|null,
  *   send: (to: string, message: string) => Promise<string|null>,
- *   listGroups?: () => Promise<Array<{jid: string, subject: string}>>
+ *   listGroups?: () => Promise<Array<{jid: string, subject: string}>>,
+ *   getStatus?: () => object,
+ *   getQr?: () => {qr: string|null, updatedAt: string|null},
+ *   reconnect?: () => Promise<{ok: boolean, error?: string, status?: object}>,
+ *   resetSession?: () => Promise<{ok: boolean, error?: string, status?: object}>
  * }|null} gateway
- * @param {{secret?: string|null, adminGroupJid?: string|null}} [options]
+ * @param {{secret?: string|null, adminGroupJid?: string|null, adminGroupStore?: {get: () => string|null, set: (jid: string|null) => string|null}}} [options]
  */
 function createApp(gateway, options = {}) {
     const app = express();
     app.use(express.json({ limit: '64kb' }));
 
-    // Autentikasi endpoint sensitif (/status, /groups, dan /send) dengan shared secret
-    // (header X-WhatsApp-Secret). Fail-closed: bila secret tidak dikonfigurasi,
-    // semua permintaan ditolak (503). /health tetap terbuka tanpa data sensitif.
+    // Autentikasi endpoint sensitif (/status, /qr, /groups, /reconnect, /reset-session, /admin-group, /send)
+    // dengan shared secret (header X-WhatsApp-Secret). Fail-closed: tanpa secret, semua ditolak 503.
     const secret = typeof options.secret === 'string' && options.secret !== ''
         ? options.secret
         : null;
 
-    const adminGroupJid = normalizeGroupJid(options.adminGroupJid);
+    const groupStore = options.adminGroupStore
+        || createAdminGroupStore({ initialJid: options.adminGroupJid || null });
+
     const secretBuffer = secret !== null ? Buffer.from(secret, 'utf8') : null;
 
     const isAuthorized = (req) => {
@@ -208,8 +336,7 @@ function createApp(gateway, options = {}) {
 
         const providedBuffer = Buffer.from(provided, 'utf8');
 
-        // Bandingkan panjang byte Buffer (bukan panjang UTF-16 string) agar
-        // header multi-byte UTF-8 tidak melempar RangeError di timingSafeEqual.
+        // Bandingkan panjang byte Buffer agar header multi-byte UTF-8 tidak melempar RangeError.
         if (providedBuffer.length !== secretBuffer.length) {
             return false;
         }
@@ -230,25 +357,137 @@ function createApp(gateway, options = {}) {
     };
 
     app.get('/health', (req, res) => {
+        const snapshot = buildGatewayStatus(gateway, groupStore.get());
         res.json({
             ok: true,
-            enabled: gateway !== null,
-            connected: gateway !== null && gateway.isConnected(),
-            adminGroupConfigured: adminGroupJid !== null,
+            enabled: snapshot.enabled,
+            connected: snapshot.connected,
+            state: snapshot.state,
+            adminGroupConfigured: groupStore.get() !== null,
         });
     });
 
     app.get('/status', requireSecret, (req, res) => {
-        res.json({
+        res.set('Cache-Control', 'no-store');
+        res.json(buildGatewayStatus(gateway, groupStore.get()));
+    });
+
+    app.get('/qr', requireSecret, (req, res) => {
+        res.set('Cache-Control', 'no-store');
+
+        if (gateway === null) {
+            return res.json({ ok: true, state: 'disabled', qr: null, updatedAt: null });
+        }
+
+        const snapshot = buildGatewayStatus(gateway, groupStore.get());
+        const qrData = typeof gateway.getQr === 'function'
+            ? gateway.getQr()
+            : { qr: null, updatedAt: null };
+
+        return res.json({
             ok: true,
-            enabled: gateway !== null,
-            connected: gateway !== null && gateway.isConnected(),
-            phone: gateway !== null ? gateway.getPhone() : null,
-            adminGroupJid,
+            state: snapshot.state,
+            qr: qrData.qr || null,
+            updatedAt: qrData.updatedAt || null,
         });
     });
 
+    app.post('/reconnect', requireSecret, async (req, res) => {
+        res.set('Cache-Control', 'no-store');
+
+        if (gateway === null) {
+            return res.status(503).json({ ok: false, error: 'gateway_disabled' });
+        }
+
+        if (typeof gateway.reconnect !== 'function') {
+            return res.status(501).json({ ok: false, error: 'reconnect_not_supported' });
+        }
+
+        try {
+            const result = await gateway.reconnect();
+            if (!result.ok) {
+                const statusCode = result.error === 'operation_in_progress' ? 409 : 502;
+
+                return res.status(statusCode).json({ ok: false, error: result.error || 'reconnect_failed' });
+            }
+
+            return res.json({
+                ...buildGatewayStatus(gateway, groupStore.get()),
+                loggedOut: Boolean(result.loggedOut),
+            });
+        } catch (error) {
+            return res.status(502).json({ ok: false, error: error.message || 'reconnect_failed' });
+        }
+    });
+
+    app.post('/reset-session', requireSecret, async (req, res) => {
+        res.set('Cache-Control', 'no-store');
+
+        if (gateway === null) {
+            return res.status(503).json({ ok: false, error: 'gateway_disabled' });
+        }
+
+        if (typeof gateway.resetSession !== 'function') {
+            return res.status(501).json({ ok: false, error: 'reset_not_supported' });
+        }
+
+        try {
+            const result = await gateway.resetSession();
+            if (!result.ok) {
+                const statusCode = result.error === 'operation_in_progress' ? 409 : 502;
+
+                return res.status(statusCode).json({ ok: false, error: result.error || 'reset_failed' });
+            }
+
+            return res.json({
+                ...buildGatewayStatus(gateway, groupStore.get()),
+                loggedOut: Boolean(result.loggedOut),
+            });
+        } catch (error) {
+            return res.status(502).json({ ok: false, error: error.message || 'reset_failed' });
+        }
+    });
+
+    app.put('/admin-group', requireSecret, (req, res) => {
+        res.set('Cache-Control', 'no-store');
+        const rawJid = req.body ? req.body.admin_group_jid : undefined;
+
+        if (rawJid === null || rawJid === '' || (typeof rawJid === 'string' && rawJid.trim() === '')) {
+            try {
+                const saved = groupStore.set(null);
+
+                return res.json({ ok: true, adminGroupJid: saved });
+            } catch (error) {
+                return res.status(500).json({ ok: false, error: error.message || 'save_failed' });
+            }
+        }
+
+        if (typeof rawJid !== 'string') {
+            return res.status(400).json({ ok: false, error: 'invalid_group_jid' });
+        }
+
+        const trimmed = rawJid.trim();
+        if (PHONE_PATTERN.test(trimmed)) {
+            return res.status(403).json({ ok: false, error: 'personal_recipient_forbidden' });
+        }
+
+        const normalized = normalizeGroupJid(trimmed);
+        if (normalized === null) {
+            return res.status(400).json({ ok: false, error: 'invalid_group_jid' });
+        }
+
+        try {
+            const saved = groupStore.set(normalized);
+
+            return res.json({ ok: true, adminGroupJid: saved });
+        } catch (error) {
+            return res.status(500).json({ ok: false, error: error.message || 'save_failed' });
+        }
+    });
+
     app.get('/groups', requireSecret, async (req, res) => {
+        res.set('Cache-Control', 'no-store');
+
         if (gateway === null || !gateway.isConnected()) {
             return res.status(503).json({ ok: false, error: 'gateway_not_connected' });
         }
@@ -284,6 +523,7 @@ function createApp(gateway, options = {}) {
                 return res.status(400).json({ ok: false, error: 'invalid_request' });
             }
 
+            const adminGroupJid = groupStore.get();
             if (adminGroupJid === null) {
                 return res.status(503).json({ ok: false, error: 'admin_group_not_configured' });
             }
@@ -328,26 +568,31 @@ function createApp(gateway, options = {}) {
 
 if (require.main === module) {
     const port = Number(process.env.PORT || 3001);
-    // Default loopback: service hanya bisa dijangkau dari mesin yang sama
-    // (Laravel). Ubah ke 0.0.0.0 hanya bila service benar-benar internal
-    // dan autentikasi secret tetap aktif.
     const host = process.env.WHATSAPP_HOST || '127.0.0.1';
     const secret = process.env.WHATSAPP_SECRET || null;
-    const adminGroupJid = normalizeGroupJid(process.env.WHATSAPP_ADMIN_GROUP_JID);
     const webhookUrl = process.env.WHATSAPP_COMMAND_WEBHOOK_URL || 'http://127.0.0.1:8000/whatsapp/webhook';
     const enabled = process.env.BAILEYS_ENABLED === 'true';
+    const printTerminalQr = process.env.WHATSAPP_PRINT_TERMINAL_QR === 'true';
     const authDir = process.env.AUTH_DIR || `${__dirname}/auth_info`;
+    const stateFile = process.env.WHATSAPP_STATE_FILE || path.join(__dirname, '.runtime-state.json');
+
+    const adminGroupStore = createAdminGroupStore({
+        initialJid: process.env.WHATSAPP_ADMIN_GROUP_JID || null,
+        stateFile,
+    });
 
     let gateway = null;
     const handleIncoming = createIncomingCommandHandler({
-        adminGroupJid,
+        getAdminGroupJid: () => adminGroupStore.get(),
         webhookUrl,
         secret,
         sendReply: (to, message) => gateway.send(to, message),
     });
 
-    gateway = enabled ? new BaileysGateway({ authDir, onMessage: handleIncoming }) : null;
-    const app = createApp(gateway, { secret, adminGroupJid });
+    gateway = enabled
+        ? new BaileysGateway({ authDir, onMessage: handleIncoming, printTerminalQr })
+        : null;
+    const app = createApp(gateway, { secret, adminGroupStore });
 
     app.listen(port, host, async () => {
         console.log(`nabe-whatsapp-service berjalan di ${host}:${port} (Baileys ${enabled ? 'aktif' : 'nonaktif'})`);
@@ -364,8 +609,10 @@ if (require.main === module) {
 
 module.exports = {
     createApp,
+    createAdminGroupStore,
     createIncomingCommandHandler,
     extractMessageText,
     normalizeGroupJid,
+    maskWhatsAppPhone,
     BaileysGateway,
 };
