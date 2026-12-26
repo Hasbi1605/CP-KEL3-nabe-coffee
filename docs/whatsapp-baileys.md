@@ -40,7 +40,6 @@ sesuai keputusan PM 25 Des 2026:
    | `checkin` | Tamu hadir (`completed`) |
    | `dp [nominal]` | DP diterima (`down_payment_received`), kabar ke **email pembeli** |
    | `lamaran [cabang]`, `proposal [cabang]`, `partnership` | Kiriman yang belum selesai diproses |
-   | `ditinjau`, `wawancara` | Tandai lamaran, kabar ke **email pelamar** |
    | `dibahas` | Tandai proposal atau partnership, kabar ke **email pengirim** |
    | `bantuan` | Daftar perintah |
 
@@ -53,7 +52,7 @@ sesuai keputusan PM 25 Des 2026:
    **Yang perlu diketahui:**
    - Salah ketik sedikit tetap dikenali (`konfrimasi`, `bsok dmangan`).
    - Kalau pilihannya masih tebakan (dari nama, 4 angka, atau nomor dari daftar admin lain), bot bertanya dulu dan menunggu `ya`/`tidak` dari admin yang sama selama 5 menit. `batal` dan `checkin` hanya langsung jalan kalau reservasinya ditunjuk dengan balasan atau kode lengkap.
-   - `detail` juga berlaku untuk lamaran dan proposal (kontak, jawaban formulir, cerita). Partnership hanya nama dan jenisnya, karena di web khusus Owner.
+   - `detail` proposal memuat kontak dan ceritanya. Lamaran dan partnership hanya nama, posisi atau jenisnya, dan tautan, karena keduanya khusus Owner.
    - Menerima, menyetujui, menolak, CV, dan lampiran tetap di web. Status dari bot hanya bisa maju; pembetulan juga lewat web.
    - Obrolan biasa didiamkan. Pesan tanpa `/` hanya dijawab kalau jelas perintah, jadi "besok libur ya" tidak memunculkan apa-apa.
    - Kode reservasi di pesan bot harus tetap di barisnya sendiri, karena itulah yang dibaca saat pesannya dibalas (`ReservationPicker::fromQuote`).

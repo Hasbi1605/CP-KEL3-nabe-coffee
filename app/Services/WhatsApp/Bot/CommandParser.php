@@ -23,8 +23,6 @@ class CommandParser
         BotCommand::APPLICATIONS => ['lamaran', 'pelamar', 'karier', 'karir', 'career'],
         BotCommand::PROPOSALS => ['proposal'],
         BotCommand::PARTNERSHIPS => ['partnership', 'kemitraan', 'kerjasama'],
-        BotCommand::REVIEWED => ['ditinjau', 'tinjau', 'review', 'dibaca'],
-        BotCommand::INTERVIEW => ['wawancara', 'interview'],
         BotCommand::DISCUSSING => ['dibahas', 'bahas'],
         BotCommand::HELP => ['bantuan', 'help', 'perintah'],
     ];
@@ -33,12 +31,11 @@ class CommandParser
     private const GUESSABLE = [
         'hariini', 'besok', 'pending', 'detail', 'rincian', 'konfirmasi', 'konfirm', 'confirm',
         'batal', 'batalkan', 'cancel', 'checkin', 'bantuan',
-        'lamaran', 'career', 'proposal', 'partnership', 'ditinjau', 'wawancara', 'interview', 'dibahas',
+        'lamaran', 'career', 'proposal', 'partnership', 'dibahas',
     ];
 
     /** Perintah yang juga sering muncul di obrolan, jadi tidak dijawab kalau berdiri sendiri. */
-    private const CASUAL = ['acc', 'terima', 'setujui', 'approve', 'cancel', 'tolak', 'reject', 'hadir', 'datang', 'selesai',
-        'ditinjau', 'tinjau', 'review', 'dibaca', 'wawancara', 'interview', 'dibahas', 'bahas'];
+    private const CASUAL = ['acc', 'terima', 'setujui', 'approve', 'cancel', 'tolak', 'reject', 'hadir', 'datang', 'selesai', 'dibahas', 'bahas'];
 
     /** Kata lain yang mirip perintah tetapi bukan. */
     private const NOT_COMMANDS = ['batas', 'batak', 'batang', 'batalyon', 'besar', 'besi', 'retail', 'bantu', 'bantuin', 'detik', 'dibalas', 'dibatas', 'dibawa'];

@@ -29,16 +29,12 @@ final class BotCommand
 
     public const PARTNERSHIPS = 'partnership';
 
-    public const REVIEWED = 'ditinjau';
-
-    public const INTERVIEW = 'wawancara';
-
     public const DISCUSSING = 'dibahas';
 
     /** Daftar dan aksi untuk lamaran, proposal, dan partnership (lihat SubmissionDesk). */
     public const SUBMISSION_LISTS = [self::APPLICATIONS, self::PROPOSALS, self::PARTNERSHIPS];
 
-    public const SUBMISSION_ACTIONS = [self::REVIEWED, self::INTERVIEW, self::DISCUSSING];
+    public const SUBMISSION_ACTIONS = [self::DISCUSSING];
 
     public const LISTS = [self::TODAY, self::TOMORROW, self::PENDING];
 

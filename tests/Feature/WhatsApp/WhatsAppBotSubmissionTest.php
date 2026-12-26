@@ -55,9 +55,7 @@ class WhatsAppBotSubmissionTest extends TestCase
             'whatsapp' => '081211112222',
             'email' => 'ariq@example.com',
             'answers' => [
-                ['label' => 'Bisa mulai kapan?', 'type' => 'date', 'answer' => '2027-01-04'],
-                ['label' => 'Shift', 'type' => 'multiple', 'answer' => ['Pagi', 'Malam']],
-                ['label' => 'Pengalaman', 'type' => 'long', 'answer' => null],
+                ['label' => 'Bisa mulai kapan?', 'type' => 'multiple', 'answer' => ['Pagi', 'Malam']],
             ],
         ]);
         $this->proposal = Inquiry::factory()->proposal()->create([
@@ -132,27 +130,44 @@ class WhatsAppBotSubmissionTest extends TestCase
         $this->assertStringNotContainsString('Ariq Fairuza', $this->say('lamaran'));
     }
 
-    public function test_detail_lamaran_dan_proposal_memuat_kontak_dan_isinya(): void
+    public function test_detail_proposal_memuat_kontak_dan_isinya(): void
     {
-        $list = $this->say('lamaran');
-        $this->assertStringNotContainsString('81211112222', $list);
-
-        $detail = $this->say('1');
-        $this->assertStringContainsString('WA: +6281211112222', $detail);
-        $this->assertStringContainsString('Email: ariq@example.com', $detail);
-        $this->assertStringContainsString('Bisa mulai kapan? 4 Januari 2027', $detail);
-        $this->assertStringContainsString('Shift: Pagi, Malam', $detail);
-        $this->assertStringContainsString('Pengalaman: -', $detail);
-        $this->assertStringContainsString($this->ariq->adminUrl(), $detail);
-        $this->assertStringNotContainsString($this->ariq->cv, $detail);
+        $this->assertStringNotContainsString('85733334444', $this->say('proposal'));
 
         // Pesan lama di grup menulis kodenya dengan "Kode:".
-        $this->assertStringContainsString('Kitchen', $this->say('detail', "*ARIQ*\n├ Posisi: Kitchen\n└ Kode: {$this->ariq->code}"));
-
-        $detail = $this->say('detail', $this->announcement($this->proposal));
-        foreach (['Kelas Merajut', 'WA: +6285733334444', 'Klub Rajut', '25 orang', 'Kelas merajut untuk pemula.'] as $text) {
-            $this->assertStringContainsString($text, $detail);
+        $old = "*NADIA*\n├ Tentang: Kelas Merajut\n└ Kode: {$this->proposal->code}";
+        foreach ([$this->say('1'), $this->say('detail', $old), $this->say('detail', $this->announcement($this->proposal))] as $detail) {
+            foreach (['Kelas Merajut', 'WA: +6285733334444', 'Email: nadia@example.com', 'Klub Rajut', '25 orang', 'Kelas merajut untuk pemula.'] as $text) {
+                $this->assertStringContainsString($text, $detail);
+            }
         }
+    }
+
+    public function test_lamaran_di_grup_hanya_nama_posisi_dan_tautan(): void
+    {
+        $messages = [
+            $this->announcement($this->ariq),
+            $this->say('lamaran'),
+            $this->say('1'),
+            $this->say('detail ariq'),
+            $this->say('detail', $this->announcement($this->ariq)),
+        ];
+
+        foreach ($messages as $message) {
+            $this->assertStringContainsString('Ariq Fairuza', $message);
+            $this->assertStringContainsString('Kitchen', $message);
+            foreach (['81211112222', 'ariq@example.com', 'Bisa mulai kapan', 'Pagi', $this->ariq->cv] as $secret) {
+                $this->assertStringNotContainsString($secret, $message);
+            }
+        }
+        $this->assertStringContainsString($this->ariq->adminUrl(), $messages[2]);
+
+        // Statusnya pun tidak bisa diubah dari grup.
+        foreach (['ditinjau', 'wawancara', 'dibahas'] as $text) {
+            $this->say($text, $this->announcement($this->ariq));
+        }
+        $this->assertSame(ApplicationStatus::New, $this->ariq->fresh()->status);
+        Mail::assertNothingSent();
     }
 
     public function test_partnership_di_grup_hanya_nama_dan_jenisnya(): void
@@ -174,31 +189,28 @@ class WhatsAppBotSubmissionTest extends TestCase
         $this->assertSame(InquiryStatus::Discussing, $this->partnership->fresh()->status);
     }
 
-    public function test_menandai_status_mengirim_satu_email_dan_hanya_bisa_maju(): void
+    public function test_menandai_dibahas_mengirim_satu_email_dan_hanya_bisa_maju(): void
     {
-        $this->assertStringContainsString('ditandai *Ditinjau*', $this->say('ditinjau', $this->announcement($this->ariq)));
-        $this->assertStringContainsString('sudah berstatus Ditinjau', $this->say('ditinjau', $this->announcement($this->ariq)));
-        $this->assertSame(1, NotificationLog::query()->where('kind', SubmissionCustomerNotifier::KIND_APPLICATION_STATUS)->count());
+        $this->say('proposal');
+        $this->assertStringContainsString('ditandai *Dibahas*', $this->say('dibahas 1'));
+        $this->assertStringContainsString('sudah berstatus Dibahas', $this->say('dibahas', $this->announcement($this->proposal)));
+        $this->assertStringContainsString('sudah berstatus Dibahas', $this->say($this->proposal->code.' dibahas'));
+        $this->assertSame(1, NotificationLog::query()->where('kind', SubmissionCustomerNotifier::KIND_INQUIRY_STATUS)->count());
 
-        $this->say('lamaran');
-        $this->assertStringContainsString('ditandai *Wawancara*', $this->say('wawancara 1'));
-        $this->assertStringContainsString('ubah lewat web', $this->say('ditinjau', $this->announcement($this->ariq)));
-        $this->assertSame(ApplicationStatus::Interview, $this->ariq->fresh()->status);
-        $this->assertSame(2, NotificationLog::query()->where('kind', SubmissionCustomerNotifier::KIND_APPLICATION_STATUS)->count());
-
-        $this->assertStringContainsString('ditandai *Dibahas*', $this->say($this->proposal->code.' dibahas'));
-        $this->assertStringContainsString('tidak dipakai untuk proposal', $this->say('wawancara', $this->announcement($this->proposal)));
+        $this->proposal->update(['status' => InquiryStatus::Approved]);
+        $this->assertStringContainsString('ubah lewat web', $this->say('dibahas', $this->announcement($this->proposal)));
+        $this->assertSame(InquiryStatus::Approved, $this->proposal->fresh()->status);
     }
 
     public function test_pilihan_dari_nama_atau_salah_ketik_ditanyakan_dulu(): void
     {
-        $this->assertStringContainsString('Balas *ya* atau *tidak*', $this->say('wawancara ariq'));
+        $this->assertStringContainsString('Balas *ya* atau *tidak*', $this->say('dibahas nadia'));
         $this->assertStringContainsString('tidak jadi', $this->say('tidak'));
-        $this->assertStringContainsString('Balas *ya* atau *tidak*', $this->say('wawncara', $this->announcement($this->ariq)));
-        $this->assertSame(ApplicationStatus::New, $this->ariq->fresh()->status);
+        $this->assertStringContainsString('Balas *ya* atau *tidak*', $this->say('dibahsa', $this->announcement($this->proposal)));
+        $this->assertSame(InquiryStatus::New, $this->proposal->fresh()->status);
 
         $this->assertNull($this->say('ya', null, 'bagus@lid'));
-        $this->assertStringContainsString('ditandai *Wawancara*', $this->say('ya'));
+        $this->assertStringContainsString('ditandai *Dibahas*', $this->say('ya'));
         $this->assertNull($this->say('ya'));
     }
 
@@ -221,7 +233,7 @@ class WhatsAppBotSubmissionTest extends TestCase
         $this->assertStringContainsString('DETAIL LAMARAN', $this->say('2'));
 
         $message = ReservationNotificationMessage::whatsappGroupBody($reservation, ReservationNotificationKind::NEW_RESERVATION);
-        $this->assertStringContainsString('hanya untuk lamaran', $this->say('wawancara', $message));
+        $this->assertStringContainsString('hanya untuk proposal', $this->say('dibahas', $message));
     }
 
     public function test_alasan_batal_yang_memuat_hari_ini_tidak_berubah(): void
@@ -232,13 +244,14 @@ class WhatsAppBotSubmissionTest extends TestCase
         $this->assertSame('hari ini tutup', $reservation->fresh()->cancel_reason);
     }
 
-    public function test_kode_di_jawaban_pelamar_tidak_ikut_terpilih(): void
+    public function test_kode_di_cerita_pengirim_tidak_ikut_terpilih(): void
     {
-        $this->ariq->update(['answers' => [['label' => 'Cerita', 'type' => 'long', 'answer' => "halo\n{$this->proposal->code}\n1. {$this->proposal->code}"]]]);
-        $this->say('ditinjau', $this->say('detail '.$this->ariq->code));
+        $code = $this->partnership->code;
+        $this->proposal->update(['message' => "halo\n{$code}\n1. {$code}"]);
+        $this->say('dibahas', $this->say('detail '.$this->proposal->code));
 
-        $this->assertSame(ApplicationStatus::Reviewed, $this->ariq->fresh()->status);
-        $this->assertSame(InquiryStatus::New, $this->proposal->fresh()->status);
+        $this->assertSame(InquiryStatus::Discussing, $this->proposal->fresh()->status);
+        $this->assertSame(InquiryStatus::New, $this->partnership->fresh()->status);
     }
 
     public function test_ringkasan_pagi_menyebut_yang_belum_dibaca(): void

@@ -443,8 +443,12 @@ test('listener mencatat log dan memberi balasan singkat saat webhook gagal HTTP 
         type: 'notify',
         messages: [{ key: { remoteJid: ADMIN_GROUP, fromMe: false, id: 'm7c' }, message: { conversation: 'konfirmasi 2' } }],
     });
-    assert.strictEqual(replies.length, 2);
-    replies.pop();
+    await failStatusHandler({
+        type: 'notify',
+        messages: [{ key: { remoteJid: ADMIN_GROUP, fromMe: false, id: 'm7d' }, message: { conversation: 'Help' } }],
+    });
+    assert.strictEqual(replies.length, 3);
+    replies.splice(1);
 
     const timeoutHandler = createIncomingCommandHandler({
         adminGroupJid: ADMIN_GROUP,

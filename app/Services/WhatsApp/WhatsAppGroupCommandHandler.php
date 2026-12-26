@@ -194,7 +194,7 @@ class WhatsAppGroupCommandHandler
     {
         if ($matches->isEmpty()) {
             return $command->slash
-                ? '"'.BotText::clean($asked, 40).'" tidak ditemukan. Ketik *'.($command->isSubmissionAction() ? BotCommand::APPLICATIONS : BotCommand::PENDING).'* untuk memilih dari daftar.'
+                ? '"'.BotText::clean($asked, 40).'" tidak ditemukan. Ketik *'.($command->isSubmissionAction() ? BotCommand::PROPOSALS : BotCommand::PENDING).'* untuk memilih dari daftar.'
                 : null;
         }
 
@@ -307,7 +307,7 @@ class WhatsAppGroupCommandHandler
         }
 
         if ($command->isSubmissionAction()) {
-            return "*{$command->name}* hanya untuk lamaran, proposal, dan partnership.";
+            return "*{$command->name}* hanya untuk proposal dan partnership.";
         }
 
         $reservation->loadMissing(['branch', 'customer', 'capacitySlot', 'items.menu', 'payment']);
@@ -535,9 +535,7 @@ class WhatsAppGroupCommandHandler
             $lines[] = '… dan '.($records->count() - $shown->count()).' lagi di dashboard.';
         }
 
-        $lines[] = BotText::hint('Ketik nomornya untuk rincian, atau '.($command->name === BotCommand::APPLICATIONS
-            ? '*ditinjau 1*, *wawancara 1*'
-            : '*dibahas 1*'));
+        $lines[] = BotText::hint('Ketik nomornya untuk rincian'.($command->name === BotCommand::APPLICATIONS ? '' : ', atau *dibahas 1*'));
 
         return implode("\n", $lines);
     }
@@ -857,9 +855,8 @@ class WhatsAppGroupCommandHandler
             '*Lamaran dan kerja sama*',
             BotText::tree([
                 '*lamaran*, *proposal*, atau *partnership*',
-                '*ditinjau* atau *wawancara* · untuk lamaran',
                 '*dibahas* · untuk proposal dan partnership',
-                'Terima, tolak, dan CV lewat web',
+                'Terima dan tolak lewat web',
             ]),
             BotText::hint('Salah ketik sedikit tidak apa-apa. Ketik *bantuan* untuk melihat ini lagi.'),
         ]);

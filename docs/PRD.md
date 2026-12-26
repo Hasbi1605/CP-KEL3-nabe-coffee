@@ -132,7 +132,7 @@ Penomoran mengikuti tabel use case description di laporan Bab 3.3.
   - `/checkin <kode>` menandai kehadiran tamu (`completed`);
   - `/dp <kode> [nominal]` menandai DP diterima dan mengirim konfirmasi DP ke email pelanggan;
   - `/lamaran [cabang]`, `/proposal [cabang]`, `/partnership` menampilkan kiriman yang belum selesai diproses; `/detail` juga berlaku untuk ketiganya;
-  - `/ditinjau` dan `/wawancara` (lamaran) serta `/dibahas` (proposal dan partnership) menandai prosesnya dan mengabari email pengirim. Menerima, menyetujui, menolak, CV, dan lampiran tetap di web. Partnership di grup hanya menampilkan nama dan jenisnya karena isinya khusus Owner (keputusan PM 27 Des 2026);
+  - `/dibahas` menandai proposal atau partnership dan mengabari email pengirim. Menerima, menyetujui, menolak, CV, dan lampiran tetap di web. Lamaran dan partnership di grup hanya menampilkan nama, posisi atau jenisnya, dan tautan, karena keduanya khusus Owner (keputusan PM 27 Des 2026);
   - `/bantuan` menampilkan daftar perintah.
 - **Hybrid Auto-Confirm (keputusan PM 25 Des 2026):** reservasi reguler (≤9 orang, bukan acara/meeting room, tanpa DP wajib — termasuk pre-order Bayar di Outlet) langsung otomatis `confirmed` dan langsung menerbitkan e-tiket ke email pelanggan; reservasi rombongan ≥10 orang, meeting room/acara, atau yang memerlukan verifikasi DP tetap `pending` menunggu admin.
 - **Ringkasan harian 08.00 WIB:** sistem mengirim ringkasan jadwal reservasi hari ini dan daftar `pending` setiap pukul 08.00 WIB ke email admin (dan grup WA admin pada #177).

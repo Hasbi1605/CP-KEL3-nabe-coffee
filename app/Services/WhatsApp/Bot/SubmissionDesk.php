@@ -11,16 +11,16 @@ use App\Models\JobApplication;
 use App\Services\Notifications\SubmissionCustomerNotifier;
 use App\Services\WhatsApp\WaMeLink;
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
 
 /**
- * Lamaran, proposal, dan partnership di grup WhatsApp admin: melihat dan menandai
- * prosesnya. Menerima, menolak, CV, dan lampiran sengaja tetap di web, karena
- * pengirim langsung mendapat email setiap statusnya berubah.
+ * Lamaran, proposal, dan partnership di grup WhatsApp admin. Grup ini dibaca semua
+ * admin cabang, sedangkan lamaran dan partnership khusus Owner, jadi keduanya hanya
+ * tampil sebagai nama, posisi atau jenisnya, dan tautan ke web.
  *
- * Partnership di web hanya untuk Owner, jadi di grup hanya nama dan jenisnya.
+ * Keputusan akhir, CV, dan lampiran tetap di web, karena pengirim langsung mendapat
+ * email setiap statusnya berubah.
  */
 class SubmissionDesk
 {
@@ -66,15 +66,11 @@ class SubmissionDesk
     /**
      * Yang bisa ditandai dengan perintah ini.
      *
-     * @return Collection<int, JobApplication|Inquiry>
+     * @return Collection<int, Inquiry>
      */
     public function candidates(string $action): Collection
     {
-        $lists = $action === BotCommand::DISCUSSING
-            ? [BotCommand::PROPOSALS, BotCommand::PARTNERSHIPS]
-            : [BotCommand::APPLICATIONS];
-
-        return collect($lists)
+        return collect([BotCommand::PROPOSALS, BotCommand::PARTNERSHIPS])
             ->flatMap(fn (string $list): Collection => $this->open($list))
             ->filter(fn (JobApplication|Inquiry $record): bool => $this->canMove($record, $action))
             ->values();
@@ -116,7 +112,7 @@ class SubmissionDesk
     public function item(int $number, JobApplication|Inquiry $record): string
     {
         return BotText::item($number, $this->name($record).' · '.$this->topic($record), [
-            $this->isPartnership($record) ? null : $this->when($record),
+            $record instanceof JobApplication ? $this->place($record) : ($this->isProposal($record) ? $this->when($record) : null),
             $record->status->label().' · masuk '.$this->day($record->created_at),
         ], $record->code);
     }
@@ -130,11 +126,10 @@ class SubmissionDesk
             '',
             BotText::tree([
                 'Status: *'.$record->status->label().'*',
-                ...($this->isPartnership($record) ? [] : $this->facts($record)),
+                ...($this->isProposal($record) ? $this->proposalFacts($record) : []),
                 'Masuk: '.$record->created_at->copy()->locale('id')->translatedFormat('l, j F Y'),
                 $record->code,
             ]),
-            $record instanceof JobApplication ? $this->answers($record) : null,
             "\n".$this->webNote($record).":\n".$record->adminUrl(),
             $this->hint($record, inDetail: true),
         ], fn (?string $line): bool => $line !== null));
@@ -174,66 +169,38 @@ class SubmissionDesk
 
     private function hint(JobApplication|Inquiry $record, bool $inDetail = false): ?string
     {
-        $steps = $inDetail ? [] : ['*detail*'];
-        foreach ([BotCommand::REVIEWED, BotCommand::INTERVIEW, BotCommand::DISCUSSING] as $action) {
-            if ($this->canMove($record, $action)) {
-                $steps[] = "*{$action}*";
-            }
+        // Rincian lamaran di grup hampir sama dengan kabarnya, jadi tidak ditawarkan.
+        $steps = $inDetail || $record instanceof JobApplication ? [] : ['*detail*'];
+        if ($this->canMove($record, BotCommand::DISCUSSING)) {
+            $steps[] = '*'.BotCommand::DISCUSSING.'*';
         }
 
         return $steps !== [] ? BotText::hint('Balas pesan ini: '.implode(', ', $steps)) : null;
     }
 
     /** @return list<string|null> */
-    private function facts(JobApplication|Inquiry $record): array
+    private function proposalFacts(Inquiry $proposal): array
     {
-        $phone = WaMeLink::normalizePhone((string) $record->whatsapp);
-        $contact = [
-            $phone !== '' ? 'WA: +'.$phone : null,
-            filled($record->email) ? 'Email: '.Str::squish($record->email) : null,
-        ];
-
-        if ($record instanceof JobApplication) {
-            return $contact;
-        }
-
-        $sessions = $record->bookedSessions();
+        $phone = WaMeLink::normalizePhone((string) $proposal->whatsapp);
+        $sessions = $proposal->bookedSessions();
 
         return [
-            ...$contact,
-            'Dari: '.BotText::clean($record->organization, 100),
-            'Jenis: '.$record->category,
-            $this->when($record),
+            $phone !== '' ? 'WA: +'.$phone : null,
+            filled($proposal->email) ? 'Email: '.Str::squish($proposal->email) : null,
+            'Dari: '.BotText::clean($proposal->organization, 100),
+            'Jenis: '.$proposal->category,
+            $this->when($proposal),
             $sessions !== '' ? 'Sudah dipesankan: '.$sessions : null,
-            filled($record->facilities) ? 'Fasilitas: '.implode(', ', $record->facilities) : null,
-            'Cerita: '.BotText::clean($record->message, 500),
+            filled($proposal->facilities) ? 'Fasilitas: '.implode(', ', $proposal->facilities) : null,
+            'Cerita: '.BotText::clean($proposal->message, 500),
         ];
-    }
-
-    private function answers(JobApplication $application): ?string
-    {
-        $rows = array_map(function (array $item): string {
-            $answer = $item['answer'] ?? null;
-            $text = match (true) {
-                blank($answer) => '-',
-                is_array($answer) => implode(', ', $answer),
-                ($item['type'] ?? '') === 'date' => Carbon::parse($answer)->locale('id')->translatedFormat('j F Y'),
-                default => (string) $answer,
-            };
-
-            $label = BotText::clean($item['label'] ?? '', 100);
-
-            return $label.(str_ends_with($label, '?') ? ' ' : ': ').BotText::clean($text, 300);
-        }, $application->answers ?? []);
-
-        return $rows === [] ? null : "\n*Jawaban formulir*\n".BotText::tree($rows);
     }
 
     private function webNote(JobApplication|Inquiry $record): string
     {
         return match (true) {
-            $record instanceof JobApplication => 'CV, terima, dan tolak lewat web',
-            $this->isPartnership($record) => 'Kontak dan isinya dibuka Owner lewat web',
+            $record instanceof JobApplication => 'Kontak, CV, dan jawabannya dibuka Owner lewat web',
+            ! $this->isProposal($record) => 'Kontak dan isinya dibuka Owner lewat web',
             filled($record->attachment) => 'Lampiran, setujui, dan tolak lewat web',
             default => 'Setujui dan tolak lewat web',
         };
@@ -261,11 +228,9 @@ class SubmissionDesk
         return $branch !== null ? BotText::branch($branch->name) : 'Semua cabang';
     }
 
-    private function when(JobApplication|Inquiry $record): string
+    private function when(Inquiry $proposal): string
     {
-        return $record instanceof JobApplication
-            ? $this->place($record)
-            : $this->place($record).' · '.$this->day($record->event_date).($record->guests ? " · {$record->guests} orang" : '');
+        return $this->place($proposal).' · '.$this->day($proposal->event_date).($proposal->guests ? " · {$proposal->guests} orang" : '');
     }
 
     private function day(mixed $date): string
@@ -273,9 +238,9 @@ class SubmissionDesk
         return $date?->copy()->locale('id')->translatedFormat('D, j M') ?? '-';
     }
 
-    private function isPartnership(JobApplication|Inquiry $record): bool
+    private function isProposal(JobApplication|Inquiry $record): bool
     {
-        return $record instanceof Inquiry && $record->type === InquiryType::Partnership;
+        return $record instanceof Inquiry && $record->type === InquiryType::Proposal;
     }
 
     /* ---------- Menandai ---------- */
@@ -283,12 +248,7 @@ class SubmissionDesk
     /** Status hanya boleh maju. Keputusan akhir dan pembetulan dilakukan di web. */
     public function canMove(JobApplication|Inquiry $record, string $action): bool
     {
-        return match ($this->target($record, $action)) {
-            ApplicationStatus::Reviewed => $record->status === ApplicationStatus::New,
-            ApplicationStatus::Interview => in_array($record->status, [ApplicationStatus::New, ApplicationStatus::Reviewed], true),
-            InquiryStatus::Discussing => $record->status === InquiryStatus::New,
-            default => false,
-        };
+        return $this->target($record, $action) !== null && $record->status === InquiryStatus::New;
     }
 
     public function move(JobApplication|Inquiry $record, string $action): string
@@ -324,13 +284,8 @@ class SubmissionDesk
                 : 'Email pengirim tidak valid, jadi kabarnya tidak terkirim.');
     }
 
-    private function target(JobApplication|Inquiry $record, string $action): ApplicationStatus|InquiryStatus|null
+    private function target(JobApplication|Inquiry $record, string $action): ?InquiryStatus
     {
-        return match (true) {
-            $record instanceof JobApplication && $action === BotCommand::REVIEWED => ApplicationStatus::Reviewed,
-            $record instanceof JobApplication && $action === BotCommand::INTERVIEW => ApplicationStatus::Interview,
-            $record instanceof Inquiry && $action === BotCommand::DISCUSSING => InquiryStatus::Discussing,
-            default => null,
-        };
+        return $record instanceof Inquiry && $action === BotCommand::DISCUSSING ? InquiryStatus::Discussing : null;
     }
 }
