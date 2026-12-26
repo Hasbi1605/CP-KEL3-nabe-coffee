@@ -409,15 +409,15 @@ class WhatsAppAdminGroupTest extends TestCase
             $this->assertStringContainsString('NABE-WA-001', $pending);
             $this->assertStringContainsString('NABE-WA-002', $pending);
 
-            // 4. /detail <kode> (tanpa nomor HP / email)
+            // 4. /detail <kode> (satu-satunya pesan yang memuat kontak pembeli)
             $detail = $this->postWebhook(['group_jid' => self::ADMIN_GROUP, 'message' => '/detail NABE-WA-001'])
                 ->assertOk()
                 ->json('reply');
             $this->assertStringContainsString('Nabe Coffee Soragan', $detail);
             $this->assertStringContainsString('2× Kopi Susu Nabe', $detail);
             $this->assertStringContainsString('Meeting room', $detail);
-            $this->assertStringNotContainsString('081233334444', $detail);
-            $this->assertStringNotContainsString('citra@example.com', $detail);
+            $this->assertStringContainsString('WA: +6281233334444', $detail);
+            $this->assertStringContainsString('Email: citra@example.com', $detail);
 
             // 5. /dp <kode> [nominal] -> ubah payment status + kirim email DP ke pembeli
             $dpReply = $this->postWebhook(['group_jid' => self::ADMIN_GROUP, 'message' => '/dp NABE-WA-001 100000'])

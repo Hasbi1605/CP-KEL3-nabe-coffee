@@ -34,7 +34,7 @@ sesuai keputusan PM 25 Des 2026:
    |---|---|
    | `hari ini [cabang]`, `besok [cabang]` | Jadwal hari ini atau besok |
    | `pending [cabang]` | Reservasi yang menunggu konfirmasi |
-   | `detail` | Rincian satu reservasi, tanpa nomor HP |
+   | `detail` | Rincian satu reservasi, termasuk nomor WA dan email pembeli |
    | `konfirmasi` | Dikonfirmasi, e-tiket ke **email pembeli** |
    | `batal [alasan]` | Dibatalkan, kabar ke **email pembeli** |
    | `checkin` | Tamu hadir (`completed`) |
@@ -43,7 +43,7 @@ sesuai keputusan PM 25 Des 2026:
 
    **Memilih reservasinya**, dari yang paling mudah:
    1. balas pesan bot tentang reservasi itu: `konfirmasi`;
-   2. nomor di daftar: `konfirmasi 2`, atau balas daftarnya;
+   2. nomor di daftar: `2` untuk rincian, `konfirmasi 2` untuk aksi, atau balas daftarnya;
    3. nama pelanggan atau 4 angka terakhir kode: `detail radit`, `batal 0003 tempat penuh`;
    4. kode lengkap: `konfirmasi NABE-20261227-0003`.
 

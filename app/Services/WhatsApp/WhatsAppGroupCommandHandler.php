@@ -219,14 +219,7 @@ class WhatsAppGroupCommandHandler
     private function choose(BotCommand $command, Collection $reservations, string $title, string $icon): string
     {
         $items = $this->items($reservations, fn (Reservation $r): string => BotText::date($r).' · ');
-
-        // Kodenya ikut disimpan: admin lain bisa meminta daftar baru sebelum yang ini dijawab.
-        $this->remember([
-            'ask' => 'number',
-            'command' => $command->name,
-            'words' => $command->words,
-            'codes' => $this->picker->lastList($this->group)['codes'],
-        ]);
+        $this->expectNumber($command->name, $command->words);
 
         return BotText::header($title, null, $icon)."\n\n{$items}\n\n".BotText::hint('Balas dengan nomornya saja');
     }
@@ -324,7 +317,10 @@ class WhatsAppGroupCommandHandler
                 return null;
             }
 
-            Cache::forget($this->stateKey());
+            // Setelah melihat daftar, admin boleh membuka beberapa rincian berturut-turut.
+            if ($state['command'] !== BotCommand::DETAIL) {
+                Cache::forget($this->stateKey());
+            }
 
             // Pilihannya sudah ditunjuk sendiri oleh admin, jadi tidak perlu ditanya lagi.
             return $this->perform(new BotCommand($state['command'], [], slash: true), $reservation, $state['words'], sure: true);
@@ -354,6 +350,22 @@ class WhatsAppGroupCommandHandler
         return $repeated
             ? $this->askSure($state['command'], $reservation, $state['text'])
             : $this->execute($state['command'], $reservation, $state['text']);
+    }
+
+    /**
+     * Angka berikutnya dari admin ini memilih dari daftar yang baru dikirim. Kodenya ikut
+     * disimpan karena admin lain bisa meminta daftar baru sebelum yang ini dijawab.
+     *
+     * @param  list<string>  $words
+     */
+    private function expectNumber(string $command, array $words = []): void
+    {
+        $this->remember([
+            'ask' => 'number',
+            'command' => $command,
+            'words' => $words,
+            'codes' => $this->picker->lastList($this->group)['codes'],
+        ]);
     }
 
     /** @param  array<string, mixed>  $state */
@@ -413,13 +425,16 @@ class WhatsAppGroupCommandHandler
             $command->name === BotCommand::TOMORROW,
         ), ''];
 
+        // "1" saja setelah daftar berarti buka rinciannya.
+        $this->expectNumber(BotCommand::DETAIL);
+
         if ($total > $reservations->count()) {
             $lines[] = '… dan '.($total - $reservations->count()).' lagi di dashboard.';
         }
 
         $lines[] = BotText::hint($isPending
-            ? 'Contoh: *konfirmasi 1*, *batal 2 tempat penuh*, *detail 3*'
-            : 'Contoh: *detail 1*, *checkin 2*, *dp 3 100rb*');
+            ? 'Ketik nomornya untuk rincian, atau *konfirmasi 1*, *batal 2 tempat penuh*'
+            : 'Ketik nomornya untuk rincian dan kontak, atau *checkin 1*, *dp 2 100rb*');
 
         return implode("\n", $lines);
     }
@@ -501,6 +516,7 @@ class WhatsAppGroupCommandHandler
     {
         $orderLines = $reservation->orderLines();
         $payment = $reservation->payment;
+        $phone = WaMeLink::normalizePhone((string) $reservation->customer?->phone);
 
         return implode("\n", array_filter([
             BotText::header('DETAIL RESERVASI', $reservation->branch?->name ?? 'Nabe Coffee', '📄'),
@@ -510,6 +526,9 @@ class WhatsAppGroupCommandHandler
             '',
             BotText::tree([
                 'Status: *'.$reservation->statusLabel().'*',
+                // Kontak hanya ada di rincian yang diminta admin. Format +62 bisa langsung diketuk di WhatsApp.
+                $phone !== '' ? 'WA: +'.$phone : null,
+                filled($reservation->customer?->email) ? 'Email: '.Str::squish($reservation->customer->email) : null,
                 filled($reservation->event_purpose) ? 'Acara: '.BotText::clean($reservation->event_purpose) : null,
                 is_array($reservation->facilities) && $reservation->facilities !== [] ? 'Fasilitas: '.implode(', ', $reservation->facilities) : null,
                 filled($reservation->notes) ? 'Catatan: '.BotText::clean($reservation->notes, 500) : null,

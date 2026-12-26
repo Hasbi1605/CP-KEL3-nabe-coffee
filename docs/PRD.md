@@ -126,7 +126,7 @@ Penomoran mengikuti tabel use case description di laporan Bab 3.3.
   - `/hariini [cabang]` menampilkan daftar reservasi hari ini;
   - `/besok [cabang]` menampilkan daftar reservasi besok;
   - `/pending [cabang]` menampilkan daftar reservasi menunggu konfirmasi;
-  - `/detail <kode>` menampilkan detail reservasi (tanpa nomor HP pelanggan);
+  - `/detail <kode>` menampilkan detail reservasi beserta nomor WhatsApp dan email pelanggan (keputusan PM 27 Des 2026; daftar dan notifikasi otomatis tetap tanpa kontak);
   - `/konfirmasi <kode>` mengubah status ke `confirmed` dan mengirim e-tiket ke email pelanggan;
   - `/batal <kode> [alasan]` mengubah status ke `canceled` dan mengabari email pelanggan;
   - `/checkin <kode>` menandai kehadiran tamu (`completed`);
@@ -220,7 +220,7 @@ Diagram layer sistem untuk UTS (dari bawah ke atas, mengikuti format dosen):
 | D8 | Hosting | **Diputuskan (8 Nov 2026):** AWS EC2 Free Tier |
 | D4 | E-tiket di UC-10 tertulis "Telegram/Email pelanggan", sedangkan Batasan Masalah menyebut WhatsApp/email | **Diperbarui PM (25 Des 2026):** **Email** menjadi kanal utama ke pelanggan (e-tiket, pembatalan, pindah jadwal, pengingat H-1) via Resend SMTP. Bot WhatsApp tidak dipakai untuk mengirim pesan ke pelanggan; tautan `wa.me` hanya untuk komunikasi manual DP/cadangan manual. |
 | D5 | Jam operasional Soragan (laporan 07.00–00.00, form 10.00–24.00) | Konfirmasi ke mitra |
-| D6 | Kanal WhatsApp: API resmi, gateway pihak ketiga, atau tautan `wa.me` | **Diperbarui PM (25 Des 2026):** gateway WhatsApp memakai **Baileys** (service Node.js terpisah, satu nomor khusus bot) dan **hanya aktif di satu grup WhatsApp admin semua cabang** untuk: (1) mengirim notifikasi operasional tanpa nomor HP pelanggan + ringkasan pagi 08.00 WIB, dan (2) menerima 9 perintah admin (`/hariini`, `/besok`, `/pending`, `/detail`, `/konfirmasi`, `/batal`, `/checkin`, `/dp`, `/bantuan`). Bot **tidak** mengirim pesan otomatis ke pelanggan (pelanggan menggunakan **Email** sebagai kanal utama, D4). Tautan manual `wa.me` tetap dipakai untuk penyelesaian DP bersama admin. Session Baileys disimpan di storage privat dan tidak ter-commit. |
+| D6 | Kanal WhatsApp: API resmi, gateway pihak ketiga, atau tautan `wa.me` | **Diperbarui PM (25 Des 2026):** gateway WhatsApp memakai **Baileys** (service Node.js terpisah, satu nomor khusus bot) dan **hanya aktif di satu grup WhatsApp admin semua cabang** untuk: (1) mengirim notifikasi operasional tanpa nomor HP pelanggan + ringkasan pagi 08.00 WIB, dan (2) menerima 9 perintah admin (kontak pelanggan hanya di `/detail`, keputusan PM 27 Des 2026) (`/hariini`, `/besok`, `/pending`, `/detail`, `/konfirmasi`, `/batal`, `/checkin`, `/dp`, `/bantuan`). Bot **tidak** mengirim pesan otomatis ke pelanggan (pelanggan menggunakan **Email** sebagai kanal utama, D4). Tautan manual `wa.me` tetap dipakai untuk penyelesaian DP bersama admin. Session Baileys disimpan di storage privat dan tidak ter-commit. |
 | D7 | Framework service Python (FastAPI/Flask) | **Diputuskan (26 Nov 2026):** **FastAPI** (Uvicorn 1 worker, Pydantic v2, scikit-learn). Dipakai tugas 6.1 (chatbot) dan 6.3 (forecasting & skor no-show). Laravel memanggil lewat HTTP (`PYTHON_AI_SERVICE_URL`) dan tetap menjadi sumber data; service Python tidak mengakses MySQL secara langsung pada tahap awal. Bila service Python tidak tersedia, Laravel memakai fallback: label Terlaris dari admin, fallback chatbot, dan skor no-show kosong. |
 
 ## 11. Di luar lingkup
