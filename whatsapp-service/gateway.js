@@ -673,13 +673,13 @@ class BaileysGateway {
      * @param {string} message Isi pesan.
      * @returns {Promise<string|null>} ID pesan dari WhatsApp.
      */
-    async send(to, message) {
+    async send(to, message, quoted = null) {
         if (!this.connected || this.sock === null) {
             throw new Error('gateway_not_connected');
         }
 
         const jid = to.includes('@') ? to : `${to}@s.whatsapp.net`;
-        const sent = await this.sock.sendMessage(jid, { text: message });
+        const sent = await this.sock.sendMessage(jid, { text: message }, quoted ? { quoted } : {});
 
         return sent && sent.key && sent.key.id ? sent.key.id : null;
     }

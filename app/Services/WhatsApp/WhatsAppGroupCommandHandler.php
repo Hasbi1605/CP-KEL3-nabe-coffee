@@ -8,232 +8,548 @@ use App\Jobs\SendReservationEticket;
 use App\Jobs\SendReservationNotice;
 use App\Models\Branch;
 use App\Models\Reservation;
-use App\Notifications\ReservationNotificationMessage;
-use App\Notifications\ReservationPriorityDetector;
 use App\Services\Payment\PaymentService;
-use Carbon\Carbon;
-use Illuminate\Database\Eloquent\Collection as EloquentCollection;
+use App\Services\WhatsApp\Bot\BotCommand;
+use App\Services\WhatsApp\Bot\BotText;
+use App\Services\WhatsApp\Bot\CommandParser;
+use App\Services\WhatsApp\Bot\ReservationPicker;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Throwable;
 
+/**
+ * Menjalankan perintah admin dari satu grup WhatsApp lintas cabang.
+ *
+ * Perintah ditulis seperti bicara biasa ("konfirmasi 2", "besok demangan") atau
+ * sebagai balasan pesan bot. Grup yang sama dipakai mengobrol, jadi pesan tanpa
+ * "/" yang tidak jelas maksudnya didiamkan.
+ */
 class WhatsAppGroupCommandHandler
 {
-    public const UNKNOWN_COMMAND_REPLY = 'Perintah tidak dikenali. Ketik /bantuan untuk melihat daftar perintah.';
+    public const UNKNOWN_COMMAND_REPLY = 'Perintah tidak dikenali. Ketik *bantuan* untuk melihat yang bisa dilakukan.';
+
+    private const LIST_LIMIT = 40;
+
+    private const ANSWER_MINUTES = 5;
+
+    private const YES = ['ya', 'y', 'iya', 'iyaa', 'yes', 'yoi', 'ok', 'oke', 'betul', 'benar', 'lanjut'];
+
+    private const NO = ['tidak', 'tdk', 'ga', 'gak', 'nggak', 'enggak', 'no', 'jangan', 'gajadi', 'urung'];
+
+    private string $group = '';
+
+    private string $sender = '';
+
+    /** @var array{single: string|null, list: array<int, string>} */
+    private array $quote = ['single' => null, 'list' => []];
+
+    public function __construct(
+        private readonly CommandParser $parser,
+        private readonly ReservationPicker $picker,
+    ) {}
 
     /**
-     * Tangani perintah slash dari 1 grup WhatsApp admin lintas semua cabang.
-     * Pesan di luar grup admin terdaftar atau obrolan biasa tanpa "/" diabaikan.
-     *
+     * @param  string|null  $quoted  isi pesan yang dibalas admin, kalau ada
+     * @param  string|null  $sender  pengirim, supaya jawaban "ya" admin lain tidak tertukar
      * @return array{handled: bool, reply: string|null}
      */
-    public function handle(string $groupJid, string $text): array
+    public function handle(string $groupJid, string $text, ?string $quoted = null, ?string $sender = null): array
     {
         $configuredGroup = app(WhatsAppBotSettingsService::class)->adminGroupJid();
         if ($configuredGroup === '' || trim($groupJid) !== $configuredGroup) {
             return ['handled' => false, 'reply' => null];
         }
 
-        $trimmed = trim($text);
-        if (! str_starts_with($trimmed, '/')) {
-            return ['handled' => false, 'reply' => null];
-        }
+        $this->group = $configuredGroup;
+        $this->sender = (string) $sender;
+        $this->quote = $this->picker->fromQuote($quoted);
 
-        $parts = preg_split('/\s+/', $trimmed) ?: [];
-        $command = strtolower((string) ($parts[0] ?? ''));
-        $argument = isset($parts[1]) ? trim((string) $parts[1]) : '';
-        $filter = trim(implode(' ', array_slice($parts, 1)));
-        $tail = trim(implode(' ', array_slice($parts, 2)));
+        $reply = $this->answer($text, $quoted) ?? $this->run($text, $quoted);
 
-        $reply = match ($command) {
-            '/hariini' => $this->forDate(now('Asia/Jakarta'), 'Reservasi hari ini', $filter),
-            '/besok' => $this->forDate(now('Asia/Jakarta')->addDay(), 'Reservasi besok (persiapan ruang & bahan)', $filter, includePrepDetails: true),
-            '/pending' => $this->pending($filter),
-            '/detail' => $this->detail($argument),
-            '/konfirmasi' => $this->confirm($argument),
-            '/batal' => $this->cancel($argument, $tail),
-            '/checkin' => $this->checkIn($argument),
-            '/dp' => $this->markDownPayment($argument, $tail),
-            '/bantuan', '/help' => $this->help(),
-            default => self::UNKNOWN_COMMAND_REPLY,
-        };
-
-        return ['handled' => true, 'reply' => $reply];
+        return ['handled' => $reply !== null, 'reply' => $reply];
     }
 
-    private function forDate(Carbon $date, string $title, string $branchFilter, bool $includePrepDetails = false): string
+    private function run(string $text, ?string $quoted): ?string
     {
-        $resolved = $this->resolveBranchFilter($branchFilter);
-        if ($resolved['error'] !== null) {
-            return $resolved['error'];
+        $toPerson = filled($quoted) && ! $this->quotesBot((string) $quoted);
+        $command = $this->parser->parse($text);
+
+        if ($command === null) {
+            $number = CommandParser::listNumber($text);
+
+            return match (true) {
+                str_starts_with(trim($text), '/') => self::UNKNOWN_COMMAND_REPLY,
+                // Membalas daftar dengan angkanya saja berarti minta rinciannya.
+                $number !== null && isset($this->quote['list'][$number]) => $this->act(new BotCommand(BotCommand::DETAIL, [(string) $number])),
+                default => null,
+            };
         }
 
-        $branch = $resolved['branch'];
-        $dateLabel = $date->copy()->locale('id')->translatedFormat('d F Y');
-
-        $query = Reservation::query()
-            ->with(['branch', 'customer', 'capacitySlot', 'payment', 'items.menu'])
-            ->whereDate('reservations.reservation_date', $date->toDateString())
-            ->where('reservations.status', '!=', ReservationStatus::Canceled)
-            ->leftJoin('capacity_slots', 'reservations.capacity_slot_id', '=', 'capacity_slots.id')
-            ->orderBy('capacity_slots.start_time')
-            ->orderBy('reservations.branch_id')
-            ->orderBy('reservations.id')
-            ->select('reservations.*');
-
-        if ($branch !== null) {
-            $query->where('reservations.branch_id', $branch->id);
+        // "besok" atau "batal" sebagai jawaban ke pesan orang lain bukan perintah.
+        if ($toPerson && ! $command->slash && ($command->isList() || $command->words === [])) {
+            return null;
         }
 
-        /** @var EloquentCollection<int, Reservation> $reservations */
-        $reservations = $query->get();
-        $scopeLabel = $branch !== null ? $branch->name : 'Semua Cabang';
+        if ($command->isList() || $command->name === BotCommand::HELP) {
+            if ($command->name === BotCommand::HELP) {
+                return $command->slash || $command->words === [] ? $this->help() : null;
+            }
 
-        if ($reservations->isEmpty()) {
-            return "{$title} — {$scopeLabel} ({$dateLabel}): belum ada reservasi aktif.";
+            return $this->list($command);
         }
 
-        $lines = ["{$title} — {$scopeLabel} ({$dateLabel}):"];
-
-        foreach ($reservations as $reservation) {
-            $lines[] = $this->formatReservationLine($reservation, $includePrepDetails);
-        }
-
-        $lines[] = 'Ketik /detail <kode> untuk rincian atau /konfirmasi <kode>.';
-
-        return implode("\n", $lines);
+        return $this->act($command);
     }
 
-    private function pending(string $branchFilter): string
+    private function quotesBot(string $quoted): bool
     {
-        $resolved = $this->resolveBranchFilter($branchFilter);
-        if ($resolved['error'] !== null) {
-            return $resolved['error'];
-        }
-
-        $branch = $resolved['branch'];
-
-        $query = Reservation::query()
-            ->with(['branch', 'customer', 'capacitySlot', 'payment'])
-            ->needsAction()
-            ->leftJoin('capacity_slots', 'reservations.capacity_slot_id', '=', 'capacity_slots.id')
-            ->orderBy('reservations.reservation_date')
-            ->orderBy('capacity_slots.start_time')
-            ->orderBy('reservations.id')
-            ->select('reservations.*')
-            ->limit(25);
-
-        if ($branch !== null) {
-            $query->where('reservations.branch_id', $branch->id);
-        }
-
-        /** @var EloquentCollection<int, Reservation> $reservations */
-        $reservations = $query->get();
-        $scopeLabel = $branch !== null ? $branch->name : 'Semua Cabang';
-
-        if ($reservations->isEmpty()) {
-            return "Reservasi pending — {$scopeLabel}: semua reservasi sudah ditangani.";
-        }
-
-        $lines = ["Reservasi menunggu konfirmasi — {$scopeLabel}:"];
-
-        foreach ($reservations as $reservation) {
-            $branchName = $this->shortBranchName($reservation->branch?->name);
-            $date = $reservation->reservation_date?->copy()->locale('id')->translatedFormat('d M') ?? '-';
-            $time = $this->slotStart($reservation);
-            $priority = ReservationPriorityDetector::isHighPriority($reservation) ? ' [PRIORITAS TINGGI]' : '';
-            $lines[] = "- {$reservation->reservation_code} · [{$branchName}] · {$date} {$time} · {$reservation->guest_count} tamu · {$reservation->status->label()} · {$reservation->contactName()}{$priority}";
-        }
-
-        $lines[] = 'Balas /konfirmasi <kode> atau /detail <kode>.';
-
-        return implode("\n", $lines);
+        return $this->quote['single'] !== null || $this->quote['list'] !== [] || str_contains($quoted, '╭');
     }
 
-    private function detail(string $argument): string
+    /* ---------- Memilih reservasi ---------- */
+
+    private function act(BotCommand $command): ?string
     {
-        $reservation = $this->findByCodeOrId($argument);
-        if ($reservation === null) {
-            return 'Reservasi tidak ditemukan. Periksa kode reservasi lalu coba lagi.';
+        $words = $command->words;
+        $first = $words[0] ?? '';
+        $number = CommandParser::listNumber($first);
+
+        // 1. Kode lengkap selalu menang.
+        if (CommandParser::isCode($first)) {
+            $reservation = $this->picker->byCode($first);
+
+            return $reservation === null
+                ? 'Reservasi '.BotText::clean($first, 40).' tidak ditemukan. Periksa kodenya, atau ketik *pending* untuk memilih dari daftar.'
+                : $this->perform($command, $reservation, array_slice($words, 1), sure: true);
+        }
+
+        // 2. Membalas pesan yang isinya satu reservasi.
+        if ($this->quote['single'] !== null && ! ($number !== null && isset($this->quote['list'][$number]))) {
+            $reservation = $this->picker->byCode($this->quote['single']);
+
+            return $reservation === null ? null : $this->perform($command, $reservation, $words, sure: true);
+        }
+
+        if ($words === []) {
+            return $this->askWhich($command);
+        }
+
+        // 3. Nomor di daftar yang dibalas, atau di daftar terakhir.
+        if ($number !== null) {
+            $quoted = $this->quote['list'] !== [];
+            $last = $this->picker->lastList($this->group);
+            $list = $quoted ? $this->quote['list'] : $last['codes'];
+            $reservation = isset($list[$number]) ? $this->picker->byCode($list[$number]) : null;
+
+            if ($reservation !== null) {
+                return $this->perform($command, $reservation, array_slice($words, 1), sure: $quoted, listed: ! $command->casual && $last['sender'] === $this->sender);
+            }
+
+            return $command->slash || ($command->exact && ! $command->casual && count($words) === 1)
+                ? "Nomor {$number} tidak ada di daftar terakhir. Ketik *pending* atau *hari ini* dulu, lalu pilih nomornya."
+                : null;
+        }
+
+        // "dp 100rb" saja: nominalnya sudah jelas, reservasinya belum.
+        if ($command->name === BotCommand::DOWN_PAYMENT && $this->parseNominal($command->text()) !== null) {
+            return $this->askWhich($command);
+        }
+
+        // 4. Empat angka terakhir kodenya.
+        if (preg_match('/^\d{3,4}$/', $first) === 1) {
+            return $this->fromMatches($command, $this->picker->byCodeEnding($first), array_slice($words, 1), $first);
+        }
+
+        // 5. Nama pelanggan. Alasan batal dan nominal DP ditulis setelah satu kata nama.
+        $takesTail = in_array($command->name, [BotCommand::CANCEL, BotCommand::DOWN_PAYMENT], true);
+        $name = $takesTail ? $first : implode(' ', $words);
+
+        return $this->fromMatches($command, $this->picker->byName($name), $takesTail ? array_slice($words, 1) : [], $name);
+    }
+
+    /**
+     * @param  Collection<int, Reservation>  $matches
+     * @param  list<string>  $tail
+     */
+    private function fromMatches(BotCommand $command, Collection $matches, array $tail, string $asked): ?string
+    {
+        if ($matches->isEmpty()) {
+            return $command->slash
+                ? 'Reservasi "'.BotText::clean($asked, 40).'" tidak ditemukan. Ketik *pending* untuk memilih dari daftar.'
+                : null;
+        }
+
+        if ($matches->count() === 1) {
+            return $this->perform($command, $matches->first(), $tail, sure: false);
+        }
+
+        return $this->choose($command->with($tail), $matches, 'YANG MANA?', '🔎');
+    }
+
+    /** Perintah tanpa menyebut reservasinya. */
+    private function askWhich(BotCommand $command): ?string
+    {
+        if ($command->casual && ! $command->slash) {
+            return null;
+        }
+
+        $upcoming = Reservation::query()->whereDate('reservations.reservation_date', '>=', today());
+        $candidates = $this->ordered(match ($command->name) {
+            BotCommand::CHECK_IN => Reservation::query()
+                ->where('reservations.status', ReservationStatus::Confirmed)
+                ->whereDate('reservations.reservation_date', today()),
+            BotCommand::CONFIRM => Reservation::query()->needsAction(),
+            BotCommand::DOWN_PAYMENT => $upcoming
+                ->whereIn('reservations.status', ReservationStatus::active())
+                ->whereDoesntHave('payment', fn (Builder $query) => $query->whereIn('status', [PaymentStatus::DownPaymentReceived, PaymentStatus::PaidInFull])),
+            default => $upcoming->whereIn('reservations.status', ReservationStatus::active()),
+        })->limit(10)->get();
+
+        if ($candidates->isEmpty()) {
+            return "Reservasi yang mana? Balas pesan reservasinya dengan *{$command->name}*, atau tulis nama pelanggannya.";
+        }
+
+        return $this->choose($command, $candidates, Str::upper($command->name).' YANG MANA?', '🔎');
+    }
+
+    /** @param  Collection<int, Reservation>  $reservations */
+    private function choose(BotCommand $command, Collection $reservations, string $title, string $icon): string
+    {
+        $items = $this->items($reservations, fn (Reservation $r): string => BotText::date($r).' · ');
+
+        // Kodenya ikut disimpan: admin lain bisa meminta daftar baru sebelum yang ini dijawab.
+        $this->remember([
+            'ask' => 'number',
+            'command' => $command->name,
+            'words' => $command->words,
+            'codes' => $this->picker->lastList($this->group)['codes'],
+        ]);
+
+        return BotText::header($title, null, $icon)."\n\n{$items}\n\n".BotText::hint('Balas dengan nomornya saja');
+    }
+
+    /**
+     * @param  list<string>  $tail
+     * @param  bool  $sure  admin menunjuk reservasinya langsung (kode atau balasan)
+     * @param  bool  $listed  nomor dari daftar terakhir yang dia minta sendiri
+     */
+    private function perform(BotCommand $command, Reservation $reservation, array $tail, bool $sure, bool $listed = false): ?string
+    {
+        $text = trim(implode(' ', $tail));
+
+        // "konfirmasi 2 orang" atau "terima ya kabarnya" adalah obrolan, bukan perintah.
+        $takesTail = in_array($command->name, [BotCommand::CANCEL, BotCommand::DOWN_PAYMENT], true);
+        if ($text !== '' && ! $takesTail && ! $command->slash) {
+            return null;
+        }
+
+        if ($command->name === BotCommand::DOWN_PAYMENT && $text !== '' && ! $command->slash && preg_match('/\d/', $text) !== 1) {
+            return null;
         }
 
         $reservation->loadMissing(['branch', 'customer', 'capacitySlot', 'items.menu', 'payment']);
 
-        $branchName = $reservation->branch?->name ?? 'Nabe Coffee';
-        $date = $reservation->reservation_date?->copy()->locale('id')->translatedFormat('d F Y') ?? '-';
-        $time = $this->slotRange($reservation);
-        $priority = ReservationPriorityDetector::isHighPriority($reservation) ? ' [PRIORITAS TINGGI]' : '';
+        // Batal dan check-in tidak bisa diurungkan. Kalau pilihannya masih tebakan, tanya dulu.
+        $final = in_array($command->name, [BotCommand::CANCEL, BotCommand::CHECK_IN], true);
+        $guessed = $final ? (! $sure || ! $command->exact) : (! $sure && ! $listed);
 
-        $lines = [
-            "[{$branchName}] DETAIL RESERVASI",
-            'Kode: '.$reservation->reservation_code,
-            'Status: '.$reservation->statusLabel(),
-            'Tanggal: '.$date,
-            'Jam: '.$time,
-            'Tamu: '.$reservation->guest_count.' orang'.$priority,
-            'Pelanggan: '.$reservation->contactName(),
-        ];
-
-        if (filled($reservation->event_purpose)) {
-            $lines[] = 'Acara: '.ReservationNotificationMessage::sanitizeGroupText((string) $reservation->event_purpose);
+        if ($command->name !== BotCommand::DETAIL && $guessed && $this->canStill($command->name, $reservation)) {
+            return $this->askSure($command->name, $reservation, $text);
         }
 
-        if (is_array($reservation->facilities) && $reservation->facilities !== []) {
-            $lines[] = 'Fasilitas: '.implode(', ', $reservation->facilities);
+        return $this->execute($command->name, $reservation, $text);
+    }
+
+    private function execute(string $name, Reservation $reservation, string $text): string
+    {
+        return match ($name) {
+            BotCommand::DETAIL => $this->detail($reservation),
+            BotCommand::CONFIRM => $this->confirm($reservation),
+            BotCommand::CANCEL => $this->cancel($reservation, $text),
+            BotCommand::CHECK_IN => $this->checkIn($reservation),
+            BotCommand::DOWN_PAYMENT => $this->markDownPayment($reservation, $text),
+        };
+    }
+
+    private function canStill(string $name, Reservation $reservation): bool
+    {
+        return match ($name) {
+            BotCommand::CONFIRM => $reservation->status->canTransitionTo(ReservationStatus::Confirmed),
+            BotCommand::CANCEL => $reservation->status->canTransitionTo(ReservationStatus::Canceled),
+            BotCommand::CHECK_IN => $reservation->status->canTransitionTo(ReservationStatus::Completed),
+            default => true,
+        };
+    }
+
+    /* ---------- Tanya jawab ---------- */
+
+    private function askSure(string $name, Reservation $reservation, string $text): string
+    {
+        $this->remember(['ask' => 'yes', 'command' => $name, 'code' => $reservation->reservation_code, 'text' => $text]);
+
+        $question = match ($name) {
+            BotCommand::CANCEL => 'Batalkan reservasi '.BotText::name($reservation).'?',
+            BotCommand::CHECK_IN => 'Catat '.BotText::name($reservation).' sudah hadir?',
+            BotCommand::DOWN_PAYMENT => 'Tandai DP '.BotText::name($reservation).' sudah diterima?',
+            default => 'Konfirmasi reservasi '.BotText::name($reservation).'?',
+        };
+
+        return "❓ {$question}\n".BotText::tree([
+            ...$this->facts($reservation),
+            $name === BotCommand::CANCEL && $text !== '' ? 'Alasan: '.BotText::clean($text) : null,
+            $name === BotCommand::DOWN_PAYMENT && $text !== '' ? 'Nominal: '.BotText::clean($text, 40) : null,
+            $reservation->reservation_code,
+        ])."\n".BotText::hint('Balas *ya* atau *tidak*');
+    }
+
+    /** Jawaban atas pertanyaan bot sebelumnya, atau null bila pesan ini bukan jawaban. */
+    private function answer(string $text, ?string $quoted): ?string
+    {
+        $state = Cache::get($this->stateKey());
+        if (! is_array($state) || (filled($quoted) && ! $this->quotesBot((string) $quoted))) {
+            return null;
         }
 
-        $orderLines = $reservation->orderLines();
-        if ($orderLines === []) {
-            $lines[] = 'Pre-order: Order langsung di outlet';
-        } else {
-            $itemsSummary = array_map(
-                fn (array $item): string => "{$item['quantity']}× {$item['label']}",
-                $orderLines,
-            );
-            $lines[] = 'Pre-order: '.implode(', ', $itemsSummary).' (Total Rp'.number_format($reservation->preorderTotal(), 0, ',', '.').')';
-        }
+        $word = CommandParser::normalize((string) preg_replace('/\bga(?:k)?\s+jadi\b/iu', 'gajadi', trim($text)));
 
-        $payment = $reservation->payment;
-        if ($payment === null) {
-            $lines[] = 'Pembayaran: Belum ada catatan pembayaran';
-        } else {
-            $paymentLine = 'Pembayaran: '.$payment->status->label()
-                .' · Total Rp'.number_format((int) $payment->total_amount, 0, ',', '.');
-            if ((int) ($payment->down_payment_amount ?? 0) > 0) {
-                $paymentLine .= ' · Acuan DP Rp'.number_format((int) $payment->down_payment_amount, 0, ',', '.');
+        if ($state['ask'] === 'number') {
+            $number = CommandParser::listNumber($text);
+            $list = $this->quote['list'] !== [] ? $this->quote['list'] : $state['codes'];
+            $reservation = $number !== null && isset($list[$number]) ? $this->picker->byCode($list[$number]) : null;
+
+            if ($reservation === null) {
+                return null;
             }
-            if ((int) ($payment->paid_amount ?? 0) > 0) {
-                $paymentLine .= ' · Diterima Rp'.number_format((int) $payment->paid_amount, 0, ',', '.');
-            }
-            $lines[] = $paymentLine;
+
+            Cache::forget($this->stateKey());
+
+            // Pilihannya sudah ditunjuk sendiri oleh admin, jadi tidak perlu ditanya lagi.
+            return $this->perform(new BotCommand($state['command'], [], slash: true), $reservation, $state['words'], sure: true);
         }
 
-        if (filled($reservation->cancel_reason)) {
-            $lines[] = 'Alasan Batal: '.$reservation->cancel_reason;
+        if (in_array($word, self::NO, true)) {
+            Cache::forget($this->stateKey());
+
+            return 'Oke, tidak jadi. Tidak ada yang diubah.';
         }
 
-        if (filled($reservation->notes)) {
-            $lines[] = 'Catatan: '.ReservationNotificationMessage::sanitizeGroupText((string) $reservation->notes);
+        // "batal" saat ditanya bisa berarti dua hal, jadi pertanyaannya diulang.
+        $repeated = $word === BotCommand::CANCEL;
+        if (! $repeated && ! in_array($word, self::YES, true)) {
+            return null;
         }
+
+        // Diambil sekaligus dihapus, supaya dua jawaban "ya" tidak menjalankannya dua kali.
+        $state = Cache::pull($this->stateKey());
+        $reservation = is_array($state) ? $this->picker->byCode($state['code']) : null;
+        if ($reservation === null) {
+            return null;
+        }
+
+        $reservation->loadMissing(['branch', 'customer', 'capacitySlot', 'items.menu', 'payment']);
+
+        return $repeated
+            ? $this->askSure($state['command'], $reservation, $state['text'])
+            : $this->execute($state['command'], $reservation, $state['text']);
+    }
+
+    /** @param  array<string, mixed>  $state */
+    private function remember(array $state): void
+    {
+        Cache::put($this->stateKey(), $state, now()->addMinutes(self::ANSWER_MINUTES));
+    }
+
+    private function stateKey(): string
+    {
+        return 'wa-bot:ask:'.sha1($this->group.'|'.$this->sender);
+    }
+
+    /* ---------- Daftar ---------- */
+
+    private function list(BotCommand $command): ?string
+    {
+        $resolved = $this->resolveBranchFilter($command->text());
+        if ($resolved['error'] !== null) {
+            return $command->slash ? $resolved['error'] : null;
+        }
+
+        $branch = $resolved['branch'];
+        $scope = $branch !== null ? BotText::branch($branch->name) : 'Semua cabang';
+        $today = now('Asia/Jakarta');
+
+        if ($command->name === BotCommand::PENDING) {
+            $query = Reservation::query()->needsAction();
+            [$title, $icon, $subtitle, $empty] = ['PERLU DIKONFIRMASI', '⏳', $scope, 'Semua reservasi sudah ditangani 👍'];
+        } else {
+            $date = $command->name === BotCommand::TODAY ? $today : $today->copy()->addDay();
+            $query = Reservation::query()
+                ->whereDate('reservations.reservation_date', $date->toDateString())
+                ->where('reservations.status', '!=', ReservationStatus::Canceled);
+            $title = $command->name === BotCommand::TODAY ? 'RESERVASI HARI INI' : 'RESERVASI BESOK';
+            $icon = '📋';
+            $subtitle = $scope.' · '.$date->locale('id')->translatedFormat('D, j M');
+            $empty = 'Belum ada reservasi.';
+        }
+
+        if ($branch !== null) {
+            $query->where('reservations.branch_id', $branch->id);
+        }
+
+        $total = (clone $query)->count();
+        $reservations = $this->ordered($query)->limit(self::LIST_LIMIT)->get();
+        $header = BotText::header($title, $subtitle, $icon);
+
+        if ($reservations->isEmpty()) {
+            return "{$header}\n{$empty}";
+        }
+
+        $isPending = $command->name === BotCommand::PENDING;
+        $lines = [$header, '', $this->items(
+            $reservations,
+            fn (Reservation $r): string => $isPending ? BotText::date($r).' · ' : '',
+            $command->name === BotCommand::TOMORROW,
+        ), ''];
+
+        if ($total > $reservations->count()) {
+            $lines[] = '… dan '.($total - $reservations->count()).' lagi di dashboard.';
+        }
+
+        $lines[] = BotText::hint($isPending
+            ? 'Contoh: *konfirmasi 1*, *batal 2 tempat penuh*, *detail 3*'
+            : 'Contoh: *detail 1*, *checkin 2*, *dp 3 100rb*');
 
         return implode("\n", $lines);
     }
 
-    private function confirm(string $argument): string
+    /**
+     * Daftar bernomor. Nomornya diingat supaya "konfirmasi 2" bisa langsung dipakai.
+     *
+     * @param  Collection<int, Reservation>  $reservations
+     * @param  callable(Reservation): string  $prefix
+     */
+    private function items(Collection $reservations, callable $prefix, bool $withPrep = false): string
     {
-        $reservation = $this->findByCodeOrId($argument);
-        if ($reservation === null) {
-            return 'Reservasi tidak ditemukan. Periksa kode reservasi lalu coba lagi.';
+        $reservations->loadMissing(['branch', 'customer', 'capacitySlot', 'payment', 'items.menu']);
+
+        $codes = [];
+        $blocks = [];
+        foreach ($reservations->values() as $index => $reservation) {
+            $number = $index + 1;
+            $codes[$number] = $reservation->reservation_code;
+            $blocks[] = BotText::item(
+                $number,
+                $prefix($reservation).BotText::start($reservation).' · '.BotText::name($reservation)." · {$reservation->guest_count} orang".BotText::priority($reservation),
+                [
+                    BotText::branch($reservation->branch?->name).' · '.$reservation->statusLabel(),
+                    $reservation->payment !== null ? 'Bayar: '.$reservation->payment->status->label() : null,
+                    $withPrep ? $this->prep($reservation) : null,
+                ],
+                $reservation->reservation_code,
+            );
         }
 
-        $reservation->loadMissing(['branch', 'customer', 'capacitySlot']);
-        $branchName = $reservation->branch?->name ?? 'Nabe Coffee';
+        $this->picker->rememberList($this->group, $codes, $this->sender);
+
+        return implode("\n\n", $blocks);
+    }
+
+    private function prep(Reservation $reservation): ?string
+    {
+        $orderCount = array_sum(array_column($reservation->orderLines(), 'quantity'));
+        $prep = array_filter([
+            BotText::clean($reservation->event_purpose, 80),
+            is_array($reservation->facilities) ? implode(', ', $reservation->facilities) : '',
+            $orderCount > 0 ? "Pre-order {$orderCount} item" : '',
+        ], filled(...));
+
+        return $prep === [] ? null : 'Siapkan: '.implode(' · ', $prep);
+    }
+
+    private function ordered(Builder $query): Builder
+    {
+        return $query
+            ->leftJoin('capacity_slots', 'reservations.capacity_slot_id', '=', 'capacity_slots.id')
+            ->orderBy('reservations.reservation_date')
+            ->orderBy('capacity_slots.start_time')
+            ->orderBy('reservations.branch_id')
+            ->orderBy('reservations.id')
+            ->select('reservations.*');
+    }
+
+    /* ---------- Aksi ---------- */
+
+    /** @return list<string> */
+    private function facts(Reservation $reservation): array
+    {
+        return [
+            BotText::branch($reservation->branch?->name)." · {$reservation->guest_count} orang".BotText::priority($reservation),
+            BotText::date($reservation).' · '.BotText::range($reservation),
+        ];
+    }
+
+    private function result(string $icon, string $sentence, Reservation $reservation, ?string $note = null): string
+    {
+        return "{$icon} {$sentence}\n"
+            .BotText::tree([...$this->facts($reservation), $reservation->reservation_code])
+            .($note !== null ? "\n".BotText::hint($note) : '');
+    }
+
+    private function detail(Reservation $reservation): string
+    {
+        $orderLines = $reservation->orderLines();
+        $payment = $reservation->payment;
+
+        return implode("\n", array_filter([
+            BotText::header('DETAIL RESERVASI', $reservation->branch?->name ?? 'Nabe Coffee', '📄'),
+            BotText::name($reservation)." · {$reservation->guest_count} orang".BotText::priority($reservation),
+            BotText::date($reservation, 'l, j F Y'),
+            BotText::range($reservation),
+            '',
+            BotText::tree([
+                'Status: *'.$reservation->statusLabel().'*',
+                filled($reservation->event_purpose) ? 'Acara: '.BotText::clean($reservation->event_purpose) : null,
+                is_array($reservation->facilities) && $reservation->facilities !== [] ? 'Fasilitas: '.implode(', ', $reservation->facilities) : null,
+                filled($reservation->notes) ? 'Catatan: '.BotText::clean($reservation->notes, 500) : null,
+                filled($reservation->cancel_reason) ? 'Alasan batal: '.BotText::clean($reservation->cancel_reason) : null,
+                'Bayar: '.($payment?->status->label() ?? 'Belum ada catatan'),
+                (int) $payment?->total_amount > 0 ? 'Total: '.BotText::rupiah((int) $payment->total_amount) : null,
+                (int) $payment?->down_payment_amount > 0 ? 'Acuan DP: '.BotText::rupiah((int) $payment->down_payment_amount) : null,
+                (int) $payment?->paid_amount > 0 ? 'Diterima: '.BotText::rupiah((int) $payment->paid_amount) : null,
+                $reservation->reservation_code,
+            ]),
+            $orderLines === [] ? null : "\n*Pre-order* · ".BotText::rupiah($reservation->preorderTotal())."\n".BotText::tree(array_map(
+                fn (array $item): string => "{$item['quantity']}× {$item['label']}",
+                $orderLines,
+            )),
+            $this->nextSteps($reservation),
+        ], fn (?string $line): bool => $line !== null));
+    }
+
+    private function nextSteps(Reservation $reservation): ?string
+    {
+        $steps = array_filter([
+            $this->canStill(BotCommand::CONFIRM, $reservation) ? '*konfirmasi*' : null,
+            $this->canStill(BotCommand::CHECK_IN, $reservation) ? '*checkin*' : null,
+            $this->canStill(BotCommand::CANCEL, $reservation) ? '*dp 100rb*' : null,
+            $this->canStill(BotCommand::CANCEL, $reservation) ? '*batal* + alasan' : null,
+        ]);
+
+        return $steps === [] ? null : BotText::hint('Balas pesan ini: '.implode(', ', $steps));
+    }
+
+    private function confirm(Reservation $reservation): string
+    {
+        $name = BotText::name($reservation);
 
         if ($reservation->status === ReservationStatus::Confirmed) {
-            return "[{$branchName}] Reservasi {$reservation->reservation_code} sudah dikonfirmasi.";
+            return $this->result('ℹ️', "Reservasi {$name} sudah dikonfirmasi.", $reservation);
         }
 
         if (! $reservation->status->canTransitionTo(ReservationStatus::Confirmed)) {
-            return "[{$branchName}] Reservasi {$reservation->reservation_code} tidak dapat dikonfirmasi dari status {$reservation->status->label()}.";
+            return $this->result('⚠️', "Reservasi {$name} tidak dapat dikonfirmasi karena statusnya {$reservation->status->label()}.", $reservation);
         }
 
         $started = $reservation->hasStarted();
@@ -245,29 +561,21 @@ class WhatsAppGroupCommandHandler
             report($e);
         }
 
-        if ($started) {
-            return "[{$branchName}] Reservasi {$reservation->reservation_code} berhasil dikonfirmasi. (Jadwal sudah lewat, e-tiket email tidak dikirim.)";
-        }
-
-        return "[{$branchName}] Reservasi {$reservation->reservation_code} berhasil dikonfirmasi. E-tiket dikirim ke email pelanggan.";
+        return $this->result('✅', "Reservasi {$name} berhasil dikonfirmasi.", $reservation, $started
+            ? 'Jadwal sudah lewat, e-tiket email tidak dikirim.'
+            : 'E-tiket dikirim ke email pelanggan.');
     }
 
-    private function cancel(string $argument, string $reason): string
+    private function cancel(Reservation $reservation, string $reason): string
     {
-        $reservation = $this->findByCodeOrId($argument);
-        if ($reservation === null) {
-            return 'Reservasi tidak ditemukan. Periksa kode reservasi lalu coba lagi.';
-        }
-
-        $reservation->loadMissing(['branch', 'customer', 'capacitySlot']);
-        $branchName = $reservation->branch?->name ?? 'Nabe Coffee';
+        $name = BotText::name($reservation);
 
         if ($reservation->status === ReservationStatus::Canceled) {
-            return "[{$branchName}] Reservasi {$reservation->reservation_code} sudah dibatalkan.";
+            return $this->result('ℹ️', "Reservasi {$name} sudah dibatalkan.", $reservation);
         }
 
         if (! $reservation->status->canTransitionTo(ReservationStatus::Canceled)) {
-            return "[{$branchName}] Reservasi {$reservation->reservation_code} tidak dapat dibatalkan dari status {$reservation->status->label()}.";
+            return $this->result('⚠️', "Reservasi {$name} tidak dapat dibatalkan karena statusnya {$reservation->status->label()}.", $reservation);
         }
 
         $started = $reservation->hasStarted();
@@ -279,59 +587,45 @@ class WhatsAppGroupCommandHandler
         app(PaymentService::class)->cancelForReservation($reservation);
         SendReservationNotice::notify($reservation->fresh(), WhatsAppNotificationService::KIND_REJECTED);
 
-        if ($started) {
-            return "[{$branchName}] Reservasi {$reservation->reservation_code} berhasil dibatalkan. (Jadwal sudah lewat, email pemberitahuan tidak dikirim.)";
-        }
-
-        return "[{$branchName}] Reservasi {$reservation->reservation_code} berhasil dibatalkan dan email pemberitahuan telah dikirim ke pelanggan.";
+        return $this->result('🚫', "Reservasi {$name} berhasil dibatalkan.", $reservation, $started
+            ? 'Jadwal sudah lewat, email pemberitahuan tidak dikirim.'
+            : 'Email pemberitahuan dikirim ke pelanggan.');
     }
 
-    private function checkIn(string $argument): string
+    private function checkIn(Reservation $reservation): string
     {
-        $reservation = $this->findByCodeOrId($argument);
-        if ($reservation === null) {
-            return 'Reservasi tidak ditemukan. Periksa kode reservasi lalu coba lagi.';
-        }
-
-        $reservation->loadMissing('branch');
-        $branchName = $reservation->branch?->name ?? 'Nabe Coffee';
+        $name = BotText::name($reservation);
 
         if ($reservation->status === ReservationStatus::Completed) {
-            return "[{$branchName}] Reservasi {$reservation->reservation_code} sudah tercatat hadir (Selesai).";
+            return $this->result('ℹ️', "{$name} sudah tercatat hadir.", $reservation);
         }
 
         if (! $reservation->status->canTransitionTo(ReservationStatus::Completed)) {
-            return "[{$branchName}] Check-in gagal: status reservasi {$reservation->reservation_code} saat ini {$reservation->status->label()}.";
+            return $this->result('⚠️', "Check-in {$name} gagal karena statusnya {$reservation->status->label()}.", $reservation);
         }
 
         $reservation->update(['status' => ReservationStatus::Completed]);
 
-        return "[{$branchName}] Check-in reservasi {$reservation->reservation_code} berhasil dicatat (Selesai).";
+        return $this->result('🙌', "Check-in {$name} berhasil dicatat.", $reservation);
     }
 
-    private function markDownPayment(string $argument, string $rawAmount): string
+    private function markDownPayment(Reservation $reservation, string $rawAmount): string
     {
-        $reservation = $this->findByCodeOrId($argument);
-        if ($reservation === null) {
-            return 'Reservasi tidak ditemukan. Periksa kode reservasi lalu coba lagi.';
-        }
-
-        $reservation->loadMissing(['branch', 'payment', 'items']);
-        $branchName = $reservation->branch?->name ?? 'Nabe Coffee';
+        $name = BotText::name($reservation);
 
         if ($reservation->status === ReservationStatus::Canceled) {
-            return "[{$branchName}] Reservasi {$reservation->reservation_code} sudah dibatalkan sehingga DP tidak dapat ditandai.";
+            return $this->result('⚠️', "Reservasi {$name} sudah dibatalkan sehingga DP tidak dapat ditandai.", $reservation);
         }
 
         $parsedAmount = null;
         if ($rawAmount !== '') {
             $parsedAmount = $this->parseNominal($rawAmount);
             if ($parsedAmount === null) {
-                return 'Format nominal DP tidak valid. Contoh: /dp '.$reservation->reservation_code.' 100000, /dp '.$reservation->reservation_code.' 100.000, atau /dp '.$reservation->reservation_code.' 100rb.';
+                return 'Format nominal DP tidak valid. Contoh: *100000*, *100.000*, atau *100rb*.';
             }
 
             if ((int) ($reservation->payment?->total_amount ?? 0) === 0 && $parsedAmount > 100000000) {
-                return "[{$branchName}] Nominal DP melebihi batas wajar (maksimal Rp100.000.000). Periksa kembali nominalnya.";
+                return 'Nominal DP melebihi batas wajar (maksimal Rp100.000.000). Periksa kembali nominalnya.';
             }
         }
 
@@ -349,24 +643,21 @@ class WhatsAppGroupCommandHandler
                 $notesToSave,
             );
         } catch (ValidationException $e) {
-            $firstError = collect($e->errors())->flatten()->first() ?? 'Gagal menandai DP.';
-
-            return "[{$branchName}] {$firstError}";
+            return $this->result('⚠️', (string) (collect($e->errors())->flatten()->first() ?? 'Gagal menandai DP.'), $reservation);
         }
 
-        $paidLabel = 'Rp'.number_format((int) ($payment->paid_amount ?? 0), 0, ',', '.');
-        $emailSent = $payment->status !== $previousStatus || $parsedAmount !== null;
+        $paid = BotText::rupiah((int) ($payment->paid_amount ?? 0));
 
-        if ($emailSent) {
+        if ($payment->status !== $previousStatus || $parsedAmount !== null) {
             app(WhatsAppNotificationService::class)->sendCustomerNotice(
                 $reservation->fresh(),
                 WhatsAppNotificationService::KIND_PAYMENT,
             );
 
-            return "[{$branchName}] DP untuk {$reservation->reservation_code} ditandai diterima ({$paidLabel}). Konfirmasi DP dikirim ke email pelanggan.";
+            return $this->result('💰', "DP {$name} ditandai diterima: *{$paid}*.", $reservation, 'Konfirmasi DP dikirim ke email pelanggan.');
         }
 
-        return "[{$branchName}] DP untuk {$reservation->reservation_code} sudah berstatus DP diterima ({$paidLabel}).";
+        return $this->result('ℹ️', "DP {$name} sudah berstatus DP diterima ({$paid}).", $reservation);
     }
 
     /**
@@ -408,16 +699,31 @@ class WhatsAppGroupCommandHandler
     private function help(): string
     {
         return implode("\n", [
-            'Daftar perintah Bot Admin Nabe Coffee:',
-            '1. /hariini [cabang] — jadwal reservasi hari ini',
-            '2. /besok [cabang] — jadwal besok (persiapan ruang & bahan)',
-            '3. /pending [cabang] — daftar reservasi menunggu konfirmasi',
-            '4. /detail <kode> — rincian lengkap 1 reservasi',
-            '5. /konfirmasi <kode> — konfirmasi & kirim e-tiket email',
-            '6. /batal <kode> [alasan] — batalkan & kirim email pembeli',
-            '7. /checkin <kode> — tandai tamu sudah hadir',
-            '8. /dp <kode> [nominal] — tandai DP diterima & kirim email DP',
-            '9. /bantuan — tampilkan daftar perintah ini',
+            BotText::header('BOT ADMIN NABE', 'Tulis biasa saja, tanpa /'),
+            '',
+            '*Lihat jadwal*',
+            BotText::tree([
+                '*hari ini* atau *besok*',
+                '*pending* · yang perlu dikonfirmasi',
+                'Tambah nama cabang: *besok demangan*',
+            ]),
+            '',
+            '*Balas pesan reservasinya*',
+            BotText::tree([
+                '*konfirmasi* · kirim e-tiket',
+                '*batal* tempat penuh · dengan alasan',
+                '*dp* 100rb · DP diterima',
+                '*checkin* · tamu sudah datang',
+                '*detail* · lihat rinciannya',
+            ]),
+            '',
+            '*Atau pilih dari daftar*',
+            BotText::tree([
+                'Nomor: *konfirmasi 2*',
+                'Nama: *detail radit*',
+                '4 angka terakhir kode: *batal 0003*',
+            ]),
+            BotText::hint('Salah ketik sedikit tidak apa-apa. Ketik *bantuan* untuk melihat ini lagi.'),
         ]);
     }
 
@@ -426,113 +732,38 @@ class WhatsAppGroupCommandHandler
      */
     private function resolveBranchFilter(string $branchFilter): array
     {
-        $needle = trim($branchFilter);
+        $needle = CommandParser::normalize($branchFilter);
         if ($needle === '') {
             return ['branch' => null, 'error' => null];
         }
 
         $branches = Branch::query()->orderBy('id')->get();
-        $lowerNeedle = mb_strtolower($needle);
-
         $matches = $branches->filter(
-            fn (Branch $branch): bool => str_contains(mb_strtolower($branch->name), $lowerNeedle)
+            fn (Branch $branch): bool => str_contains(mb_strtolower($branch->name), $needle)
         )->values();
 
         if ($matches->isEmpty()) {
-            $available = $branches
-                ->map(fn (Branch $branch): string => $this->shortBranchName($branch->name))
-                ->implode(', ');
+            $matches = $branches->filter(function (Branch $branch) use ($needle): bool {
+                $short = mb_strtolower(BotText::branch($branch->name));
 
-            return [
-                'branch' => null,
-                'error' => "Cabang \"{$needle}\" tidak ditemukan. Pilihan cabang: {$available}.",
-            ];
+                return CommandParser::distance($needle, $short) <= CommandParser::tolerance($short);
+            })->values();
         }
 
-        if ($matches->count() > 1) {
-            $matchedNames = $matches
-                ->map(fn (Branch $branch): string => $this->shortBranchName($branch->name))
-                ->implode(', ');
-
-            return [
-                'branch' => null,
-                'error' => "Filter cabang \"{$needle}\" cocok dengan beberapa cabang. Pilih salah satu: {$matchedNames}.",
-            ];
+        if ($matches->count() === 1) {
+            return ['branch' => $matches->first(), 'error' => null];
         }
 
-        return ['branch' => $matches->first(), 'error' => null];
-    }
+        $names = ($matches->isEmpty() ? $branches : $matches)
+            ->map(fn (Branch $branch): string => BotText::branch($branch->name))
+            ->implode(', ');
+        $asked = BotText::clean($branchFilter, 40);
 
-    private function findByCodeOrId(string $argument): ?Reservation
-    {
-        if ($argument === '') {
-            return null;
-        }
-
-        if (ctype_digit($argument)) {
-            $byId = Reservation::query()->where('id', (int) $argument)->first();
-            if ($byId !== null) {
-                return $byId;
-            }
-        }
-
-        return Reservation::query()
-            ->whereRaw('UPPER(reservation_code) = ?', [strtoupper($argument)])
-            ->first();
-    }
-
-    private function formatReservationLine(Reservation $reservation, bool $includePrepDetails): string
-    {
-        $branchName = $this->shortBranchName($reservation->branch?->name);
-        $time = $this->slotStart($reservation);
-        $payment = $reservation->payment?->status->label() ?? 'Belum ada catatan';
-        $priority = ReservationPriorityDetector::isHighPriority($reservation) ? ' [PRIORITAS TINGGI]' : '';
-
-        $line = "- [{$branchName}] {$reservation->reservation_code} · {$time} · {$reservation->guest_count} tamu · {$reservation->statusLabel()} · {$payment} · {$reservation->contactName()}{$priority}";
-
-        if ($includePrepDetails) {
-            $prep = [];
-            if (filled($reservation->event_purpose)) {
-                $prep[] = ReservationNotificationMessage::sanitizeGroupText((string) $reservation->event_purpose);
-            }
-            if (is_array($reservation->facilities) && $reservation->facilities !== []) {
-                $prep[] = implode(', ', $reservation->facilities);
-            }
-            $orderCount = array_sum(array_column($reservation->orderLines(), 'quantity'));
-            if ($orderCount > 0) {
-                $prep[] = "Pre-order {$orderCount} item";
-            }
-            if ($prep !== []) {
-                $line .= ' ('.implode(' · ', $prep).')';
-            }
-        }
-
-        return $line;
-    }
-
-    private function shortBranchName(?string $name): string
-    {
-        $trimmed = trim((string) preg_replace('/^Nabe Coffee\s*/i', '', (string) $name));
-
-        return $trimmed !== '' ? $trimmed : ((string) $name ?: 'Nabe Coffee');
-    }
-
-    private function slotStart(Reservation $reservation): string
-    {
-        return $reservation->capacitySlot
-            ? substr((string) $reservation->capacitySlot->start_time, 0, 5)
-            : '-';
-    }
-
-    private function slotRange(Reservation $reservation): string
-    {
-        if ($reservation->capacitySlot === null) {
-            return '-';
-        }
-
-        $start = substr((string) $reservation->capacitySlot->start_time, 0, 5);
-        $end = substr((string) $reservation->capacitySlot->end_time, 0, 5);
-
-        return "{$start} - {$end} WIB";
+        return [
+            'branch' => null,
+            'error' => $matches->isEmpty()
+                ? "Cabang \"{$asked}\" tidak ditemukan. Pilihannya: {$names}."
+                : "Cabang \"{$asked}\" cocok dengan beberapa cabang. Pilih salah satu: {$names}.",
+        ];
     }
 }

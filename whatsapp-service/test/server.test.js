@@ -310,7 +310,7 @@ test('status fail-closed 503 bila secret belum dikonfigurasi dan body JSON rusak
     }
 });
 
-test('listener pesan masuk hanya meneruskan perintah "/" dari grup admin ke webhook Laravel', async () => {
+test('listener meneruskan pesan teks grup admin beserta pesan yang dibalas, dan hanya membalas yang ditangani Laravel', async () => {
     const webhookCalls = [];
     const replies = [];
 
@@ -319,15 +319,18 @@ test('listener pesan masuk hanya meneruskan perintah "/" dari grup admin ke webh
         webhookUrl: 'http://127.0.0.1:8000/whatsapp/webhook',
         secret: SECRET,
         fetchImpl: async (url, init) => {
-            webhookCalls.push({ url, headers: init.headers, body: JSON.parse(init.body) });
+            const body = JSON.parse(init.body);
+            webhookCalls.push({ url, headers: init.headers, body });
 
             return {
                 ok: true,
-                json: async () => ({ ok: true, handled: true, reply: 'Daftar reservasi hari ini.' }),
+                json: async () => (body.message === 'siap kak sudah oke'
+                    ? { ok: true, handled: false, reply: null }
+                    : { ok: true, handled: true, reply: `Jawaban ${body.message}` }),
             };
         },
-        sendReply: async (to, message) => {
-            replies.push({ to, message });
+        sendReply: async (to, message, quoted) => {
+            replies.push({ to, message, quotedId: quoted.key.id });
         },
     });
 
@@ -340,22 +343,52 @@ test('listener pesan masuk hanya meneruskan perintah "/" dari grup admin ke webh
             { key: { remoteJid: '6281234567890@s.whatsapp.net', fromMe: false, id: 'm2' }, message: { conversation: '/hariini' } },
             // Grup lain -> abaikan
             { key: { remoteJid: '120363099999999999@g.us', fromMe: false, id: 'm3' }, message: { conversation: '/hariini' } },
-            // Obrolan biasa di grup admin tanpa "/" -> abaikan
+            // Foto tanpa teks -> abaikan
+            { key: { remoteJid: ADMIN_GROUP, fromMe: false, id: 'm3b' }, message: { imageMessage: {} } },
+            // Obrolan biasa -> diteruskan, tetapi tidak dibalas karena Laravel mendiamkannya
             { key: { remoteJid: ADMIN_GROUP, fromMe: false, id: 'm4' }, message: { conversation: 'siap kak sudah oke' } },
             // Perintah valid di grup admin -> teruskan ke Laravel & balas ke grup
-            { key: { remoteJid: ADMIN_GROUP, fromMe: false, id: 'm5' }, message: { extendedTextMessage: { text: '/hariini soragan' } } },
+            { key: { remoteJid: ADMIN_GROUP, fromMe: false, id: 'm5', participant: '111@lid' }, message: { extendedTextMessage: { text: 'besok soragan' } } },
+            // Balasan ke pesan bot, di grup dengan pesan sementara
+            {
+                key: { remoteJid: ADMIN_GROUP, fromMe: false, id: 'm5b', participant: '222@lid' },
+                message: {
+                    ephemeralMessage: {
+                        message: {
+                            extendedTextMessage: {
+                                text: 'konfirmasi',
+                                contextInfo: { quotedMessage: { conversation: 'Radit\n└ NABE-20261227-0003' } },
+                            },
+                        },
+                    },
+                },
+            },
+            // Balasan ke foto tetap ditandai sebagai balasan
+            {
+                key: { remoteJid: ADMIN_GROUP, fromMe: false, id: 'm5c', participant: '222@lid' },
+                message: { extendedTextMessage: { text: 'besok', contextInfo: { quotedMessage: { imageMessage: {} } } } },
+            },
         ],
     });
 
-    assert.strictEqual(webhookCalls.length, 1);
-    assert.strictEqual(webhookCalls[0].headers['x-whatsapp-secret'], SECRET);
-    assert.deepStrictEqual(webhookCalls[0].body, {
+    assert.deepStrictEqual(webhookCalls.map((call) => call.body.message_id), ['m4', 'm5', 'm5b', 'm5c']);
+    assert.strictEqual(webhookCalls[1].headers['x-whatsapp-secret'], SECRET);
+    assert.deepStrictEqual(webhookCalls[1].body, {
         group_jid: ADMIN_GROUP,
-        message: '/hariini soragan',
+        message: 'besok soragan',
         message_id: 'm5',
+        quoted_text: null,
+        sender: '111@lid',
         from_me: false,
     });
-    assert.deepStrictEqual(replies, [{ to: ADMIN_GROUP, message: 'Daftar reservasi hari ini.' }]);
+    assert.strictEqual(webhookCalls[2].body.quoted_text, 'Radit\n└ NABE-20261227-0003');
+    assert.strictEqual(webhookCalls[2].body.sender, '222@lid');
+    assert.strictEqual(webhookCalls[3].body.quoted_text, '[media]');
+    assert.deepStrictEqual(replies, [
+        { to: ADMIN_GROUP, message: 'Jawaban besok soragan', quotedId: 'm5' },
+        { to: ADMIN_GROUP, message: 'Jawaban konfirmasi', quotedId: 'm5b' },
+        { to: ADMIN_GROUP, message: 'Jawaban besok', quotedId: 'm5c' },
+    ]);
 
     // Riwayat lama (append) tidak boleh memicu perintah ulang.
     const historyResult = await handler({
@@ -366,7 +399,7 @@ test('listener pesan masuk hanya meneruskan perintah "/" dari grup admin ke webh
     });
 
     assert.strictEqual(historyResult.processed, 0);
-    assert.strictEqual(webhookCalls.length, 1);
+    assert.strictEqual(webhookCalls.length, 4);
 });
 
 test('listener mencatat log dan memberi balasan singkat saat webhook gagal HTTP atau timeout', async () => {
@@ -399,6 +432,19 @@ test('listener mencatat log dan memberi balasan singkat saat webhook gagal HTTP 
     assert.strictEqual(replies[0].to, ADMIN_GROUP);
     assert.ok(replies[0].message.includes('HTTP 503'));
     assert.ok(logged.some((msg) => msg.includes('HTTP 503') && !msg.includes(SECRET)));
+
+    // Obrolan biasa tidak dibalas error saat server bermasalah, perintah tanpa "/" tetap dikabari.
+    await failStatusHandler({
+        type: 'notify',
+        messages: [{ key: { remoteJid: ADMIN_GROUP, fromMe: false, id: 'm7b' }, message: { conversation: 'pagi semua' } }],
+    });
+    assert.strictEqual(replies.length, 1);
+    await failStatusHandler({
+        type: 'notify',
+        messages: [{ key: { remoteJid: ADMIN_GROUP, fromMe: false, id: 'm7c' }, message: { conversation: 'konfirmasi 2' } }],
+    });
+    assert.strictEqual(replies.length, 2);
+    replies.pop();
 
     const timeoutHandler = createIncomingCommandHandler({
         adminGroupJid: ADMIN_GROUP,

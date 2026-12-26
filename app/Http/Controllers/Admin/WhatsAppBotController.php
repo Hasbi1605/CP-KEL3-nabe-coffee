@@ -166,7 +166,7 @@ class WhatsAppBotController extends Controller
         }
 
         $timestamp = now('Asia/Jakarta')->format('d M Y, H:i').' WIB';
-        $fixedMessage = "[Nabe Coffee] Tes koneksi Bot WhatsApp Admin berhasil ({$timestamp}). Ketik /bantuan untuk daftar perintah admin.";
+        $fixedMessage = "[Nabe Coffee] Tes koneksi Bot WhatsApp Admin berhasil ({$timestamp}). Ketik *bantuan* untuk daftar perintah.";
 
         try {
             $result = $gateway->send($groupJid, $fixedMessage);

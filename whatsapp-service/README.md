@@ -7,7 +7,7 @@ lintas semua cabang** Nabe Coffee (tugas 7.1/7.2/7.3). Keputusan PM 25 Des 2026:
   — bot WhatsApp **tidak** mengirim pesan ke nomor pribadi atau nomor pelanggan.
 - **Grup admin WhatsApp** menerima notifikasi operasional (reservasi baru,
   eskalasi >15 menit, ubah/batal mandiri, lamaran/partnership/proposal baru,
-  dan ringkasan harian 08.00 WIB) serta meneruskan 9 perintah `/` admin ke
+  dan ringkasan harian 08.00 WIB) serta meneruskan pesan teks admin ke
   webhook Laravel (`POST /whatsapp/webhook`).
 
 Dokumentasi lengkap (pairing QR, ambil JID grup `@g.us`, 9 perintah admin,

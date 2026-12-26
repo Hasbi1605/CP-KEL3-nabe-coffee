@@ -163,7 +163,7 @@ Route::post('/telegram/webhook', TelegramWebhookController::class)
     ->name('telegram.webhook');
 Route::post('/whatsapp/webhook', WhatsAppWebhookController::class)
     ->withoutMiddleware([ValidateCsrfToken::class])
-    ->middleware('throttle:60,1')
+    ->middleware('throttle:120,1')
     ->name('whatsapp.webhook');
 Route::post('/chatbot/message', [ChatbotController::class, 'message'])
     ->middleware('throttle:30,1')

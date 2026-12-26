@@ -91,7 +91,7 @@ class WhatsAppAdminGroupTest extends TestCase
             'estimated_walk_in' => 0,
         ]);
 
-        // 1. Reservasi prioritas tinggi (rombongan >= 10 orang): tepat 1 pesan + badge [PRIORITAS TINGGI], tanpa HP/email.
+        // 1. Reservasi prioritas tinggi (rombongan >= 10 orang): tepat 1 pesan + tanda prioritas, tanpa HP/email.
         app(DatabaseReservationCreator::class)->createPending([
             'branch_id' => $branch->id,
             'reservation_date' => $slot->date->toDateString(),
@@ -107,12 +107,13 @@ class WhatsAppAdminGroupTest extends TestCase
         $this->assertCount(1, $fake->sent);
         $prioMsg = $fake->sent[0]['message'];
         $this->assertSame(self::ADMIN_GROUP, $fake->sent[0]['to']);
-        $this->assertStringStartsWith('[Nabe Coffee Soragan]', $prioMsg);
-        $this->assertStringContainsString('[PRIORITAS TINGGI]', $prioMsg);
+        $this->assertStringContainsString('Reservasi baru · Soragan', $prioMsg);
+        $this->assertStringContainsString('PRIORITAS TINGGI', $prioMsg);
+        $this->assertStringContainsString('Balas pesan ini: *konfirmasi*', $prioMsg);
         $this->assertStringNotContainsString('081234560001', $prioMsg);
         $this->assertStringNotContainsString('rina-privasi@example.com', $prioMsg);
 
-        // 2. Reservasi reguler (auto-confirm): tepat 1 pesan dengan info Auto-Confirm, tanpa HP/email.
+        // 2. Reservasi reguler (auto-confirm): tepat 1 pesan dengan info terkonfirmasi otomatis, tanpa HP/email.
         app(DatabaseReservationCreator::class)->createPending([
             'branch_id' => $branch->id,
             'reservation_date' => $slot->date->toDateString(),
@@ -127,8 +128,9 @@ class WhatsAppAdminGroupTest extends TestCase
 
         $this->assertCount(2, $fake->sent);
         $regMsg = $fake->sent[1]['message'];
-        $this->assertStringStartsWith('[Nabe Coffee Soragan]', $regMsg);
-        $this->assertStringContainsString('Auto-Confirm', $regMsg);
+        $this->assertStringContainsString('Soragan', $regMsg);
+        $this->assertStringContainsString('Terkonfirmasi otomatis', $regMsg);
+        $this->assertStringNotContainsString('PRIORITAS', $regMsg);
         $this->assertStringNotContainsString('081234560002', $regMsg);
         $this->assertStringNotContainsString('budi-privasi@example.com', $regMsg);
     }
@@ -167,7 +169,7 @@ class WhatsAppAdminGroupTest extends TestCase
         // 1. Eskalasi > 15 menit
         $this->artisan('app:escalate-unconfirmed-reservations')->assertExitCode(0);
         $this->assertCount(1, $fake->sent);
-        $this->assertStringContainsString('ESKALASI >15 MENIT', $fake->sent[0]['message']);
+        $this->assertStringContainsString('BELUM DIKONFIRMASI', $fake->sent[0]['message']);
         $this->assertStringNotContainsString('081299998888', $fake->sent[0]['message']);
 
         // 2. Reschedule mandiri oleh pelanggan
@@ -182,13 +184,13 @@ class WhatsAppAdminGroupTest extends TestCase
         $statusService->reschedule($confirmed, $slot2);
 
         $this->assertCount(2, $fake->sent);
-        $this->assertStringContainsString('UBAH JADWAL', $fake->sent[1]['message']);
+        $this->assertStringContainsString('JADWAL DIUBAH', $fake->sent[1]['message']);
         $this->assertStringNotContainsString('081299998888', $fake->sent[1]['message']);
 
         // 3. Batal mandiri oleh pelanggan
         $statusService->cancel($confirmed->fresh());
         $this->assertCount(3, $fake->sent);
-        $this->assertStringContainsString('PEMBATALAN RESERVASI', $fake->sent[2]['message']);
+        $this->assertStringContainsString('RESERVASI DIBATALKAN', $fake->sent[2]['message']);
         $this->assertStringNotContainsString('081299998888', $fake->sent[2]['message']);
 
         // 4. Aksi admin di web (Terima/Check-in/Tolak) TIDAK spam ke grup WA
@@ -220,12 +222,14 @@ class WhatsAppAdminGroupTest extends TestCase
         $jobMsg = $fake->sent[3]['message'];
         $partnerMsg = $fake->sent[4]['message'];
 
-        $this->assertStringContainsString('[Demangan] LAMARAN BARU', $jobMsg);
+        $this->assertStringContainsString('LAMARAN BARU', $jobMsg);
+        $this->assertStringContainsString('Demangan', $jobMsg);
         $this->assertStringNotContainsString('081277776666', $jobMsg);
         $this->assertStringNotContainsString('bagas-rahasia@example.com', $jobMsg);
         $this->assertStringNotContainsString('jawaban-rahasia', $jobMsg);
 
-        $this->assertStringContainsString('[Semua Cabang] PARTNERSHIP BARU', $partnerMsg);
+        $this->assertStringContainsString('PARTNERSHIP BARU', $partnerMsg);
+        $this->assertStringContainsString('Semua Cabang', $partnerMsg);
         $this->assertStringNotContainsString('081255554444', $partnerMsg);
         $this->assertStringNotContainsString('sinta-partner@example.com', $partnerMsg);
     }
@@ -473,7 +477,7 @@ class WhatsAppAdminGroupTest extends TestCase
                 $helpReply = $this->postWebhook(['group_jid' => self::ADMIN_GROUP, 'message' => $helpCmd])
                     ->assertOk()
                     ->json('reply');
-                foreach (['/hariini', '/besok', '/pending', '/detail', '/konfirmasi', '/batal', '/checkin', '/dp', '/bantuan'] as $name) {
+                foreach (['hari ini', 'besok', 'pending', 'detail', 'konfirmasi', 'batal', 'checkin', 'dp', 'bantuan'] as $name) {
                     $this->assertStringContainsString($name, $helpReply);
                 }
             }
@@ -570,9 +574,10 @@ class WhatsAppAdminGroupTest extends TestCase
         $this->assertStringContainsString('NABE-RESCH-01', $pendingReply);
         $this->assertStringContainsString('Dijadwal Ulang', $pendingReply);
 
-        // 2. whatsappGroupBody untuk Rescheduled menyertakan baris Aksi & menyamarkan HP/email pada Catatan
+        // 2. whatsappGroupBody untuk Rescheduled menyertakan petunjuk balasan & menyamarkan HP/email pada Catatan
         $groupMsg = ReservationNotificationMessage::whatsappGroupBody($rescheduled, ReservationNotificationKind::STATUS_CHANGED);
-        $this->assertStringContainsString('Aksi: /konfirmasi NABE-RESCH-01', $groupMsg);
+        $this->assertStringContainsString('Balas pesan ini: *konfirmasi*', $groupMsg);
+        $this->assertStringContainsString("└ NABE-RESCH-01\n", $groupMsg);
         $this->assertStringContainsString('dekat colokan', $groupMsg);
         $this->assertStringNotContainsString('0812-3456-7890', $groupMsg);
         $this->assertStringNotContainsString('hana.pribadi@gmail.com', $groupMsg);

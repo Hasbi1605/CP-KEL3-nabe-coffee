@@ -22,22 +22,36 @@ sesuai keputusan PM 25 Des 2026:
 
 ## Fungsi Bot Grup Admin
 
-1. **Notifikasi operasional ke grup admin** (diawali nama cabang, **tanpa** nomor HP/email/CV/data sensitif pelanggan):
-   - Reservasi baru masuk (1 pesan per reservasi; label `(Auto-Confirm)` untuk reguler atau `[PRIORITAS TINGGI]` untuk rombongan ≥10 tamu / meeting room / event)
+1. **Notifikasi operasional ke grup admin** (menyebut nama cabang, **tanpa** nomor HP/email/CV/data sensitif pelanggan):
+   - Reservasi baru masuk (1 pesan per reservasi; status "Terkonfirmasi otomatis" untuk reguler atau judul ⚡ PRIORITAS TINGGI untuk rombongan ≥10 tamu / meeting room / event)
    - Eskalasi >15 menit belum dikonfirmasi (`app:escalate-unconfirmed-reservations`)
    - Pembatalan & ubah jadwal mandiri oleh pelanggan dari halaman Cek Status
    - Lamaran kerja, Partnership, dan Proposal baru masuk (ringkas + tautan admin)
    - Ringkasan jadwal harian otomatis pukul **08.00 WIB** (`app:send-daily-digest`)
-2. **9 Perintah Admin lintas cabang di grup WA:**
-   - `/hariini [cabang]` — daftar reservasi hari ini (semua cabang atau filter nama cabang)
-   - `/besok [cabang]` — daftar reservasi besok (persiapan ruang & bahan)
-   - `/pending [cabang]` — daftar reservasi yang menunggu konfirmasi
-   - `/detail <kode>` — ringkasan 1 reservasi (cabang, jadwal, tamu, pre-order, acara/fasilitas, status DP — tanpa nomor HP)
-   - `/konfirmasi <kode>` — konfirmasi reservasi → kirim e-tiket ke **email pembeli**
-   - `/batal <kode> [alasan]` — batalkan reservasi → kirim kabar pembatalan ke **email pembeli**
-   - `/checkin <kode>` — tandai tamu hadir (`completed`)
-   - `/dp <kode> [nominal]` — tandai DP diterima (`down_payment_received`) → kirim konfirmasi DP ke **email pembeli**
-   - `/bantuan` (alias `/help`) — tampilkan daftar perintah singkat
+2. **9 perintah admin lintas cabang di grup WA.** Ditulis seperti bicara biasa; awalan `/` tetap boleh.
+
+   | Tulis | Hasil |
+   |---|---|
+   | `hari ini [cabang]`, `besok [cabang]` | Jadwal hari ini atau besok |
+   | `pending [cabang]` | Reservasi yang menunggu konfirmasi |
+   | `detail` | Rincian satu reservasi, tanpa nomor HP |
+   | `konfirmasi` | Dikonfirmasi, e-tiket ke **email pembeli** |
+   | `batal [alasan]` | Dibatalkan, kabar ke **email pembeli** |
+   | `checkin` | Tamu hadir (`completed`) |
+   | `dp [nominal]` | DP diterima (`down_payment_received`), kabar ke **email pembeli** |
+   | `bantuan` | Daftar perintah |
+
+   **Memilih reservasinya**, dari yang paling mudah:
+   1. balas pesan bot tentang reservasi itu: `konfirmasi`;
+   2. nomor di daftar: `konfirmasi 2`, atau balas daftarnya;
+   3. nama pelanggan atau 4 angka terakhir kode: `detail radit`, `batal 0003 tempat penuh`;
+   4. kode lengkap: `konfirmasi NABE-20261227-0003`.
+
+   **Yang perlu diketahui:**
+   - Salah ketik sedikit tetap dikenali (`konfrimasi`, `bsok dmangan`).
+   - Kalau pilihannya masih tebakan (dari nama, 4 angka, atau nomor dari daftar admin lain), bot bertanya dulu dan menunggu `ya`/`tidak` dari admin yang sama selama 5 menit. `batal` dan `checkin` hanya langsung jalan kalau reservasinya ditunjuk dengan balasan atau kode lengkap.
+   - Obrolan biasa didiamkan. Pesan tanpa `/` hanya dijawab kalau jelas perintah, jadi "besok libur ya" tidak memunculkan apa-apa.
+   - Kode reservasi di pesan bot harus tetap di barisnya sendiri, karena itulah yang dibaca saat pesannya dibalas (`ReservationPicker::fromQuote`).
 
 ## Menjalankan service Baileys
 
@@ -81,10 +95,11 @@ bot 100% dari dashboard **`/admin/whatsapp-bot`** tanpa terminal/SSH:
   menolak bila `WHATSAPP_ADMIN_GROUP_JID` belum diatur (`503 admin_group_not_configured`),
   dan menolak grup lain di luar `WHATSAPP_ADMIN_GROUP_JID` (`403 recipient_not_allowed`).
 - Listener `messages.upsert` mengabaikan riwayat sinkronisasi (`append`),
-  pesan milik bot sendiri (`fromMe`), chat pribadi / grup lain, serta obrolan
-  biasa yang tidak diawali `/`. Perintah `/` dari grup admin diteruskan ke
-  `WHATSAPP_COMMAND_WEBHOOK_URL` dengan header `X-WhatsApp-Secret`, dan
-  webhook Laravel membalas hasilnya ke grup admin.
+  pesan milik bot sendiri (`fromMe`), chat pribadi / grup lain, serta pesan
+  tanpa teks. Semua pesan teks grup admin, beserta teks yang dibalas dan ID
+  pengirimnya, diteruskan ke `WHATSAPP_COMMAND_WEBHOOK_URL` dengan header
+  `X-WhatsApp-Secret`. Laravel yang memilah perintah dan obrolan; obrolan
+  tidak disimpan maupun dicatat di log.
 - Service secara default bind ke `127.0.0.1` (`WHATSAPP_HOST`). **Jangan
   mengekspos port Baileys ke internet.**
 

@@ -4,6 +4,7 @@ namespace App\Notifications;
 
 use App\Enums\ReservationStatus;
 use App\Models\Reservation;
+use App\Services\WhatsApp\Bot\BotText;
 use Carbon\Carbon;
 
 class ReservationNotificationMessage
@@ -101,7 +102,8 @@ class ReservationNotificationMessage
 
     /**
      * Format pesan khusus grup WhatsApp admin lintas semua cabang:
-     * nama cabang tampil di baris pertama dan tanpa nomor HP / email pelanggan.
+     * tanpa nomor HP / email pelanggan. Admin cukup membalas pesan ini, jadi kode
+     * reservasi harus tetap berada di barisnya sendiri (lihat ReservationPicker).
      *
      * @param  array<string, mixed>  $context
      */
@@ -109,78 +111,45 @@ class ReservationNotificationMessage
     {
         $reservation->loadMissing(['branch', 'customer', 'capacitySlot', 'items', 'payment']);
 
-        $branchName = $reservation->branch?->name ?? 'Nabe Coffee';
-        $date = $reservation->reservation_date
-            ? Carbon::parse($reservation->reservation_date)->locale('id')->translatedFormat('d M Y')
-            : '-';
-
-        $timeRange = '-';
-        if ($reservation->capacitySlot !== null) {
-            $start = substr((string) $reservation->capacitySlot->start_time, 0, 5);
-            $end = substr((string) $reservation->capacitySlot->end_time, 0, 5);
-            $timeRange = "{$start} - {$end} WIB";
-        }
-
-        $isHighPriority = ReservationPriorityDetector::isHighPriority($reservation, $context);
-        $isAutoConfirmed = $kind === ReservationNotificationKind::NEW_RESERVATION
+        $autoConfirmed = $kind === ReservationNotificationKind::NEW_RESERVATION
             && $reservation->status === ReservationStatus::Confirmed;
 
-        $header = match ($kind) {
-            ReservationNotificationKind::NEW_RESERVATION => $isAutoConfirmed
-                ? 'RESERVASI BARU MASUK (Auto-Confirm)'
-                : 'RESERVASI BARU MASUK',
-            ReservationNotificationKind::HIGH_PRIORITY => 'RESERVASI BARU MASUK [PRIORITAS TINGGI]',
-            ReservationNotificationKind::ESCALATION => 'ESKALASI >15 MENIT BELUM DIKONFIRMASI [PRIORITAS TINGGI]',
-            ReservationNotificationKind::CANCELED => 'PEMBATALAN RESERVASI',
-            ReservationNotificationKind::STATUS_CHANGED => 'UBAH JADWAL RESERVASI',
-            default => 'NOTIFIKASI RESERVASI',
+        // Judul dan anak judul harus muat satu baris di layar HP supaya bingkainya tidak pecah.
+        $branch = BotText::branch($reservation->branch?->name);
+        [$icon, $title, $subtitle] = match ($kind) {
+            ReservationNotificationKind::NEW_RESERVATION => ['🔔', 'RESERVASI BARU', $branch],
+            ReservationNotificationKind::HIGH_PRIORITY => ['⚡', 'PRIORITAS TINGGI', "Reservasi baru · {$branch}"],
+            ReservationNotificationKind::ESCALATION => ['⏰', 'BELUM DIKONFIRMASI', "Lewat 15 menit · {$branch}"],
+            ReservationNotificationKind::CANCELED => ['🚫', 'RESERVASI DIBATALKAN', $branch],
+            ReservationNotificationKind::STATUS_CHANGED => ['🔁', 'JADWAL DIUBAH', $branch],
+            default => ['☕', 'KABAR RESERVASI', $branch],
         };
 
+        $eventPurpose = $context['event_purpose'] ?? $reservation->event_purpose;
+        $facilities = $context['facilities'] ?? $reservation->facilities;
+        $notes = $context['notes'] ?? $reservation->notes;
+        $orderCount = array_sum(array_column($reservation->orderLines(), 'quantity'));
+
         $lines = [
-            "[{$branchName}] {$header}",
-            'Kode: '.$reservation->reservation_code,
-            'Tanggal: '.$date,
-            'Jam: '.$timeRange,
-            'Tamu: '.$reservation->guest_count.' orang'.($isHighPriority ? ' [PRIORITAS TINGGI]' : ''),
-            'Pelanggan: '.$reservation->contactName(),
-            'Status: '.$reservation->status->label(),
+            BotText::header($title, $subtitle, $icon),
+            BotText::name($reservation)." · {$reservation->guest_count} orang".BotText::priority($reservation, $context),
+            BotText::date($reservation, 'l, j F Y'),
+            BotText::range($reservation),
+            '',
+            BotText::tree([
+                'Status: '.($autoConfirmed ? 'Terkonfirmasi otomatis' : $reservation->status->label()),
+                ! empty($context['previous_schedule']) ? 'Jadwal lama: '.$context['previous_schedule'] : null,
+                is_string($eventPurpose) && filled($eventPurpose) ? 'Acara: '.BotText::clean($eventPurpose) : null,
+                is_array($facilities) && $facilities !== [] ? 'Fasilitas: '.implode(', ', $facilities) : null,
+                $orderCount > 0 ? "Pre-order: {$orderCount} item · ".BotText::rupiah($reservation->preorderTotal()) : null,
+                filled($reservation->cancel_reason) ? 'Alasan: '.BotText::clean($reservation->cancel_reason) : null,
+                is_string($notes) && filled($notes) ? 'Catatan: '.BotText::clean($notes, 500) : null,
+                $reservation->reservation_code,
+            ]),
         ];
 
-        $eventPurpose = $context['event_purpose'] ?? $reservation->event_purpose;
-        if (is_string($eventPurpose) && trim($eventPurpose) !== '') {
-            $lines[] = 'Acara: '.self::sanitizeGroupText($eventPurpose);
-        }
-
-        $facilities = $context['facilities'] ?? $reservation->facilities;
-        if (is_array($facilities) && $facilities !== []) {
-            $lines[] = 'Fasilitas: '.implode(', ', $facilities);
-        }
-
-        $orderLines = $reservation->orderLines();
-        if ($orderLines !== []) {
-            $totalItems = array_sum(array_column($orderLines, 'quantity'));
-            $lines[] = 'Pre-order: '.$totalItems.' item (Rp'.number_format($reservation->preorderTotal(), 0, ',', '.').')';
-        }
-
-        if (! empty($context['previous_schedule'])) {
-            $lines[] = 'Jadwal Sebelumnya: '.$context['previous_schedule'];
-        }
-
-        if (! empty($context['previous_status'])) {
-            $lines[] = 'Status Sebelumnya: '.$context['previous_status'];
-        }
-
-        if (filled($reservation->cancel_reason)) {
-            $lines[] = 'Alasan: '.$reservation->cancel_reason;
-        }
-
-        $notes = $context['notes'] ?? $reservation->notes;
-        if (is_string($notes) && trim($notes) !== '') {
-            $lines[] = 'Catatan: '.self::sanitizeGroupText($notes);
-        }
-
         if (in_array($reservation->status, [ReservationStatus::Pending, ReservationStatus::Rescheduled], true)) {
-            $lines[] = 'Aksi: /konfirmasi '.$reservation->reservation_code.' · /detail '.$reservation->reservation_code;
+            $lines[] = BotText::hint('Balas pesan ini: *konfirmasi*, *batal* + alasan, atau *detail*');
         }
 
         return implode("\n", $lines);

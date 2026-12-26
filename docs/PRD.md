@@ -122,7 +122,7 @@ Penomoran mengikuti tabel use case description di laporan Bab 3.3.
 
 ### UC-10 Merespons Notifikasi Admin (Grup WhatsApp / Email / Telegram)
 - Saat ada reservasi baru, sistem mengirim notifikasi ke **satu grup WhatsApp admin** (semua cabang, tanpa nomor HP pelanggan) dan email cabang terkait. Kode Telegram tetap tersedia sebagai cadangan.
-- Perintah bot dari admin di grup:
+- Perintah bot dari admin di grup. Awalan `/` boleh dihilangkan, salah ketik ringan tetap dikenali, dan `<kode>` bisa diganti dengan membalas pesan reservasinya, nomor di daftar, nama pelanggan, atau 4 angka terakhir kode (pilihan yang belum pasti ditanyakan dulu):
   - `/hariini [cabang]` menampilkan daftar reservasi hari ini;
   - `/besok [cabang]` menampilkan daftar reservasi besok;
   - `/pending [cabang]` menampilkan daftar reservasi menunggu konfirmasi;
@@ -135,7 +135,7 @@ Penomoran mengikuti tabel use case description di laporan Bab 3.3.
 - **Hybrid Auto-Confirm (keputusan PM 25 Des 2026):** reservasi reguler (≤9 orang, bukan acara/meeting room, tanpa DP wajib — termasuk pre-order Bayar di Outlet) langsung otomatis `confirmed` dan langsung menerbitkan e-tiket ke email pelanggan; reservasi rombongan ≥10 orang, meeting room/acara, atau yang memerlukan verifikasi DP tetap `pending` menunggu admin.
 - **Ringkasan harian 08.00 WIB:** sistem mengirim ringkasan jadwal reservasi hari ini dan daftar `pending` setiap pukul 08.00 WIB ke email admin (dan grup WA admin pada #177).
 - Kalau 15 menit belum dikonfirmasi (prioritas tinggi), sistem melakukan **eskalasi** ke penanggung jawab cabang.
-- Perintah tidak valid dijawab "Perintah tidak dikenali" beserta petunjuk `/bantuan`.
+- Perintah berawalan `/` yang tidak valid dijawab "Perintah tidak dikenali" beserta petunjuk `bantuan`. Obrolan biasa tidak dijawab.
 
 ### UC-11 Mengelola Status Reservasi Outlet (Admin Cabang, web)
 - Daftar reservasi harian outlet. Aksi yang tersedia:

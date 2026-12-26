@@ -11,6 +11,7 @@ use App\Models\Inquiry;
 use App\Models\JobApplication;
 use App\Models\NotificationLog;
 use App\Models\User;
+use App\Services\WhatsApp\Bot\BotText;
 use Illuminate\Support\Str;
 use Throwable;
 
@@ -183,23 +184,24 @@ class SubmissionNotificationDispatcher
         ]);
     }
 
-    /** Format grup WA admin: cabang/area di baris pertama, tetap tanpa data sensitif. */
+    /** Format grup WA admin, tetap tanpa data sensitif. */
     private function whatsappGroupBody(JobApplication|Inquiry $record): string
     {
         $isApplication = $record instanceof JobApplication;
         $place = $isApplication
             ? $record->opening->placeName()
             : ($record->branch?->name ?? 'Semua Cabang');
-        $header = $isApplication ? 'LAMARAN BARU' : Str::upper($record->type->label()).' BARU';
 
         return implode("\n", [
-            "[{$place}] {$header}",
-            'Kode: '.$record->code,
-            'Nama: '.Str::squish($record->name),
-            $isApplication
-                ? 'Posisi: '.$record->opening->title
-                : 'Tentang: '.Str::squish($record->event_name ?? $record->category),
-            'Admin: '.$record->adminUrl(),
+            BotText::header($isApplication ? 'LAMARAN BARU' : Str::upper($record->type->label()).' BARU', $place, '📬'),
+            '*'.BotText::clean($record->name, 60).'*',
+            BotText::tree([
+                $isApplication
+                    ? 'Posisi: '.$record->opening->title
+                    : 'Tentang: '.BotText::clean($record->event_name ?? $record->category),
+                'Kode: '.$record->code,
+            ]),
+            $record->adminUrl(),
         ]);
     }
 }
