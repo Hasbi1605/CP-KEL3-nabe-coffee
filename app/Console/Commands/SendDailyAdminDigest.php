@@ -12,6 +12,7 @@ use App\Notifications\BranchNotificationDispatcher;
 use App\Notifications\EmailViewDataBuilder;
 use App\Services\WhatsApp\Bot\BotText;
 use App\Services\WhatsApp\Bot\ReservationPicker;
+use App\Services\WhatsApp\Bot\SubmissionDesk;
 use App\Services\WhatsApp\WhatsAppBotSettingsService;
 use App\Services\WhatsApp\WhatsAppGateway;
 use Carbon\Carbon;
@@ -307,6 +308,7 @@ class SendDailyAdminDigest extends Command
                 "*{$totals['reservations']}* reservasi · {$totals['guests']} tamu",
                 "*{$totals['pending']}* menunggu konfirmasi",
                 $totals['high_priority'] > 0 ? "*{$totals['high_priority']}* prioritas tinggi ⚡" : null,
+                ($unread = app(SubmissionDesk::class)->unreadSummary()) !== '' ? "Belum dibaca: {$unread}" : null,
             ]),
         ];
 
