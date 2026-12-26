@@ -10,6 +10,8 @@ use App\Models\NotificationLog;
 use App\Models\Reservation;
 use App\Notifications\BranchNotificationDispatcher;
 use App\Notifications\EmailViewDataBuilder;
+use App\Services\WhatsApp\Bot\BotText;
+use App\Services\WhatsApp\Bot\ReservationPicker;
 use App\Services\WhatsApp\WhatsAppBotSettingsService;
 use App\Services\WhatsApp\WhatsAppGateway;
 use Carbon\Carbon;
@@ -158,8 +160,7 @@ class SendDailyAdminDigest extends Command
         }
 
         $digestKey = self::KIND_DAILY_DIGEST.':'.$dateStr;
-        $viewData = $this->collectDigestViewData($date, $dateStr, $branches);
-        $plainText = $this->plainText($viewData);
+        [$plainText, $codes] = $this->whatsappText($this->collectDigestViewData($date, $dateStr, $branches));
 
         if ($adminGroupJid === '') {
             NotificationLog::create([
@@ -213,6 +214,8 @@ class SendDailyAdminDigest extends Command
             if (! $result->ok) {
                 throw new \RuntimeException($result->error ?? 'Gateway WhatsApp menolak pengiriman.');
             }
+
+            app(ReservationPicker::class)->rememberList($adminGroupJid, $codes);
 
             $log->update([
                 'status' => NotificationStatus::Sent,
@@ -275,6 +278,65 @@ class SendDailyAdminDigest extends Command
             $upcomingPending,
             $totalPendingCount,
         );
+    }
+
+    /**
+     * Ringkasan untuk grup: bernomor, supaya admin bisa membalas "konfirmasi 3".
+     *
+     * @param  array<string, mixed>  $viewData
+     * @return array{0: string, 1: array<int, string>} isi pesan, dan nomor => kode reservasi
+     */
+    private function whatsappText(array $viewData): array
+    {
+        $totals = $viewData['totals'];
+        $codes = [];
+        $item = function (array $row, string $detail) use (&$codes): string {
+            $number = count($codes) + 1;
+            $codes[$number] = $row['code'];
+
+            return BotText::item(
+                $number,
+                str_replace(':', '.', substr($row['time'], 0, 5)).' · *'.BotText::clean($row['customer_name'], 60)."* · {$row['guests']} orang".(($row['is_high_priority'] ?? false) ? ' ⚡' : ''),
+                [$detail],
+                $row['code'],
+            );
+        };
+
+        $blocks = [
+            BotText::header('JADWAL HARI INI', $viewData['dateLabel'], '☀️')."\n".BotText::tree([
+                "*{$totals['reservations']}* reservasi · {$totals['guests']} tamu",
+                "*{$totals['pending']}* menunggu konfirmasi",
+                $totals['high_priority'] > 0 ? "*{$totals['high_priority']}* prioritas tinggi ⚡" : null,
+            ]),
+        ];
+
+        foreach ($viewData['branches'] as $branch) {
+            $title = '📍 *'.$branch['name'].'*';
+            if ($branch['reservations'] === []) {
+                $blocks[] = "{$title}\nBelum ada reservasi.";
+
+                continue;
+            }
+
+            $blocks[] = "{$title} · {$branch['today_count']} reservasi";
+            foreach ($branch['reservations'] as $row) {
+                $blocks[] = $item($row, $row['status_label']);
+            }
+        }
+
+        $waiting = array_filter($viewData['upcomingPending'], fn (array $row): bool => ! in_array($row['code'], $codes, true));
+        if ($waiting !== []) {
+            $blocks[] = '⏳ *Perlu dikonfirmasi*';
+            foreach ($waiting as $row) {
+                $blocks[] = $item($row, BotText::branch($row['branch_name']).' · '.$row['date']);
+            }
+        }
+
+        $blocks[] = $codes === []
+            ? $viewData['dashboardUrl']
+            : $viewData['dashboardUrl']."\n".BotText::hint('Balas pesan ini, contoh: *detail 1* atau *konfirmasi 2*');
+
+        return [implode("\n\n", $blocks), $codes];
     }
 
     /**

@@ -37,7 +37,15 @@ class WhatsAppWebhookController extends Controller
             return response()->json(['ok' => true, 'handled' => false, 'reply' => null]);
         }
 
-        $result = $handler->handle($groupJid, $message);
+        $quoted = $request->input('quoted_text');
+        $sender = $request->input('sender');
+
+        $result = $handler->handle(
+            $groupJid,
+            $message,
+            is_string($quoted) ? $quoted : null,
+            is_string($sender) ? $sender : null,
+        );
 
         return response()->json([
             'ok' => true,

@@ -1,0 +1,247 @@
+<?php
+
+namespace Tests\Feature\WhatsApp;
+
+use App\Enums\PaymentStatus;
+use App\Enums\ReservationStatus;
+use App\Models\Branch;
+use App\Models\CapacitySlot;
+use App\Models\Customer;
+use App\Models\Reservation;
+use App\Notifications\ReservationNotificationKind;
+use App\Notifications\ReservationNotificationMessage;
+use App\Services\WhatsApp\WhatsAppGroupCommandHandler;
+use Carbon\Carbon;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Mail;
+use PHPUnit\Framework\Attributes\DataProvider;
+use Tests\TestCase;
+
+/** Admin berbicara biasa di grup: tanpa "/", salah ketik, membalas pesan, atau menyebut nomor. */
+class WhatsAppBotConversationTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private const GROUP = '120363012345678901@g.us';
+
+    private const DEWI = 'dewi@lid';
+
+    private const BAGUS = 'bagus@lid';
+
+    private Reservation $radit;
+
+    private Reservation $sari;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        Mail::fake();
+        Carbon::setTestNow(Carbon::today('Asia/Jakarta')->setTime(8, 0));
+        config(['services.whatsapp.enabled' => true, 'services.whatsapp.admin_group_jid' => self::GROUP]);
+
+        $demangan = Branch::factory()->create(['name' => 'Nabe Coffee Demangan']);
+        $soragan = Branch::factory()->create(['name' => 'Nabe Coffee Soragan']);
+        $this->radit = $this->reservation($demangan, 'Radit Pratama', 'NABE-20261227-0003', 1, '10:00:00', 12);
+        $this->sari = $this->reservation($soragan, 'Sari Wulan', 'NABE-20261227-0007', 1, '15:00:00', 4);
+    }
+
+    protected function tearDown(): void
+    {
+        Carbon::setTestNow();
+        parent::tearDown();
+    }
+
+    private function reservation(Branch $branch, string $name, string $code, int $days, string $time, int $guests): Reservation
+    {
+        $date = today('Asia/Jakarta')->addDays($days)->toDateString();
+
+        return Reservation::factory()->forStatus(ReservationStatus::Pending)->create([
+            'branch_id' => $branch->id,
+            'capacity_slot_id' => CapacitySlot::factory()->create([
+                'branch_id' => $branch->id, 'date' => $date, 'start_time' => $time, 'end_time' => Carbon::parse($time)->addHours(2)->format('H:i:s'),
+            ])->id,
+            'customer_id' => Customer::factory()->create(['name' => $name])->id,
+            'reservation_code' => $code,
+            'reservation_date' => $date,
+            'guest_count' => $guests,
+        ]);
+    }
+
+    private function say(string $text, ?string $quoted = null, string $sender = self::DEWI): ?string
+    {
+        return app(WhatsAppGroupCommandHandler::class)->handle(self::GROUP, $text, $quoted, $sender)['reply'];
+    }
+
+    private function statusOf(Reservation $reservation): ReservationStatus
+    {
+        return $reservation->fresh()->status;
+    }
+
+    private function notification(Reservation $reservation): string
+    {
+        return ReservationNotificationMessage::whatsappGroupBody($reservation->fresh(), ReservationNotificationKind::NEW_RESERVATION);
+    }
+
+    /** @return list<array{0: string, 1: string}> */
+    public static function commands(): array
+    {
+        return [
+            ['besok', 'RESERVASI BESOK'],
+            ['Besok demangan', 'Demangan'],
+            ['bsok dmangan', 'Demangan'],
+            ['jadwal besok dong', 'RESERVASI BESOK'],
+            ['hari ini', 'RESERVASI HARI INI'],
+            ['hri ini', 'RESERVASI HARI INI'],
+            ['tolong cek pending', 'PERLU DIKONFIRMASI'],
+            ['pendign', 'PERLU DIKONFIRMASI'],
+            ['detail radit', 'DETAIL RESERVASI'],
+            ['detial 0003', 'DETAIL RESERVASI'],
+            ['cek nabe-20261227-0003', 'DETAIL RESERVASI'],
+            ['NABE-20261227-0003', 'DETAIL RESERVASI'],
+            ['bantuan', 'BOT ADMIN NABE'],
+            ['/help', 'BOT ADMIN NABE'],
+            ['konfirmasi', 'KONFIRMASI YANG MANA?'],
+        ];
+    }
+
+    #[DataProvider('commands')]
+    public function test_perintah_dikenali_tanpa_garis_miring_dan_walau_salah_ketik(string $text, string $expected): void
+    {
+        $this->assertStringContainsString($expected, (string) $this->say($text));
+    }
+
+    /** @return list<array{0: string}> */
+    public static function chatter(): array
+    {
+        return array_map(fn (string $text): array => [$text], [
+            'pagi tim semua cabang', 'siap kak sudah oke', 'besok libur ya', 'besok aku masuk siang', 'hari ini rame banget',
+            'terima kasih', 'terimakasih kak', 'terima', 'cancel', 'selesai', 'datang', 'ya', 'oke', 'tidak', '2', '10',
+            'konfirmasi 2 orang', 'konfirmasi dulu ke owner', 'konfirmasi stok susu dong', 'batal minggu depan aja', 'batas waktu jam 5',
+            'dp nya berapa ya', 'dp sudah masuk belum', 'detail menunya nanti aku kirim', 'bantu aku dong', 'bantuan dana cair',
+            'acc ya bos', 'hadir semua kan', 'datang jam 10 ya', 'pending dulu aja kerjaannya', 'cek stok gula', 'lihat dulu ya',
+        ]);
+    }
+
+    #[DataProvider('chatter')]
+    public function test_obrolan_biasa_tidak_dijawab_dan_tidak_mengubah_apa_pun(string $text): void
+    {
+        $this->say('pending');
+
+        $this->assertNull($this->say($text));
+        $this->assertSame(ReservationStatus::Pending, $this->statusOf($this->radit));
+        $this->assertSame(ReservationStatus::Pending, $this->statusOf($this->sari));
+    }
+
+    public function test_cukup_membalas_notifikasi_reservasi_tanpa_kode(): void
+    {
+        $this->assertStringContainsString('berhasil dikonfirmasi', $this->say('konfrimasi ya', $this->notification($this->radit)));
+        $this->assertSame(ReservationStatus::Confirmed, $this->statusOf($this->radit));
+
+        $this->assertStringContainsString('Rp100.000', $this->say('dp 100rb', $this->notification($this->radit)));
+        $this->assertSame(PaymentStatus::DownPaymentReceived, $this->radit->fresh()->payment->status);
+
+        $this->assertStringContainsString('berhasil dibatalkan', $this->say('batal ruangan dipakai', $this->notification($this->radit)));
+        $this->assertSame('ruangan dipakai', $this->radit->fresh()->cancel_reason);
+        $this->assertSame(ReservationStatus::Pending, $this->statusOf($this->sari));
+    }
+
+    public function test_memilih_dengan_nomor_dari_daftar(): void
+    {
+        $list = $this->say('pending');
+        $this->assertStringContainsString('*1.* ', $list);
+
+        // Tanpa membalas: memakai daftar terakhir yang dia minta sendiri.
+        $this->assertStringContainsString('Sari Wulan', $this->say('konfirmasi 2'));
+        $this->assertSame(ReservationStatus::Confirmed, $this->statusOf($this->sari));
+
+        // Nomornya tetap mengikuti daftar yang dibalas walau daftar terbaru sudah berubah.
+        $this->say('pending');
+        $this->assertStringContainsString('Sari Wulan', $this->say('2', $list));
+        $this->assertStringContainsString('berhasil dibatalkan', $this->say('batal 1 tempat penuh', $list));
+        $this->assertSame('tempat penuh', $this->radit->fresh()->cancel_reason);
+
+        $this->assertStringContainsString('Nomor 9 tidak ada', $this->say('konfirmasi 9'));
+    }
+
+    public function test_pilihan_yang_masih_tebakan_ditanyakan_dulu(): void
+    {
+        $this->assertStringContainsString('Balas *ya* atau *tidak*', $this->say('batal radit tempat penuh'));
+        $this->assertSame(ReservationStatus::Pending, $this->statusOf($this->radit));
+
+        // Jawaban admin lain, atau jawaban untuk pesan orang lain, tidak dihitung.
+        $this->assertNull($this->say('ya', null, self::BAGUS));
+        $this->assertNull($this->say('ya', 'besok jadi masuk kan?'));
+        $this->assertStringContainsString('Balas *ya* atau *tidak*', $this->say('batal'));
+        $this->assertStringContainsString('tidak jadi', $this->say('ga jadi'));
+        $this->assertNull($this->say('ya'));
+        $this->assertSame(ReservationStatus::Pending, $this->statusOf($this->radit));
+
+        $this->say('/batal radit tempat penuh');
+        $this->assertStringContainsString('berhasil dibatalkan', $this->say('ya'));
+        $this->assertNull($this->say('ya'));
+        $this->assertSame('tempat penuh', $this->radit->fresh()->cancel_reason);
+    }
+
+    public function test_pertanyaan_yang_sudah_lama_tidak_dijalankan(): void
+    {
+        $this->say('batal radit');
+        Carbon::setTestNow(now()->addMinutes(6));
+
+        $this->assertNull($this->say('ya'));
+        $this->assertSame(ReservationStatus::Pending, $this->statusOf($this->radit));
+    }
+
+    public function test_daftar_admin_lain_tidak_membuat_salah_pilih(): void
+    {
+        $this->say('batal');
+        $this->say('besok soragan', null, self::BAGUS);
+
+        // Dewi menjawab daftarnya sendiri, bukan daftar yang baru diminta Bagus.
+        $this->assertStringContainsString('Radit Pratama', $this->say('1'));
+        $this->assertSame(ReservationStatus::Canceled, $this->statusOf($this->radit));
+        $this->assertSame(ReservationStatus::Pending, $this->statusOf($this->sari));
+
+        // Nomor dari daftar orang lain ditanyakan dulu.
+        $this->assertStringContainsString('Konfirmasi reservasi *Sari Wulan*?', $this->say('konfirmasi 1'));
+        $this->assertSame(ReservationStatus::Pending, $this->statusOf($this->sari));
+    }
+
+    public function test_nama_yang_cocok_dengan_beberapa_orang_diberi_pilihan(): void
+    {
+        $this->reservation($this->sari->branch, 'Radit Nugraha', 'NABE-20261228-0001', 2, '10:00:00', 2);
+
+        $this->assertStringContainsString('YANG MANA?', $this->say('konfirmasi radit'));
+        $this->assertStringContainsString('Radit Nugraha', $this->say('2'));
+        $this->assertSame(ReservationStatus::Pending, $this->statusOf($this->radit));
+    }
+
+    public function test_dp_dengan_nominal_saja_menanyakan_reservasinya(): void
+    {
+        $this->assertStringContainsString('DP YANG MANA?', $this->say('dp 150rb'));
+        $this->assertStringContainsString('Rp150.000', $this->say('1'));
+        $this->assertSame(150000, $this->radit->fresh()->payment->paid_amount);
+    }
+
+    public function test_kode_yang_ditulis_pelanggan_tidak_ikut_terpilih(): void
+    {
+        $this->radit->update(['notes' => "meja dekat jendela\n└ NABE-20261227-0007\n1. NABE-20261227-0007", 'event_purpose' => "*rapat*\nNABE-20261227-0007"]);
+
+        $this->say('konfirmasi', $this->notification($this->radit));
+        $this->assertSame(ReservationStatus::Confirmed, $this->statusOf($this->radit));
+        $this->assertSame(ReservationStatus::Pending, $this->statusOf($this->sari));
+
+        $this->say('batal', $this->say('detail 0003'));
+        $this->assertSame(ReservationStatus::Canceled, $this->statusOf($this->radit));
+        $this->assertSame(ReservationStatus::Pending, $this->statusOf($this->sari));
+    }
+
+    public function test_grup_lain_tetap_diabaikan(): void
+    {
+        $this->assertSame(
+            ['handled' => false, 'reply' => null],
+            app(WhatsAppGroupCommandHandler::class)->handle('120363099999999999@g.us', 'konfirmasi', $this->notification($this->radit)),
+        );
+        $this->assertSame(ReservationStatus::Pending, $this->statusOf($this->radit));
+    }
+}

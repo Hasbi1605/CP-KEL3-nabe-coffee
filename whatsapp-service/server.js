@@ -110,16 +110,56 @@ function extractMessageText(msg) {
 }
 
 /**
+ * Isi pesan yang dibalas admin. Laravel membaca kode reservasi dari sini,
+ * jadi admin cukup membalas "konfirmasi" tanpa mengetik kodenya.
+ *
+ * @param {any} msg
+ * @returns {string|null}
+ */
+function extractQuotedText(msg) {
+    const content = msg && msg.message ? msg.message : null;
+    const unwrapped = content && content.ephemeralMessage && content.ephemeralMessage.message
+        ? content.ephemeralMessage.message
+        : content;
+    const context = unwrapped && unwrapped.extendedTextMessage && unwrapped.extendedTextMessage.contextInfo;
+    if (!context || !context.quotedMessage) {
+        return null;
+    }
+
+    // Balasan ke foto atau stiker tetap ditandai sebagai balasan.
+    return extractMessageText({ message: context.quotedMessage }) || '[media]';
+}
+
+/**
+ * Kabar "gagal diproses" hanya untuk pesan yang memang perintah, supaya obrolan
+ * di grup tidak dibalas error saat server sedang bermasalah.
+ *
+ * @param {string} text
+ * @param {string|null} quoted
+ * @returns {boolean}
+ */
+function looksLikeCommand(text, quoted) {
+    if (text.startsWith('/')) {
+        return true;
+    }
+
+    return text.split(/\s+/).length <= 4
+        && ((quoted !== null && /\bNABE-/i.test(quoted))
+            || /^(nabe-|hari ?ini|besok|pending|detail|konfirm|batal|check ?-?in|cek ?in|dp\b|bantuan)/i.test(text));
+}
+
+/**
  * Buat pemroses pesan masuk dari Baileys.
- * Hanya meneruskan perintah berawalan "/" yang berasal dari grup admin
- * terdaftar (WHATSAPP_ADMIN_GROUP_JID) dan bukan pesan milik bot sendiri.
+ * Hanya meneruskan pesan teks dari grup admin terdaftar
+ * (WHATSAPP_ADMIN_GROUP_JID) dan bukan pesan milik bot sendiri. Laravel yang
+ * memutuskan mana perintah dan mana obrolan biasa.
  *
  * @param {{
  *   adminGroupJid?: string|null,
  *   getAdminGroupJid?: () => string|null,
  *   webhookUrl: string|null,
  *   secret: string|null,
- *   sendReply: (to: string, message: string) => Promise<unknown>,
+ *   sendReply: (to: string, message: string, quoted?: any) => Promise<unknown>,
  *   fetchImpl?: typeof fetch,
  *   logger?: {error?: (...args: any[]) => void}
  * }} config
@@ -161,9 +201,12 @@ function createIncomingCommandHandler({
             }
 
             const text = extractMessageText(msg);
-            if (!text.startsWith('/')) {
+            if (text === '') {
                 continue;
             }
+
+            const quotedText = extractQuotedText(msg);
+            const isCommand = looksLikeCommand(text, quotedText);
 
             let data = null;
 
@@ -178,6 +221,8 @@ function createIncomingCommandHandler({
                         group_jid: allowedGroup,
                         message: text,
                         message_id: msg.key.id || null,
+                        quoted_text: quotedText,
+                        sender: msg.key.participant || null,
                         from_me: false,
                     }),
                 };
@@ -193,10 +238,15 @@ function createIncomingCommandHandler({
                         logger.error(`Webhook Laravel menolak perintah (HTTP ${response.status}).`);
                     }
 
+                    if (!isCommand) {
+                        continue;
+                    }
+
                     try {
                         await sendReply(
                             allowedGroup,
                             `Perintah gagal diproses server (HTTP ${response.status}). Silakan coba lagi atau cek dashboard admin.`,
+                            msg,
                         );
                     } catch (replyError) {
                         if (logger && typeof logger.error === 'function') {
@@ -213,10 +263,15 @@ function createIncomingCommandHandler({
                     logger.error('Gagal meneruskan perintah WA ke Laravel:', error.message);
                 }
 
+                if (!isCommand) {
+                    continue;
+                }
+
                 try {
                     await sendReply(
                         allowedGroup,
-                        'Perintah gagal diproses (server tidak terjangkau atau timeout — cek /detail sebelum mengulang).',
+                        'Perintah gagal diproses (server tidak terjangkau atau timeout). Cek *detail* reservasinya sebelum mengulang.',
+                        msg,
                     );
                 } catch (replyError) {
                     if (logger && typeof logger.error === 'function') {
@@ -229,7 +284,7 @@ function createIncomingCommandHandler({
 
             if (data && data.handled && typeof data.reply === 'string' && data.reply.trim() !== '') {
                 try {
-                    await sendReply(allowedGroup, data.reply);
+                    await sendReply(allowedGroup, data.reply, msg);
                     processed += 1;
                 } catch (replyError) {
                     if (logger && typeof logger.error === 'function') {
@@ -586,7 +641,7 @@ if (require.main === module) {
         getAdminGroupJid: () => adminGroupStore.get(),
         webhookUrl,
         secret,
-        sendReply: (to, message) => gateway.send(to, message),
+        sendReply: (to, message, quoted) => gateway.send(to, message, quoted),
     });
 
     gateway = enabled
