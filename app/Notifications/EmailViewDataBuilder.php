@@ -250,6 +250,7 @@ class EmailViewDataBuilder
                 'date' => self::formatDate($reservation->reservation_date),
                 'time' => self::formatSlotTime($reservation),
                 'branch_name' => $branchName,
+                'branch_url' => self::mapsUrl($branch),
                 'guests' => (int) $reservation->guest_count,
                 'is_high_priority' => $isHighPriority,
             ],
@@ -684,7 +685,8 @@ class EmailViewDataBuilder
                         ReservationStatus::Confirmed => 'confirmed',
                         ReservationStatus::Pending => 'pending',
                         ReservationStatus::Rescheduled => 'rescheduled',
-                        default => 'info',
+                        ReservationStatus::Completed => 'completed',
+                        ReservationStatus::Canceled => 'canceled',
                     },
                     'is_high_priority' => ReservationPriorityDetector::isHighPriority($r),
                     'event_purpose' => $r->event_purpose,
@@ -762,8 +764,21 @@ class EmailViewDataBuilder
 
         return [
             'name' => $branch->name,
+            'url' => self::mapsUrl($branch),
             'address' => filled($branch->address) ? (string) $branch->address : null,
             'hours' => $hours,
         ];
+    }
+
+    private static function mapsUrl(?Branch $branch): string
+    {
+        if (filled($branch?->maps_url)) {
+            return (string) $branch->maps_url;
+        }
+
+        return 'https://www.google.com/maps/search/?'.http_build_query([
+            'api' => 1,
+            'query' => trim(($branch?->name ?? 'Nabe Coffee').' '.($branch?->address ?? '')),
+        ]);
     }
 }

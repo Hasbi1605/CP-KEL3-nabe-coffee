@@ -127,7 +127,7 @@
                             <span class="whitespace-nowrap tabular-nums">@if ($date === null){{ $reservation->reservation_date?->translatedFormat('d M Y') ?? '-' }}, @endif{{ $reservation->capacitySlot ? substr($reservation->capacitySlot->start_time, 0, 5) : '-' }}</span>
                             <span class="block text-[12px] text-muted">{{ Str::after($reservation->branch->name, 'Nabe Coffee ') }}, {{ $reservation->guest_count }} orang</span>
                             @if ($reservation->is_large_group)
-                                <x-badge variant="primary" class="mt-1 whitespace-nowrap">Prioritas tinggi</x-badge>
+                                <x-badge variant="priority" class="mt-1 whitespace-nowrap">Prioritas tinggi</x-badge>
                             @endif
                             @if ($slotFlag = $slotFlags[$reservation->capacity_slot_id] ?? null)
                                 <x-badge variant="gagal" class="mt-1 whitespace-nowrap">{{ $slotFlag }}</x-badge>
