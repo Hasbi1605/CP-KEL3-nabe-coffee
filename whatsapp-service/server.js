@@ -96,7 +96,7 @@ function createIncomingCommandHandler({
             }
 
             try {
-                const response = await fetchImpl(targetUrl, {
+                const fetchOptions = {
                     method: 'POST',
                     headers: {
                         'content-type': 'application/json',
@@ -108,9 +108,30 @@ function createIncomingCommandHandler({
                         message_id: msg.key.id || null,
                         from_me: false,
                     }),
-                });
+                };
+
+                if (typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function') {
+                    fetchOptions.signal = AbortSignal.timeout(10000);
+                }
+
+                const response = await fetchImpl(targetUrl, fetchOptions);
 
                 if (!response.ok) {
+                    if (logger && typeof logger.error === 'function') {
+                        logger.error(`Webhook Laravel menolak perintah (HTTP ${response.status}).`);
+                    }
+
+                    try {
+                        await sendReply(
+                            allowedGroup,
+                            `Perintah gagal diproses server (HTTP ${response.status}). Silakan coba lagi atau cek dashboard admin.`,
+                        );
+                    } catch (replyError) {
+                        if (logger && typeof logger.error === 'function') {
+                            logger.error('Gagal mengirim balasan error ke grup:', replyError.message);
+                        }
+                    }
+
                     continue;
                 }
 
@@ -122,6 +143,17 @@ function createIncomingCommandHandler({
             } catch (error) {
                 if (logger && typeof logger.error === 'function') {
                     logger.error('Gagal meneruskan perintah WA ke Laravel:', error.message);
+                }
+
+                try {
+                    await sendReply(
+                        allowedGroup,
+                        'Perintah gagal diproses (server tidak terjangkau atau timeout). Coba lagi sebentar.',
+                    );
+                } catch (replyError) {
+                    if (logger && typeof logger.error === 'function') {
+                        logger.error('Gagal mengirim balasan error ke grup:', replyError.message);
+                    }
                 }
             }
         }

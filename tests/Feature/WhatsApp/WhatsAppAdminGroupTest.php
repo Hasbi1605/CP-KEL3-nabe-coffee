@@ -11,10 +11,12 @@ use App\Models\CapacitySlot;
 use App\Models\Customer;
 use App\Models\JobOpening;
 use App\Models\Menu;
+use App\Models\NotificationLog;
 use App\Models\Reservation;
 use App\Models\User;
 use App\Notifications\BranchNotificationDispatcher;
 use App\Notifications\ReservationNotificationKind;
+use App\Notifications\ReservationNotificationMessage;
 use App\Services\Reservation\DatabaseReservationCreator;
 use App\Services\Reservation\ReservationStatusService;
 use App\Services\WhatsApp\FakeWhatsAppGateway;
@@ -478,5 +480,176 @@ class WhatsAppAdminGroupTest extends TestCase
         } finally {
             Carbon::setTestNow();
         }
+    }
+
+    public function test_parsing_nominal_dp_ketat_guard_batal_dan_pertahankan_catatan_admin(): void
+    {
+        $branch = Branch::factory()->create(['name' => 'Nabe Coffee Soragan']);
+        $slot = CapacitySlot::factory()->create(['branch_id' => $branch->id, 'date' => now()->addDay()->toDateString()]);
+
+        $res = Reservation::factory()->forStatus(ReservationStatus::Pending)->create([
+            'branch_id' => $branch->id,
+            'capacity_slot_id' => $slot->id,
+            'customer_id' => Customer::factory()->create(['email' => 'dp-test@example.com'])->id,
+            'reservation_code' => 'NABE-DP-01',
+            'reservation_date' => $slot->date->toDateString(),
+        ]);
+        $res->payment()->create([
+            'status' => PaymentStatus::AwaitingConfirmation,
+            'total_amount' => 2000000,
+            'down_payment_amount' => 500000,
+            'notes' => 'Transfer BCA atas nama awal',
+        ]);
+
+        // Format tidak jelas atau negatif wajib ditolak tanpa ubah DB atau kirim email.
+        foreach (['/dp NABE-DP-01 -50000', '/dp NABE-DP-01 50rb a/n Budi 2'] as $invalidCmd) {
+            $reply = $this->postWebhook(['group_jid' => self::ADMIN_GROUP, 'message' => $invalidCmd])
+                ->assertOk()
+                ->json('reply');
+            $this->assertStringContainsString('Format nominal DP tidak valid', $reply);
+        }
+        $this->assertSame(PaymentStatus::AwaitingConfirmation, $res->payment->fresh()->status);
+        Mail::assertNothingSent();
+
+        // Format valid: 100rb -> 100.000, 100k -> 100.000, 50.000,00 -> 50.000, Rp 100.000 -> 100.000, 1,5jt -> 1.500.000
+        $cases = [
+            ['100rb', 100000, 'Rp100.000'],
+            ['100k', 100000, 'Rp100.000'],
+            ['50.000,00', 50000, 'Rp50.000'],
+            ['Rp 100.000', 100000, 'Rp100.000'],
+            ['1,5jt', 1500000, 'Rp1.500.000'],
+        ];
+
+        foreach ($cases as [$input, $expectedInt, $expectedFormatted]) {
+            $reply = $this->postWebhook(['group_jid' => self::ADMIN_GROUP, 'message' => "/dp NABE-DP-01 {$input}"])
+                ->assertOk()
+                ->json('reply');
+            $this->assertStringContainsString($expectedFormatted, $reply);
+            $payment = $res->payment->fresh();
+            $this->assertSame(PaymentStatus::DownPaymentReceived, $payment->status);
+            $this->assertSame($expectedInt, $payment->paid_amount);
+            // Catatan pembayaran admin sebelumnya tidak tertimpa.
+            $this->assertSame('Transfer BCA atas nama awal', $payment->notes);
+        }
+
+        // Guard reservasi batal tidak boleh ditandai DP.
+        $canceled = Reservation::factory()->forStatus(ReservationStatus::Canceled)->create([
+            'branch_id' => $branch->id,
+            'capacity_slot_id' => $slot->id,
+            'reservation_code' => 'NABE-DP-BATAL',
+            'reservation_date' => $slot->date->toDateString(),
+        ]);
+        $cancelReply = $this->postWebhook(['group_jid' => self::ADMIN_GROUP, 'message' => '/dp NABE-DP-BATAL 100rb'])
+            ->assertOk()
+            ->json('reply');
+        $this->assertStringContainsString('sudah dibatalkan', $cancelReply);
+        $this->assertNull($canceled->payment);
+    }
+
+    public function test_pending_dan_aksi_grup_mencakup_rescheduled_samaran_catatan_filter_ambigu_dan_retry(): void
+    {
+        $fake = $this->fakeGateway();
+        $soragan = Branch::factory()->create(['name' => 'Nabe Coffee Soragan']);
+        $batikan = Branch::factory()->create(['name' => 'Nabe Coffee Batikan']);
+        $tomorrow = today('Asia/Jakarta')->addDay()->toDateString();
+        $slotTomorrow = CapacitySlot::factory()->create(['branch_id' => $soragan->id, 'date' => $tomorrow, 'start_time' => '13:00:00', 'end_time' => '15:00:00']);
+
+        $rescheduled = Reservation::factory()->forStatus(ReservationStatus::Rescheduled)->create([
+            'branch_id' => $soragan->id,
+            'capacity_slot_id' => $slotTomorrow->id,
+            'customer_id' => Customer::factory()->create(['name' => 'Hana Sari', 'phone' => '081211112222', 'email' => 'hana@example.com'])->id,
+            'reservation_code' => 'NABE-RESCH-01',
+            'reservation_date' => $tomorrow,
+            'notes' => 'Hubungi 0812-3456-7890 atau hana.pribadi@gmail.com dekat colokan',
+        ]);
+
+        // 1. /pending menampilkan status Rescheduled juga, bukan hanya Pending
+        $pendingReply = $this->postWebhook(['group_jid' => self::ADMIN_GROUP, 'message' => '/pending'])
+            ->assertOk()
+            ->json('reply');
+        $this->assertStringContainsString('NABE-RESCH-01', $pendingReply);
+        $this->assertStringContainsString('Dijadwal Ulang', $pendingReply);
+
+        // 2. whatsappGroupBody untuk Rescheduled menyertakan baris Aksi & menyamarkan HP/email pada Catatan
+        $groupMsg = ReservationNotificationMessage::whatsappGroupBody($rescheduled, ReservationNotificationKind::STATUS_CHANGED);
+        $this->assertStringContainsString('Aksi: /konfirmasi NABE-RESCH-01', $groupMsg);
+        $this->assertStringContainsString('dekat colokan', $groupMsg);
+        $this->assertStringNotContainsString('0812-3456-7890', $groupMsg);
+        $this->assertStringNotContainsString('hana.pribadi@gmail.com', $groupMsg);
+
+        // 3. /detail juga menyamarkan HP/email yang ditulis pelanggan di kolom Catatan
+        $detailReply = $this->postWebhook(['group_jid' => self::ADMIN_GROUP, 'message' => '/detail NABE-RESCH-01'])
+            ->assertOk()
+            ->json('reply');
+        $this->assertStringContainsString('dekat colokan', $detailReply);
+        $this->assertStringNotContainsString('0812-3456-7890', $detailReply);
+        $this->assertStringNotContainsString('hana.pribadi@gmail.com', $detailReply);
+
+        // 4. Filter cabang yang ambigu (cocok >1 cabang) meminta pilihan spesifik
+        $ambiguousReply = $this->postWebhook(['group_jid' => self::ADMIN_GROUP, 'message' => '/hariini nabe coffee'])
+            ->assertOk()
+            ->json('reply');
+        $this->assertStringContainsString('cocok dengan beberapa cabang', $ambiguousReply);
+        $this->assertStringContainsString('Soragan', $ambiguousReply);
+        $this->assertStringContainsString('Batikan', $ambiguousReply);
+
+        // 5. /konfirmasi & /batal untuk jadwal yang sudah lewat melaporkan bahwa email tidak dikirim
+        Carbon::setTestNow(Carbon::today('Asia/Jakarta')->setTime(16, 0));
+        try {
+            $pastSlot = CapacitySlot::factory()->create([
+                'branch_id' => $batikan->id,
+                'date' => Carbon::today('Asia/Jakarta')->toDateString(),
+                'start_time' => '09:00:00',
+                'end_time' => '11:00:00',
+            ]);
+            $pastRes = Reservation::factory()->forStatus(ReservationStatus::Pending)->create([
+                'branch_id' => $batikan->id,
+                'capacity_slot_id' => $pastSlot->id,
+                'reservation_code' => 'NABE-LEWAT-01',
+                'reservation_date' => $pastSlot->date->toDateString(),
+            ]);
+
+            $pastConfirm = $this->postWebhook(['group_jid' => self::ADMIN_GROUP, 'message' => '/konfirmasi NABE-LEWAT-01'])
+                ->assertOk()
+                ->json('reply');
+            $this->assertStringContainsString('e-tiket email tidak dikirim', $pastConfirm);
+
+            $pastCancel = $this->postWebhook(['group_jid' => self::ADMIN_GROUP, 'message' => '/batal NABE-LEWAT-01 Telat'])
+                ->assertOk()
+                ->json('reply');
+            $this->assertStringContainsString('email pemberitahuan tidak dikirim', $pastCancel);
+        } finally {
+            Carbon::setTestNow();
+        }
+
+        // 6. Retry log WA gagal dengan recipient kosong mengisi WHATSAPP_ADMIN_GROUP_JID & mengirim ulang
+        $failedLog = NotificationLog::create([
+            'reservation_id' => $rescheduled->id,
+            'kind' => ReservationNotificationKind::NEW_RESERVATION,
+            'recipient' => '',
+            'channel' => BranchNotificationDispatcher::CHANNEL_WHATSAPP,
+            'status' => NotificationStatus::Failed,
+            'attempts' => 1,
+            'last_error' => 'Grup WhatsApp admin belum dikonfigurasi.',
+            'message' => '[Nabe Coffee Soragan] Pesan uji retry',
+        ]);
+
+        $this->actingAs($this->owner())
+            ->post(route('admin.notifications.retry', $failedLog))
+            ->assertRedirect();
+
+        $failedLog->refresh();
+        $this->assertSame(self::ADMIN_GROUP, $failedLog->recipient);
+        $this->assertSame(NotificationStatus::Sent, $failedLog->status);
+        $this->assertCount(1, $fake->sent);
+
+        // 7. Webhook nonaktif (503) & secret kosong (403) fail-closed
+        config(['services.whatsapp.webhook_secret' => '']);
+        $this->postWebhook(['group_jid' => self::ADMIN_GROUP, 'message' => '/hariini'])
+            ->assertStatus(403);
+
+        config(['services.whatsapp.webhook_secret' => self::WEBHOOK_SECRET, 'services.whatsapp.enabled' => false]);
+        $this->postWebhook(['group_jid' => self::ADMIN_GROUP, 'message' => '/hariini'])
+            ->assertStatus(503);
     }
 }

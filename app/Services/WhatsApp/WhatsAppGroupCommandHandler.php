@@ -8,6 +8,7 @@ use App\Jobs\SendReservationEticket;
 use App\Jobs\SendReservationNotice;
 use App\Models\Branch;
 use App\Models\Reservation;
+use App\Notifications\ReservationNotificationMessage;
 use App\Notifications\ReservationPriorityDetector;
 use App\Services\Payment\PaymentService;
 use Carbon\Carbon;
@@ -110,12 +111,10 @@ class WhatsAppGroupCommandHandler
         }
 
         $branch = $resolved['branch'];
-        $today = today('Asia/Jakarta')->toDateString();
 
         $query = Reservation::query()
             ->with(['branch', 'customer', 'capacitySlot', 'payment'])
-            ->where('reservations.status', ReservationStatus::Pending)
-            ->whereDate('reservations.reservation_date', '>=', $today)
+            ->needsAction()
             ->leftJoin('capacity_slots', 'reservations.capacity_slot_id', '=', 'capacity_slots.id')
             ->orderBy('reservations.reservation_date')
             ->orderBy('capacity_slots.start_time')
@@ -135,14 +134,14 @@ class WhatsAppGroupCommandHandler
             return "Reservasi pending — {$scopeLabel}: semua reservasi sudah ditangani.";
         }
 
-        $lines = ["Reservasi pending — {$scopeLabel}:"];
+        $lines = ["Reservasi menunggu konfirmasi — {$scopeLabel}:"];
 
         foreach ($reservations as $reservation) {
             $branchName = $this->shortBranchName($reservation->branch?->name);
             $date = $reservation->reservation_date?->copy()->locale('id')->translatedFormat('d M') ?? '-';
             $time = $this->slotStart($reservation);
             $priority = ReservationPriorityDetector::isHighPriority($reservation) ? ' [PRIORITAS TINGGI]' : '';
-            $lines[] = "- {$reservation->reservation_code} · [{$branchName}] · {$date} {$time} · {$reservation->guest_count} tamu · {$reservation->contactName()}{$priority}";
+            $lines[] = "- {$reservation->reservation_code} · [{$branchName}] · {$date} {$time} · {$reservation->guest_count} tamu · {$reservation->status->label()} · {$reservation->contactName()}{$priority}";
         }
 
         $lines[] = 'Balas /konfirmasi <kode> atau /detail <kode>.';
@@ -213,7 +212,7 @@ class WhatsAppGroupCommandHandler
         }
 
         if (filled($reservation->notes)) {
-            $lines[] = 'Catatan: '.$reservation->notes;
+            $lines[] = 'Catatan: '.ReservationNotificationMessage::sanitizeGroupText((string) $reservation->notes);
         }
 
         return implode("\n", $lines);
@@ -226,7 +225,7 @@ class WhatsAppGroupCommandHandler
             return 'Reservasi tidak ditemukan. Periksa kode reservasi lalu coba lagi.';
         }
 
-        $reservation->loadMissing(['branch', 'customer']);
+        $reservation->loadMissing(['branch', 'customer', 'capacitySlot']);
         $branchName = $reservation->branch?->name ?? 'Nabe Coffee';
 
         if ($reservation->status === ReservationStatus::Confirmed) {
@@ -237,12 +236,17 @@ class WhatsAppGroupCommandHandler
             return "[{$branchName}] Reservasi {$reservation->reservation_code} tidak dapat dikonfirmasi dari status {$reservation->status->label()}.";
         }
 
+        $started = $reservation->hasStarted();
         $reservation->update(['status' => ReservationStatus::Confirmed]);
 
         try {
             SendReservationEticket::dispatch($reservation->id);
         } catch (Throwable $e) {
             report($e);
+        }
+
+        if ($started) {
+            return "[{$branchName}] Reservasi {$reservation->reservation_code} berhasil dikonfirmasi. (Jadwal sudah lewat, e-tiket email tidak dikirim.)";
         }
 
         return "[{$branchName}] Reservasi {$reservation->reservation_code} berhasil dikonfirmasi. E-tiket dikirim ke email pelanggan.";
@@ -255,7 +259,7 @@ class WhatsAppGroupCommandHandler
             return 'Reservasi tidak ditemukan. Periksa kode reservasi lalu coba lagi.';
         }
 
-        $reservation->loadMissing(['branch', 'customer']);
+        $reservation->loadMissing(['branch', 'customer', 'capacitySlot']);
         $branchName = $reservation->branch?->name ?? 'Nabe Coffee';
 
         if ($reservation->status === ReservationStatus::Canceled) {
@@ -266,6 +270,7 @@ class WhatsAppGroupCommandHandler
             return "[{$branchName}] Reservasi {$reservation->reservation_code} tidak dapat dibatalkan dari status {$reservation->status->label()}.";
         }
 
+        $started = $reservation->hasStarted();
         $reservation->update([
             'status' => ReservationStatus::Canceled,
             'cancel_reason' => $reason !== '' ? mb_substr($reason, 0, 200) : null,
@@ -273,6 +278,10 @@ class WhatsAppGroupCommandHandler
 
         app(PaymentService::class)->cancelForReservation($reservation);
         SendReservationNotice::notify($reservation->fresh(), WhatsAppNotificationService::KIND_REJECTED);
+
+        if ($started) {
+            return "[{$branchName}] Reservasi {$reservation->reservation_code} berhasil dibatalkan. (Jadwal sudah lewat, email pemberitahuan tidak dikirim.)";
+        }
 
         return "[{$branchName}] Reservasi {$reservation->reservation_code} berhasil dibatalkan dan email pemberitahuan telah dikirim ke pelanggan.";
     }
@@ -310,17 +319,22 @@ class WhatsAppGroupCommandHandler
         $reservation->loadMissing(['branch', 'payment', 'items']);
         $branchName = $reservation->branch?->name ?? 'Nabe Coffee';
 
+        if ($reservation->status === ReservationStatus::Canceled) {
+            return "[{$branchName}] Reservasi {$reservation->reservation_code} sudah dibatalkan sehingga DP tidak dapat ditandai.";
+        }
+
         $parsedAmount = null;
         if ($rawAmount !== '') {
-            $digits = preg_replace('/\D+/', '', $rawAmount) ?? '';
-            if ($digits === '') {
-                return 'Nominal DP tidak valid. Contoh: /dp '.$reservation->reservation_code.' 100000';
+            $parsedAmount = $this->parseNominal($rawAmount);
+            if ($parsedAmount === null) {
+                return 'Format nominal DP tidak valid. Contoh: /dp '.$reservation->reservation_code.' 100000, /dp '.$reservation->reservation_code.' 100.000, atau /dp '.$reservation->reservation_code.' 100rb.';
             }
-
-            $parsedAmount = (int) $digits;
         }
 
         $previousStatus = $reservation->payment?->status;
+        $notesToSave = blank($reservation->payment?->notes)
+            ? 'Ditandai lewat grup WhatsApp admin.'
+            : null;
 
         try {
             $payment = app(PaymentService::class)->mark(
@@ -328,7 +342,7 @@ class WhatsAppGroupCommandHandler
                 null,
                 PaymentStatus::DownPaymentReceived,
                 $parsedAmount,
-                'Ditandai lewat grup WhatsApp admin.',
+                $notesToSave,
             );
         } catch (ValidationException $e) {
             $firstError = collect($e->errors())->flatten()->first() ?? 'Gagal menandai DP.';
@@ -346,6 +360,42 @@ class WhatsAppGroupCommandHandler
         $paidLabel = 'Rp'.number_format((int) ($payment->paid_amount ?? 0), 0, ',', '.');
 
         return "[{$branchName}] DP untuk {$reservation->reservation_code} ditandai diterima ({$paidLabel}). Konfirmasi DP dikirim ke email pelanggan.";
+    }
+
+    /**
+     * Parse nominal DP secara ketat: mendukung angka polos (100000), pemisah titik ribuan
+     * (100.000 / 50.000,00), awalan Rp (Rp 100.000), atau akhiran k/rb/ribu/jt/juta.
+     * Input negatif atau bercampur teks lain ditolak.
+     */
+    private function parseNominal(string $rawAmount): ?int
+    {
+        $trimmed = trim($rawAmount);
+        if ($trimmed === '') {
+            return null;
+        }
+
+        $withoutPrefix = trim((string) preg_replace('/^rp\.?\s*/i', '', $trimmed));
+        if ($withoutPrefix === '' || str_starts_with($withoutPrefix, '-')) {
+            return null;
+        }
+
+        $amount = null;
+
+        if (preg_match('/^\d+$/', $withoutPrefix) === 1) {
+            $amount = (int) $withoutPrefix;
+        } elseif (preg_match('/^\d{1,3}(?:\.\d{3})+(?:,00)?$/', $withoutPrefix) === 1) {
+            $digits = str_replace('.', '', (string) preg_replace('/,00$/', '', $withoutPrefix));
+            $amount = (int) $digits;
+        } elseif (preg_match('/^\d+,00$/', $withoutPrefix) === 1) {
+            $amount = (int) preg_replace('/,00$/', '', $withoutPrefix);
+        } elseif (preg_match('/^(\d+(?:[.,]\d{1,2})?)\s*(k|rb|ribu|jt|juta)$/i', $withoutPrefix, $matches) === 1) {
+            $base = (float) str_replace(',', '.', $matches[1]);
+            $unit = strtolower($matches[2]);
+            $multiplier = in_array($unit, ['jt', 'juta'], true) ? 1000000 : 1000;
+            $amount = (int) round($base * $multiplier);
+        }
+
+        return $amount !== null && $amount > 0 ? $amount : null;
     }
 
     private function help(): string
@@ -377,11 +427,11 @@ class WhatsAppGroupCommandHandler
         $branches = Branch::query()->orderBy('id')->get();
         $lowerNeedle = mb_strtolower($needle);
 
-        $match = $branches->first(
+        $matches = $branches->filter(
             fn (Branch $branch): bool => str_contains(mb_strtolower($branch->name), $lowerNeedle)
-        );
+        )->values();
 
-        if ($match === null) {
+        if ($matches->isEmpty()) {
             $available = $branches
                 ->map(fn (Branch $branch): string => $this->shortBranchName($branch->name))
                 ->implode(', ');
@@ -392,7 +442,18 @@ class WhatsAppGroupCommandHandler
             ];
         }
 
-        return ['branch' => $match, 'error' => null];
+        if ($matches->count() > 1) {
+            $matchedNames = $matches
+                ->map(fn (Branch $branch): string => $this->shortBranchName($branch->name))
+                ->implode(', ');
+
+            return [
+                'branch' => null,
+                'error' => "Filter cabang \"{$needle}\" cocok dengan beberapa cabang. Pilih salah satu: {$matchedNames}.",
+            ];
+        }
+
+        return ['branch' => $matches->first(), 'error' => null];
     }
 
     private function findByCodeOrId(string $argument): ?Reservation

@@ -176,13 +176,25 @@ class ReservationNotificationMessage
 
         $notes = $context['notes'] ?? $reservation->notes;
         if (is_string($notes) && trim($notes) !== '') {
-            $lines[] = 'Catatan: '.trim($notes);
+            $lines[] = 'Catatan: '.self::sanitizeGroupText($notes);
         }
 
-        if ($reservation->status === ReservationStatus::Pending) {
+        if (in_array($reservation->status, [ReservationStatus::Pending, ReservationStatus::Rescheduled], true)) {
             $lines[] = 'Aksi: /konfirmasi '.$reservation->reservation_code.' · /detail '.$reservation->reservation_code;
         }
 
         return implode("\n", $lines);
+    }
+
+    /**
+     * Samarkan pola email atau nomor telepon yang mungkin ditulis pelanggan di catatan bebas
+     * sebelum teks dikirim ke grup WhatsApp admin.
+     */
+    public static function sanitizeGroupText(string $text): string
+    {
+        $sanitized = preg_replace('/[A-Z0-9._%+\-]+@[A-Z0-9.\-]+\.[A-Z]{2,}/i', '[email disamarkan]', trim($text)) ?? trim($text);
+        $sanitized = preg_replace('/(?:\+?62|0)[\s.\-]*8[\d\s.\-]{6,14}\d|\b\d[\d\s.\-]{7,15}\d\b/', '[nomor disamarkan]', $sanitized) ?? $sanitized;
+
+        return $sanitized;
     }
 }

@@ -357,3 +357,59 @@ test('listener pesan masuk hanya meneruskan perintah "/" dari grup admin ke webh
     assert.strictEqual(historyResult.processed, 0);
     assert.strictEqual(webhookCalls.length, 1);
 });
+
+test('listener mencatat log dan memberi balasan singkat saat webhook gagal HTTP atau timeout', async () => {
+    const replies = [];
+    const logged = [];
+
+    const failStatusHandler = createIncomingCommandHandler({
+        adminGroupJid: ADMIN_GROUP,
+        webhookUrl: 'http://127.0.0.1:8000/whatsapp/webhook',
+        secret: SECRET,
+        fetchImpl: async (url, init) => {
+            assert.ok(init.signal);
+
+            return { ok: false, status: 503 };
+        },
+        sendReply: async (to, message) => {
+            replies.push({ to, message });
+        },
+        logger: {
+            error: (...args) => logged.push(args.join(' ')),
+        },
+    });
+
+    await failStatusHandler({
+        type: 'notify',
+        messages: [{ key: { remoteJid: ADMIN_GROUP, fromMe: false, id: 'm7' }, message: { conversation: '/hariini' } }],
+    });
+
+    assert.strictEqual(replies.length, 1);
+    assert.strictEqual(replies[0].to, ADMIN_GROUP);
+    assert.ok(replies[0].message.includes('HTTP 503'));
+    assert.ok(logged.some((msg) => msg.includes('HTTP 503') && !msg.includes(SECRET)));
+
+    const timeoutHandler = createIncomingCommandHandler({
+        adminGroupJid: ADMIN_GROUP,
+        webhookUrl: 'http://127.0.0.1:8000/whatsapp/webhook',
+        secret: SECRET,
+        fetchImpl: async () => {
+            throw new Error('Request timed out');
+        },
+        sendReply: async (to, message) => {
+            replies.push({ to, message });
+        },
+        logger: {
+            error: (...args) => logged.push(args.join(' ')),
+        },
+    });
+
+    await timeoutHandler({
+        type: 'notify',
+        messages: [{ key: { remoteJid: ADMIN_GROUP, fromMe: false, id: 'm8' }, message: { conversation: '/pending' } }],
+    });
+
+    assert.strictEqual(replies.length, 2);
+    assert.ok(replies[1].message.includes('timeout'));
+    assert.ok(logged.some((msg) => msg.includes('Request timed out') && !msg.includes(SECRET)));
+});
