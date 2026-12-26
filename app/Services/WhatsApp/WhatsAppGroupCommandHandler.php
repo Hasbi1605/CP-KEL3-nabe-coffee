@@ -439,6 +439,13 @@ class WhatsAppGroupCommandHandler
         ]);
     }
 
+    /** Daftar terbaru kosong, jadi nomor tidak boleh lagi menunjuk ke daftar sebelumnya. */
+    private function forgetNumbers(): void
+    {
+        $this->picker->rememberList($this->group, [], $this->sender);
+        Cache::forget($this->stateKey());
+    }
+
     /** @param  array<string, mixed>  $state */
     private function remember(array $state): void
     {
@@ -486,6 +493,8 @@ class WhatsAppGroupCommandHandler
         $header = BotText::header($title, $subtitle, $icon);
 
         if ($reservations->isEmpty()) {
+            $this->forgetNumbers();
+
             return "{$header}\n{$empty}";
         }
 
@@ -524,6 +533,8 @@ class WhatsAppGroupCommandHandler
         $header = BotText::header(Str::upper($command->name), $branch !== null ? BotText::branch($branch->name) : 'Semua cabang', '📬');
 
         if ($records->isEmpty()) {
+            $this->forgetNumbers();
+
             return "{$header}\nTidak ada yang menunggu diproses 👍";
         }
 
