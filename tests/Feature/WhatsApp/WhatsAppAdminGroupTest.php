@@ -9,6 +9,7 @@ use App\Mail\ReservationNotificationMail;
 use App\Models\Branch;
 use App\Models\CapacitySlot;
 use App\Models\Customer;
+use App\Models\JobApplication;
 use App\Models\JobOpening;
 use App\Models\Menu;
 use App\Models\NotificationLog;
@@ -76,6 +77,35 @@ class WhatsAppAdminGroupTest extends TestCase
         $headers = $secret !== null ? ['X-WhatsApp-Secret' => $secret] : [];
 
         return $this->postJson(route('whatsapp.webhook'), $payload, $headers);
+    }
+
+    public function test_tautan_dari_perintah_grup_memakai_alamat_web_bukan_alamat_gateway(): void
+    {
+        config(['app.url' => 'https://nabe.test']);
+        $this->fakeGateway();
+        $branch = Branch::factory()->create();
+        $reservation = Reservation::factory()->create([
+            'branch_id' => $branch->id,
+            'capacity_slot_id' => CapacitySlot::factory()->create(['branch_id' => $branch->id])->id,
+            'customer_id' => Customer::factory()->create(['email' => 'tamu@example.com'])->id,
+            'reservation_date' => now()->addDay()->toDateString(),
+            'status' => ReservationStatus::Pending,
+        ]);
+        $application = JobApplication::factory()->create();
+
+        $send = fn (string $message) => $this->postJson('http://127.0.0.1:8000/whatsapp/webhook', [
+            'group_jid' => self::ADMIN_GROUP,
+            'message' => $message,
+        ], ['X-WhatsApp-Secret' => self::WEBHOOK_SECRET])->assertOk()->json('reply');
+
+        $this->assertStringContainsString('https://nabe.test/admin/applications/'.$application->id, $send('/detail '.$application->code));
+
+        $send('/konfirmasi '.$reservation->reservation_code);
+        $this->assertSame(ReservationStatus::Confirmed, $reservation->fresh()->status);
+
+        $eticket = NotificationLog::query()->where('kind', 'eticket')->where('channel', 'email')->sole();
+        $this->assertStringContainsString('https://nabe.test/status', $eticket->message);
+        $this->assertSame(0, NotificationLog::query()->where('message', 'like', '%127.0.0.1%')->count());
     }
 
     public function test_reservasi_baru_prioritas_dan_reguler_mengirim_tepat_satu_pesan_ke_grup_admin_tanpa_nomor_hp(): void

@@ -23,6 +23,7 @@ Di akhir setiap sprint, PM memindahkan isi `[Unreleased]` ke versi baru dengan t
 ---
 
 ## [Unreleased]
+- Tautan di balasan bot WhatsApp dan di email yang terkirim karena perintah grup (e-tiket, penolakan) kini memakai alamat web, bukan `127.0.0.1` yang tidak bisa dibuka pelanggan. Mengetik nomor setelah daftar kosong juga tidak lagi membuka isi daftar sebelumnya. (7.2, #191)
 - Karier (lowongan dan lamaran) kini khusus Owner: menunya hilang dari Admin Cabang, alamatnya tertutup, dan kabar lamaran dikirim ke email Owner. Di Admin Cabang, menu Kerja Sama menjadi Proposal dan tidak lagi menyebut Partnership (8.4, 8.5)
 - Bot WhatsApp grup admin kini melayani lamaran, proposal, dan partnership: daftar yang belum diproses, `detail`, dan tanda `dibahas`. Proposal tampil beserta kontaknya; lamaran dan partnership khusus Owner, jadi di grup hanya nama, posisi atau jenisnya, dan tautan. Menerima dan menolak tetap di web, dan ringkasan 08.00 menyebut kiriman yang belum dibaca. Perintah tanpa `/` yang gagal kini selalu dikabari, dan alasan batal yang memuat "hari ini" tidak lagi menjadi "hariini" (7.2)
 - Perintah `detail` di grup WhatsApp admin kini memuat nomor WhatsApp dan email pembeli, dan mengetik angkanya saja setelah daftar langsung membuka rinciannya. Daftar dan notifikasi otomatis tetap tanpa kontak (7.2)

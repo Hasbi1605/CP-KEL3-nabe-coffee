@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Services\WhatsApp\WhatsAppGroupCommandHandler;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\URL;
 
 class WhatsAppWebhookController extends Controller
 {
@@ -37,6 +38,8 @@ class WhatsAppWebhookController extends Controller
             return response()->json(['ok' => true, 'handled' => false, 'reply' => null]);
         }
 
+        $this->usePublicLinks();
+
         $quoted = $request->input('quoted_text');
         $sender = $request->input('sender');
 
@@ -52,5 +55,20 @@ class WhatsAppWebhookController extends Controller
             'handled' => $result['handled'],
             'reply' => $result['reply'],
         ]);
+    }
+
+    /**
+     * Gateway memanggil lewat alamat lokal, padahal balasan bot dan email yang ikut terkirim
+     * dibuka dari HP. Tautannya harus memakai alamat web, bukan alamat permintaan ini.
+     */
+    private function usePublicLinks(): void
+    {
+        $appUrl = rtrim(trim((string) config('app.url')), '/');
+        $scheme = parse_url($appUrl, PHP_URL_SCHEME);
+
+        if (is_string($scheme)) {
+            URL::forceRootUrl($appUrl);
+            URL::forceScheme($scheme);
+        }
     }
 }

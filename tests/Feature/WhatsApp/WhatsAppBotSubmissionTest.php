@@ -120,6 +120,18 @@ class WhatsAppBotSubmissionTest extends TestCase
         $this->assertSame(InquiryStatus::New, $this->proposal->fresh()->status);
     }
 
+    public function test_nomor_tidak_menunjuk_daftar_lama_setelah_daftar_kosong(): void
+    {
+        $this->proposal->update(['status' => InquiryStatus::Rejected]);
+
+        foreach (['proposal', 'pending', 'hari ini'] as $empty) {
+            $this->assertStringContainsString('Ariq Fairuza', (string) $this->say('lamaran'));
+            $this->assertStringNotContainsString('*1.*', (string) $this->say($empty));
+            $this->assertNull($this->say('1'), $empty);
+            $this->assertStringContainsString('tidak ada di daftar terakhir', (string) $this->say('/detail 1'), $empty);
+        }
+    }
+
     public function test_filter_cabang_dan_yang_sudah_selesai_tidak_muncul(): void
     {
         $this->assertStringContainsString('Tidak ada yang menunggu', $this->say('lamaran demangan'));
