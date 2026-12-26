@@ -174,7 +174,7 @@ class WhatsAppGroupCommandHandler
         ];
 
         if (filled($reservation->event_purpose)) {
-            $lines[] = 'Acara: '.$reservation->event_purpose;
+            $lines[] = 'Acara: '.ReservationNotificationMessage::sanitizeGroupText((string) $reservation->event_purpose);
         }
 
         if (is_array($reservation->facilities) && $reservation->facilities !== []) {
@@ -329,6 +329,10 @@ class WhatsAppGroupCommandHandler
             if ($parsedAmount === null) {
                 return 'Format nominal DP tidak valid. Contoh: /dp '.$reservation->reservation_code.' 100000, /dp '.$reservation->reservation_code.' 100.000, atau /dp '.$reservation->reservation_code.' 100rb.';
             }
+
+            if ((int) ($reservation->payment?->total_amount ?? 0) === 0 && $parsedAmount > 100000000) {
+                return "[{$branchName}] Nominal DP melebihi batas wajar (maksimal Rp100.000.000). Periksa kembali nominalnya.";
+            }
         }
 
         $previousStatus = $reservation->payment?->status;
@@ -350,16 +354,19 @@ class WhatsAppGroupCommandHandler
             return "[{$branchName}] {$firstError}";
         }
 
-        if ($payment->status !== $previousStatus || $parsedAmount !== null) {
+        $paidLabel = 'Rp'.number_format((int) ($payment->paid_amount ?? 0), 0, ',', '.');
+        $emailSent = $payment->status !== $previousStatus || $parsedAmount !== null;
+
+        if ($emailSent) {
             app(WhatsAppNotificationService::class)->sendCustomerNotice(
                 $reservation->fresh(),
                 WhatsAppNotificationService::KIND_PAYMENT,
             );
+
+            return "[{$branchName}] DP untuk {$reservation->reservation_code} ditandai diterima ({$paidLabel}). Konfirmasi DP dikirim ke email pelanggan.";
         }
 
-        $paidLabel = 'Rp'.number_format((int) ($payment->paid_amount ?? 0), 0, ',', '.');
-
-        return "[{$branchName}] DP untuk {$reservation->reservation_code} ditandai diterima ({$paidLabel}). Konfirmasi DP dikirim ke email pelanggan.";
+        return "[{$branchName}] DP untuk {$reservation->reservation_code} sudah berstatus DP diterima ({$paidLabel}).";
     }
 
     /**
@@ -486,7 +493,7 @@ class WhatsAppGroupCommandHandler
         if ($includePrepDetails) {
             $prep = [];
             if (filled($reservation->event_purpose)) {
-                $prep[] = $reservation->event_purpose;
+                $prep[] = ReservationNotificationMessage::sanitizeGroupText((string) $reservation->event_purpose);
             }
             if (is_array($reservation->facilities) && $reservation->facilities !== []) {
                 $prep[] = implode(', ', $reservation->facilities);

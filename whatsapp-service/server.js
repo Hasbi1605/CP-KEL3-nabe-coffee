@@ -95,6 +95,8 @@ function createIncomingCommandHandler({
                 continue;
             }
 
+            let data = null;
+
             try {
                 const fetchOptions = {
                     method: 'POST',
@@ -135,11 +137,7 @@ function createIncomingCommandHandler({
                     continue;
                 }
 
-                const data = await response.json();
-                if (data && data.handled && typeof data.reply === 'string' && data.reply.trim() !== '') {
-                    await sendReply(allowedGroup, data.reply);
-                    processed += 1;
-                }
+                data = await response.json();
             } catch (error) {
                 if (logger && typeof logger.error === 'function') {
                     logger.error('Gagal meneruskan perintah WA ke Laravel:', error.message);
@@ -153,6 +151,19 @@ function createIncomingCommandHandler({
                 } catch (replyError) {
                     if (logger && typeof logger.error === 'function') {
                         logger.error('Gagal mengirim balasan error ke grup:', replyError.message);
+                    }
+                }
+
+                continue;
+            }
+
+            if (data && data.handled && typeof data.reply === 'string' && data.reply.trim() !== '') {
+                try {
+                    await sendReply(allowedGroup, data.reply);
+                    processed += 1;
+                } catch (replyError) {
+                    if (logger && typeof logger.error === 'function') {
+                        logger.error('Gagal mengirim balasan perintah ke grup:', replyError.message);
                     }
                 }
             }

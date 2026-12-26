@@ -412,4 +412,32 @@ test('listener mencatat log dan memberi balasan singkat saat webhook gagal HTTP 
     assert.strictEqual(replies.length, 2);
     assert.ok(replies[1].message.includes('timeout'));
     assert.ok(logged.some((msg) => msg.includes('Request timed out') && !msg.includes(SECRET)));
+
+    // Bila webhook sukses tetapi sendReply gagal, jangan kirim pesan "server tidak terjangkau" palsu.
+    const replyCalls = [];
+    const sendFailHandler = createIncomingCommandHandler({
+        adminGroupJid: ADMIN_GROUP,
+        webhookUrl: 'http://127.0.0.1:8000/whatsapp/webhook',
+        secret: SECRET,
+        fetchImpl: async () => ({
+            ok: true,
+            json: async () => ({ ok: true, handled: true, reply: 'Berhasil dikonfirmasi' }),
+        }),
+        sendReply: async (to, message) => {
+            replyCalls.push({ to, message });
+            throw new Error('socket closed');
+        },
+        logger: {
+            error: (...args) => logged.push(args.join(' ')),
+        },
+    });
+
+    await sendFailHandler({
+        type: 'notify',
+        messages: [{ key: { remoteJid: ADMIN_GROUP, fromMe: false, id: 'm9' }, message: { conversation: '/konfirmasi NABE-1' } }],
+    });
+
+    assert.strictEqual(replyCalls.length, 1);
+    assert.strictEqual(replyCalls[0].message, 'Berhasil dikonfirmasi');
+    assert.ok(logged.some((msg) => msg.includes('socket closed')));
 });

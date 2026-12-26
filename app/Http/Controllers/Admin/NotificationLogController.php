@@ -167,11 +167,9 @@ class NotificationLogController extends Controller
                     ReservationNotificationMessage::subject($reservation, $notificationLog->kind),
                 );
             } elseif ($notificationLog->channel === BranchNotificationDispatcher::CHANNEL_WHATSAPP) {
-                if (trim((string) $notificationLog->recipient) === '') {
-                    $resolvedGroup = app(BranchNotificationDispatcher::class)->resolveWhatsAppAdminGroupJid();
-                    if ($resolvedGroup !== '') {
-                        $notificationLog->update(['recipient' => $resolvedGroup]);
-                    }
+                $resolvedGroup = app(BranchNotificationDispatcher::class)->resolveWhatsAppAdminGroupJid();
+                if ($resolvedGroup !== '' && $notificationLog->recipient !== $resolvedGroup) {
+                    $notificationLog->update(['recipient' => $resolvedGroup]);
                 }
 
                 SendBranchWhatsAppNotification::dispatch(

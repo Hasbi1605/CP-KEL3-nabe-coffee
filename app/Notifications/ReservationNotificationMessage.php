@@ -148,7 +148,7 @@ class ReservationNotificationMessage
 
         $eventPurpose = $context['event_purpose'] ?? $reservation->event_purpose;
         if (is_string($eventPurpose) && trim($eventPurpose) !== '') {
-            $lines[] = 'Acara: '.trim($eventPurpose);
+            $lines[] = 'Acara: '.self::sanitizeGroupText($eventPurpose);
         }
 
         $facilities = $context['facilities'] ?? $reservation->facilities;
@@ -187,13 +187,13 @@ class ReservationNotificationMessage
     }
 
     /**
-     * Samarkan pola email atau nomor telepon yang mungkin ditulis pelanggan di catatan bebas
-     * sebelum teks dikirim ke grup WhatsApp admin.
+     * Samarkan pola email atau nomor HP Indonesia yang mungkin ditulis pelanggan di catatan
+     * atau tujuan acara sebelum teks dikirim ke grup WhatsApp admin, tanpa mengenai tanggal/jam/nominal.
      */
     public static function sanitizeGroupText(string $text): string
     {
         $sanitized = preg_replace('/[A-Z0-9._%+\-]+@[A-Z0-9.\-]+\.[A-Z]{2,}/i', '[email disamarkan]', trim($text)) ?? trim($text);
-        $sanitized = preg_replace('/(?:\+?62|0)[\s.\-]*8[\d\s.\-]{6,14}\d|\b\d[\d\s.\-]{7,15}\d\b/', '[nomor disamarkan]', $sanitized) ?? $sanitized;
+        $sanitized = preg_replace('~(?<!\d)(?:\+?62|0)[\s.\-()/_]*8[\s.\-()/_]*[1-9](?:[\s.\-()/_]*\d){7,10}(?!\d)~', '[nomor disamarkan]', $sanitized) ?? $sanitized;
 
         return $sanitized;
     }

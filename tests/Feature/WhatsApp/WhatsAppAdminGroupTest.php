@@ -622,15 +622,15 @@ class WhatsAppAdminGroupTest extends TestCase
             Carbon::setTestNow();
         }
 
-        // 6. Retry log WA gagal dengan recipient kosong mengisi WHATSAPP_ADMIN_GROUP_JID & mengirim ulang
+        // 6. Retry log WA gagal dengan recipient kosong atau JID grup lama disinkronkan ke WHATSAPP_ADMIN_GROUP_JID aktif
         $failedLog = NotificationLog::create([
             'reservation_id' => $rescheduled->id,
             'kind' => ReservationNotificationKind::NEW_RESERVATION,
-            'recipient' => '',
+            'recipient' => '120363000000000000@g.us',
             'channel' => BranchNotificationDispatcher::CHANNEL_WHATSAPP,
             'status' => NotificationStatus::Failed,
             'attempts' => 1,
-            'last_error' => 'Grup WhatsApp admin belum dikonfigurasi.',
+            'last_error' => 'Grup lama sudah diganti.',
             'message' => '[Nabe Coffee Soragan] Pesan uji retry',
         ]);
 
@@ -651,5 +651,66 @@ class WhatsAppAdminGroupTest extends TestCase
         config(['services.whatsapp.webhook_secret' => self::WEBHOOK_SECRET, 'services.whatsapp.enabled' => false]);
         $this->postWebhook(['group_jid' => self::ADMIN_GROUP, 'message' => '/hariini'])
             ->assertStatus(503);
+    }
+
+    public function test_regex_samaran_pertahankan_tanggal_jam_nominal_dan_samarkan_event_purpose_serta_dp_ulang(): void
+    {
+        config(['services.whatsapp.enabled' => true]);
+
+        // SanitizeGroupText tidak boleh menyamarkan tanggal, jam, maupun nominal, tetapi menyamarkan 0812/3456/7890 & email
+        $text = 'Acara 26-12-2026 jam 18.00 - 21.00 total 1.500.000 CP 0812/3456/7890 atau panitia@example.com';
+        $sanitized = ReservationNotificationMessage::sanitizeGroupText($text);
+        $this->assertStringContainsString('26-12-2026', $sanitized);
+        $this->assertStringContainsString('18.00 - 21.00', $sanitized);
+        $this->assertStringContainsString('1.500.000', $sanitized);
+        $this->assertStringNotContainsString('0812/3456/7890', $sanitized);
+        $this->assertStringNotContainsString('panitia@example.com', $sanitized);
+
+        $branch = Branch::factory()->create(['name' => 'Nabe Coffee Soragan']);
+        $slot = CapacitySlot::factory()->create(['branch_id' => $branch->id, 'date' => now()->addDay()->toDateString()]);
+        $res = Reservation::factory()->forStatus(ReservationStatus::Pending)->create([
+            'branch_id' => $branch->id,
+            'capacity_slot_id' => $slot->id,
+            'customer_id' => Customer::factory()->create(['email' => 'acara@example.com'])->id,
+            'reservation_code' => 'NABE-EVENT-01',
+            'reservation_date' => $slot->date->toDateString(),
+            'event_purpose' => 'Meeting CP +62 812-9876-5432 tanggal 27-12-2026',
+        ]);
+        $res->payment()->create([
+            'status' => PaymentStatus::AwaitingConfirmation,
+            'total_amount' => 0,
+            'down_payment_amount' => 0,
+        ]);
+
+        // event_purpose disamarkan di pesan grup & /detail, tanggal tetap utuh
+        $groupMsg = ReservationNotificationMessage::whatsappGroupBody($res, ReservationNotificationKind::HIGH_PRIORITY);
+        $this->assertStringContainsString('27-12-2026', $groupMsg);
+        $this->assertStringNotContainsString('812-9876-5432', $groupMsg);
+
+        $detailReply = $this->postWebhook(['group_jid' => self::ADMIN_GROUP, 'message' => '/detail NABE-EVENT-01'])
+            ->assertOk()
+            ->json('reply');
+        $this->assertStringContainsString('27-12-2026', $detailReply);
+        $this->assertStringNotContainsString('812-9876-5432', $detailReply);
+
+        // Batas atas wajar saat total_amount === 0
+        $overLimit = $this->postWebhook(['group_jid' => self::ADMIN_GROUP, 'message' => '/dp NABE-EVENT-01 500jt'])
+            ->assertOk()
+            ->json('reply');
+        $this->assertStringContainsString('melebihi batas wajar', $overLimit);
+
+        // /dp pertama kali kirim email; /dp ulang tanpa nominal baru membedakan balasan (tidak kirim email ulang)
+        $firstDp = $this->postWebhook(['group_jid' => self::ADMIN_GROUP, 'message' => '/dp NABE-EVENT-01 250rb'])
+            ->assertOk()
+            ->json('reply');
+        $this->assertStringContainsString('Konfirmasi DP dikirim ke email pelanggan', $firstDp);
+        Mail::assertSentCount(1);
+
+        $repeatDp = $this->postWebhook(['group_jid' => self::ADMIN_GROUP, 'message' => '/dp NABE-EVENT-01'])
+            ->assertOk()
+            ->json('reply');
+        $this->assertStringContainsString('sudah berstatus DP diterima', $repeatDp);
+        $this->assertStringNotContainsString('Konfirmasi DP dikirim', $repeatDp);
+        Mail::assertSentCount(1);
     }
 }
