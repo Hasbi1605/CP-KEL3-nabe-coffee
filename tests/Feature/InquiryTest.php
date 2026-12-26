@@ -174,7 +174,8 @@ class InquiryTest extends TestCase
 
         $this->actingAs($this->branchAdmin($branch));
         $this->get(route('admin.inquiries.index', ['type' => 'partnership']))->assertOk()
-            ->assertSee($own->code)->assertDontSee($other->code)->assertDontSee($partner->code);
+            ->assertSee($own->code)->assertDontSee($other->code)->assertDontSee($partner->code)
+            ->assertSee('Kiriman dari halaman Proposal di website.')->assertDontSee('Partnership')->assertDontSee('Kerja Sama');
         $this->get(route('admin.inquiries.show', $own))->assertOk()->assertDontSee('Hapus Pengajuan');
 
         foreach ([$other, $partner] as $forbidden) {

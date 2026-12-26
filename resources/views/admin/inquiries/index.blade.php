@@ -1,12 +1,13 @@
 @extends('layouts.admin')
 
-@section('title', 'Kerja Sama')
-@section('page_title', 'Kerja Sama')
+{{-- Admin Cabang hanya menerima proposal, jadi halamannya tidak menyebut Partnership. --}}
+@section('title', count($types) > 1 ? 'Kerja Sama' : 'Proposal')
+@section('page_title', count($types) > 1 ? 'Kerja Sama' : 'Proposal')
 
 @section('content')
     <div class="w-full">
         <h2 class="text-2xl font-bold text-ink">Pengajuan Masuk</h2>
-        <p class="mt-1 max-w-prose text-[13px] leading-relaxed text-muted">Kiriman dari halaman Partnership dan Proposal di website.</p>
+        <p class="mt-1 max-w-prose text-[13px] leading-relaxed text-muted">Kiriman dari halaman {{ count($types) > 1 ? 'Partnership dan Proposal' : 'Proposal' }} di website.</p>
 
         @if (count($types) > 1)
             <nav aria-label="Jenis pengajuan" class="mt-5 flex gap-6 border-b border-line">

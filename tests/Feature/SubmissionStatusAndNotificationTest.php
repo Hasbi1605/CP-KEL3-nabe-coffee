@@ -12,7 +12,6 @@ use App\Models\JobOpening;
 use App\Models\NotificationLog;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Http\Client\Request as HttpRequest;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Mail;
@@ -182,26 +181,26 @@ class SubmissionStatusAndNotificationTest extends TestCase
         $this->assertDatabaseCount('notification_logs', 0);
     }
 
-    public function test_lamaran_cabang_ke_telegram_dan_email_cabang_tanpa_data_pribadi(): void
+    public function test_lamaran_cabang_hanya_ke_email_owner_tanpa_data_pribadi(): void
     {
         $branch = $this->branch();
         $this->branch('B');
-        $this->user('owner');
+        $owner = $this->user('owner');
 
         $this->apply(JobOpening::factory()->create(['branch_id' => $branch->id]));
         $application = JobApplication::sole();
 
-        $this->assertSame(['-100A', 'a@nabe.test'], NotificationLog::where('kind', 'new_application')->orderBy('id')->pluck('recipient')->all());
-        $this->assertSame(2, $application->notificationLogs()->where('kind', 'new_application')->where('status', NotificationStatus::Sent)->count());
+        $this->assertSame([$owner->email], NotificationLog::where('kind', 'new_application')->orderBy('id')->pluck('recipient')->all());
+        $this->assertSame(1, $application->notificationLogs()->where('kind', 'new_application')->where('status', NotificationStatus::Sent)->count());
         $this->assertDatabaseHas('notification_logs', [
             'subject_id' => $application->id,
             'kind' => 'application_received',
             'recipient' => 'bagas@example.com',
             'status' => NotificationStatus::Sent->value,
         ]);
-        Http::assertSentCount(1);
-        Http::assertSent(fn (HttpRequest $request): bool => $request['chat_id'] === '-100A');
-        Mail::assertSent(ReservationNotificationMail::class, fn ($mail): bool => $mail->hasTo('a@nabe.test'));
+        Http::assertNothingSent();
+        Mail::assertSent(ReservationNotificationMail::class, fn ($mail): bool => $mail->hasTo($owner->email));
+        Mail::assertNotSent(ReservationNotificationMail::class, fn ($mail): bool => $mail->hasTo('a@nabe.test'));
 
         $message = NotificationLog::where('kind', 'new_application')->first()->message;
         foreach ([$application->code, 'Bagas Putra', 'Barista', route('admin.applications.show', $application)] as $part) {
@@ -236,16 +235,16 @@ class SubmissionStatusAndNotificationTest extends TestCase
     public function test_tujuan_kosong_dicatat_gagal_lalu_bisa_dikirim_ulang(): void
     {
         $branch = Branch::factory()->create(['telegram_chat_id' => null, 'pic_email' => null]);
-        $this->apply(JobOpening::factory()->create(['branch_id' => $branch->id]));
+        $this->propose($branch)->assertSessionHasNoErrors();
 
         $this->assertSame([
             'Telegram chat ID cabang belum dikonfigurasi.',
             'Email penanggung jawab cabang belum dikonfigurasi.',
-        ], NotificationLog::where('kind', 'new_application')->orderBy('id')->pluck('last_error')->all());
-        $this->assertSame(2, NotificationLog::where('kind', 'new_application')->where('status', NotificationStatus::Failed)->count());
+        ], NotificationLog::where('kind', 'new_inquiry')->orderBy('id')->pluck('last_error')->all());
+        $this->assertSame(2, NotificationLog::where('kind', 'new_inquiry')->where('status', NotificationStatus::Failed)->count());
 
         $branch->update(['pic_email' => 'baru@nabe.test']);
-        $log = NotificationLog::where('kind', 'new_application')->where('channel', 'email')->sole();
+        $log = NotificationLog::where('kind', 'new_inquiry')->where('channel', 'email')->sole();
         $this->loginAs($this->user('branch_admin', $branch));
         $this->post(route('admin.notifications.retry', $log))->assertSessionHas('success');
 
@@ -277,14 +276,14 @@ class SubmissionStatusAndNotificationTest extends TestCase
         $branch = $this->branch();
         config(['services.telegram.bot_token' => '']);
 
-        $this->apply(JobOpening::factory()->create(['branch_id' => $branch->id]))
-            ->assertSessionHasNoErrors()->assertSessionHas('application');
+        $this->propose($branch)->assertSessionHasNoErrors()->assertSessionHas('inquiry');
         // Kanal email staf tetap jalan walau Telegram gagal.
-        $this->assertSame(NotificationStatus::Sent, NotificationLog::where('kind', 'new_application')->where('channel', 'email')->sole()->status);
+        $this->assertSame(NotificationStatus::Sent, NotificationLog::where('kind', 'new_inquiry')->where('channel', 'email')->sole()->status);
 
         NotificationLog::creating(fn () => throw new RuntimeException('log rusak'));
-        $this->propose($branch)->assertSessionHasNoErrors()->assertSessionHas('inquiry');
-        $this->assertDatabaseCount('inquiries', 1);
+        $this->apply(JobOpening::factory()->create(['branch_id' => $branch->id]))
+            ->assertSessionHasNoErrors()->assertSessionHas('application');
+        $this->assertDatabaseCount('job_applications', 1);
     }
 
     public function test_log_admin_cabang_terisolasi(): void
@@ -292,7 +291,9 @@ class SubmissionStatusAndNotificationTest extends TestCase
         [$mine, $other] = [$this->branch(), $this->branch('B')];
         $this->user('owner');
         $records = [
-            'own' => JobApplication::factory()->create(['job_opening_id' => JobOpening::factory()->create(['branch_id' => $mine->id])]),
+            'own' => Inquiry::factory()->proposal()->create(['branch_id' => $mine->id]),
+            // Lamaran khusus Owner walau lowongannya untuk cabang ini.
+            'application' => JobApplication::factory()->create(['job_opening_id' => JobOpening::factory()->create(['branch_id' => $mine->id])]),
             'ownProposal' => Inquiry::factory()->proposal()->create(['branch_id' => $mine->id]),
             'foreign' => JobApplication::factory()->create(['job_opening_id' => JobOpening::factory()->create(['branch_id' => $other->id])]),
             'foreignProposal' => Inquiry::factory()->proposal()->create(['branch_id' => $other->id]),
@@ -312,17 +313,17 @@ class SubmissionStatusAndNotificationTest extends TestCase
                 : $page->assertDontSee($record->code);
         }
         $this->get(route('admin.notifications.index', ['search' => $records['partnership']->code]))->assertDontSee('x@nabe.test');
-        foreach (['foreign', 'foreignProposal', 'general', 'partnership'] as $key) {
+        foreach (['application', 'foreign', 'foreignProposal', 'general', 'partnership'] as $key) {
             $this->post(route('admin.notifications.retry', $logs[$key]))->assertForbidden();
         }
 
         $this->loginAs($this->user('owner'));
         $this->get(route('admin.notifications.index'))->assertSee($records['partnership']->code)->assertSee($records['general']->code);
         $this->get(route('admin.notifications.index', ['branch_id' => $other->id]))
-            ->assertSee($records['foreign']->code)->assertDontSee($records['own']->code);
+            ->assertSee($records['foreignProposal']->code)->assertDontSee($records['own']->code);
 
-        $this->delete(route('admin.applications.destroy', $records['own']));
-        $this->assertModelMissing($logs['own']);
+        $this->delete(route('admin.applications.destroy', $records['application']));
+        $this->assertModelMissing($logs['application']);
     }
 
     public function test_tautan_whatsapp_admin_mengikuti_status(): void

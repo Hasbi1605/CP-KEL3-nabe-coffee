@@ -9,7 +9,7 @@ class JobApplicationPolicy
 {
     public function viewAny(User $user): bool
     {
-        return $user->isOwner() || ($user->isBranchAdmin() && $user->branch_id !== null);
+        return $user->isOwner();
     }
 
     public function view(User $user, JobApplication $application): bool

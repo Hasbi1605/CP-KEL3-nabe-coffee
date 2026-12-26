@@ -53,11 +53,6 @@ class JobOpeningRequest extends FormRequest
         }
 
         $this->merge(['questions' => $questions]);
-
-        // Admin Cabang selalu membuka lowongan untuk cabangnya sendiri.
-        if (! $this->user()->isOwner()) {
-            $this->merge(['branch_id' => $this->user()->branch_id]);
-        }
     }
 
     /** @return array<string, mixed> */

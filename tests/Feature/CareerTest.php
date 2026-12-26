@@ -225,37 +225,41 @@ class CareerTest extends TestCase
         $this->get(route('admin.openings.index', ['status' => 'draft']))->assertOk()->assertSee('Kasir Malam');
     }
 
-    public function test_admin_cabang_hanya_mengelola_cabangnya(): void
+    public function test_karier_tertutup_untuk_admin_cabang(): void
     {
-        [$mine, $other] = Branch::factory()->count(2)->create();
-        $own = JobOpening::factory()->create(['title' => 'Barista Sendiri', 'branch_id' => $mine->id]);
-        $foreign = JobOpening::factory()->create(['title' => 'Barista Tetangga', 'branch_id' => $other->id]);
-        $general = JobOpening::factory()->create(['title' => 'Barista Umum']);
-        $ownApplication = JobApplication::factory()->create(['job_opening_id' => $own->id]);
-        $foreignApplication = JobApplication::factory()->create(['job_opening_id' => $foreign->id]);
-        $this->loginBranchAdmin($mine);
+        $branch = Branch::factory()->create();
+        $opening = JobOpening::factory()->create(['title' => 'Barista Cabang', 'branch_id' => $branch->id]);
+        $application = JobApplication::factory()->create(['job_opening_id' => $opening->id]);
+        $this->loginBranchAdmin($branch);
 
-        $this->get(route('admin.openings.index'))->assertOk()
-            ->assertSee('Barista Sendiri')->assertDontSee('Barista Tetangga')->assertDontSee('Barista Umum');
-        $this->get(route('admin.applications.index'))->assertOk()
-            ->assertSee($ownApplication->code)->assertDontSee($foreignApplication->code)->assertDontSee('Barista Tetangga');
-        $this->get(route('admin.applications.show', $ownApplication))->assertOk()->assertDontSee('Hapus Lamaran');
+        $this->get(route('admin.dashboard'))->assertOk()
+            ->assertDontSee(route('admin.openings.index'))->assertDontSee('Karier');
 
-        foreach ([$foreign, $general] as $opening) {
-            $this->get(route('admin.openings.edit', $opening))->assertForbidden();
-            $this->get(route('admin.openings.preview', $opening))->assertForbidden();
-            $this->put(route('admin.openings.update', $opening), $this->opening())->assertForbidden();
-            $this->delete(route('admin.openings.destroy', $opening))->assertForbidden();
-            $this->get(route('admin.openings.create', ['copy' => $opening->id]))->assertNotFound();
+        // Menunya hilang, dan alamatnya pun tidak bisa dibuka langsung.
+        foreach (['admin.openings.index', 'admin.openings.create', 'admin.applications.index'] as $route) {
+            $this->get(route($route))->assertForbidden();
         }
-        $this->get(route('admin.applications.show', $foreignApplication))->assertForbidden();
-        $this->get(route('admin.applications.cv', $foreignApplication))->assertForbidden();
-        $this->patch(route('admin.applications.update', $foreignApplication), ['status' => 'accepted'])->assertForbidden();
-        $this->delete(route('admin.applications.destroy', $ownApplication))->assertForbidden();
+        $this->post(route('admin.openings.store'), $this->opening())->assertForbidden();
+        $this->get(route('admin.openings.edit', $opening))->assertForbidden();
+        $this->get(route('admin.openings.preview', $opening))->assertForbidden();
+        $this->put(route('admin.openings.update', $opening), $this->opening())->assertForbidden();
+        $this->delete(route('admin.openings.destroy', $opening))->assertForbidden();
+        $this->get(route('admin.applications.show', $application))->assertForbidden();
+        $this->get(route('admin.applications.cv', $application))->assertForbidden();
+        $this->patch(route('admin.applications.update', $application), ['status' => 'accepted'])->assertForbidden();
+        $this->delete(route('admin.applications.destroy', $application))->assertForbidden();
+        $this->assertSame('new', $application->fresh()->status->value);
+    }
 
-        // Cabang kiriman form diabaikan: lowongan selalu milik cabang adminnya.
-        $this->post(route('admin.openings.store'), $this->opening(['title' => 'Kasir Baru', 'branch_id' => $other->id]))->assertSessionHasNoErrors();
-        $this->assertDatabaseHas('job_openings', ['title' => 'Kasir Baru', 'branch_id' => $mine->id]);
+    public function test_owner_tetap_memilih_cabang_lowongan(): void
+    {
+        $branch = Branch::factory()->create();
+        $this->loginOwner();
+
+        $this->get(route('admin.openings.create'))->assertOk()->assertSee($branch->name);
+        $this->post(route('admin.openings.store'), $this->opening(['title' => 'Kasir Baru', 'branch_id' => $branch->id]))->assertSessionHasNoErrors();
+        $this->assertDatabaseHas('job_openings', ['title' => 'Kasir Baru', 'branch_id' => $branch->id]);
+        $this->get(route('admin.dashboard'))->assertSee('Karier')->assertSee('Kerja Sama');
     }
 
     public function test_owner_menindaklanjuti_lamaran(): void

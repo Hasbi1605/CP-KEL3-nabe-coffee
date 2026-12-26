@@ -1,4 +1,4 @@
-{{-- Parameter: $opening, $statuses, $branches (kosong untuk Admin Cabang) --}}
+{{-- Parameter: $opening, $statuses, $branches --}}
 @php
     $questions = session()->hasOldInput() ? array_values((array) old('questions', [])) : $opening->questions;
     $select = 'min-h-11 w-full rounded-[5px] border border-line bg-white px-3 text-sm text-ink';

@@ -48,7 +48,7 @@ class JobOpeningController extends Controller
             'template' => (string) $request->query('template'),
             'copy' => $request->integer('copy'),
             'previous' => JobOpening::query()->visibleTo($request->user())->with('branch')->latest()->limit(30)->get(),
-            ...$this->formData($request),
+            ...$this->formData(),
         ]);
     }
 
@@ -59,11 +59,11 @@ class JobOpeningController extends Controller
         return redirect()->route('admin.openings.edit', $opening)->with('status', 'Lowongan disimpan.');
     }
 
-    public function edit(Request $request, JobOpening $opening): View
+    public function edit(JobOpening $opening): View
     {
         Gate::authorize('update', $opening);
 
-        return view('admin.openings.edit', ['opening' => $opening->loadCount('applications'), ...$this->formData($request)]);
+        return view('admin.openings.edit', ['opening' => $opening->loadCount('applications'), ...$this->formData()]);
     }
 
     public function update(JobOpeningRequest $request, JobOpening $opening): RedirectResponse
@@ -94,11 +94,11 @@ class JobOpeningController extends Controller
     }
 
     /** @return array<string, mixed> */
-    private function formData(Request $request): array
+    private function formData(): array
     {
         return [
             'statuses' => JobStatus::cases(),
-            'branches' => $request->user()->isOwner() ? Branch::query()->orderBy('id')->get(['id', 'name']) : collect(),
+            'branches' => Branch::query()->orderBy('id')->get(['id', 'name']),
         ];
     }
 }

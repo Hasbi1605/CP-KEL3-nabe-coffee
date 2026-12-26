@@ -16,8 +16,8 @@ use Illuminate\Support\Str;
 use Throwable;
 
 /**
- * Kabar lamaran dan pengajuan baru ke staf. Yang terikat cabang pergi ke
- * Telegram dan email cabang, sisanya ke email semua Owner.
+ * Kabar lamaran dan pengajuan baru ke staf. Proposal pergi ke Telegram dan
+ * email cabangnya, sedangkan lamaran dan partnership ke email semua Owner.
  */
 class SubmissionNotificationDispatcher
 {
@@ -137,13 +137,10 @@ class SubmissionNotificationDispatcher
         return $destinations;
     }
 
+    /** Hanya proposal yang diurus cabang. Lamaran dan partnership khusus Owner. */
     private function branch(JobApplication|Inquiry $record): ?Branch
     {
-        if ($record instanceof JobApplication) {
-            return $record->opening?->branch;
-        }
-
-        return $record->type === InquiryType::Proposal ? $record->branch : null;
+        return $record instanceof Inquiry && $record->type === InquiryType::Proposal ? $record->branch : null;
     }
 
     private function missing(JobApplication|Inquiry $record, string $channel): string

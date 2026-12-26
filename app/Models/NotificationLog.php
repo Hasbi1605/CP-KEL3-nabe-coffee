@@ -64,13 +64,11 @@ class NotificationLog extends Model
         return $this->morphTo();
     }
 
-    /** Baris milik satu cabang. Partnership dan lowongan semua cabang tidak termasuk. */
+    /** Baris milik satu cabang. Partnership dan lamaran tidak termasuk karena khusus Owner. */
     public function scopeForBranch(Builder $query, int $branchId): void
     {
         $query->where(fn (Builder $q) => $q
             ->whereHas('reservation', fn (Builder $r) => $r->where('branch_id', $branchId))
-            ->orWhereHasMorph('subject', [JobApplication::class], fn (Builder $a) => $a
-                ->whereHas('opening', fn (Builder $o) => $o->where('branch_id', $branchId)))
             ->orWhereHasMorph('subject', [Inquiry::class], fn (Builder $i) => $i
                 ->where('type', InquiryType::Proposal)->where('branch_id', $branchId)));
     }
