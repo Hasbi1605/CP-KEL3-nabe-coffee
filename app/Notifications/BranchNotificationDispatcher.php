@@ -23,21 +23,26 @@ class BranchNotificationDispatcher
      */
     public function dispatchNewReservation(Reservation $reservation, array $context = []): void
     {
-        $this->dispatch($reservation, ReservationNotificationKind::NEW_RESERVATION, $context);
+        // Kirim tepat 1 notifikasi per reservasi baru: bila prioritas tinggi,
+        // langsung gunakan jenis HIGH_PRIORITY agar tidak mengirim 2 email/pesan dobel.
+        $kind = ReservationPriorityDetector::isHighPriority($reservation, $context)
+            ? ReservationNotificationKind::HIGH_PRIORITY
+            : ReservationNotificationKind::NEW_RESERVATION;
 
-        if (ReservationPriorityDetector::isHighPriority($reservation, $context)) {
-            $this->dispatch($reservation, ReservationNotificationKind::HIGH_PRIORITY, $context);
-        }
+        $this->dispatch($reservation, $kind, $context);
     }
 
     /**
      * Dispatch notifikasi perubahan status reservasi ke cabang terkait.
+     *
+     * @param  array<string, mixed>  $context
      */
-    public function dispatchStatusChanged(Reservation $reservation, ?string $previousStatus = null): void
+    public function dispatchStatusChanged(Reservation $reservation, ?string $previousStatus = null, array $context = []): void
     {
-        $this->dispatch($reservation, ReservationNotificationKind::STATUS_CHANGED, [
-            'previous_status' => $previousStatus,
-        ]);
+        $this->dispatch($reservation, ReservationNotificationKind::STATUS_CHANGED, array_merge(
+            ['previous_status' => $previousStatus],
+            $context,
+        ));
     }
 
     /**
@@ -85,6 +90,7 @@ class BranchNotificationDispatcher
             $kind,
             $subject,
             $body,
+            $context,
         );
 
         $picEmail = trim((string) ($branch->pic_email ?? ''));
@@ -96,9 +102,13 @@ class BranchNotificationDispatcher
             $kind,
             $subject,
             $body,
+            $context,
         );
     }
 
+    /**
+     * @param  array<string, mixed>  $context
+     */
     private function dispatchForChannel(
         Reservation $reservation,
         Branch $branch,
@@ -107,10 +117,13 @@ class BranchNotificationDispatcher
         string $kind,
         string $subject,
         string $body,
+        array $context = [],
     ): void {
         if ($this->shouldSkipDuplicate($reservation->id, $kind, $channel)) {
             return;
         }
+
+        $contextPayload = $context !== [] ? json_encode(['context' => $context]) : null;
 
         if ($recipient === '') {
             NotificationLog::create([
@@ -124,6 +137,7 @@ class BranchNotificationDispatcher
                     ? 'Telegram chat ID cabang belum dikonfigurasi.'
                     : 'Email penanggung jawab cabang belum dikonfigurasi.',
                 'message' => $body,
+                'payload' => $contextPayload,
             ]);
 
             return;
@@ -137,6 +151,7 @@ class BranchNotificationDispatcher
             'status' => NotificationStatus::Queued,
             'attempts' => 0,
             'message' => $body,
+            'payload' => $contextPayload,
         ]);
 
         try {

@@ -8,6 +8,7 @@ use App\Http\Requests\Inquiry\StoreInquiryRequest;
 use App\Models\Branch;
 use App\Models\Inquiry;
 use App\Notifications\SubmissionNotificationDispatcher;
+use App\Services\Notifications\SubmissionCustomerNotifier;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Str;
 use Illuminate\View\View;
@@ -30,8 +31,11 @@ class InquiryController extends Controller
         ]);
     }
 
-    public function store(StoreInquiryRequest $request, SubmissionNotificationDispatcher $notifications): RedirectResponse
-    {
+    public function store(
+        StoreInquiryRequest $request,
+        SubmissionNotificationDispatcher $notifications,
+        SubmissionCustomerNotifier $customerNotifier,
+    ): RedirectResponse {
         $page = $request->type()->value;
 
         // Kolom jebakan untuk bot: pengunjung biasa tidak pernah melihatnya.
@@ -54,6 +58,7 @@ class InquiryController extends Controller
 
         $inquiry = Inquiry::create($data);
         $notifications->dispatch($inquiry);
+        $customerNotifier->sendReceived($inquiry);
 
         return redirect()->to(route($page.'.create').'#form')
             ->with('inquiry', ['code' => $inquiry->code, 'name' => $inquiry->name])

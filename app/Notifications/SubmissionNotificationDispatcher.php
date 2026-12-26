@@ -65,7 +65,11 @@ class SubmissionNotificationDispatcher
     {
         $record = $log->subject;
 
-        if ($log->recipient === '' && $record !== null) {
+        $needsResolve = $log->recipient === ''
+            || ($log->channel === BranchNotificationDispatcher::CHANNEL_EMAIL
+                && str_ends_with(strtolower(trim((string) $log->recipient)), '@nabe.coffee'));
+
+        if ($needsResolve && $record !== null) {
             foreach ($this->destinations($record) as [$channel, $recipient]) {
                 if ($channel === $log->channel && $recipient !== '') {
                     $log->update(['recipient' => $recipient]);
@@ -90,11 +94,35 @@ class SubmissionNotificationDispatcher
             ];
         }
 
-        $owners = User::query()->where('role', UserRole::Owner)->whereNull('disabled_at')->orderBy('id')->pluck('email')->filter()->unique();
+        $configuredAdmin = trim((string) config('services.notifications.admin_email', ''));
+        if ($configuredAdmin !== '' && filter_var($configuredAdmin, FILTER_VALIDATE_EMAIL) !== false) {
+            return [[$email, $configuredAdmin]];
+        }
 
-        return $owners->isEmpty()
+        $owners = User::query()
+            ->where('role', UserRole::Owner)
+            ->whereNull('disabled_at')
+            ->orderBy('id')
+            ->pluck('email')
+            ->filter(fn (?string $addr): bool => is_string($addr)
+                && trim($addr) !== ''
+                && ! str_ends_with(strtolower(trim($addr)), '@nabe.coffee'))
+            ->unique();
+
+        if ($owners->isNotEmpty()) {
+            return $owners->map(fn (string $owner): array => [$email, $owner])->values()->all();
+        }
+
+        $branchEmails = Branch::query()
+            ->orderBy('id')
+            ->pluck('pic_email')
+            ->map(fn (?string $addr): string => trim((string) $addr))
+            ->filter(fn (string $addr): bool => $addr !== '' && filter_var($addr, FILTER_VALIDATE_EMAIL) !== false)
+            ->unique();
+
+        return $branchEmails->isEmpty()
             ? [[$email, '']]
-            : $owners->map(fn (string $owner): array => [$email, $owner])->values()->all();
+            : $branchEmails->map(fn (string $addr): array => [$email, $addr])->values()->all();
     }
 
     private function branch(JobApplication|Inquiry $record): ?Branch

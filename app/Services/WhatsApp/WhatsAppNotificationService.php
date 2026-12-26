@@ -4,15 +4,18 @@ namespace App\Services\WhatsApp;
 
 use App\Enums\NotificationStatus;
 use App\Enums\ReservationStatus;
+use App\Jobs\SendCustomerReservationEmail;
 use App\Mail\ReservationNotificationMail;
 use App\Models\NotificationLog;
 use App\Models\Reservation;
+use App\Notifications\EmailViewDataBuilder;
 use Illuminate\Support\Facades\Mail;
 use Throwable;
 
 /**
- * Pengirim notifikasi transaksional ke pelanggan (e-tiket konfirmasi,
- * pengingat H-1, pembatalan, dan pindah jadwal).
+ * Pengirim notifikasi transaksional ke pelanggan (tanda terima pending,
+ * e-tiket konfirmasi, pengingat H-1, pembatalan, pindah jadwal, pembayaran,
+ * refund, serta ubah jadwal / batal mandiri).
  *
  * Keputusan PM (25 Des 2026): email menjadi kanal utama ke pelanggan;
  * bot WhatsApp (Baileys) tidak mengirim pesan ke pelanggan dan hanya
@@ -25,6 +28,8 @@ class WhatsAppNotificationService
 
     public const CHANNEL_EMAIL = 'email';
 
+    public const KIND_RECEIVED = 'received';
+
     public const KIND_ETICKET = 'eticket';
 
     public const KIND_REMINDER = 'reminder';
@@ -33,12 +38,25 @@ class WhatsAppNotificationService
 
     public const KIND_MOVED = 'moved';
 
+    public const KIND_PAYMENT = 'payment';
+
+    public const KIND_REFUND = 'refund';
+
+    public const KIND_SELF_CANCELED = 'self_canceled';
+
+    public const KIND_SELF_RESCHEDULED = 'self_rescheduled';
+
     /** @var list<string> */
     public const CUSTOMER_KINDS = [
+        self::KIND_RECEIVED,
         self::KIND_ETICKET,
         self::KIND_REMINDER,
         self::KIND_REJECTED,
         self::KIND_MOVED,
+        self::KIND_PAYMENT,
+        self::KIND_REFUND,
+        self::KIND_SELF_CANCELED,
+        self::KIND_SELF_RESCHEDULED,
     ];
 
     public static function isCustomerKind(string $kind): bool
@@ -50,9 +68,18 @@ class WhatsAppNotificationService
     public static function statusFor(string $kind): ReservationStatus
     {
         return match ($kind) {
-            self::KIND_REJECTED => ReservationStatus::Canceled,
-            self::KIND_MOVED => ReservationStatus::Rescheduled,
+            self::KIND_RECEIVED => ReservationStatus::Pending,
+            self::KIND_REJECTED, self::KIND_SELF_CANCELED, self::KIND_REFUND => ReservationStatus::Canceled,
+            self::KIND_MOVED, self::KIND_SELF_RESCHEDULED => ReservationStatus::Rescheduled,
             default => ReservationStatus::Confirmed,
+        };
+    }
+
+    public static function isStatusValidForKind(ReservationStatus $status, string $kind): bool
+    {
+        return match ($kind) {
+            self::KIND_PAYMENT => $status !== ReservationStatus::Canceled,
+            default => $status === self::statusFor($kind),
         };
     }
 
@@ -73,17 +100,40 @@ class WhatsAppNotificationService
         return $this->send($reservation, self::KIND_REMINDER);
     }
 
-    public function send(Reservation $reservation, string $kind): NotificationLog
+    /**
+     * @param  array<string, mixed>  $context
+     */
+    public function send(Reservation $reservation, string $kind, array $context = []): NotificationLog
     {
-        return $this->attempt($reservation, $kind, $this->message($reservation, $kind));
+        return $this->attempt($reservation, $kind, $this->message($reservation, $kind), $context);
+    }
+
+    /**
+     * Antrekan notifikasi email pelanggan via job tanpa melempar exception agar
+     * tidak pernah membatalkan proses utama (submit reservasi, tandai DP/refund, batal mandiri).
+     *
+     * @param  array<string, mixed>  $context
+     */
+    public function sendCustomerNotice(Reservation $reservation, string $kind, array $context = []): void
+    {
+        try {
+            SendCustomerReservationEmail::dispatch($reservation->id, $kind, $context);
+        } catch (Throwable $e) {
+            report($e);
+        }
     }
 
     private function message(Reservation $reservation, string $kind): string
     {
         return match ($kind) {
+            self::KIND_RECEIVED => ReservationMessageTemplates::received($reservation),
             self::KIND_REMINDER => ReservationMessageTemplates::reminder($reservation),
             self::KIND_REJECTED => ReservationMessageTemplates::rejected($reservation),
             self::KIND_MOVED => ReservationMessageTemplates::moved($reservation),
+            self::KIND_PAYMENT => ReservationMessageTemplates::payment($reservation),
+            self::KIND_REFUND => ReservationMessageTemplates::refund($reservation),
+            self::KIND_SELF_CANCELED => ReservationMessageTemplates::selfCanceled($reservation),
+            self::KIND_SELF_RESCHEDULED => ReservationMessageTemplates::selfRescheduled($reservation),
             default => ReservationMessageTemplates::eticket($reservation),
         };
     }
@@ -91,9 +141,14 @@ class WhatsAppNotificationService
     private function subject(Reservation $reservation, string $kind): string
     {
         return '[Nabe Coffee] '.match ($kind) {
+            self::KIND_RECEIVED => 'Permintaan Reservasi Diterima',
             self::KIND_REMINDER => 'Pengingat Reservasi Besok',
             self::KIND_REJECTED => 'Reservasi Dibatalkan',
             self::KIND_MOVED => 'Jadwal Reservasi Dipindah',
+            self::KIND_PAYMENT => 'Konfirmasi Pembayaran Reservasi',
+            self::KIND_REFUND => 'Status Pengembalian Dana Reservasi',
+            self::KIND_SELF_CANCELED => 'Konfirmasi Pembatalan Reservasi',
+            self::KIND_SELF_RESCHEDULED => 'Permintaan Ubah Jadwal Reservasi',
             default => 'E-Tiket Reservasi',
         }.' — '.$reservation->reservation_code;
     }
@@ -103,10 +158,12 @@ class WhatsAppNotificationService
      * ke notification_logs (PRD BR-8): tujuan, channel email, status, retry,
      * dan error terakhir. Bila gagal, tautan wa.me dicatat sebagai cadangan
      * manual — proses pemanggil (mis. perubahan status) tidak dibatalkan.
+     *
+     * @param  array<string, mixed>  $context
      */
-    public function attempt(Reservation $reservation, string $kind, string $message): NotificationLog
+    public function attempt(Reservation $reservation, string $kind, string $message, array $context = []): NotificationLog
     {
-        $reservation->loadMissing('customer');
+        $reservation->loadMissing(['branch', 'customer', 'capacitySlot', 'items.menu', 'payment']);
 
         $existing = NotificationLog::query()
             ->where('reservation_id', $reservation->id)
@@ -150,10 +207,14 @@ class WhatsAppNotificationService
             );
         }
 
+        $viewData = EmailViewDataBuilder::forCustomerReservation($reservation, $kind, $context);
+
         try {
             Mail::to($email)->send(new ReservationNotificationMail(
                 $this->subject($reservation, $kind),
                 $message,
+                'emails.customer-reservation',
+                $viewData,
             ));
         } catch (Throwable $e) {
             return $this->markAttemptFailed($log, $e->getMessage(), $reservation, $message);

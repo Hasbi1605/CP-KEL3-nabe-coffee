@@ -4,6 +4,7 @@ namespace App\Services\Reservation;
 
 use App\Enums\RefundStatus;
 use App\Enums\ReservationStatus;
+use App\Jobs\SendReservationEticket;
 use App\Models\CapacitySlot;
 use App\Models\Reservation;
 use App\Notifications\BranchNotificationDispatcher;
@@ -11,6 +12,7 @@ use App\Services\Payment\PaymentService;
 use App\Services\QuotaService;
 use App\Services\SlotAlternativeService;
 use App\Services\WhatsApp\WaMeLink;
+use App\Services\WhatsApp\WhatsAppNotificationService;
 use Carbon\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -149,7 +151,10 @@ class ReservationStatusService
             return ['ok' => false, 'message' => self::STARTED_MESSAGE, 'alternatives' => []];
         }
 
+        $reservation->loadMissing('capacitySlot');
         $previousStatus = $reservation->status->label();
+        $previousSchedule = ($reservation->reservation_date?->copy()->locale('id')->translatedFormat('d M Y') ?? '-')
+            .($reservation->capacitySlot ? ' · '.substr((string) $reservation->capacitySlot->start_time, 0, 5).' WIB' : '');
 
         $outcome = DB::transaction(function () use ($reservation, $targetSlot): array {
             $lockedSlot = CapacitySlot::query()->lockForUpdate()->find($targetSlot->id);
@@ -178,13 +183,15 @@ class ReservationStatusService
                 return ['ok' => false, 'reason' => 'quota', 'slot' => $lockedSlot];
             }
 
+            $autoConfirm = app(ReservationAutoConfirmPolicy::class)->shouldAutoConfirmOnCustomerReschedule($lockedReservation);
+
             $lockedReservation->update([
                 'reservation_date' => Carbon::parse($lockedSlot->date)->format('Y-m-d'),
                 'capacity_slot_id' => $lockedSlot->id,
-                'status' => ReservationStatus::Rescheduled,
+                'status' => $autoConfirm ? ReservationStatus::Confirmed : ReservationStatus::Rescheduled,
             ]);
 
-            return ['ok' => true, 'slot' => $lockedSlot];
+            return ['ok' => true, 'slot' => $lockedSlot, 'auto_confirmed' => $autoConfirm];
         });
 
         if (! $outcome['ok']) {
@@ -219,16 +226,36 @@ class ReservationStatusService
         }
 
         $reservation->refresh();
+        $autoConfirmed = (bool) ($outcome['auto_confirmed'] ?? false);
 
         try {
-            app(BranchNotificationDispatcher::class)->dispatchStatusChanged($reservation, $previousStatus);
+            app(BranchNotificationDispatcher::class)->dispatchStatusChanged($reservation, $previousStatus, [
+                'previous_schedule' => $previousSchedule,
+                'actor' => 'customer',
+            ]);
+        } catch (Throwable $e) {
+            report($e);
+        }
+
+        try {
+            if ($autoConfirmed) {
+                SendReservationEticket::dispatch($reservation->id);
+            } else {
+                app(WhatsAppNotificationService::class)->sendCustomerNotice(
+                    $reservation,
+                    WhatsAppNotificationService::KIND_SELF_RESCHEDULED,
+                    ['previous_schedule' => $previousSchedule],
+                );
+            }
         } catch (Throwable $e) {
             report($e);
         }
 
         return [
             'ok' => true,
-            'message' => 'Jadwal reservasi berhasil diperbarui. Admin cabang akan mengonfirmasi jadwal baru Anda.',
+            'message' => $autoConfirmed
+                ? 'Jadwal reservasi berhasil diperbarui dan langsung terkonfirmasi. E-tiket terbaru sudah dikirim ke email Anda.'
+                : 'Jadwal reservasi berhasil diperbarui. Admin cabang akan mengonfirmasi jadwal baru Anda.',
             'alternatives' => [],
         ];
     }
@@ -246,10 +273,16 @@ class ReservationStatusService
         try {
             app(BranchNotificationDispatcher::class)->dispatchCanceled($reservation, [
                 'previous_status' => $previousStatus,
+                'actor' => 'customer',
             ]);
         } catch (Throwable $e) {
             report($e);
         }
+
+        app(WhatsAppNotificationService::class)->sendCustomerNotice(
+            $reservation->fresh(),
+            WhatsAppNotificationService::KIND_SELF_CANCELED,
+        );
 
         return true;
     }

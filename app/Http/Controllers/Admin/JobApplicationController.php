@@ -7,6 +7,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\JobApplicationUpdateRequest;
 use App\Models\JobApplication;
 use App\Models\JobOpening;
+use App\Services\Notifications\SubmissionCustomerNotifier;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -47,9 +48,14 @@ class JobApplicationController extends Controller
         ]);
     }
 
-    public function update(JobApplicationUpdateRequest $request, JobApplication $application): RedirectResponse
-    {
+    public function update(
+        JobApplicationUpdateRequest $request,
+        JobApplication $application,
+        SubmissionCustomerNotifier $customerNotifier,
+    ): RedirectResponse {
+        $previousStatus = $application->status->value;
         $application->update($request->validated());
+        $customerNotifier->sendStatusUpdated($application->refresh(), $previousStatus);
 
         return redirect()->route('admin.applications.show', $application)->with('status', 'Lamaran diperbarui.');
     }

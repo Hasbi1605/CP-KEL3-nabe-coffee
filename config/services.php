@@ -35,6 +35,10 @@ return [
         ],
     ],
 
+    'notifications' => [
+        'admin_email' => env('ADMIN_NOTIFICATION_EMAIL'),
+    ],
+
     'ai' => [
         'url' => env('PYTHON_AI_SERVICE_URL'),
         'secret' => env('PYTHON_AI_SERVICE_SECRET'),

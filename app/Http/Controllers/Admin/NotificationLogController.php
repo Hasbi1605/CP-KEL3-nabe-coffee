@@ -6,6 +6,7 @@ use App\Enums\NotificationStatus;
 use App\Http\Controllers\Controller;
 use App\Jobs\SendBranchEmailNotification;
 use App\Jobs\SendBranchTelegramNotification;
+use App\Jobs\SendCustomerReservationEmail;
 use App\Jobs\SendReservationEticket;
 use App\Jobs\SendReservationNotice;
 use App\Jobs\SendReservationReminder;
@@ -16,6 +17,7 @@ use App\Models\NotificationLog;
 use App\Notifications\BranchNotificationDispatcher;
 use App\Notifications\ReservationNotificationMessage;
 use App\Notifications\SubmissionNotificationDispatcher;
+use App\Services\Notifications\SubmissionCustomerNotifier;
 use App\Services\WhatsApp\WhatsAppNotificationService;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\MorphTo;
@@ -98,6 +100,13 @@ class NotificationLogController extends Controller
             return redirect()->back()->with('error', 'Hanya notifikasi berstatus gagal yang dapat dikirim ulang.');
         }
 
+        if ($record !== null && SubmissionCustomerNotifier::isCustomerSubmissionKind($notificationLog->kind)) {
+            $blocker = SubmissionCustomerNotifier::retryBlocker($notificationLog);
+            if ($blocker !== null) {
+                return redirect()->back()->with('error', $blocker);
+            }
+        }
+
         $isCustomerNotification = $reservation !== null && WhatsAppNotificationService::isCustomerKind($notificationLog->kind);
 
         if ($isCustomerNotification) {
@@ -105,7 +114,7 @@ class NotificationLogController extends Controller
                 return redirect()->back()->with('error', 'Notifikasi pelanggan kini memakai email sebagai kanal utama, sehingga catatan kanal lama tidak dikirim ulang.');
             }
 
-            if ($reservation->status !== WhatsAppNotificationService::statusFor($notificationLog->kind)) {
+            if (! WhatsAppNotificationService::isStatusValidForKind($reservation->status, $notificationLog->kind)) {
                 return redirect()->back()->with('error', 'Status reservasinya sudah berubah, jadi notifikasi pelanggan ini tidak dikirim ulang.');
             }
 
@@ -129,13 +138,18 @@ class NotificationLogController extends Controller
 
         try {
             if ($record !== null) {
-                app(SubmissionNotificationDispatcher::class)->queue($notificationLog);
+                if (SubmissionCustomerNotifier::isCustomerSubmissionKind($notificationLog->kind)) {
+                    app(SubmissionCustomerNotifier::class)->retry($notificationLog);
+                } else {
+                    app(SubmissionNotificationDispatcher::class)->queue($notificationLog);
+                }
             } elseif ($isCustomerNotification) {
                 match ($notificationLog->kind) {
                     WhatsAppNotificationService::KIND_REMINDER => SendReservationReminder::dispatch($reservation->id),
                     WhatsAppNotificationService::KIND_REJECTED,
                     WhatsAppNotificationService::KIND_MOVED => SendReservationNotice::dispatch($reservation->id, $notificationLog->kind),
-                    default => SendReservationEticket::dispatch($reservation->id),
+                    WhatsAppNotificationService::KIND_ETICKET => SendReservationEticket::dispatch($reservation->id),
+                    default => SendCustomerReservationEmail::dispatch($reservation->id, $notificationLog->kind),
                 };
             } elseif ($notificationLog->channel === BranchNotificationDispatcher::CHANNEL_TELEGRAM) {
                 SendBranchTelegramNotification::dispatch(

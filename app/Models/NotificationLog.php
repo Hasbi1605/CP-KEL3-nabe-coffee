@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Enums\InquiryType;
 use App\Enums\NotificationStatus;
 use App\Enums\ReservationStatus;
+use App\Services\Notifications\SubmissionCustomerNotifier;
 use App\Services\WhatsApp\WhatsAppNotificationService;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -38,6 +39,10 @@ class NotificationLog extends Model
         }
 
         if ($this->subject !== null) {
+            if (SubmissionCustomerNotifier::isCustomerSubmissionKind($this->kind)) {
+                return SubmissionCustomerNotifier::retryBlocker($this) === null;
+            }
+
             return true;
         }
 
@@ -47,7 +52,7 @@ class NotificationLog extends Model
 
         if (WhatsAppNotificationService::isCustomerKind($this->kind)) {
             return $this->channel === WhatsAppNotificationService::CHANNEL_EMAIL
-                && $this->reservation->status === WhatsAppNotificationService::statusFor($this->kind);
+                && WhatsAppNotificationService::isStatusValidForKind($this->reservation->status, $this->kind);
         }
 
         return $this->reservation->status !== ReservationStatus::Canceled;

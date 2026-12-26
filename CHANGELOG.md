@@ -23,6 +23,7 @@ Di akhir setiap sprint, PM memindahkan isi `[Unreleased]` ke versi baru dengan t
 ---
 
 ## [Unreleased]
+- Tampilan email HTML editorial Nabe Coffee (pembeli & admin), 12 skenario email eksternal (reservasi, DP/refund, ubah/batal mandiri, Karier, Kerja Sama/Proposal), ringkasan harian 08.00 WIB, perbaikan email admin non-cabang, dan Hybrid Auto-Confirm reservasi reguler (7.3)
 - Email menjadi kanal utama untuk e-tiket konfirmasi, kabar batal/pindah jadwal, dan pengingat H-1 ke pelanggan (bot WhatsApp tidak mengirim ke pelanggan dan difokuskan untuk grup admin) (7.3)
 - Label "Promo" di rekomendasi menu Nabe Buddy hanya muncul di menu yang ikut paket atau diskon, bukan di semua menu cabang yang punya promo (6.1)
 - Nabe Buddy menampilkan promo khusus satu cabang saat pilihannya "Semua cabang" (6.1)

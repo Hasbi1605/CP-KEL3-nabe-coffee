@@ -115,11 +115,14 @@ abstract class SendLoggedNotificationJob implements ShouldQueue
         return app(TelegramBotClient::class)->sendMessage($log->recipient, (string) $log->message);
     }
 
-    /** @return array<string, mixed> */
-    protected function sendEmail(NotificationLog $log): array
+    /**
+     * @param  array<string, mixed>  $viewData
+     * @return array<string, mixed>
+     */
+    protected function sendEmail(NotificationLog $log, ?string $htmlView = null, array $viewData = []): array
     {
         Mail::to($log->recipient)->send(
-            new ReservationNotificationMail($this->subject, (string) $log->message)
+            new ReservationNotificationMail($this->subject, (string) $log->message, $htmlView, $viewData)
         );
 
         return ['email' => $log->recipient];

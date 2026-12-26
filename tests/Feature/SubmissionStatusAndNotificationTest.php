@@ -191,13 +191,19 @@ class SubmissionStatusAndNotificationTest extends TestCase
         $this->apply(JobOpening::factory()->create(['branch_id' => $branch->id]));
         $application = JobApplication::sole();
 
-        $this->assertSame(['-100A', 'a@nabe.test'], NotificationLog::orderBy('id')->pluck('recipient')->all());
-        $this->assertSame(2, $application->notificationLogs()->where('status', NotificationStatus::Sent)->count());
+        $this->assertSame(['-100A', 'a@nabe.test'], NotificationLog::where('kind', 'new_application')->orderBy('id')->pluck('recipient')->all());
+        $this->assertSame(2, $application->notificationLogs()->where('kind', 'new_application')->where('status', NotificationStatus::Sent)->count());
+        $this->assertDatabaseHas('notification_logs', [
+            'subject_id' => $application->id,
+            'kind' => 'application_received',
+            'recipient' => 'bagas@example.com',
+            'status' => NotificationStatus::Sent->value,
+        ]);
         Http::assertSentCount(1);
         Http::assertSent(fn (HttpRequest $request): bool => $request['chat_id'] === '-100A');
         Mail::assertSent(ReservationNotificationMail::class, fn ($mail): bool => $mail->hasTo('a@nabe.test'));
 
-        $message = NotificationLog::first()->message;
+        $message = NotificationLog::where('kind', 'new_application')->first()->message;
         foreach ([$application->code, 'Bagas Putra', 'Barista', route('admin.applications.show', $application)] as $part) {
             $this->assertStringContainsString($part, $message);
         }
@@ -215,7 +221,7 @@ class SubmissionStatusAndNotificationTest extends TestCase
         $this->user('branch_admin', $branch);
 
         $this->propose($branch)->assertSessionHasNoErrors();
-        $this->assertSame(['-100A', 'a@nabe.test'], Inquiry::sole()->notificationLogs()->orderBy('id')->pluck('recipient')->all());
+        $this->assertSame(['-100A', 'a@nabe.test'], Inquiry::sole()->notificationLogs()->where('kind', 'new_inquiry')->orderBy('id')->pluck('recipient')->all());
 
         Http::fake();
         NotificationLog::query()->delete();
@@ -235,11 +241,11 @@ class SubmissionStatusAndNotificationTest extends TestCase
         $this->assertSame([
             'Telegram chat ID cabang belum dikonfigurasi.',
             'Email penanggung jawab cabang belum dikonfigurasi.',
-        ], NotificationLog::orderBy('id')->pluck('last_error')->all());
-        $this->assertSame(2, NotificationLog::where('status', NotificationStatus::Failed)->count());
+        ], NotificationLog::where('kind', 'new_application')->orderBy('id')->pluck('last_error')->all());
+        $this->assertSame(2, NotificationLog::where('kind', 'new_application')->where('status', NotificationStatus::Failed)->count());
 
         $branch->update(['pic_email' => 'baru@nabe.test']);
-        $log = NotificationLog::where('channel', 'email')->sole();
+        $log = NotificationLog::where('kind', 'new_application')->where('channel', 'email')->sole();
         $this->loginAs($this->user('branch_admin', $branch));
         $this->post(route('admin.notifications.retry', $log))->assertSessionHas('success');
 
@@ -251,7 +257,7 @@ class SubmissionStatusAndNotificationTest extends TestCase
     {
         $this->post(route('partnership.store'), $this->contact('Supplier'));
 
-        $this->assertSame('Email Owner belum tersedia.', NotificationLog::sole()->last_error);
+        $this->assertSame('Email Owner belum tersedia.', NotificationLog::where('kind', 'new_inquiry')->sole()->last_error);
     }
 
     public function test_kirim_ulang_mengantre_job_pengajuan(): void
@@ -273,8 +279,8 @@ class SubmissionStatusAndNotificationTest extends TestCase
 
         $this->apply(JobOpening::factory()->create(['branch_id' => $branch->id]))
             ->assertSessionHasNoErrors()->assertSessionHas('application');
-        // Kanal email tetap jalan walau Telegram gagal.
-        $this->assertSame(NotificationStatus::Sent, NotificationLog::where('channel', 'email')->sole()->status);
+        // Kanal email staf tetap jalan walau Telegram gagal.
+        $this->assertSame(NotificationStatus::Sent, NotificationLog::where('kind', 'new_application')->where('channel', 'email')->sole()->status);
 
         NotificationLog::creating(fn () => throw new RuntimeException('log rusak'));
         $this->propose($branch)->assertSessionHasNoErrors()->assertSessionHas('inquiry');
