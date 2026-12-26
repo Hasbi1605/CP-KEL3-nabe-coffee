@@ -177,7 +177,7 @@ class TelegramBotCommandHandler
     private function notifyStatusChanged(Reservation $reservation, string $previousStatus): void
     {
         try {
-            $this->notifications->dispatchStatusChanged($reservation, $previousStatus);
+            $this->notifications->dispatchStatusChanged($reservation, $previousStatus, ['skip_whatsapp_group' => true]);
         } catch (Throwable $e) {
             report($e);
         }
@@ -186,7 +186,10 @@ class TelegramBotCommandHandler
     private function notifyCanceled(Reservation $reservation, string $previousStatus): void
     {
         try {
-            $this->notifications->dispatchCanceled($reservation, ['previous_status' => $previousStatus]);
+            $this->notifications->dispatchCanceled($reservation, [
+                'previous_status' => $previousStatus,
+                'skip_whatsapp_group' => true,
+            ]);
         } catch (Throwable $e) {
             report($e);
         }

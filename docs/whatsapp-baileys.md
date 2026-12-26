@@ -1,35 +1,43 @@
-# WhatsApp (Baileys) — E-Tiket & Pengingat H-1 (Tugas 7.3)
+# WhatsApp (Baileys) — Bot Grup Admin Lintas Cabang (Tugas 7.1/7.2/7.3)
 
-Dokumen ini menjelaskan service WhatsApp pelanggan Nabe Coffee: e-tiket
-setelah reservasi dikonfirmasi dan pengingat H-1, lewat gateway Baileys.
-Keputusan kanal sudah final (PRD §10 D6): **Baileys**, service Node.js
-terpisah — bukan WhatsApp Business API resmi dan bukan gateway berbayar.
+Dokumen ini menjelaskan arsitektur bot WhatsApp (Baileys) untuk Nabe Coffee
+sesuai keputusan PM 25 Des 2026:
+
+- **Pelanggan (pembeli):** seluruh e-tiket, tanda terima pending, konfirmasi
+  DP/refund, pembatalan, pindah jadwal, pengingat H-1, serta update status
+  Karier/Kerja Sama/Proposal dikirim lewat **Email (Resend)** sebagai kanal
+  utama — bukan lewat bot WhatsApp. Tautan `wa.me` tetap dipakai secara
+  manual untuk koordinasi pembayaran/DP.
+- **Bot WhatsApp (Baileys):** **hanya aktif di 1 grup admin** untuk semua
+  cabang (`WHATSAPP_ADMIN_GROUP_JID`, berakhiran `@g.us`) dan **dilarang**
+  mengirim pesan ke nomor pribadi atau nomor pelanggan.
 
 ## Ringkasan
 
 | Bagian | Keterangan |
 |---|---|
-| Service Node.js | `whatsapp-service/` — endpoint HTTP `/health`, `/status`, `/send` |
-| Sisi Laravel | `app/Services/WhatsApp/` (gateway, template, service), `app/Jobs/` (e-tiket, pengingat), `app:send-h1-reminders` |
-| Pencatatan | `notification_logs` (tujuan, channel, status, retry, error terakhir) |
-| Fallback | Tautan `wa.me` bila gateway tidak aktif/logout |
+| Service Node.js | `whatsapp-service/` — endpoint HTTP `/health`, `/status`, `/groups`, `/send` + listener grup admin (`messages.upsert`) |
+| Sisi Laravel | `WhatsAppWebhookController`, `WhatsAppGroupCommandHandler` (9 perintah), `BranchNotificationDispatcher`, `SubmissionNotificationDispatcher`, `SendDailyAdminDigest` |
+| Pencatatan | `notification_logs` (tujuan grup `@g.us`, channel `whatsapp`, status, retry, error terakhir) |
 
-## Cara kerja
+## Fungsi Bot Grup Admin
 
-1. Admin Cabang/Owner menerima reservasi di web (`ReservationController@accept`).
-   Setelah status menjadi `confirmed`, job `SendReservationEticket` di-dispatch.
-2. Job memanggil `WhatsAppNotificationService`, yang mengirim e-tiket lewat
-   gateway Baileys dan mencatat hasilnya ke `notification_logs`.
-3. Setiap pagi pukul 07.00, scheduler menjalankan `app:send-h1-reminders`:
-   reservasi `confirmed` untuk besok mendapat pengingat H-1 lewat job
-   `SendReservationReminder`. Rombongan besar (≥ 10 tamu, PRD BR-4)
-   didahulukan — skor risiko no-show asli dari tugas 6.3 belum ada,
-   jadi ini proksinya.
-4. Bila gateway gagal: job diulang queue sampai 3 kali dengan backoff
-   (60, 120 detik). Setelah itu pengiriman dinyatakan gagal dan tautan
-   `wa.me` dicatat di log sebagai fallback agar admin bisa mengirim manual.
-   **Kegagalan pengiriman tidak pernah membatalkan perubahan status
-   reservasi.**
+1. **Notifikasi operasional ke grup admin** (diawali nama cabang, **tanpa** nomor HP/email/CV/data sensitif pelanggan):
+   - Reservasi baru masuk (1 pesan per reservasi; label `(Auto-Confirm)` untuk reguler atau `[PRIORITAS TINGGI]` untuk rombongan ≥10 tamu / meeting room / event)
+   - Eskalasi >15 menit belum dikonfirmasi (`app:escalate-unconfirmed-reservations`)
+   - Pembatalan & ubah jadwal mandiri oleh pelanggan dari halaman Cek Status
+   - Lamaran kerja, Partnership, dan Proposal baru masuk (ringkas + tautan admin)
+   - Ringkasan jadwal harian otomatis pukul **08.00 WIB** (`app:send-daily-digest`)
+2. **9 Perintah Admin lintas cabang di grup WA:**
+   - `/hariini [cabang]` — daftar reservasi hari ini (semua cabang atau filter nama cabang)
+   - `/besok [cabang]` — daftar reservasi besok (persiapan ruang & bahan)
+   - `/pending [cabang]` — daftar reservasi yang menunggu konfirmasi
+   - `/detail <kode>` — ringkasan 1 reservasi (cabang, jadwal, tamu, pre-order, acara/fasilitas, status DP — tanpa nomor HP)
+   - `/konfirmasi <kode>` — konfirmasi reservasi → kirim e-tiket ke **email pembeli**
+   - `/batal <kode> [alasan]` — batalkan reservasi → kirim kabar pembatalan ke **email pembeli**
+   - `/checkin <kode>` — tandai tamu hadir (`completed`)
+   - `/dp <kode> [nominal]` — tandai DP diterima (`down_payment_received`) → kirim konfirmasi DP ke **email pembeli**
+   - `/bantuan` (alias `/help`) — tampilkan daftar perintah singkat
 
 ## Menjalankan service Baileys
 
@@ -37,6 +45,8 @@ terpisah — bukan WhatsApp Business API resmi dan bukan gateway berbayar.
 cd whatsapp-service
 npm install
 WHATSAPP_SECRET="<secret-yang-sama-dengan-WHATSAPP_GATEWAY_SECRET>" \
+  WHATSAPP_ADMIN_GROUP_JID="<id-grup-admin>@g.us" \
+  WHATSAPP_COMMAND_WEBHOOK_URL="http://127.0.0.1:8000/whatsapp/webhook" \
   BAILEYS_ENABLED=true PORT=3001 node server.js
 ```
 
@@ -44,113 +54,67 @@ Tanpa `BAILEYS_ENABLED=true`, service berjalan dalam mode nonaktif
 (`GET /health` menjawab `connected: false`, `POST /send` menjawab `503`).
 Mode ini dipakai untuk pengembangan dan test.
 
-## Autentikasi endpoint
+## Melihat ID Grup (`@g.us`)
 
-`POST /send` dilindungi **shared secret** (defense in depth bersama
-binding loopback di bawah):
+Saat bot baru terhubung (`connection === 'open'`), `gateway.js` mencetak
+daftar grup yang diikuti beserta JID `@g.us`-nya di log console. Anda juga
+bisa mengecek lewat endpoint terproteksi:
 
-- Buat secret acak: `openssl rand -hex 32`.
-- Isi nilai yang **sama** di dua tempat: `WHATSAPP_GATEWAY_SECRET` di
-  `.env` Laravel, dan `WHATSAPP_SECRET` di environment service Node.
-  Jangan pernah commit nilai aslinya.
-- Laravel mengirim secret itu sebagai header `X-WhatsApp-Secret` di
-  setiap panggilan ke `/send` (`HttpWhatsAppGateway`).
-- Fail-closed: bila service dijalankan tanpa `WHATSAPP_SECRET`,
-  `/send` menolak **semua** permintaan dengan `503 secret_not_configured`.
-  Bila secret ada tapi header hilang/salah, jawabannya `401 unauthorized`.
-- `GET /health` tetap tanpa autentikasi (hanya status, tidak ada data
-  sensitif).
+```bash
+curl -H "X-WhatsApp-Secret: <WHATSAPP_SECRET>" http://127.0.0.1:3001/groups
+```
 
-## Binding loopback
+Salin JID grup admin (`120363...@g.us`) ke `WHATSAPP_ADMIN_GROUP_JID` pada
+`.env` Laravel dan environment service Node.
 
-Service secara default hanya mendengarkan `127.0.0.1` (env
-`WHATSAPP_HOST`, default `127.0.0.1`) — hanya bisa dijangkau dari mesin
-yang sama dengan Laravel. **Jangan mengekspos port Baileys langsung ke
-internet.** Ubah `WHATSAPP_HOST` ke `0.0.0.0` hanya bila service
-benar-benar berada di jaringan internal, dan autentikasi secret harus
-tetap aktif.
+## Autentikasi & Allowlist Grup
+
+- `POST /send`, `GET /status`, dan `GET /groups` dilindungi shared secret
+  (`X-WhatsApp-Secret`). Fail-closed `503` bila `WHATSAPP_SECRET` kosong,
+  `401` bila header salah.
+- `POST /send` menolak **semua** nomor pribadi (`403 personal_recipient_forbidden`),
+  menolak bila `WHATSAPP_ADMIN_GROUP_JID` belum diatur (`503 admin_group_not_configured`),
+  dan menolak grup lain di luar `WHATSAPP_ADMIN_GROUP_JID` (`403 recipient_not_allowed`).
+- Listener `messages.upsert` mengabaikan riwayat sinkronisasi (`append`),
+  pesan milik bot sendiri (`fromMe`), chat pribadi / grup lain, serta obrolan
+  biasa yang tidak diawali `/`. Perintah `/` dari grup admin diteruskan ke
+  `WHATSAPP_COMMAND_WEBHOOK_URL` dengan header `X-WhatsApp-Secret`, dan
+  webhook Laravel membalas hasilnya ke grup admin.
+- Service secara default bind ke `127.0.0.1` (`WHATSAPP_HOST`). **Jangan
+  mengekspos port Baileys ke internet.**
 
 Variabel environment Laravel (lihat `.env.example`):
 
 | Variabel | Default | Keterangan |
 |---|---|---|
-| `WHATSAPP_ENABLED` | `false` | `true` untuk mengaktifkan pengiriman |
+| `WHATSAPP_ENABLED` | `false` | `true` untuk mengaktifkan bot grup admin |
 | `WHATSAPP_GATEWAY_URL` | `http://127.0.0.1:3001` | Alamat service Baileys |
-| `WHATSAPP_GATEWAY_SECRET` | _(kosong)_ | Secret bersama untuk `POST /send` (header `X-WhatsApp-Secret`); isi nilai yang sama sebagai `WHATSAPP_SECRET` di service Node |
+| `WHATSAPP_GATEWAY_SECRET` | _(kosong)_ | Secret bersama `X-WhatsApp-Secret` untuk `/send`, `/groups`, dan `/whatsapp/webhook` |
+| `WHATSAPP_ADMIN_GROUP_JID` | _(kosong)_ | JID grup WhatsApp admin berakhiran `@g.us` |
+| `WHATSAPP_COMMAND_WEBHOOK_URL` | `http://127.0.0.1:8000/whatsapp/webhook` | Endpoint webhook Laravel penerima perintah grup |
 | `WHATSAPP_GATEWAY_HOST` | `127.0.0.1` | Host bind service Node (default loopback) |
 | `WHATSAPP_TIMEOUT` | `5` | Timeout HTTP ke gateway (detik) |
 | `WHATSAPP_FAKE_GATEWAY` | `false` | `true` memakai gateway palsu (dev/demo, tidak mengirim) |
 
-## Pairing QR (pertama kali)
+## Pairing QR & Batasan Risiko
 
-1. Pastikan satu nomor WhatsApp resmi Nabe sudah disiapkan untuk capstone.
-   Jangan memakai nomor pribadi anggota tim.
-2. Jalankan service dengan `BAILEYS_ENABLED=true`. Kode QR tampil di terminal.
-3. Di HP nomor resmi: WhatsApp → Perangkat Tertaut → Tautkan perangkat →
-   scan QR.
-4. Setelah terhubung, session tersimpan otomatis di
-   `whatsapp-service/auth_info/`. **Jangan pernah commit folder ini**
-   (sudah masuk `.gitignore`).
-
-## Penyimpanan session
-
-- Lokasi: `whatsapp-service/auth_info/` (multi-file, dibuat Baileys).
-- Jangan commit file session, QR, nomor pribadi, atau credential apa pun.
-- Jangan salin folder `auth_info` ke mesin lain lewat repo — pindahkan
-  lewat jalur privat bila memang perlu, lalu hapus dari sumbernya.
-
-## Logout / recovery
-
-- Bila service menampilkan "Baileys terputus", service mencoba sambung
-  ulang sendiri setelah 5 detik.
-- Bila menampilkan "Baileys logout" (session tidak berlaku lagi):
-  1. Hentikan service.
-  2. Hapus folder `whatsapp-service/auth_info/`.
-  3. Jalankan lagi dan pairing ulang dari langkah Pairing QR di atas.
-- Selama gateway tidak aktif, pengiriman dicatat gagal beserta tautan
-  `wa.me` di `notification_logs`; admin mengirim manual lewat tautan itu.
-
-## Fallback wa.me
-
-Setiap kegagalan pengiriman menyimpan tautan
-`https://wa.me/<nomor>?text=<pesan>` di kolom `fallback_url` log.
-Nomor dinormalisasi dulu: `0812...` / `812...` menjadi `62812...`.
-Admin membuka tautan itu untuk mengirim pesan yang sama secara manual.
-
-## Nomor dummy untuk pengembangan
-
-Semua nomor contoh dan test memakai nomor **dummy** (format `62812...`
-yang jelas bukan nomor asli). Jangan mengarang nomor resmi dan jangan
-memakai nomor pribadi anggota tim di kode, test, maupun dokumentasi.
-
-## Batasan risiko Baileys
-
-- Ini jalur tidak resmi: dapat logout, perlu pairing ulang, dan nomor
-  dapat dibatasi oleh WhatsApp.
-- Jangan dipakai untuk blast promo massal — hanya pesan transaksional
-  (konfirmasi, e-tiket, pengingat H-1).
-- Tahap awal memakai **satu session/nomor** untuk semua cabang; isi pesan
-  dibedakan per cabang. Jangan membuat 4 session cabang terpisah tanpa
-  keputusan baru PM.
-- Service ini tidak auto-start dari Laravel; jalankan terpisah (mis. sebagai
-  service sistem di server).
-
-## Endpoint service
-
-- `GET /health` → `{ ok, enabled, connected }`
-- `GET /status` → `{ ok, enabled, connected, phone }`
-- `POST /send` dengan body `{ "to": "62812...", "message": "..." }` dan
-  header `X-WhatsApp-Secret` → berhasil `{ ok: true, messageId }`,
-  gagal `{ ok: false, error }` (400 permintaan tidak valid,
-  401 secret hilang/salah, 502 gateway error, 503 tidak terhubung atau
-  secret belum dikonfigurasi di service).
+1. Siapkan **1 nomor baru khusus bot** (bukan nomor pribadi anggota atau nomor
+   resmi 4 cabang).
+2. Jalankan service dengan `BAILEYS_ENABLED=true`, lalu scan QR dari menu
+   **WhatsApp → Perangkat Tertaut**.
+3. Session tersimpan di `whatsapp-service/auth_info/` (**sudah diabaikan Git** —
+   jangan pernah commit session, QR, atau nomor bot).
+4. Bila service logout, hentikan service, hapus `whatsapp-service/auth_info/`,
+   lalu jalankan ulang dan scan QR kembali.
+5. Bila bot mati atau terputus, proses reservasi/pengajuan di website **tetap
+   berhasil** dan kegagalan pengiriman ke grup tercatat di `notification_logs`.
 
 ## Test
 
 ```bash
 # Laravel (fake gateway, tidak ada pesan sungguhan)
 ./vendor/bin/pint --test
-php artisan test --filter=ReservationWhatsAppTest
+php artisan test --filter="WhatsAppAdminGroupTest|ReservationWhatsAppTest"
 
 # Service Node (gateway palsu/nonaktif, tidak ada pesan sungguhan)
 cd whatsapp-service && npm test

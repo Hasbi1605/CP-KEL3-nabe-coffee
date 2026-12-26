@@ -8,16 +8,17 @@ const pino = require('pino');
 const qrcode = require('qrcode-terminal');
 
 /**
- * Pembungkus Baileys (satu session/nomor resmi Nabe untuk capstone).
+ * Pembungkus Baileys (satu session/nomor khusus bot untuk 1 grup admin).
  * Session disimpan di folder auth_info (multi-file) — folder itu
  * TIDAK BOLEH ter-commit (lihat .gitignore).
  */
 class BaileysGateway {
     /**
-     * @param {{authDir: string}} options
+     * @param {{authDir: string, onMessage?: ((upsert: any) => Promise<any>)|null}} options
      */
-    constructor({ authDir }) {
+    constructor({ authDir, onMessage = null }) {
         this.authDir = authDir;
+        this.onMessage = onMessage;
         this.sock = null;
         this.connected = false;
         this.phone = null;
@@ -54,8 +55,8 @@ class BaileysGateway {
             const socketOptions = {
                 auth: state,
                 logger: pino({ level: 'silent' }),
-                // Nomor resmi Nabe dicetak di server saat pairing; jangan
-                // tulis nomor apa pun di kode atau file konfigurasi.
+                // Nomor bot dicetak di server saat pairing; jangan tulis nomor
+                // apa pun di kode atau file konfigurasi.
                 printQRInTerminal: false,
             };
 
@@ -67,11 +68,21 @@ class BaileysGateway {
 
             this.sock.ev.on('creds.update', saveCreds);
 
-            this.sock.ev.on('connection.update', (update) => {
+            this.sock.ev.on('messages.upsert', (upsert) => {
+                if (typeof this.onMessage !== 'function') {
+                    return;
+                }
+
+                this.onMessage(upsert).catch((error) => {
+                    console.error('Gagal memproses pesan masuk:', error.message);
+                });
+            });
+
+            this.sock.ev.on('connection.update', async (update) => {
                 const { connection, lastDisconnect, qr } = update;
 
                 if (qr) {
-                    console.log('Scan kode QR berikut dengan WhatsApp nomor resmi Nabe:');
+                    console.log('Scan kode QR berikut dengan WhatsApp nomor bot admin:');
                     qrcode.generate(qr, { small: true });
                 }
 
@@ -80,6 +91,18 @@ class BaileysGateway {
                     this._reconnectAttempts = 0;
                     this.phone = this.sock && this.sock.user ? this.sock.user.id : null;
                     console.log('Baileys terhubung sebagai', this.phone);
+
+                    try {
+                        const groups = await this.listGroups();
+                        if (groups.length > 0) {
+                            console.log('Daftar grup WhatsApp terdaftar untuk bot:');
+                            for (const group of groups) {
+                                console.log(`- ${group.subject || '(tanpa nama)'} => ${group.jid}`);
+                            }
+                        }
+                    } catch (error) {
+                        console.warn('Gagal memuat daftar grup:', error.message);
+                    }
                 }
 
                 if (connection === 'close') {
@@ -140,7 +163,31 @@ class BaileysGateway {
     }
 
     /**
-     * @param {string} to Nomor tujuan format internasional (62xxx).
+     * Ambil daftar grup WhatsApp yang diikuti bot (@g.us) tanpa nomor pribadi.
+     *
+     * @returns {Promise<Array<{jid: string, subject: string}>>}
+     */
+    async listGroups() {
+        if (!this.connected || this.sock === null) {
+            throw new Error('gateway_not_connected');
+        }
+
+        if (typeof this.sock.groupFetchAllParticipating !== 'function') {
+            return [];
+        }
+
+        const participating = await this.sock.groupFetchAllParticipating();
+
+        return Object.values(participating || {})
+            .map((group) => ({
+                jid: group.id,
+                subject: group.subject || '',
+            }))
+            .sort((a, b) => a.subject.localeCompare(b.subject));
+    }
+
+    /**
+     * @param {string} to JID grup admin terdaftar (...@g.us).
      * @param {string} message Isi pesan.
      * @returns {Promise<string|null>} ID pesan dari WhatsApp.
      */

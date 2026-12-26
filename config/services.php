@@ -60,6 +60,8 @@ return [
         'enabled' => env('WHATSAPP_ENABLED', false),
         'gateway_url' => env('WHATSAPP_GATEWAY_URL', 'http://127.0.0.1:3001'),
         'secret' => env('WHATSAPP_GATEWAY_SECRET'),
+        'webhook_secret' => env('WHATSAPP_WEBHOOK_SECRET', env('WHATSAPP_GATEWAY_SECRET')),
+        'admin_group_jid' => env('WHATSAPP_ADMIN_GROUP_JID'),
         'timeout' => env('WHATSAPP_TIMEOUT', 5),
         'fake' => env('WHATSAPP_FAKE_GATEWAY', false),
     ],

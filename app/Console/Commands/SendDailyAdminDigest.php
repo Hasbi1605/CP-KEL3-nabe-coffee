@@ -8,9 +8,12 @@ use App\Mail\ReservationNotificationMail;
 use App\Models\Branch;
 use App\Models\NotificationLog;
 use App\Models\Reservation;
+use App\Notifications\BranchNotificationDispatcher;
 use App\Notifications\EmailViewDataBuilder;
+use App\Services\WhatsApp\WhatsAppGateway;
 use Carbon\Carbon;
 use Illuminate\Console\Command;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Mail;
 use Throwable;
 
@@ -26,7 +29,7 @@ class SendDailyAdminDigest extends Command
     /**
      * @var string
      */
-    protected $description = 'Kirim ringkasan jadwal reservasi harian (08.00 WIB) ke email admin cabang';
+    protected $description = 'Kirim ringkasan jadwal reservasi harian (08.00 WIB) ke email & grup WhatsApp admin';
 
     public function handle(): int
     {
@@ -44,6 +47,23 @@ class SendDailyAdminDigest extends Command
             return self::SUCCESS;
         }
 
+        $sentCount = $this->sendEmailDigests($date, $dateStr, $branches);
+        $whatsappSent = $this->sendWhatsAppGroupDigest($date, $dateStr, $branches);
+
+        if ($sentCount === 0 && ! $whatsappSent) {
+            $this->warn('Belum ada email admin cabang (pic_email) atau grup WhatsApp admin yang terkirim.');
+        }
+
+        $this->info("Ringkasan harian {$dateStr} terkirim ke {$sentCount} alamat email admin".($whatsappSent ? ' dan grup WhatsApp admin.' : '.'));
+
+        return self::SUCCESS;
+    }
+
+    /**
+     * @param  Collection<int, Branch>  $branches
+     */
+    private function sendEmailDigests(Carbon $date, string $dateStr, Collection $branches): int
+    {
         $fallbackEmail = trim((string) config('services.notifications.admin_email', ''));
 
         // Kelompokkan cabang berdasarkan alamat email tujuan (case-insensitive)
@@ -63,12 +83,6 @@ class SendDailyAdminDigest extends Command
             $groupedByEmail[$key]['branches']->push($branch);
         }
 
-        if ($groupedByEmail === []) {
-            $this->warn('Belum ada email admin cabang (pic_email) yang terkonfigurasi.');
-
-            return self::SUCCESS;
-        }
-
         $sentCount = 0;
 
         foreach ($groupedByEmail as $group) {
@@ -77,7 +91,7 @@ class SendDailyAdminDigest extends Command
             // Idempotent per tanggal + penerima: tidak mengirim dobel bila command dijalankan dua kali.
             $alreadySent = NotificationLog::query()
                 ->where('kind', self::KIND_DAILY_DIGEST)
-                ->where('channel', 'email')
+                ->where('channel', BranchNotificationDispatcher::CHANNEL_EMAIL)
                 ->where('recipient', $group['email'])
                 ->where('status', NotificationStatus::Sent->value)
                 ->where('payload', 'like', '%"digest_key":"'.$digestKey.'"%')
@@ -87,43 +101,14 @@ class SendDailyAdminDigest extends Command
                 continue;
             }
 
-            $branchIds = $group['branches']->pluck('id')->all();
-
-            $todayReservations = Reservation::query()
-                ->with(['branch', 'customer', 'capacitySlot'])
-                ->whereIn('branch_id', $branchIds)
-                ->whereDate('reservation_date', $dateStr)
-                ->where('status', '!=', ReservationStatus::Canceled)
-                ->get();
-
-            $pendingQuery = Reservation::query()
-                ->with(['branch', 'customer', 'capacitySlot'])
-                ->whereIn('branch_id', $branchIds)
-                ->whereIn('status', [ReservationStatus::Pending, ReservationStatus::Rescheduled])
-                ->whereDate('reservation_date', '>=', $dateStr);
-
-            $totalPendingCount = (clone $pendingQuery)->count();
-            $upcomingPending = $pendingQuery
-                ->orderBy('reservation_date')
-                ->orderBy('id')
-                ->limit(25)
-                ->get();
-
-            $viewData = EmailViewDataBuilder::forDailyDigest(
-                $date,
-                $group['branches'],
-                $todayReservations,
-                $upcomingPending,
-                $totalPendingCount,
-            );
-
+            $viewData = $this->collectDigestViewData($date, $dateStr, $group['branches']);
             $subject = '[Nabe Coffee] Ringkasan Jadwal '.$viewData['dateLabel'];
             $plainText = $this->plainText($viewData);
 
             $log = NotificationLog::create([
                 'kind' => self::KIND_DAILY_DIGEST,
                 'recipient' => $group['email'],
-                'channel' => 'email',
+                'channel' => BranchNotificationDispatcher::CHANNEL_EMAIL,
                 'status' => NotificationStatus::Queued,
                 'attempts' => 0,
                 'message' => $plainText,
@@ -156,9 +141,139 @@ class SendDailyAdminDigest extends Command
             }
         }
 
-        $this->info("Ringkasan harian {$dateStr} terkirim ke {$sentCount} alamat email admin.");
+        return $sentCount;
+    }
 
-        return self::SUCCESS;
+    /**
+     * @param  Collection<int, Branch>  $branches
+     */
+    private function sendWhatsAppGroupDigest(Carbon $date, string $dateStr, Collection $branches): bool
+    {
+        $adminGroupJid = trim((string) config('services.whatsapp.admin_group_jid', ''));
+        $enabled = (bool) config('services.whatsapp.enabled', false);
+
+        if ($adminGroupJid === '' && ! $enabled) {
+            return false;
+        }
+
+        $digestKey = self::KIND_DAILY_DIGEST.':'.$dateStr;
+        $viewData = $this->collectDigestViewData($date, $dateStr, $branches);
+        $plainText = $this->plainText($viewData);
+
+        if ($adminGroupJid === '') {
+            NotificationLog::create([
+                'kind' => self::KIND_DAILY_DIGEST,
+                'recipient' => '',
+                'channel' => BranchNotificationDispatcher::CHANNEL_WHATSAPP,
+                'status' => NotificationStatus::Failed,
+                'attempts' => 1,
+                'last_error' => 'Grup WhatsApp admin (WHATSAPP_ADMIN_GROUP_JID) belum dikonfigurasi.',
+                'message' => $plainText,
+                'payload' => json_encode(['digest_key' => $digestKey, 'date' => $dateStr]),
+            ]);
+
+            return false;
+        }
+
+        $alreadySent = NotificationLog::query()
+            ->where('kind', self::KIND_DAILY_DIGEST)
+            ->where('channel', BranchNotificationDispatcher::CHANNEL_WHATSAPP)
+            ->where('recipient', $adminGroupJid)
+            ->where('status', NotificationStatus::Sent->value)
+            ->where('payload', 'like', '%"digest_key":"'.$digestKey.'"%')
+            ->exists();
+
+        if ($alreadySent) {
+            return false;
+        }
+
+        $log = NotificationLog::create([
+            'kind' => self::KIND_DAILY_DIGEST,
+            'recipient' => $adminGroupJid,
+            'channel' => BranchNotificationDispatcher::CHANNEL_WHATSAPP,
+            'status' => NotificationStatus::Queued,
+            'attempts' => 0,
+            'message' => $plainText,
+            'payload' => json_encode(['digest_key' => $digestKey, 'date' => $dateStr]),
+        ]);
+
+        if (! $enabled) {
+            $log->update([
+                'status' => NotificationStatus::Failed,
+                'attempts' => 1,
+                'last_error' => 'Gateway WhatsApp tidak aktif.',
+            ]);
+
+            return false;
+        }
+
+        try {
+            $result = app(WhatsAppGateway::class)->send($adminGroupJid, $plainText);
+            if (! $result->ok) {
+                throw new \RuntimeException($result->error ?? 'Gateway WhatsApp menolak pengiriman.');
+            }
+
+            $log->update([
+                'status' => NotificationStatus::Sent,
+                'attempts' => 1,
+                'last_error' => null,
+                'payload' => json_encode([
+                    'digest_key' => $digestKey,
+                    'date' => $dateStr,
+                    'message_id' => $result->messageId,
+                ]),
+                'sent_at' => now(),
+            ]);
+
+            return true;
+        } catch (Throwable $e) {
+            report($e);
+            $log->update([
+                'status' => NotificationStatus::Failed,
+                'attempts' => 1,
+                'last_error' => $e->getMessage(),
+            ]);
+            $this->error("Gagal mengirim ringkasan ke grup WhatsApp {$adminGroupJid}: {$e->getMessage()}");
+
+            return false;
+        }
+    }
+
+    /**
+     * @param  Collection<int, Branch>  $branches
+     * @return array<string, mixed>
+     */
+    private function collectDigestViewData(Carbon $date, string $dateStr, Collection $branches): array
+    {
+        $branchIds = $branches->pluck('id')->all();
+
+        $todayReservations = Reservation::query()
+            ->with(['branch', 'customer', 'capacitySlot'])
+            ->whereIn('branch_id', $branchIds)
+            ->whereDate('reservation_date', $dateStr)
+            ->where('status', '!=', ReservationStatus::Canceled)
+            ->get();
+
+        $pendingQuery = Reservation::query()
+            ->with(['branch', 'customer', 'capacitySlot'])
+            ->whereIn('branch_id', $branchIds)
+            ->whereIn('status', [ReservationStatus::Pending, ReservationStatus::Rescheduled])
+            ->whereDate('reservation_date', '>=', $dateStr);
+
+        $totalPendingCount = (clone $pendingQuery)->count();
+        $upcomingPending = $pendingQuery
+            ->orderBy('reservation_date')
+            ->orderBy('id')
+            ->limit(25)
+            ->get();
+
+        return EmailViewDataBuilder::forDailyDigest(
+            $date,
+            $branches,
+            $todayReservations,
+            $upcomingPending,
+            $totalPendingCount,
+        );
     }
 
     /**
