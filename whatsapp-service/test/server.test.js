@@ -1,6 +1,17 @@
 const assert = require('node:assert');
+const { EventEmitter } = require('node:events');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
 const { test } = require('node:test');
-const { createApp, createIncomingCommandHandler } = require('../server');
+const { DisconnectReason } = require('@whiskeysockets/baileys');
+const {
+    BaileysGateway,
+    createAdminGroupStore,
+    createApp,
+    createIncomingCommandHandler,
+    maskWhatsAppPhone,
+} = require('../server');
 
 /**
  * Test HTTP & listener service Baileys TANPA nomor asli dan TANPA koneksi Baileys:
@@ -440,4 +451,373 @@ test('listener mencatat log dan memberi balasan singkat saat webhook gagal HTTP 
     assert.strictEqual(replyCalls.length, 1);
     assert.strictEqual(replyCalls[0].message, 'Berhasil dikonfirmasi');
     assert.ok(logged.some((msg) => msg.includes('socket closed')));
+});
+
+test('endpoint /qr, /reconnect, /reset-session, dan /admin-group terproteksi secret & langsung berlaku', async () => {
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'nabe-wa-store-'));
+    const stateFile = path.join(tmpDir, 'state.json');
+    const store = createAdminGroupStore({ initialJid: ADMIN_GROUP, stateFile });
+    const sent = [];
+    let resetCalls = 0;
+    let reconnectCalls = 0;
+    let qrValue = 'fake-qr-string-123';
+
+    const fakeGateway = {
+        isConnected: () => true,
+        getPhone: () => '6281234567890:1@s.whatsapp.net',
+        getStatus: () => ({
+            connected: true,
+            state: 'connected',
+            hasQr: qrValue !== null,
+            qrUpdatedAt: qrValue ? '2026-12-26T08:00:00.000Z' : null,
+            phone: maskWhatsAppPhone('6281234567890:1@s.whatsapp.net'),
+            lastError: null,
+        }),
+        getQr: () => ({ qr: qrValue, updatedAt: '2026-12-26T08:00:00.000Z' }),
+        reconnect: async () => {
+            reconnectCalls += 1;
+
+            return { ok: true };
+        },
+        resetSession: async () => {
+            resetCalls += 1;
+            qrValue = 'fake-qr-after-reset';
+
+            return { ok: true };
+        },
+        send: async (to, message) => {
+            sent.push({ to, message });
+
+            return 'msg-dyn-1';
+        },
+    };
+
+    const server = await listen(createApp(fakeGateway, { secret: SECRET, adminGroupStore: store }));
+    const headers = { 'content-type': 'application/json', 'x-whatsapp-secret': SECRET };
+
+    try {
+        // Tanpa secret wajib 401
+        const unauthQr = await fetch(`${baseUrl(server)}/qr`);
+        assert.strictEqual(unauthQr.status, 401);
+
+        // GET /qr mengembalikan QR dengan Cache-Control: no-store
+        const qrRes = await fetch(`${baseUrl(server)}/qr`, { headers: { 'x-whatsapp-secret': SECRET } });
+        assert.strictEqual(qrRes.status, 200);
+        assert.strictEqual(qrRes.headers.get('cache-control'), 'no-store');
+        const qrBody = await qrRes.json();
+        assert.strictEqual(qrBody.qr, 'fake-qr-string-123');
+
+        // POST /reconnect & POST /reset-session
+        const recRes = await fetch(`${baseUrl(server)}/reconnect`, { method: 'POST', headers });
+        assert.strictEqual(recRes.status, 200);
+        assert.strictEqual(reconnectCalls, 1);
+
+        const resetRes = await fetch(`${baseUrl(server)}/reset-session`, { method: 'POST', headers });
+        assert.strictEqual(resetRes.status, 200);
+        assert.strictEqual(resetCalls, 1);
+
+        // PUT /admin-group menolak nomor pribadi (403) dan format rusak (400)
+        const personalRes = await fetch(`${baseUrl(server)}/admin-group`, {
+            method: 'PUT',
+            headers,
+            body: JSON.stringify({ admin_group_jid: '6281234567890' }),
+        });
+        assert.strictEqual(personalRes.status, 403);
+
+        const badRes = await fetch(`${baseUrl(server)}/admin-group`, {
+            method: 'PUT',
+            headers,
+            body: JSON.stringify({ admin_group_jid: 'bukan-jid' }),
+        });
+        assert.strictEqual(badRes.status, 400);
+
+        // PUT /admin-group ke grup baru langsung mengubah allowlist /send & persisten ke stateFile
+        const NEW_GROUP = '120363999888777666@g.us';
+        const saveRes = await fetch(`${baseUrl(server)}/admin-group`, {
+            method: 'PUT',
+            headers,
+            body: JSON.stringify({ admin_group_jid: NEW_GROUP }),
+        });
+        assert.strictEqual(saveRes.status, 200);
+        assert.strictEqual((await saveRes.json()).adminGroupJid, NEW_GROUP);
+
+        // Grup lama sekarang ditolak 403, grup baru diterima 200
+        assert.strictEqual((await postSend(server, { to: ADMIN_GROUP, message: 'halo' })).status, 403);
+        assert.strictEqual((await postSend(server, { to: NEW_GROUP, message: 'halo grup baru' })).status, 200);
+        assert.strictEqual(sent.length, 1);
+        assert.strictEqual(sent[0].to, NEW_GROUP);
+
+        // State file tersimpan persisten
+        const reloadedStore = createAdminGroupStore({ initialJid: ADMIN_GROUP, stateFile });
+        assert.strictEqual(reloadedStore.get(), NEW_GROUP);
+
+        // Listener perintah dinamis juga ikut berpindah ke grup baru
+        const webhookHits = [];
+        const dynamicHandler = createIncomingCommandHandler({
+            getAdminGroupJid: () => store.get(),
+            webhookUrl: 'http://127.0.0.1:8000/whatsapp/webhook',
+            secret: SECRET,
+            fetchImpl: async (url, init) => {
+                webhookHits.push(JSON.parse(init.body));
+
+                return { ok: true, json: async () => ({ ok: true, handled: true, reply: 'OK' }) };
+            },
+            sendReply: async () => {},
+        });
+
+        await dynamicHandler({
+            type: 'notify',
+            messages: [
+                { key: { remoteJid: ADMIN_GROUP, fromMe: false, id: 'old-1' }, message: { conversation: '/hariini' } },
+                { key: { remoteJid: NEW_GROUP, fromMe: false, id: 'new-1' }, message: { conversation: '/hariini' } },
+            ],
+        });
+        assert.strictEqual(webhookHits.length, 1);
+        assert.strictEqual(webhookHits[0].group_jid, NEW_GROUP);
+    } finally {
+        server.close();
+        fs.rmSync(tmpDir, { recursive: true, force: true });
+    }
+});
+
+test('BaileysGateway mengelola siklus state (awaiting_qr, connected, 515, 440, logged_out), urutan logout sebelum end, dan mutex resetSession', async () => {
+    const tmpAuthDir = fs.mkdtempSync(path.join(os.tmpdir(), 'nabe-wa-auth-'));
+    fs.writeFileSync(path.join(tmpAuthDir, 'creds.json'), '{"me":"old"}');
+
+    const createdSockets = [];
+    const callOrder = [];
+    let logoutCalls = 0;
+
+    const createFakeSocket = () => {
+        const ev = new EventEmitter();
+        let ended = false;
+        const sock = {
+            ev,
+            user: { id: '6281234567890:4@s.whatsapp.net' },
+            end: () => {
+                ended = true;
+                callOrder.push('end');
+            },
+            logout: async () => {
+                if (ended) {
+                    throw new Error('Connection Closed');
+                }
+                callOrder.push('logout');
+                logoutCalls += 1;
+                await new Promise((r) => setTimeout(r, 25));
+            },
+            groupFetchAllParticipating: async () => ({}),
+        };
+        createdSockets.push(sock);
+
+        return sock;
+    };
+
+    const loggedLines = [];
+    const stdoutWrites = [];
+    const origStdoutWrite = process.stdout.write.bind(process.stdout);
+
+    const gateway = new BaileysGateway({
+        authDir: tmpAuthDir,
+        createSocket: createFakeSocket,
+        fetchLatestVersion: async () => ({ version: [2, 3000, 1] }),
+        useAuthState: async () => ({ state: {}, saveCreds: async () => {} }),
+        reconnectDelayBaseMs: 5000,
+        logger: {
+            log: (...a) => loggedLines.push(a.join(' ')),
+            warn: (...a) => loggedLines.push(a.join(' ')),
+            error: (...a) => loggedLines.push(a.join(' ')),
+        },
+    });
+
+    try {
+        await gateway.start();
+        assert.strictEqual(gateway.getState(), 'connecting');
+        assert.strictEqual(createdSockets.length, 1);
+
+        // QR terbit -> awaiting_qr, tersimpan di memori, TIDAK mencetak QR ke stdout (default printTerminalQr=false)
+        process.stdout.write = (chunk) => {
+            stdoutWrites.push(String(chunk));
+
+            return true;
+        };
+        try {
+            createdSockets[0].ev.emit('connection.update', { qr: 'qr-dummy-token-1' });
+        } finally {
+            process.stdout.write = origStdoutWrite;
+        }
+        assert.strictEqual(gateway.getState(), 'awaiting_qr');
+        assert.strictEqual(gateway.getQr().qr, 'qr-dummy-token-1');
+        assert.strictEqual(stdoutWrites.length, 0);
+        assert.strictEqual(loggedLines.some((l) => l.includes('qr-dummy-token-1')), false);
+
+        // 515 restartRequired -> tetap connecting (tidak terlihat putus)
+        createdSockets[0].ev.emit('connection.update', {
+            connection: 'close',
+            lastDisconnect: { error: { output: { statusCode: DisconnectReason.restartRequired } } },
+        });
+        assert.strictEqual(gateway.getState(), 'connecting');
+        assert.strictEqual(gateway.getQr().qr, null);
+
+        // Reconnect manual tanpa hapus creds.json
+        const recResult = await gateway.reconnect();
+        assert.strictEqual(recResult.ok, true);
+        assert.ok(fs.existsSync(path.join(tmpAuthDir, 'creds.json')));
+        const sock2 = createdSockets[createdSockets.length - 1];
+
+        // Open -> connected + nomor tersamarkan + QR bersih
+        sock2.ev.emit('connection.update', { connection: 'open' });
+        assert.strictEqual(gateway.getState(), 'connected');
+        assert.strictEqual(gateway.getMaskedPhone(), '6281••••7890');
+        assert.strictEqual(gateway.getQr().qr, null);
+
+        // Reset session bersamaan (double-submit) -> operasi kedua ditolak mutex operation_in_progress
+        // Urutan wajib: logout() dipanggil SEBELUM end() sehingga loggedOut = true.
+        callOrder.length = 0;
+        const [firstReset, secondReset] = await Promise.all([
+            gateway.resetSession(),
+            gateway.resetSession(),
+        ]);
+        assert.strictEqual(firstReset.ok, true);
+        assert.strictEqual(firstReset.loggedOut, true);
+        assert.strictEqual(secondReset.ok, false);
+        assert.strictEqual(secondReset.error, 'operation_in_progress');
+        assert.strictEqual(logoutCalls, 1);
+        assert.deepStrictEqual(callOrder, ['logout', 'end']);
+        // Isi authDir lama telah dihapus
+        assert.strictEqual(fs.existsSync(path.join(tmpAuthDir, 'creds.json')), false);
+
+        // Reset saat belum pernah pairing (creds.json tidak punya me) -> loggedOut = true (tidak ada perangkat lama)
+        fs.writeFileSync(path.join(tmpAuthDir, 'creds.json'), '{}');
+        const unpairedReset = await gateway.resetSession();
+        assert.strictEqual(unpairedReset.ok, true);
+        assert.strictEqual(unpairedReset.loggedOut, true);
+
+        // Reset saat offline tetapi creds.json punya me -> loggedOut = false (peringatan lepas manual di HP)
+        fs.writeFileSync(path.join(tmpAuthDir, 'creds.json'), '{"me":{"id":"6281234567890:1@s.whatsapp.net"}}');
+        const offlineReset = await gateway.resetSession();
+        assert.strictEqual(offlineReset.ok, true);
+        assert.strictEqual(offlineReset.loggedOut, false);
+
+        // 440 connectionReplaced -> conflict dan berhenti reconnect
+        const sock3 = createdSockets[createdSockets.length - 1];
+        sock3.ev.emit('connection.update', {
+            connection: 'close',
+            lastDisconnect: { error: { output: { statusCode: DisconnectReason.connectionReplaced } } },
+        });
+        assert.strictEqual(gateway.getState(), 'conflict');
+        assert.strictEqual(gateway._reconnectTimer, null);
+
+        // Reconnect lalu 401 loggedOut -> logged_out dan berhenti reconnect
+        await gateway.reconnect();
+        const sock4 = createdSockets[createdSockets.length - 1];
+        sock4.ev.emit('connection.update', {
+            connection: 'close',
+            lastDisconnect: { error: { output: { statusCode: DisconnectReason.loggedOut } } },
+        });
+        assert.strictEqual(gateway.getState(), 'logged_out');
+        assert.strictEqual(gateway._reconnectTimer, null);
+
+        // Reset dari state logged_out walau creds.json masih ada -> loggedOut = true (sesi memang sudah logout)
+        fs.writeFileSync(path.join(tmpAuthDir, 'creds.json'), '{"me":{"id":"6281234567890:1@s.whatsapp.net"}}');
+        const loggedOutReset = await gateway.resetSession();
+        assert.strictEqual(loggedOutReset.ok, true);
+        assert.strictEqual(loggedOutReset.loggedOut, true);
+    } finally {
+        gateway._clearReconnectTimer();
+        gateway._clearQrTimer();
+        fs.rmSync(tmpAuthDir, { recursive: true, force: true });
+    }
+});
+
+test('BaileysGateway menangani timeout fetchLatestVersion, gagal hapus auth_info, race start lama, dan gagal simpan stateFile', async () => {
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'nabe-wa-edge-'));
+
+    try {
+        // 1. fetchLatestVersion menggantung -> timeout cepat & tetap pakai versi bawaan tanpa macet _busy
+        const created = [];
+        const slowVersionGateway = new BaileysGateway({
+            authDir: path.join(tmpDir, 'auth-1'),
+            createSocket: (opts) => {
+                created.push(opts);
+
+                return { ev: new EventEmitter(), end: () => {} };
+            },
+            fetchLatestVersion: () => new Promise(() => {}), // never resolves
+            useAuthState: async () => ({ state: {}, saveCreds: async () => {} }),
+            versionFetchTimeoutMs: 40,
+            logger: { log: () => {}, warn: () => {}, error: () => {} },
+        });
+        const rec = await slowVersionGateway.reconnect();
+        assert.strictEqual(rec.ok, true);
+        assert.strictEqual(slowVersionGateway._busy, false);
+        assert.strictEqual(created.length, 1);
+        assert.strictEqual(created[0].version, undefined);
+
+        // 2. Gagal hapus auth_info (EACCES) -> state berubah disconnected + lastError (tidak macet connecting)
+        const failingFs = {
+            readdir: async () => ['creds.json'],
+            rm: async () => {
+                const err = new Error('EACCES permission denied');
+                err.code = 'EACCES';
+                throw err;
+            },
+            mkdir: async () => {},
+        };
+        const eaccesGateway = new BaileysGateway({
+            authDir: path.join(tmpDir, 'auth-2'),
+            createSocket: () => ({ ev: new EventEmitter(), end: () => {} }),
+            fetchLatestVersion: async () => ({ version: [2, 3000, 1] }),
+            useAuthState: async () => ({ state: {}, saveCreds: async () => {} }),
+            fsModule: failingFs,
+            logger: { log: () => {}, warn: () => {}, error: () => {} },
+        });
+        await assert.rejects(() => eaccesGateway.resetSession(), /EACCES/);
+        assert.strictEqual(eaccesGateway.getState(), 'disconnected');
+        assert.ok(eaccesGateway.lastError && eaccesGateway.lastError.includes('EACCES'));
+        assert.strictEqual(eaccesGateway._busy, false);
+
+        // 3. Start generasi lama selesai belakangan tidak boleh menjatuhkan _starting milik start baru
+        let resolveFirstAuth;
+        let resolveSecondAuth;
+        let authCall = 0;
+        const raceGateway = new BaileysGateway({
+            authDir: path.join(tmpDir, 'auth-3'),
+            createSocket: () => ({ ev: new EventEmitter(), end: () => {} }),
+            fetchLatestVersion: async () => ({ version: [2, 3000, 1] }),
+            useAuthState: () => {
+                authCall += 1;
+
+                return new Promise((resolve) => {
+                    if (authCall === 1) resolveFirstAuth = resolve;
+                    else resolveSecondAuth = resolve;
+                });
+            },
+            logger: { log: () => {}, warn: () => {}, error: () => {} },
+        });
+        const p1 = raceGateway.start();
+        raceGateway._generation += 1;
+        raceGateway._starting = false;
+        const p2 = raceGateway.start();
+        assert.strictEqual(raceGateway._starting, true);
+        resolveFirstAuth({ state: {}, saveCreds: async () => {} });
+        await p1;
+        // Start pertama yang basi tidak boleh mengubah _starting milik start kedua
+        assert.strictEqual(raceGateway._starting, true);
+        resolveSecondAuth({ state: {}, saveCreds: async () => {} });
+        await p2;
+        assert.strictEqual(raceGateway._starting, false);
+
+        // 4. createAdminGroupStore.set() tidak mengubah memori jika tulis file gagal
+        const blockedDir = path.join(tmpDir, 'blocked-file');
+        fs.writeFileSync(blockedDir, 'not-a-directory');
+        const store = createAdminGroupStore({
+            initialJid: ADMIN_GROUP,
+            stateFile: path.join(blockedDir, 'state.json'),
+        });
+        assert.throws(() => store.set('120363999888777666@g.us'));
+        assert.strictEqual(store.get(), ADMIN_GROUP);
+    } finally {
+        fs.rmSync(tmpDir, { recursive: true, force: true });
+    }
 });

@@ -28,7 +28,7 @@ class WhatsAppGroupCommandHandler
      */
     public function handle(string $groupJid, string $text): array
     {
-        $configuredGroup = trim((string) config('services.whatsapp.admin_group_jid', ''));
+        $configuredGroup = app(WhatsAppBotSettingsService::class)->adminGroupJid();
         if ($configuredGroup === '' || trim($groupJid) !== $configuredGroup) {
             return ['handled' => false, 'reply' => null];
         }

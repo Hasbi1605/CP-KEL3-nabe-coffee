@@ -30,6 +30,10 @@ if (document.querySelector('[data-question-builder]')) {
     import('./question-builder');
 }
 
+if (document.querySelector('[data-wa-bot-panel]')) {
+    import('./whatsapp-bot-panel');
+}
+
 // Salin kata sandi sementara atau kode cadangan; bila clipboard ditolak, teksnya diseleksi.
 document.querySelectorAll('[data-copy]').forEach(button => button.addEventListener('click', async () => {
     const source = document.getElementById(button.dataset.copy);

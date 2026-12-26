@@ -10,6 +10,7 @@ use App\Models\NotificationLog;
 use App\Models\Reservation;
 use App\Notifications\BranchNotificationDispatcher;
 use App\Notifications\EmailViewDataBuilder;
+use App\Services\WhatsApp\WhatsAppBotSettingsService;
 use App\Services\WhatsApp\WhatsAppGateway;
 use Carbon\Carbon;
 use Illuminate\Console\Command;
@@ -149,7 +150,7 @@ class SendDailyAdminDigest extends Command
      */
     private function sendWhatsAppGroupDigest(Carbon $date, string $dateStr, Collection $branches): bool
     {
-        $adminGroupJid = trim((string) config('services.whatsapp.admin_group_jid', ''));
+        $adminGroupJid = app(WhatsAppBotSettingsService::class)->adminGroupJid();
         $enabled = (bool) config('services.whatsapp.enabled', false);
 
         if ($adminGroupJid === '' && ! $enabled) {
