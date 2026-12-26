@@ -116,7 +116,7 @@ class WhatsAppBotConversationTest extends TestCase
     {
         return array_map(fn (string $text): array => [$text], [
             'pagi tim semua cabang', 'siap kak sudah oke', 'besok libur ya', 'besok aku masuk siang', 'hari ini rame banget',
-            'terima kasih', 'terimakasih kak', 'terima', 'cancel', 'selesai', 'datang', 'ya', 'oke', 'tidak', '2', '10',
+            'terima kasih', 'terimakasih kak', 'terima', 'cancel', 'selesai', 'datang', 'ya', 'oke', 'tidak', '10', '2 orang',
             'konfirmasi 2 orang', 'konfirmasi dulu ke owner', 'konfirmasi stok susu dong', 'batal minggu depan aja', 'batas waktu jam 5',
             'dp nya berapa ya', 'dp sudah masuk belum', 'detail menunya nanti aku kirim', 'bantu aku dong', 'bantuan dana cair',
             'acc ya bos', 'hadir semua kan', 'datang jam 10 ya', 'pending dulu aja kerjaannya', 'cek stok gula', 'lihat dulu ya',
@@ -162,6 +162,35 @@ class WhatsAppBotConversationTest extends TestCase
         $this->assertSame('tempat penuh', $this->radit->fresh()->cancel_reason);
 
         $this->assertStringContainsString('Nomor 9 tidak ada', $this->say('konfirmasi 9'));
+    }
+
+    public function test_angka_saja_setelah_daftar_membuka_rincian_dan_kontak(): void
+    {
+        $this->radit->customer->update(['phone' => '081234567890', 'email' => 'radit@example.com']);
+        $this->sari->customer->update(['phone' => '6285711112222', 'email' => null]);
+
+        $this->assertNull($this->say('1'));
+
+        $list = $this->say('besok');
+        $this->assertStringNotContainsString('81234567890', $list);
+        $this->assertStringNotContainsString('radit@example.com', $list);
+
+        $first = $this->say('1');
+        $this->assertStringContainsString("├ WA: +6281234567890\n├ Email: radit@example.com\n", $first);
+        $second = $this->say('2');
+        $this->assertStringContainsString('WA: +6285711112222', $second);
+        $this->assertStringNotContainsString('Email:', $second);
+
+        // Hanya untuk admin yang meminta daftarnya, dan hanya sebentar.
+        $this->assertNull($this->say('1', null, self::BAGUS));
+        Carbon::setTestNow(now()->addMinutes(6));
+        $this->assertNull($this->say('1'));
+
+        // Kabar otomatis dan hasil aksi tetap tanpa kontak.
+        foreach ([$this->notification($this->radit), $this->say('konfirmasi', $this->notification($this->radit))] as $message) {
+            $this->assertStringNotContainsString('81234567890', $message);
+            $this->assertStringNotContainsString('radit@example.com', $message);
+        }
     }
 
     public function test_pilihan_yang_masih_tebakan_ditanyakan_dulu(): void

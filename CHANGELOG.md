@@ -23,6 +23,7 @@ Di akhir setiap sprint, PM memindahkan isi `[Unreleased]` ke versi baru dengan t
 ---
 
 ## [Unreleased]
+- Perintah `detail` di grup WhatsApp admin kini memuat nomor WhatsApp dan email pembeli, dan mengetik angkanya saja setelah daftar langsung membuka rinciannya. Daftar dan notifikasi otomatis tetap tanpa kontak (7.2)
 - Klik ganda pada "Konfirmasi Reservasi" tidak lagi memunculkan penolakan "slot penuh" atau "nomor sudah punya reservasi" padahal pesanannya masuk: kiriman kembar diarahkan ke tiket yang sama, tombolnya terkunci selama mengirim, kuota diperiksa sekali lagi sebelum dikirim, dan email/WhatsApp dikirim setelah tiket tampil. Tiket juga menyebut bahwa konfirmasi dan perubahan dikirim ke email, dan "Buat Reservasi Baru" menjadi tombol (4.2)
 - Email reservasi lebih jelas: nama cabang dan jumlah orang tidak lagi berubah menjadi tautan biru di atas latar biru, tiket yang dibatalkan seluruhnya merah, dan hanya ada satu tombol utama dengan aksi lain sebagai tautan. Badge admin Selesai (biru), Dibatalkan (merah), dan Prioritas tinggi (garis merah + ikon) kini mudah dibedakan (7.3, 5.3)
 - Bot WhatsApp grup admin lebih natural: perintah tidak perlu `/`, salah ketik ringan tetap dikenali, dan reservasi dipilih dengan membalas pesannya, nomor di daftar, nama, atau 4 angka terakhir kode. Pilihan yang belum pasti ditanyakan dulu, obrolan biasa didiamkan, dan semua pesan bot memakai bingkai, rincian bercabang, serta kutipan (7.2, 7.1, 7.3)
