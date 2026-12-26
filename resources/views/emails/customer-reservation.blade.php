@@ -12,9 +12,12 @@
         'danger' => 'background-color:#f8dad2;color:#942d25;',
     ];
 
-    // Warna cap mengikuti .ticket-stamp di flow.css.
+    // Warna cap mengikuti .ticket-stamp di flow.css. Tiket batal seluruhnya merah supaya tidak dikira masih berlaku.
     $tone = $badge['tone'] ?? 'info';
-    $stampColor = ['pending' => '#efcb79', 'rescheduled' => '#efcb79', 'canceled' => '#f8dad2'][$tone] ?? '#d7ed8d';
+    $isCanceled = $tone === 'canceled';
+    $ticketColor = $isCanceled ? '#942d25' : '#006d8b';
+    $stampColor = ['pending' => '#efcb79', 'rescheduled' => '#efcb79', 'canceled' => '#ffffff'][$tone] ?? '#d7ed8d';
+    $stampStyle = $isCanceled ? 'background-color:#ffffff;color:#942d25;' : "color:{$stampColor};";
     $timeColor = in_array($tone, ['confirmed', 'info'], true) ? '#d7ed8d' : '#ffffff';
     $paymentRows = array_filter([
         'Total' => $payment['total_formatted'] ?? null,
@@ -25,7 +28,7 @@
 
 @section('content')
             <tr>
-                <td class="px" style="padding:30px 32px 26px;">
+                <td class="px ink" style="padding:30px 32px 26px;">
                     <h1 style="margin:0;{{ $font }}font-size:24px;line-height:1.25;font-weight:700;letter-spacing:-0.01em;color:#153e43;">{{ $headline ?? '' }}</h1>
                     @if (! empty($intro))
                         <p style="margin:10px 0 0;{{ $font }}font-size:16px;line-height:1.6;color:#153e43;">{{ $intro }}</p>
@@ -33,12 +36,12 @@
                 </td>
             </tr>
 
-            {{-- Garis putus-putus putih di atas biru menjadi tepi sobekan tiket. --}}
+            {{-- Garis putus-putus putih menjadi tepi sobekan tiket. --}}
             <tr>
-                <td class="px" bgcolor="#006d8b" style="padding:26px 32px 24px;border-bottom:7px dotted #ffffff;background-color:#006d8b;color:#ffffff;">
+                <td class="px on-dark" bgcolor="{{ $ticketColor }}" style="padding:26px 32px 24px;border-bottom:7px dotted #ffffff;background-color:{{ $ticketColor }};color:#ffffff;">
                     @if (! empty($badge['label']))
                         <p style="margin:0 0 18px;{{ $font }}font-size:14px;line-height:18px;">
-                            <span style="display:inline-block;padding:5px 12px;border:2px solid {{ $stampColor }};border-radius:6px;font-weight:700;letter-spacing:0.02em;text-transform:uppercase;color:{{ $stampColor }};">{{ $badge['label'] }}</span>
+                            <span style="display:inline-block;padding:5px 12px;border:2px solid {{ $stampColor }};border-radius:6px;font-weight:700;letter-spacing:0.02em;text-transform:uppercase;{{ $stampStyle }}">{{ $badge['label'] }}</span>
                         </p>
                     @endif
                     <p style="margin:0;{{ $mono }}font-size:15px;line-height:1.4;font-weight:700;letter-spacing:0.02em;color:#ffffff;">{{ $ticket['code'] ?? '' }}</p>
@@ -46,8 +49,12 @@
                     @if (! empty($ticket['time']))
                         <p style="margin:2px 0 0;{{ $font }}font-size:30px;line-height:1.15;font-weight:700;letter-spacing:-0.015em;color:{{ $timeColor }};">{{ $ticket['time'] }}</p>
                     @endif
-                    <p style="margin:14px 0 0;{{ $font }}font-size:16px;line-height:1.5;font-weight:500;color:#ffffff;">{{ $ticket['branch_name'] ?? 'Nabe Coffee' }}@if (! empty($ticket['guests'])), {{ $ticket['guests'] }} orang @endif</p>
-                    @if (($ticket['is_high_priority'] ?? false) && $tone !== 'canceled')
+                    {{-- Gmail mengubah nama cabang menjadi tautan biru sendiri, kecuali kalau sudah kita tautkan. --}}
+                    <p style="margin:14px 0 0;{{ $font }}font-size:16px;line-height:1.5;font-weight:700;color:#ffffff;"><a href="{{ $ticket['branch_url'] ?? 'https://www.google.com/maps' }}" target="_blank" style="color:#ffffff;text-decoration:none;">{{ $ticket['branch_name'] ?? 'Nabe Coffee' }}</a></p>
+                    @if (! empty($ticket['guests']))
+                        <p style="margin:2px 0 0;{{ $font }}font-size:16px;line-height:1.5;font-weight:500;color:#ffffff;">{{ $ticket['guests'] }} orang</p>
+                    @endif
+                    @if (($ticket['is_high_priority'] ?? false) && ! $isCanceled)
                         <p style="margin:2px 0 0;{{ $font }}font-size:14px;line-height:1.5;color:#ffffff;">Reservasi prioritas</p>
                     @endif
                 </td>
@@ -127,27 +134,5 @@
             </tr>
         @endif
 
-        @if (! empty($primaryAction['url']) || ! empty($secondaryActions))
-            <tr>
-                <td class="px" style="padding:28px 32px 0;">
-                    @if (! empty($primaryAction['url']))
-                        <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="border-collapse:separate;">
-                            <tr>
-                                <td bgcolor="#006d8b" style="border-radius:5px;background-color:#006d8b;mso-padding-alt:14px 24px;">
-                                    <a href="{{ $primaryAction['url'] }}" target="_blank" style="display:inline-block;padding:14px 24px;border-radius:5px;background-color:#006d8b;{{ $font }}font-size:15px;line-height:20px;font-weight:700;color:#ffffff;text-decoration:none;">{{ $primaryAction['label'] ?? 'Buka' }}</a>
-                                </td>
-                            </tr>
-                        </table>
-                    @endif
-                    @if (! empty($secondaryActions))
-                        <div style="margin:0;padding-top:{{ empty($primaryAction['url']) ? 0 : 12 }}px;font-size:0;line-height:0;">
-                            @foreach ($secondaryActions as $action)
-                                @continue (empty($action['url']))
-                                <a href="{{ $action['url'] }}" target="_blank" style="display:inline-block;margin:0 8px 8px 0;padding:11px 16px;border:1px solid #006d8b;border-radius:5px;background-color:#ffffff;{{ $font }}font-size:14px;line-height:20px;font-weight:700;color:#006d8b;text-decoration:none;">{{ $action['label'] ?? 'Buka' }}</a>
-                            @endforeach
-                        </div>
-                    @endif
-                </td>
-            </tr>
-        @endif
+        @include('emails.partials.actions')
 @endsection

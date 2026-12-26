@@ -9,9 +9,9 @@
         'pending' => 'background-color:#efcb79;color:#4c3a10;',
         'rescheduled' => 'background-color:#daecf0;color:#064b58;',
         'info' => 'background-color:#daecf0;color:#064b58;',
-        'canceled' => 'background-color:#e0e0e0;color:#454545;',
+        'canceled' => 'background-color:#f8dad2;color:#942d25;',
         'danger' => 'background-color:#f8dad2;color:#942d25;',
-        'completed' => 'background-color:#272e2d;color:#ffffff;',
+        'completed' => 'background-color:#006d8b;color:#ffffff;',
     ];
     $metrics = [
         'Reservasi' => $totals['reservations'] ?? 0,

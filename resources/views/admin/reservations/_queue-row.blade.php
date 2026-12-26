@@ -13,10 +13,10 @@
         <a href="{{ route('admin.reservations.show', $reservation) }}" class="font-bold text-ink hover:underline">{{ $reservation->contactName() }}</a>
         <p class="text-[14px] text-muted">
             {{ $reservation->guest_count }} orang, {{ \Illuminate\Support\Str::after($reservation->branch->name, 'Nabe Coffee ') }}
-            @if ($reservation->is_large_group)
-                <x-badge variant="primary">Prioritas tinggi</x-badge>
-            @endif
         </p>
+        @if ($reservation->is_large_group)
+            <x-badge variant="priority" class="mt-1 whitespace-nowrap">Prioritas tinggi</x-badge>
+        @endif
     </div>
     <div class="queue-actions">@include('admin.reservations._actions')</div>
 </div>

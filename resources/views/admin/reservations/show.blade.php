@@ -53,7 +53,7 @@
                 <dd>
                     {{ $reservation->guest_count }} orang
                     @if ($reservation->is_large_group)
-                        <x-badge variant="primary">Prioritas tinggi</x-badge>
+                        <x-badge variant="priority">Prioritas tinggi</x-badge>
                     @endif
                 </dd>
             </div>

@@ -104,9 +104,10 @@ Komponen Blade disimpan di `resources/views/components/`. Yang membuat pertama k
 | Pending, Terlaris | `bg-gold text-gold-ink` |
 | Confirmed, Terkirim | `bg-sage text-sage-ink` |
 | Rescheduled, label umum | `bg-sky text-primary-dark` |
-| Canceled | `bg-grey text-grey-ink` |
-| Completed | `bg-charcoal text-white` |
-| Promo, Gagal | `bg-blush text-blush-ink` |
+| Completed | `bg-primary text-white` |
+| Canceled, Promo, Gagal | `bg-blush text-blush-ink` |
+| Prioritas tinggi | putih, garis `red`, teks `blush-ink`, ikon petir. Bukan status, jadi bentuknya sengaja berbeda |
+| Nonaktif, Tutup | `bg-grey text-grey-ink` |
 
 **Interaksi:**
 - Hover tombol: sedikit lebih gelap (`hover:brightness-95`).

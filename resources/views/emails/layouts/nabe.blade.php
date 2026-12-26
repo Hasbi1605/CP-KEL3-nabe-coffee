@@ -25,9 +25,13 @@
             .outer { padding-left: 10px !important; padding-right: 10px !important; }
             .px { padding-left: 20px !important; padding-right: 20px !important; }
         }
+        /* Tautan alamat, tanggal, dan email yang dibuat sendiri oleh Gmail dan iPhone ikut warna teksnya. */
+        u + .body .on-dark a, .on-dark a[x-apple-data-detectors] { color: #ffffff !important; text-decoration: none !important; }
+        u + .body .ink a, .ink a[x-apple-data-detectors] { color: #153e43 !important; text-decoration: none !important; }
+        u + .body .quiet a, .quiet a[x-apple-data-detectors] { color: #5c6f6f !important; text-decoration: none !important; }
     </style>
 </head>
-<body bgcolor="#f8f7f2" style="margin:0;padding:0;background-color:#f8f7f2;color:#153e43;">
+<body class="body" bgcolor="#f8f7f2" style="margin:0;padding:0;background-color:#f8f7f2;color:#153e43;">
     @if (! empty($preheader))
         <span style="display:none;max-height:0;max-width:0;overflow:hidden;opacity:0;font-size:1px;line-height:1px;color:#f8f7f2;mso-hide:all;">{{ $preheader }}@for ($i = 0; $i < 60; $i++)&#847;&zwnj;&nbsp;@endfor</span>
     @endif
@@ -58,13 +62,13 @@
                         </td>
                     </tr>
                     <tr>
-                        <td class="px" style="padding:24px 32px 0;{{ $font }}font-size:13px;line-height:1.6;color:#5c6f6f;">
+                        <td class="px quiet" style="padding:24px 32px 0;{{ $font }}font-size:13px;line-height:1.6;color:#5c6f6f;">
                             @if (! empty($footerBranch['name']))
                                 <p style="margin:0 0 14px;">
-                                    <strong style="font-weight:700;color:#153e43;">{{ $footerBranch['name'] }}</strong>
+                                    <a href="{{ $footerBranch['url'] ?? 'https://www.google.com/maps' }}" target="_blank" style="color:#5c6f6f;text-decoration:none;"><strong style="font-weight:700;color:#153e43;">{{ $footerBranch['name'] }}</strong>
                                     @if (! empty($footerBranch['address']))
                                         <br>{{ $footerBranch['address'] }}
-                                    @endif
+                                    @endif</a>
                                     @if (! empty($footerBranch['hours']))
                                         <br>{{ $footerBranch['hours'] }}
                                     @endif
