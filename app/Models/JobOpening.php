@@ -103,7 +103,7 @@ class JobOpening extends Model
     public function scopeVisibleTo(Builder $query, User $user): void
     {
         if (! $user->isOwner()) {
-            $query->whereNotNull('branch_id')->where('branch_id', $user->branch_id);
+            $query->whereRaw('1 = 0');
         }
     }
 }

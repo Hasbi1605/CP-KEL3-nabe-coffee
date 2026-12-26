@@ -31,7 +31,7 @@
 
     $dashboard = ['label' => 'Dashboard', 'icon' => 'dashboard', 'route' => 'admin.dashboard', 'active' => ['admin.dashboard']];
     $karier = ['label' => 'Karier', 'icon' => 'karier', 'route' => 'admin.openings.index', 'active' => ['admin.openings.*', 'admin.applications.*']];
-    $kerjaSama = ['label' => 'Kerja Sama', 'icon' => 'kerjasama', 'route' => 'admin.inquiries.index', 'active' => ['admin.inquiries.*']];
+    $kerjaSama = ['label' => $role === 'owner' ? 'Kerja Sama' : 'Proposal', 'icon' => 'kerjasama', 'route' => 'admin.inquiries.index', 'active' => ['admin.inquiries.*']];
     $menu = ['label' => 'Menu', 'icon' => 'menu', 'route' => 'admin.menus.index', 'active' => ['admin.menus.*']];
     $tutup = ['label' => 'Tutup cabang', 'icon' => 'tutup', 'route' => 'admin.closures.index', 'active' => ['admin.closures.*']];
     $log = ['label' => 'Log Notifikasi', 'icon' => 'notifikasi', 'route' => 'admin.notifications.index', 'active' => ['admin.notifications.*']];
@@ -67,7 +67,6 @@
                 $menu,
                 $tutup,
                 $kerjaSama,
-                $karier,
                 $log,
             ],
         ];

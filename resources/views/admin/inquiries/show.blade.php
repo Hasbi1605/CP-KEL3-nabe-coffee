@@ -1,7 +1,7 @@
 @extends('layouts.admin')
 
 @section('title', 'Pengajuan '.$inquiry->code)
-@section('page_title', 'Kerja Sama')
+@section('page_title', auth()->user()->isOwner() ? 'Kerja Sama' : 'Proposal')
 
 @php
     $details = array_filter([
