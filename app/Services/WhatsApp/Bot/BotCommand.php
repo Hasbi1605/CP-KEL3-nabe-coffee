@@ -5,6 +5,8 @@ namespace App\Services\WhatsApp\Bot;
 /** Hasil baca satu pesan grup: perintah apa, dan sisa kata sesudahnya. */
 final class BotCommand
 {
+    public const RESERVATIONS = 'reservasi';
+
     public const TODAY = 'hariini';
 
     public const TOMORROW = 'besok';
@@ -36,7 +38,7 @@ final class BotCommand
 
     public const SUBMISSION_ACTIONS = [self::DISCUSSING];
 
-    public const LISTS = [self::TODAY, self::TOMORROW, self::PENDING];
+    public const LISTS = [self::RESERVATIONS, self::TODAY, self::TOMORROW, self::PENDING];
 
     /**
      * @param  list<string>  $words  sisa kata seperti yang ditulis admin

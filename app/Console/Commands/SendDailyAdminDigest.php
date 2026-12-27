@@ -253,7 +253,7 @@ class SendDailyAdminDigest extends Command
         $branchIds = $branches->pluck('id')->all();
 
         $todayReservations = Reservation::query()
-            ->with(['branch', 'customer', 'capacitySlot'])
+            ->with(['branch', 'customer', 'capacitySlot', 'inquiry'])
             ->whereIn('branch_id', $branchIds)
             ->whereDate('reservation_date', $dateStr)
             ->where('status', '!=', ReservationStatus::Canceled)
@@ -298,7 +298,7 @@ class SendDailyAdminDigest extends Command
             return BotText::item(
                 $number,
                 str_replace(':', '.', substr($row['time'], 0, 5)).' · *'.BotText::clean($row['customer_name'], 60)."* · {$row['guests']} orang".(($row['is_high_priority'] ?? false) ? ' ⚡' : ''),
-                [$detail],
+                [$detail, $row['proposal'] ?? null],
                 $row['code'],
             );
         };

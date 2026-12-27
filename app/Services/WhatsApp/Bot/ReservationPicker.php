@@ -82,10 +82,10 @@ class ReservationPicker
             return new Collection;
         }
 
-        return $this->active()->with('customer')->get()
+        return $this->active()->with(['customer', 'inquiry'])->get()
             ->filter(fn (Reservation $reservation): bool => preg_match(
                 '/(?<!\pL)'.preg_quote($needle, '/').'/u',
-                mb_strtolower($reservation->contactName()),
+                mb_strtolower($reservation->contactName().' '.$reservation->inquiry?->organization),
             ) === 1)
             ->values();
     }
