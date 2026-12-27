@@ -5,6 +5,7 @@ namespace App\Services\WhatsApp\Bot;
 use App\Models\Reservation;
 use App\Notifications\ReservationNotificationMessage;
 use App\Notifications\ReservationPriorityDetector;
+use Carbon\CarbonInterface;
 use Illuminate\Support\Str;
 
 /**
@@ -77,6 +78,12 @@ class BotText
     public static function date(Reservation $reservation, string $format = 'D, j M'): string
     {
         return $reservation->reservation_date?->copy()->locale('id')->translatedFormat($format) ?? '-';
+    }
+
+    /** Tanggal di kepala daftar. Tahunnya ditulis kalau bukan tahun ini. */
+    public static function day(CarbonInterface $date, CarbonInterface $today): string
+    {
+        return $date->copy()->locale('id')->translatedFormat($date->isSameYear($today) ? 'D, j M' : 'D, j M Y');
     }
 
     public static function start(Reservation $reservation): string

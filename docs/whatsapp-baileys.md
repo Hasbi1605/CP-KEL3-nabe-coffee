@@ -36,12 +36,15 @@ sesuai keputusan PM 25 Des 2026:
    | `reservasi 28 des [cabang]` | Jadwal satu tanggal; bisa juga `tgl 28`, `28/12`, `sabtu`, `lusa`, `kemarin`. Tanpa tahun dipilih yang terdekat |
    | `hari ini [cabang]`, `besok [cabang]` | Jadwal hari ini atau besok |
    | `pending [cabang]` | Reservasi yang menunggu konfirmasi |
+   | `reservasi belum beres [cabang]` | Yang sudah lewat tetapi belum dicatat, atau uangnya belum diurus |
+   | `kuota [tanggal] [cabang]` | Sisa kursi tiap sesi, tanpa tanggal berarti hari ini |
    | `detail` | Rincian satu reservasi, termasuk nomor WA dan email pembeli |
    | `konfirmasi` | Dikonfirmasi, e-tiket ke **email pembeli** |
    | `batal [alasan]` | Dibatalkan, kabar ke **email pembeli** |
    | `checkin` | Tamu hadir (`completed`) |
    | `tidak datang` | Tamu terkonfirmasi tidak datang, setelah jamnya dimulai. Tanpa email |
    | `dp [nominal]` | DP diterima (`down_payment_received`), kabar ke **email pembeli** |
+   | `lunas [nominal]` | Lunas (`paid_in_full`), kabar ke **email pembeli**. Nominal ditulis kalau tidak ada total pre-order |
    | `lamaran [cabang]`, `proposal [cabang]`, `partnership` | Kiriman yang belum selesai diproses |
    | `dibahas` | Tandai proposal, kabar ke **email pengirim** |
    | `bantuan` | Daftar perintah |

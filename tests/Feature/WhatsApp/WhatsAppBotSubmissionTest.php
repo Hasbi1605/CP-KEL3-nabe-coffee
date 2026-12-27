@@ -285,11 +285,13 @@ class WhatsAppBotSubmissionTest extends TestCase
 
     public function test_ringkasan_pagi_menyebut_yang_belum_dibaca(): void
     {
+        $this->reservation('Bima')->update(['reservation_date' => today()->subDays(3)]);
         $fake = new FakeWhatsAppGateway(false);
         $this->app->instance(WhatsAppGateway::class, $fake);
         $this->artisan('app:send-daily-digest')->assertExitCode(0);
 
         $this->assertStringContainsString('Belum dibaca: *1* lamaran, *1* proposal, *1* partnership', $fake->sent[0]['message']);
+        $this->assertStringContainsString('*1* belum beres', $fake->sent[0]['message']);
     }
 
     private function reservation(string $name): Reservation

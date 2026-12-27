@@ -133,6 +133,9 @@ Penomoran mengikuti tabel use case description di laporan Bab 3.3.
   - `/checkin <kode>` menandai kehadiran tamu (`completed`);
   - `/tidak datang <kode>` mencatat tamu terkonfirmasi yang tidak datang, setelah jamnya dimulai;
   - `/dp <kode> [nominal]` menandai DP diterima dan mengirim konfirmasi DP ke email pelanggan;
+  - `/lunas <kode> [nominal]` menandai pembayaran lunas dan mengabari email pelanggan;
+  - `/kuota [tanggal] [cabang]` menampilkan sisa kursi tiap sesi;
+  - `/belum beres [cabang]` menampilkan reservasi lewat yang belum dicatat hasilnya atau uangnya belum diurus;
   - `/lamaran [cabang]`, `/proposal [cabang]`, `/partnership` menampilkan kiriman yang belum selesai diproses; `/detail` juga berlaku untuk ketiganya;
   - `/dibahas` menandai proposal dan mengabari email pengirim. Menerima, menyetujui, menolak, CV, dan lampiran tetap di web. Lamaran dan partnership di grup hanya menampilkan nama, posisi atau jenisnya, dan tautan, karena keduanya khusus Owner (keputusan PM 27 Des 2026);
   - `/bantuan` menampilkan daftar perintah.

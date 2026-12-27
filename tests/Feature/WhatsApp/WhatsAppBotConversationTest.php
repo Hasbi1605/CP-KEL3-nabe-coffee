@@ -6,14 +6,17 @@ use App\Enums\InquiryStatus;
 use App\Enums\PaymentStatus;
 use App\Enums\ReservationStatus;
 use App\Models\Branch;
+use App\Models\BranchClosure;
 use App\Models\CapacitySlot;
 use App\Models\Customer;
 use App\Models\Inquiry;
+use App\Models\NotificationLog;
 use App\Models\Reservation;
 use App\Notifications\ReservationNotificationKind;
 use App\Notifications\ReservationNotificationMessage;
 use App\Services\Payment\PaymentService;
 use App\Services\WhatsApp\WhatsAppGroupCommandHandler;
+use App\Services\WhatsApp\WhatsAppNotificationService;
 use Carbon\Carbon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Mail;
@@ -100,6 +103,10 @@ class WhatsAppBotConversationTest extends TestCase
             ['reservasi lusa demangan', 'Belum ada reservasi.'],
             ['reservasi 31 feb', 'tidak ada'],
             ['kemarin', 'Belum ada reservasi.'],
+            ['reservasi belum beres', 'BELUM BERES'],
+            ['/belum beres', 'BELUM BERES'],
+            ['cek sisa kuota besok dmangan', 'Demangan · '],
+            ['kuota 31 feb', 'Contoh: *kuota'],
             ['cek lusa', 'Belum ada reservasi.'],
             ['reservasi kemarin soragan', 'Soragan · '],
             ['reservasi radit', 'DETAIL RESERVASI'],
@@ -209,6 +216,80 @@ class WhatsAppBotConversationTest extends TestCase
         $this->assertStringNotContainsString('*dp 100rb*', $this->say('detail radit'));
     }
 
+    public function test_lunas_mengikuti_total_dan_mengabari_pelanggan(): void
+    {
+        $payment = app(PaymentService::class)->createForReservation($this->radit, 'dp', 200000);
+
+        $this->assertStringContainsString('harus sama dengan total', $this->say('lunas 150rb', $this->notification($this->radit)));
+        $this->assertStringContainsString('Tandai *Radit Pratama* sudah lunas?', $this->say('lunas radit'));
+        $this->assertStringContainsString('Pelunasan *Radit Pratama* ditandai diterima: *Rp200.000*', $this->say('ya'));
+        $this->assertSame(PaymentStatus::PaidInFull, $payment->fresh()->status);
+        $this->assertSame(1, NotificationLog::query()->where('kind', WhatsAppNotificationService::KIND_PAYMENT)->where('channel', 'email')->count());
+
+        $this->assertStringContainsString('sudah berstatus Lunas', $this->say('lunas', $this->notification($this->radit)));
+        $this->assertStringNotContainsString('lunas', $this->say('detail radit'));
+    }
+
+    public function test_lunas_tanpa_total_menanyakan_nominalnya(): void
+    {
+        $payment = app(PaymentService::class)->createForReservation($this->radit, 'dp', 0);
+        $this->say('dp 100rb', $this->notification($this->radit));
+
+        $this->assertStringContainsString('Berapa yang dibayar', $this->say('lunas', $this->notification($this->radit)));
+        $this->assertSame([PaymentStatus::DownPaymentReceived, 100000], [$payment->fresh()->status, (int) $payment->fresh()->paid_amount]);
+
+        $this->say('lunas 250rb', $this->notification($this->radit));
+        $this->assertSame([PaymentStatus::PaidInFull, 250000], [$payment->fresh()->status, (int) $payment->fresh()->paid_amount]);
+    }
+
+    public function test_dp_dengan_empat_angka_kode_bukan_nominal(): void
+    {
+        $this->assertStringContainsString('Tandai DP *Radit Pratama*', $this->say('dp 0003 100rb'));
+        $this->assertStringContainsString('Tandai DP *Radit Pratama*', $this->say('dp 0003'));
+    }
+
+    public function test_belum_beres_memuat_yang_lewat_dan_uang_yang_belum_diurus(): void
+    {
+        $this->radit->update(['status' => ReservationStatus::Confirmed]);
+        app(PaymentService::class)->createForReservation($this->sari, 'full', 50000)->update(['paid_amount' => 50000, 'status' => PaymentStatus::Canceled]);
+        $this->sari->update(['status' => ReservationStatus::Canceled]);
+
+        $list = $this->say('reservasi belum beres');
+        $this->assertStringContainsString('Uang masuk Rp50.000 belum diurus', $list);
+        $this->assertStringNotContainsString('Radit', $list);
+        $this->assertStringContainsString('lewat web', $this->say('1'));
+
+        $this->travel(2)->days();
+        $this->assertStringContainsString('Radit Pratama', $this->say('belum beres demangan'));
+        $this->assertStringContainsString('*checkin 1*, *tidak datang 1*', $this->say('belum beres demangan'));
+        $this->say('checkin', $this->notification($this->radit));
+        $this->assertStringContainsString('sudah dicatat 👍', $this->say('belum beres demangan'));
+    }
+
+    public function test_kuota_menampilkan_sisa_penuh_tutup_dan_sesi_yang_tersisa(): void
+    {
+        $demangan = $this->radit->branch;
+        $this->radit->capacitySlot->update(['max_quota' => 30, 'estimated_walk_in' => 5]);
+        $this->sari->capacitySlot->update(['max_quota' => 4, 'estimated_walk_in' => 0]);
+
+        $all = $this->say('kuota besok');
+        $this->assertStringContainsString('10.00–12.00 · sisa *13* dari 30 kursi', $all);
+        $this->assertStringContainsString('15.00–17.00 · *penuh*', $all);
+
+        BranchClosure::query()->create(['branch_id' => $demangan->id, 'date_from' => today()->addDay(), 'date_to' => today()->addDay(), 'reason' => 'Renovasi']);
+        $this->assertStringContainsString('Tutup: Renovasi', $this->say('kuota besok demangan'));
+
+        foreach (['07:00:00', '13:00:00'] as $start) {
+            CapacitySlot::factory()->create(['branch_id' => $demangan->id, 'date' => today()->toDateString(), 'start_time' => $start, 'end_time' => '14:00:00']);
+        }
+        $today = $this->say('kuota demangan');
+        $this->assertStringContainsString('13.00–', $today);
+        $this->assertStringNotContainsString('07.00–', $today);
+
+        $this->assertStringContainsString('sudah lewat', $this->say('kuota kemarin'));
+        $this->assertStringContainsString('Belum ada kuota', $this->say('kuota lusa'));
+    }
+
     public function test_tahun_ditulis_kalau_bukan_tahun_ini(): void
     {
         Carbon::setTestNow('2026-12-27 08:00:00');
@@ -259,6 +340,7 @@ class WhatsAppBotConversationTest extends TestCase
             'acc ya bos', 'hadir semua kan', 'datang jam 10 ya', 'pending dulu aja kerjaannya', 'cek stok gula', 'lihat dulu ya',
             'reservasi tadi udah dibayar?', 'reservasi 2 orang', '2 reservasi belum dibayar', 'reservasi sabtu rame banget', 'observasi',
             'reservasi besok jam berapa', 'ada reservasi masuk', 'jadwal shift', 'booking 10 orang ya', 'kemarin rame banget', 'lusa aku libur',
+            'belum beres', 'belum beres nih kerjaannya', 'kuota internet habis', 'lunas', 'lunas ya kak', 'sisa susu berapa',
             'tidak datang', 'ga datang ya', 'aku gak hadir besok', 'tidak datang kayaknya',
         ]);
     }
