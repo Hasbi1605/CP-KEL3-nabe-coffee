@@ -28,6 +28,9 @@ class CommandParser
         BotCommand::HELP => ['bantuan', 'help', 'perintah'],
     ];
 
+    /** Hari yang boleh ditulis tanpa "reservasi" di depannya, seperti "besok". */
+    private const DAYS = ['lusa', 'kemarin', 'kemaren', 'kmrn'];
+
     /** Kata yang cukup khas untuk ditebak saat salah ketik. */
     private const GUESSABLE = [
         'reservasi', 'hariini', 'besok', 'pending', 'detail', 'rincian', 'konfirmasi', 'konfirm', 'confirm',
@@ -80,6 +83,11 @@ class CommandParser
         }
 
         $words = $this->withoutLeadingFillers($words);
+
+        if (in_array(self::normalize($words[0]), self::DAYS, true)) {
+            return $this->finish(new BotCommand(BotCommand::RESERVATIONS, $words, $slash));
+        }
+
         [$name, $exact, $used] = $this->match($words);
 
         if ($name !== null) {

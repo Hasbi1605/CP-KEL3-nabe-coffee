@@ -33,7 +33,7 @@ sesuai keputusan PM 25 Des 2026:
    | Tulis | Hasil |
    |---|---|
    | `reservasi [cabang]` | Semua reservasi mendatang, 15 terdekat |
-   | `reservasi 28 des [cabang]` | Jadwal satu tanggal; bisa juga `tgl 28`, `28/12`, `sabtu`, `lusa` |
+   | `reservasi 28 des [cabang]` | Jadwal satu tanggal; bisa juga `tgl 28`, `28/12`, `sabtu`, `lusa`, `kemarin`. Tanpa tahun dipilih yang terdekat |
    | `hari ini [cabang]`, `besok [cabang]` | Jadwal hari ini atau besok |
    | `pending [cabang]` | Reservasi yang menunggu konfirmasi |
    | `detail` | Rincian satu reservasi, termasuk nomor WA dan email pembeli |

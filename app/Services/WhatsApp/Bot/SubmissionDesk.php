@@ -5,9 +5,11 @@ namespace App\Services\WhatsApp\Bot;
 use App\Enums\ApplicationStatus;
 use App\Enums\InquiryStatus;
 use App\Enums\InquiryType;
+use App\Enums\ReservationStatus;
 use App\Models\Branch;
 use App\Models\Inquiry;
 use App\Models\JobApplication;
+use App\Models\Reservation;
 use App\Services\Notifications\SubmissionCustomerNotifier;
 use App\Services\WhatsApp\WaMeLink;
 use Illuminate\Database\Eloquent\Builder;
@@ -61,6 +63,17 @@ class SubmissionDesk
             ->whereIn('status', [InquiryStatus::New, InquiryStatus::Discussing])
             ->when($branch, fn (Builder $query) => $query->where('branch_id', $branch->id))
             ->latest()->latest('id')->get()->toBase();
+    }
+
+    /** Ada acara mendatang yang proposalnya disetujui dan tempatnya sudah dipesankan. */
+    public function hasBookedProposal(?Branch $branch): bool
+    {
+        return Reservation::query()
+            ->whereNotNull('inquiry_id')
+            ->whereIn('status', ReservationStatus::active())
+            ->whereDate('reservation_date', '>=', today())
+            ->when($branch, fn (Builder $query) => $query->where('branch_id', $branch->id))
+            ->exists();
     }
 
     /**

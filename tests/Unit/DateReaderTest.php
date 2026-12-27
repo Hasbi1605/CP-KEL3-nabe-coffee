@@ -24,6 +24,7 @@ class DateReaderTest extends TestCase
             ['tanggal 28', '2026-12-28', ''],
             ['tgl 3', '2027-01-03', ''],
             ['hari ini', '2026-12-27', ''],
+            ['kemarin', '2026-12-26', ''],
             ['lusa demangan', '2026-12-29', 'demangan'],
             ['minggu', '2026-12-27', ''],
             ['hari jumat', '2027-01-01', ''],

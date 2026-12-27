@@ -63,7 +63,7 @@ class BotText
     public static function proposal(Reservation $reservation): ?string
     {
         return $reservation->inquiry !== null
-            ? 'Proposal: '.implode(' · ', array_filter([self::clean($reservation->inquiry->organization, 60), self::clean($reservation->event_purpose, 80)]))
+            ? 'Acara: '.implode(' · ', array_filter([self::clean($reservation->event_purpose, 80), self::clean($reservation->inquiry->organization, 60)])).' (dari proposal)'
             : null;
     }
 
