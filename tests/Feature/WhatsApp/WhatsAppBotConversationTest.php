@@ -166,9 +166,47 @@ class WhatsAppBotConversationTest extends TestCase
         $this->assertStringEndsWith('rincian dan kontak', $this->say('besok soragan'));
 
         $this->travel(2)->days();
-        $this->assertStringEndsWith('atau *checkin 1*', $this->say('kemarin soragan'));
+        $this->assertStringEndsWith('atau *checkin 1*, *tidak datang 1*', $this->say('kemarin soragan'));
         $this->sari->update(['status' => ReservationStatus::Completed]);
         $this->assertStringEndsWith('rincian dan kontak', $this->say('kemarin soragan'));
+    }
+
+    public function test_tidak_datang_dicatat_terpisah_dari_batal(): void
+    {
+        $this->radit->update(['status' => ReservationStatus::Confirmed]);
+        $this->assertStringContainsString('belum bisa dicatat tidak datang', $this->say('tidak datang', $this->notification($this->radit)));
+
+        $this->travel(2)->days();
+        $this->assertStringContainsString('tidak bisa dibatalkan', $this->say('batal', $this->say('detail radit')));
+        $this->assertStringContainsString('*checkin*, *tidak datang*', $this->say('detail radit'));
+
+        $this->assertStringContainsString('Catat *Radit Pratama* tidak datang?', $this->say('gak dateng radit'));
+        $this->assertSame(ReservationStatus::Confirmed, $this->statusOf($this->radit));
+        $this->assertStringContainsString('dicatat tidak datang', $this->say('ya'));
+
+        $this->assertSame(ReservationStatus::Canceled, $this->statusOf($this->radit));
+        $this->assertNotNull($this->radit->fresh()->no_show_at);
+        $this->assertStringContainsString('sudah dicatat tidak datang', $this->say('no show', $this->notification($this->radit)));
+        Mail::assertNothingSent();
+    }
+
+    public function test_detail_memakai_email_yang_diisi_di_reservasi(): void
+    {
+        $this->radit->customer->update(['email' => 'lama@example.com']);
+        $this->radit->update(['contact_name' => 'Radit Pratama', 'contact_email' => 'baru@example.com']);
+
+        $detail = $this->say('detail radit');
+        $this->assertStringContainsString('baru@example.com', $detail);
+        $this->assertStringNotContainsString('lama@example.com', $detail);
+    }
+
+    public function test_dp_hanya_ditawarkan_kalau_belum_dibayar(): void
+    {
+        $payment = app(PaymentService::class)->createForReservation($this->radit, 'full', 100000);
+        $this->assertStringContainsString('*dp 100rb*', $this->say('detail radit'));
+
+        $payment->update(['status' => PaymentStatus::DownPaymentReceived]);
+        $this->assertStringNotContainsString('*dp 100rb*', $this->say('detail radit'));
     }
 
     public function test_tahun_ditulis_kalau_bukan_tahun_ini(): void
@@ -221,6 +259,7 @@ class WhatsAppBotConversationTest extends TestCase
             'acc ya bos', 'hadir semua kan', 'datang jam 10 ya', 'pending dulu aja kerjaannya', 'cek stok gula', 'lihat dulu ya',
             'reservasi tadi udah dibayar?', 'reservasi 2 orang', '2 reservasi belum dibayar', 'reservasi sabtu rame banget', 'observasi',
             'reservasi besok jam berapa', 'ada reservasi masuk', 'jadwal shift', 'booking 10 orang ya', 'kemarin rame banget', 'lusa aku libur',
+            'tidak datang', 'ga datang ya', 'aku gak hadir besok', 'tidak datang kayaknya',
         ]);
     }
 

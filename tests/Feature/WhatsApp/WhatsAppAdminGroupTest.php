@@ -649,6 +649,11 @@ class WhatsAppAdminGroupTest extends TestCase
                 ->json('reply');
             $this->assertStringContainsString('e-tiket email tidak dikirim', $pastConfirm);
 
+            // Yang sudah dikonfirmasi dan jamnya lewat dicatat "tidak datang", sama seperti di web.
+            $this->assertStringContainsString('tidak bisa dibatalkan', $this->postWebhook(['group_jid' => self::ADMIN_GROUP, 'message' => '/batal NABE-LEWAT-01 Telat'])->json('reply'));
+            $this->assertSame(ReservationStatus::Confirmed, $pastRes->fresh()->status);
+
+            $pastRes->fresh()->update(['status' => ReservationStatus::Pending]);
             $pastCancel = $this->postWebhook(['group_jid' => self::ADMIN_GROUP, 'message' => '/batal NABE-LEWAT-01 Telat'])
                 ->assertOk()
                 ->json('reply');

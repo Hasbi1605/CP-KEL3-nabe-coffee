@@ -21,6 +21,8 @@ final class BotCommand
 
     public const CHECK_IN = 'checkin';
 
+    public const NO_SHOW = 'tidak datang';
+
     public const DOWN_PAYMENT = 'dp';
 
     public const HELP = 'bantuan';
