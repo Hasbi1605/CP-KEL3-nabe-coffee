@@ -60,9 +60,26 @@ class SubmissionDesk
 
         return Inquiry::query()->with('branch')
             ->where('type', $list === BotCommand::PROPOSALS ? InquiryType::Proposal : InquiryType::Partnership)
-            ->whereIn('status', [InquiryStatus::New, InquiryStatus::Discussing])
+            ->where(fn (Builder $query) => $query
+                ->whereIn('status', [InquiryStatus::New, InquiryStatus::Discussing])
+                ->when($list === BotCommand::PROPOSALS, fn (Builder $query) => $query->orWhere(fn (Builder $approved) => $this->unbooked($approved))))
             ->when($branch, fn (Builder $query) => $query->where('branch_id', $branch->id))
             ->latest()->latest('id')->get()->toBase();
+    }
+
+    /** Proposal yang disetujui, tetapi tempatnya belum dipesankan, jadi belum ada di daftar reservasi. */
+    private function unbooked(Builder $query): Builder
+    {
+        return $query->where('status', InquiryStatus::Approved)
+            ->whereNotNull('branch_id')
+            ->whereDate('event_date', '>=', today())
+            ->whereDoesntHave('activeReservations');
+    }
+
+    private function needsBooking(JobApplication|Inquiry $record): bool
+    {
+        return $this->isProposal($record) && $record->status === InquiryStatus::Approved
+            && $this->unbooked(Inquiry::query()->whereKey($record->getKey()))->exists();
     }
 
     /** Ada acara mendatang yang proposalnya disetujui dan tempatnya sudah dipesankan. */
@@ -83,8 +100,7 @@ class SubmissionDesk
      */
     public function candidates(string $action): Collection
     {
-        return collect([BotCommand::PROPOSALS, BotCommand::PARTNERSHIPS])
-            ->flatMap(fn (string $list): Collection => $this->open($list))
+        return $this->open(BotCommand::PROPOSALS)
             ->filter(fn (JobApplication|Inquiry $record): bool => $this->canMove($record, $action))
             ->values();
     }
@@ -126,7 +142,7 @@ class SubmissionDesk
     {
         return BotText::item($number, $this->name($record).' · '.$this->topic($record), [
             $record instanceof JobApplication ? $this->place($record) : ($this->isProposal($record) ? $this->when($record) : null),
-            $record->status->label().' · masuk '.$this->day($record->created_at),
+            $record->status->label().($this->needsBooking($record) ? ' · tempat belum dipesan' : ' · masuk '.$this->day($record->created_at)),
         ], $record->code);
     }
 
@@ -213,7 +229,8 @@ class SubmissionDesk
     {
         return match (true) {
             $record instanceof JobApplication => 'Kontak, CV, dan jawabannya dibuka Owner lewat web',
-            ! $this->isProposal($record) => 'Kontak dan isinya dibuka Owner lewat web',
+            ! $this->isProposal($record) => 'Kontak, isi, dan statusnya diurus Owner lewat web',
+            $this->needsBooking($record) => 'Pilih sesi dan pesan tempatnya lewat web',
             filled($record->attachment) => 'Lampiran, setujui, dan tolak lewat web',
             default => 'Setujui dan tolak lewat web',
         };
@@ -271,7 +288,7 @@ class SubmissionDesk
         $type = $this->type($record);
 
         if ($target === null) {
-            return "*{$action}* tidak dipakai untuk {$type}.".(($hint = $this->hint($record)) !== null ? "\n{$hint}" : '');
+            return "*{$action}* hanya untuk proposal. Status {$type} diurus Owner lewat web:\n".$record->adminUrl();
         }
 
         if ($record->status === $target) {
@@ -299,6 +316,6 @@ class SubmissionDesk
 
     private function target(JobApplication|Inquiry $record, string $action): ?InquiryStatus
     {
-        return $record instanceof Inquiry && $action === BotCommand::DISCUSSING ? InquiryStatus::Discussing : null;
+        return $this->isProposal($record) && $action === BotCommand::DISCUSSING ? InquiryStatus::Discussing : null;
     }
 }

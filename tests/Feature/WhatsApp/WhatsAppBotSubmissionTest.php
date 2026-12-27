@@ -189,7 +189,6 @@ class WhatsAppBotSubmissionTest extends TestCase
             $this->say('partnership'),
             $this->say('1'),
             $this->say('detail rian'),
-            $this->say('dibahas', $this->announcement($this->partnership)),
         ];
 
         foreach ($messages as $message) {
@@ -198,7 +197,25 @@ class WhatsAppBotSubmissionTest extends TestCase
                 $this->assertStringNotContainsString($secret, $message);
             }
         }
-        $this->assertSame(InquiryStatus::Discussing, $this->partnership->fresh()->status);
+
+        // Khusus Owner, jadi statusnya tidak bisa diubah dari grup.
+        $this->assertStringNotContainsString('dibahas', $messages[0].$messages[1].$messages[2]);
+        $this->assertStringContainsString($this->partnership->adminUrl(), $this->say('dibahas', $messages[0]));
+        $this->assertNull($this->say('dibahas rian'));
+        $this->assertSame(InquiryStatus::New, $this->partnership->fresh()->status);
+    }
+
+    public function test_proposal_disetujui_tetap_muncul_sampai_tempatnya_dipesan(): void
+    {
+        $this->proposal->update(['status' => InquiryStatus::Approved, 'event_date' => today()->addDays(5)]);
+
+        $list = $this->say('proposal');
+        $this->assertStringContainsString('Disetujui · tempat belum dipesan', $list);
+        $this->assertStringNotContainsString('dibahas', $list);
+        $this->assertStringContainsString('Pilih sesi dan pesan tempatnya lewat web', $this->say('1'));
+
+        $this->reservation('Nadia Putri')->update(['inquiry_id' => $this->proposal->id]);
+        $this->assertStringContainsString('Tidak ada yang menunggu', $this->say('proposal'));
     }
 
     public function test_menandai_dibahas_mengirim_satu_email_dan_hanya_bisa_maju(): void

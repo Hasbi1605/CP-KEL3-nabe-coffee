@@ -40,9 +40,10 @@ sesuai keputusan PM 25 Des 2026:
    | `konfirmasi` | Dikonfirmasi, e-tiket ke **email pembeli** |
    | `batal [alasan]` | Dibatalkan, kabar ke **email pembeli** |
    | `checkin` | Tamu hadir (`completed`) |
+   | `tidak datang` | Tamu terkonfirmasi tidak datang, setelah jamnya dimulai. Tanpa email |
    | `dp [nominal]` | DP diterima (`down_payment_received`), kabar ke **email pembeli** |
    | `lamaran [cabang]`, `proposal [cabang]`, `partnership` | Kiriman yang belum selesai diproses |
-   | `dibahas` | Tandai proposal atau partnership, kabar ke **email pengirim** |
+   | `dibahas` | Tandai proposal, kabar ke **email pengirim** |
    | `bantuan` | Daftar perintah |
 
    **Memilih reservasinya**, dari yang paling mudah:
@@ -54,6 +55,8 @@ sesuai keputusan PM 25 Des 2026:
    **Yang perlu diketahui:**
    - Salah ketik sedikit tetap dikenali (`konfrimasi`, `bsok dmangan`).
    - Kalau pilihannya masih tebakan (dari nama, 4 angka, atau nomor dari daftar admin lain), bot bertanya dulu dan menunggu `ya`/`tidak` dari admin yang sama selama 5 menit. `batal` dan `checkin` hanya langsung jalan kalau reservasinya ditunjuk dengan balasan atau kode lengkap.
+   - Setelah jamnya dimulai, reservasi terkonfirmasi tidak bisa `batal`, hanya `checkin` atau `tidak datang`, sama seperti di web.
+   - `proposal` juga memuat yang sudah disetujui selama tempatnya belum dipesankan.
    - `detail` proposal memuat kontak dan ceritanya. Lamaran dan partnership hanya nama, posisi atau jenisnya, dan tautan, karena keduanya khusus Owner.
    - Menerima, menyetujui, menolak, CV, dan lampiran tetap di web. Status dari bot hanya bisa maju; pembetulan juga lewat web.
    - Obrolan biasa didiamkan. Pesan tanpa `/` hanya dijawab kalau jelas perintah, jadi "besok libur ya" tidak memunculkan apa-apa.

@@ -23,6 +23,7 @@ Di akhir setiap sprint, PM memindahkan isi `[Unreleased]` ke versi baru dengan t
 ---
 
 ## [Unreleased]
+- Bot WhatsApp grup admin disamakan dengan web: perintah `tidak datang` untuk tamu terkonfirmasi yang jamnya sudah lewat (menggantikan `batal`), `detail` memakai email yang diisi di reservasinya, proposal yang disetujui tetap muncul sampai tempatnya dipesan, status partnership hanya diubah Owner lewat web, dan tamu yang jadwalnya sudah lewat bisa dicari dengan namanya. (7.2, #196)
 - Bot WhatsApp grup admin: `kemarin` dan `lusa` dikenali, tahun ditulis kalau bukan tahun ini, contoh perintah di bawah daftar hanya memakai nomor yang ada dan masih bisa dijalankan, dan acara dari proposal ditulis "Acara: … (dari proposal)" supaya tidak dikira proposal yang belum diproses. (7.2, #195)
 - Bot WhatsApp grup admin mengenali `reservasi`: semua reservasi mendatang, satu tanggal (`reservasi 28 des`, `reservasi sabtu`), atau satu cabang. Reservasi dari proposal kini menampilkan nama instansi dan acaranya di daftar, rincian, dan ringkasan pagi. (7.2, #194)
 - Menu admin "Reservasi Hari Ini" menjadi "Reservasi", karena halamannya memuat semua tanggal. (5.3, #193)

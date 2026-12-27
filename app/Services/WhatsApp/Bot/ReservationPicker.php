@@ -4,6 +4,7 @@ namespace App\Services\WhatsApp\Bot;
 
 use App\Enums\ReservationStatus;
 use App\Models\Reservation;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\Cache;
 
@@ -14,6 +15,10 @@ use Illuminate\Support\Facades\Cache;
 class ReservationPicker
 {
     private const LIST_HOURS = 2;
+
+    private const PAST_DAYS = 30;
+
+    private const PAST_LIMIT = 10;
 
     /**
      * Kode di pesan yang dibalas. Hanya baris yang isinya kode saja yang dibaca,
@@ -69,28 +74,48 @@ class ReservationPicker
     }
 
     /** @return Collection<int, Reservation> */
-    public function byCodeEnding(string $digits): Collection
+    public function byCodeEnding(string $digits, bool $withPast = false): Collection
     {
-        return $this->active()->where('reservation_code', 'like', '%-'.str_pad($digits, 4, '0', STR_PAD_LEFT))->get();
+        $find = fn (Builder $query): Collection => $query->where('reservation_code', 'like', '%-'.str_pad($digits, 4, '0', STR_PAD_LEFT))->get();
+
+        return $this->activeOrPast($find, $withPast);
     }
 
     /** @return Collection<int, Reservation> */
-    public function byName(string $name): Collection
+    public function byName(string $name, bool $withPast = false): Collection
     {
         $needle = mb_strtolower(trim($name));
         if (mb_strlen($needle) < 3) {
             return new Collection;
         }
 
-        return $this->active()->with(['customer', 'inquiry'])->get()
+        $find = fn (Builder $query): Collection => $query->with(['customer', 'inquiry'])->get()
             ->filter(fn (Reservation $reservation): bool => preg_match(
                 '/(?<!\pL)'.preg_quote($needle, '/').'/u',
                 mb_strtolower($reservation->contactName().' '.$reservation->inquiry?->organization),
             ) === 1)
             ->values();
+
+        return $this->activeOrPast($find, $withPast);
     }
 
-    private function active()
+    /**
+     * Yang akan datang didahulukan. Kalau tidak ada, dicari yang baru lewat atau sudah selesai.
+     *
+     * @param  callable(Builder): Collection  $find
+     * @return Collection<int, Reservation>
+     */
+    private function activeOrPast(callable $find, bool $withPast): Collection
+    {
+        $active = $find($this->active());
+
+        return $active->isNotEmpty() || ! $withPast ? $active : $find(Reservation::query()
+            ->whereDate('reservation_date', '>=', today()->subDays(self::PAST_DAYS))
+            ->orderByDesc('reservation_date')
+            ->orderByDesc('id'))->take(self::PAST_LIMIT)->values();
+    }
+
+    private function active(): Builder
     {
         return Reservation::query()
             ->whereIn('status', ReservationStatus::active())

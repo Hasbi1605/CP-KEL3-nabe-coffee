@@ -40,6 +40,8 @@ class WhatsAppGroupCommandHandler
 
     private const UPCOMING_LIMIT = 15;
 
+    private const CHOICE_LIMIT = 10;
+
     private const ANSWER_MINUTES = 5;
 
     private const YES = ['ya', 'y', 'iya', 'iyaa', 'yes', 'yoi', 'ok', 'oke', 'betul', 'benar', 'lanjut'];
@@ -133,7 +135,7 @@ class WhatsAppGroupCommandHandler
             return match (true) {
                 $record !== null => $this->performOn($command, $record, array_slice($words, 1), sure: true),
                 CommandParser::isSubmissionCode($first) => "{$asked} tidak ditemukan. Periksa kodenya, atau ketik *lamaran*, *proposal*, atau *partnership*.",
-                default => "Reservasi {$asked} tidak ditemukan. Periksa kodenya, atau ketik *pending* untuk memilih dari daftar.",
+                default => "Reservasi {$asked} tidak ditemukan. Periksa kodenya, atau ketik *reservasi* untuk memilih dari daftar.",
             };
         }
 
@@ -162,7 +164,7 @@ class WhatsAppGroupCommandHandler
             }
 
             return $command->slash || ($command->exact && ! $command->casual && count($words) === 1)
-                ? "Nomor {$number} tidak ada di daftar terakhir. Minta daftarnya dulu, misalnya *pending* atau *lamaran*, lalu pilih nomornya."
+                ? "Nomor {$number} tidak ada di daftar terakhir. Minta daftarnya dulu, misalnya *reservasi* atau *lamaran*, lalu pilih nomornya."
                 : null;
         }
 
@@ -171,16 +173,19 @@ class WhatsAppGroupCommandHandler
             return $this->askWhich($command);
         }
 
+        // Tamu yang jadwalnya sudah lewat masih perlu dilihat atau dicatat kehadirannya.
+        $withPast = in_array($command->name, [BotCommand::DETAIL, BotCommand::CHECK_IN, BotCommand::NO_SHOW], true);
+
         // 4. Empat angka terakhir kodenya.
         if (preg_match('/^\d{3,4}$/', $first) === 1) {
-            return $this->fromMatches($command, $this->picker->byCodeEnding($first), array_slice($words, 1), $first);
+            return $this->fromMatches($command, $this->picker->byCodeEnding($first, $withPast), array_slice($words, 1), $first);
         }
 
         // 5. Nama pelanggan. Alasan batal dan nominal DP ditulis setelah satu kata nama.
         $takesTail = in_array($command->name, [BotCommand::CANCEL, BotCommand::DOWN_PAYMENT], true);
         $name = $takesTail ? $first : implode(' ', $words);
 
-        $matches = $command->isSubmissionAction() ? collect() : $this->picker->byName($name)->toBase();
+        $matches = $command->isSubmissionAction() ? collect() : $this->picker->byName($name, $withPast)->toBase();
 
         if ($command->isSubmissionAction() || $command->name === BotCommand::DETAIL) {
             $matches = $matches->concat($this->submissions->byName($name, $command->name));
@@ -197,7 +202,7 @@ class WhatsAppGroupCommandHandler
     {
         if ($matches->isEmpty()) {
             return $command->slash
-                ? '"'.BotText::clean($asked, 40).'" tidak ditemukan. Ketik *'.($command->isSubmissionAction() ? BotCommand::PROPOSALS : BotCommand::PENDING).'* untuk memilih dari daftar.'
+                ? '"'.BotText::clean($asked, 40).'" tidak ditemukan. Ketik *'.($command->isSubmissionAction() ? BotCommand::PROPOSALS : BotCommand::RESERVATIONS).'* untuk memilih dari daftar.'
                 : null;
         }
 
@@ -228,12 +233,16 @@ class WhatsAppGroupCommandHandler
             BotCommand::CHECK_IN => Reservation::query()
                 ->where('reservations.status', ReservationStatus::Confirmed)
                 ->whereDate('reservations.reservation_date', today()),
+            BotCommand::NO_SHOW => Reservation::query()
+                ->where('reservations.status', ReservationStatus::Confirmed)
+                ->whereDate('reservations.reservation_date', '<=', today())
+                ->reorder()->orderByDesc('reservations.reservation_date'),
             BotCommand::CONFIRM => Reservation::query()->needsAction(),
             BotCommand::DOWN_PAYMENT => $upcoming
                 ->whereIn('reservations.status', ReservationStatus::active())
                 ->whereDoesntHave('payment', fn (Builder $query) => $query->whereIn('status', [PaymentStatus::DownPaymentReceived, PaymentStatus::PaidInFull])),
             default => $upcoming->whereIn('reservations.status', ReservationStatus::active()),
-        })->limit(10)->get();
+        })->limit(self::CHOICE_LIMIT)->get()->filter(fn (Reservation $r): bool => $command->name !== BotCommand::NO_SHOW || $r->hasStarted())->values();
 
         if ($candidates->isEmpty()) {
             return "Reservasi yang mana? Balas pesan reservasinya dengan *{$command->name}*, atau tulis nama pelanggannya.";
@@ -248,7 +257,7 @@ class WhatsAppGroupCommandHandler
         $items = $this->items($records, fn (Reservation $r): string => BotText::date($r).' · ');
         $this->expectNumber($command->name, $command->words);
 
-        return BotText::header($title, null, $icon)."\n\n{$items}\n\n".BotText::hint('Balas dengan nomornya saja');
+        return BotText::header($title, null, $icon)."\n\n{$items}\n\n".BotText::hint('Balas dengan nomornya saja'.($records->count() >= self::CHOICE_LIMIT ? ", atau tulis namanya: *{$command->name} radit*" : ''));
     }
 
     private function byCode(string $code): Reservation|JobApplication|Inquiry|null
@@ -310,13 +319,13 @@ class WhatsAppGroupCommandHandler
         }
 
         if ($command->isSubmissionAction()) {
-            return "*{$command->name}* hanya untuk proposal dan partnership.";
+            return "*{$command->name}* hanya untuk proposal.";
         }
 
         $reservation->loadMissing(['branch', 'customer', 'capacitySlot', 'items.menu', 'payment']);
 
-        // Batal dan check-in tidak bisa diurungkan. Kalau pilihannya masih tebakan, tanya dulu.
-        $final = in_array($command->name, [BotCommand::CANCEL, BotCommand::CHECK_IN], true);
+        // Batal, check-in, dan tidak datang tidak bisa diurungkan. Kalau pilihannya masih tebakan, tanya dulu.
+        $final = in_array($command->name, [BotCommand::CANCEL, BotCommand::CHECK_IN, BotCommand::NO_SHOW], true);
         $guessed = $final ? (! $sure || ! $command->exact) : (! $sure && ! $listed);
 
         if ($command->name !== BotCommand::DETAIL && $guessed && $this->canStill($command->name, $reservation)) {
@@ -333,6 +342,7 @@ class WhatsAppGroupCommandHandler
             BotCommand::CONFIRM => $this->confirm($reservation),
             BotCommand::CANCEL => $this->cancel($reservation, $text),
             BotCommand::CHECK_IN => $this->checkIn($reservation),
+            BotCommand::NO_SHOW => $this->noShow($reservation),
             BotCommand::DOWN_PAYMENT => $this->markDownPayment($reservation, $text),
         };
     }
@@ -341,9 +351,22 @@ class WhatsAppGroupCommandHandler
     {
         return match ($name) {
             BotCommand::CONFIRM => $reservation->status->canTransitionTo(ReservationStatus::Confirmed),
-            BotCommand::CANCEL => $reservation->status->canTransitionTo(ReservationStatus::Canceled),
+            // Sama dengan tombol di web: tamu terkonfirmasi yang jamnya sudah lewat dicatat "tidak datang", bukan batal.
+            BotCommand::CANCEL => $reservation->status->canTransitionTo(ReservationStatus::Canceled) && ! $this->canStill(BotCommand::NO_SHOW, $reservation),
             BotCommand::CHECK_IN => $reservation->status->canTransitionTo(ReservationStatus::Completed),
+            BotCommand::NO_SHOW => $reservation->status === ReservationStatus::Confirmed && $reservation->hasStarted(),
             default => true,
+        };
+    }
+
+    /** Langkah yang wajar ditawarkan sekarang, lebih sempit dari yang masih boleh dijalankan. */
+    private function offers(string $name, Reservation $reservation): bool
+    {
+        return match ($name) {
+            BotCommand::CHECK_IN => $this->canStill($name, $reservation) && $reservation->reservation_date->lte(today()),
+            BotCommand::DOWN_PAYMENT => in_array($reservation->status->value, ReservationStatus::active(), true)
+                && $reservation->payment?->status === PaymentStatus::AwaitingConfirmation,
+            default => $this->canStill($name, $reservation),
         };
     }
 
@@ -356,6 +379,7 @@ class WhatsAppGroupCommandHandler
         $question = match ($name) {
             BotCommand::CANCEL => 'Batalkan reservasi '.BotText::name($reservation).'?',
             BotCommand::CHECK_IN => 'Catat '.BotText::name($reservation).' sudah hadir?',
+            BotCommand::NO_SHOW => 'Catat '.BotText::name($reservation).' tidak datang?',
             BotCommand::DOWN_PAYMENT => 'Tandai DP '.BotText::name($reservation).' sudah diterima?',
             default => 'Konfirmasi reservasi '.BotText::name($reservation).'?',
         };
@@ -499,7 +523,7 @@ class WhatsAppGroupCommandHandler
             $scope .= ' · '.$date->copy()->locale('id')->translatedFormat($date->isSameYear($today) ? 'D, j M' : 'D, j M Y');
             $steps = match (true) {
                 $date->gt($today) => [BotCommand::CONFIRM, BotCommand::DOWN_PAYMENT],
-                $date->lt($today) => [BotCommand::CHECK_IN],
+                $date->lt($today) => [BotCommand::CHECK_IN, BotCommand::NO_SHOW],
                 default => [BotCommand::CHECK_IN, BotCommand::DOWN_PAYMENT],
             };
         } elseif ($command->name === BotCommand::PENDING) {
@@ -562,9 +586,7 @@ class WhatsAppGroupCommandHandler
 
         foreach ($steps as $step) {
             $numbers = $reservations->values()
-                ->filter(fn (Reservation $r): bool => $step === BotCommand::DOWN_PAYMENT
-                    ? $this->canStill(BotCommand::CANCEL, $r) && $r->payment?->status === PaymentStatus::AwaitingConfirmation
-                    : $this->canStill($step, $r))
+                ->filter(fn (Reservation $r): bool => $this->offers($step, $r))
                 ->keys()->map(fn (int $index): int => $index + 1);
             $number = $numbers->diff(array_keys($examples))->first() ?? $numbers->first();
 
@@ -615,7 +637,8 @@ class WhatsAppGroupCommandHandler
             $lines[] = '… dan '.($records->count() - $shown->count()).' lagi di dashboard.';
         }
 
-        $lines[] = BotText::hint('Ketik nomornya untuk rincian'.($command->name === BotCommand::APPLICATIONS ? '' : ', atau *dibahas 1*'));
+        $unread = $shown->search(fn (JobApplication|Inquiry $record): bool => $this->submissions->canMove($record, BotCommand::DISCUSSING));
+        $lines[] = BotText::hint('Ketik nomornya untuk rincian'.($unread === false ? '' : ', atau *dibahas '.($unread + 1).'*'));
 
         return implode("\n", $lines);
     }
@@ -718,7 +741,7 @@ class WhatsAppGroupCommandHandler
                 'Status: *'.$reservation->statusLabel().'*',
                 // Kontak hanya ada di rincian yang diminta admin. Format +62 bisa langsung diketuk di WhatsApp.
                 $phone !== '' ? 'WA: +'.$phone : null,
-                filled($reservation->customer?->email) ? 'Email: '.Str::squish($reservation->customer->email) : null,
+                filled($reservation->contactEmail()) ? 'Email: '.Str::squish($reservation->contactEmail()) : null,
                 BotText::proposal($reservation) ?? (filled($reservation->event_purpose) ? 'Acara: '.BotText::clean($reservation->event_purpose) : null),
                 is_array($reservation->facilities) && $reservation->facilities !== [] ? 'Fasilitas: '.implode(', ', $reservation->facilities) : null,
                 filled($reservation->notes) ? 'Catatan: '.BotText::clean($reservation->notes, 500) : null,
@@ -740,10 +763,11 @@ class WhatsAppGroupCommandHandler
     private function nextSteps(Reservation $reservation): ?string
     {
         $steps = array_filter([
-            $this->canStill(BotCommand::CONFIRM, $reservation) ? '*konfirmasi*' : null,
-            $this->canStill(BotCommand::CHECK_IN, $reservation) ? '*checkin*' : null,
-            $this->canStill(BotCommand::CANCEL, $reservation) ? '*dp 100rb*' : null,
-            $this->canStill(BotCommand::CANCEL, $reservation) ? '*batal* + alasan' : null,
+            $this->offers(BotCommand::CONFIRM, $reservation) ? '*konfirmasi*' : null,
+            $this->offers(BotCommand::CHECK_IN, $reservation) ? '*checkin*' : null,
+            $this->offers(BotCommand::NO_SHOW, $reservation) ? '*tidak datang*' : null,
+            $this->offers(BotCommand::DOWN_PAYMENT, $reservation) ? '*dp 100rb*' : null,
+            $this->offers(BotCommand::CANCEL, $reservation) ? '*batal* + alasan' : null,
         ]);
 
         return $steps === [] ? null : BotText::hint('Balas pesan ini: '.implode(', ', $steps));
@@ -780,7 +804,11 @@ class WhatsAppGroupCommandHandler
         $name = BotText::name($reservation);
 
         if ($reservation->status === ReservationStatus::Canceled) {
-            return $this->result('ℹ️', "Reservasi {$name} sudah dibatalkan.", $reservation);
+            return $this->result('ℹ️', $reservation->no_show_at !== null ? "{$name} sudah dicatat tidak datang." : "Reservasi {$name} sudah dibatalkan.", $reservation);
+        }
+
+        if ($this->canStill(BotCommand::NO_SHOW, $reservation)) {
+            return $this->result('⚠️', "Jam reservasi {$name} sudah lewat, jadi tidak bisa dibatalkan.", $reservation, 'Kalau tamunya tidak datang, balas pesan ini: *tidak datang*');
         }
 
         if (! $reservation->status->canTransitionTo(ReservationStatus::Canceled)) {
@@ -816,6 +844,25 @@ class WhatsAppGroupCommandHandler
         $reservation->update(['status' => ReservationStatus::Completed]);
 
         return $this->result('🙌', "Check-in {$name} berhasil dicatat.", $reservation);
+    }
+
+    /** Dicatat sebagai batal dengan penanda sendiri, sama seperti tombol "Tidak datang" di web. */
+    private function noShow(Reservation $reservation): string
+    {
+        $name = BotText::name($reservation);
+
+        if ($reservation->no_show_at !== null) {
+            return $this->result('ℹ️', "{$name} sudah dicatat tidak datang.", $reservation);
+        }
+
+        if (! $this->canStill(BotCommand::NO_SHOW, $reservation)) {
+            return $this->result('⚠️', "{$name} belum bisa dicatat tidak datang. Statusnya {$reservation->statusLabel()}, dan ini hanya untuk reservasi terkonfirmasi yang jamnya sudah dimulai.", $reservation);
+        }
+
+        $reservation->update(['status' => ReservationStatus::Canceled, 'no_show_at' => now()]);
+        app(PaymentService::class)->cancelForReservation($reservation);
+
+        return $this->result('👻', "{$name} dicatat tidak datang.", $reservation, 'Tidak ada email yang dikirim ke pelanggan.');
     }
 
     private function markDownPayment(Reservation $reservation, string $rawAmount): string
@@ -923,7 +970,7 @@ class WhatsAppGroupCommandHandler
                 '*konfirmasi* · kirim e-tiket',
                 '*batal* tempat penuh · dengan alasan',
                 '*dp* 100rb · DP diterima',
-                '*checkin* · tamu sudah datang',
+                '*checkin* atau *tidak datang* · setelah jamnya',
                 '*detail* · lihat rinciannya',
             ]),
             '',
@@ -937,7 +984,7 @@ class WhatsAppGroupCommandHandler
             '*Lamaran dan kerja sama*',
             BotText::tree([
                 '*lamaran*, *proposal*, atau *partnership*',
-                '*dibahas* · untuk proposal dan partnership',
+                '*dibahas* · untuk proposal',
                 'Terima dan tolak lewat web',
             ]),
             BotText::hint('Salah ketik sedikit tidak apa-apa. Ketik *bantuan* untuk melihat ini lagi.'),
