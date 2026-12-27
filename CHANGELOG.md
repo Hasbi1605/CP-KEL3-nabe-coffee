@@ -23,6 +23,7 @@ Di akhir setiap sprint, PM memindahkan isi `[Unreleased]` ke versi baru dengan t
 ---
 
 ## [Unreleased]
+- Menu admin "Reservasi Hari Ini" menjadi "Reservasi", karena halamannya memuat semua tanggal. (5.3, #193)
 - Reservasi yang berasal dari proposal ditandai "Proposal" beserta nama instansi dan acaranya di daftar Reservasi, dan bisa dicari dengan kata itu. Setelah tempat acara dipesan, halaman proposal langsung menampilkan tautan ke reservasinya. (8.5, #192)
 - Tautan di balasan bot WhatsApp dan di email yang terkirim karena perintah grup (e-tiket, penolakan) kini memakai alamat web, bukan `127.0.0.1` yang tidak bisa dibuka pelanggan. Mengetik nomor setelah daftar kosong juga tidak lagi membuka isi daftar sebelumnya. (7.2, #191)
 - Karier (lowongan dan lamaran) kini khusus Owner: menunya hilang dari Admin Cabang, alamatnya tertutup, dan kabar lamaran dikirim ke email Owner. Di Admin Cabang, menu Kerja Sama menjadi Proposal dan tidak lagi menyebut Partnership (8.4, 8.5)

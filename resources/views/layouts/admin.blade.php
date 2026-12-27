@@ -33,6 +33,7 @@
     $karier = ['label' => 'Karier', 'icon' => 'karier', 'route' => 'admin.openings.index', 'active' => ['admin.openings.*', 'admin.applications.*']];
     $kerjaSama = ['label' => $role === 'owner' ? 'Kerja Sama' : 'Proposal', 'icon' => 'kerjasama', 'route' => 'admin.inquiries.index', 'active' => ['admin.inquiries.*']];
     $menu = ['label' => 'Menu', 'icon' => 'menu', 'route' => 'admin.menus.index', 'active' => ['admin.menus.*']];
+    $reservasi = ['label' => 'Reservasi', 'icon' => 'reservasi', 'route' => 'admin.reservations.index', 'active' => ['admin.reservations.*']];
     $tutup = ['label' => 'Tutup cabang', 'icon' => 'tutup', 'route' => 'admin.closures.index', 'active' => ['admin.closures.*']];
     $log = ['label' => 'Log Notifikasi', 'icon' => 'notifikasi', 'route' => 'admin.notifications.index', 'active' => ['admin.notifications.*']];
 
@@ -41,7 +42,7 @@
         ? [
             'Harian' => [
                 $dashboard,
-                ['label' => 'Reservasi', 'icon' => 'reservasi', 'route' => 'admin.reservations.index', 'active' => ['admin.reservations.*']],
+                $reservasi,
                 ['label' => 'Kuota', 'icon' => 'kuota', 'route' => 'admin.capacity-slots.index', 'active' => ['admin.capacity-slots.*']],
                 $tutup,
                 $kerjaSama,
@@ -63,7 +64,7 @@
         : [
             'Harian' => [
                 $dashboard,
-                ['label' => 'Reservasi Hari Ini', 'icon' => 'reservasi', 'route' => 'admin.reservations.index', 'active' => ['admin.reservations.*']],
+                $reservasi,
                 $menu,
                 $tutup,
                 $kerjaSama,

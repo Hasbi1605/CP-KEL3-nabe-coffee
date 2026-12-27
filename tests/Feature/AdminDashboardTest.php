@@ -66,7 +66,8 @@ class AdminDashboardTest extends TestCase
             ->get('/admin/dashboard')
             ->assertOk()
             ->assertSee('Admin Kusumanegara')
-            ->assertSee('Reservasi Hari Ini')
+            ->assertSeeInOrder(['Menu admin', 'Dashboard', 'Reservasi', 'Proposal'])
+            ->assertDontSee('Reservasi Hari Ini')
             ->assertDontSee('Analitik')
             ->assertSee('Nabe Coffee Kusumanegara')
             ->assertDontSee('Nabe Coffee Batikan');
