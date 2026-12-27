@@ -59,12 +59,15 @@
         </div>
 
         @if ($booked->isNotEmpty() || $sessions !== null)
-            <section class="mt-6 rounded-[5px] border border-line bg-white p-5" aria-labelledby="event-booking-title">
+            <section id="tempat-acara" class="mt-6 scroll-mt-24 rounded-[5px] border border-line bg-white p-5" aria-labelledby="event-booking-title">
                 <h3 id="event-booking-title" class="text-xl font-bold text-ink">Tempat untuk acara</h3>
                 @if ($booked->isNotEmpty())
                     <ul class="mt-3 grid gap-2 text-sm">
                         @foreach ($booked as $reservation)
-                            <li><a href="{{ route('admin.reservations.show', $reservation) }}" class="inline-flex min-h-11 items-center font-bold text-primary underline">Pukul {{ $reservation->capacitySlot?->timeLabel() ?? '-' }}, {{ $reservation->guest_count }} kursi</a></li>
+                            <li class="flex flex-wrap items-center gap-x-4">
+                                <span class="font-bold text-ink">Pukul {{ $reservation->capacitySlot?->timeLabel() ?? '-' }}, {{ $reservation->guest_count }} kursi</span>
+                                <a href="{{ route('admin.reservations.show', $reservation) }}" class="inline-flex min-h-11 items-center font-bold text-primary underline">Buka reservasi {{ $reservation->reservation_code }}</a>
+                            </li>
                         @endforeach
                     </ul>
                     @if ($inquiry->status !== \App\Enums\InquiryStatus::Approved)

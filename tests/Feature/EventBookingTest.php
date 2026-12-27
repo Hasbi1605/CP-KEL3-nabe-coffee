@@ -89,6 +89,33 @@ class EventBookingTest extends TestCase
             ->get(route('reservation.status'))->assertSee('09.00–12.00, 13.00–16.00');
     }
 
+    public function test_pesanan_proposal_ditandai_dan_mudah_ditemukan_di_reservasi(): void
+    {
+        $this->inquiry->update(['organization' => 'Garuda Motor']);
+        $regular = Reservation::factory()->create(['branch_id' => $this->branch->id, 'capacity_slot_id' => $this->noon->id, 'reservation_date' => '2027-01-23', 'contact_name' => 'Budi Biasa']);
+
+        $this->signIn();
+        $this->book([$this->morning->id])
+            ->assertRedirect(route('admin.inquiries.show', $this->inquiry).'#tempat-acara')
+            ->assertSessionHas('status', '1 sesi dipesan dan masuk ke menu Reservasi.');
+        $booked = $this->inquiry->activeReservations()->sole();
+
+        $this->get(route('admin.inquiries.show', $this->inquiry))
+            ->assertSee('Buka reservasi '.$booked->reservation_code)->assertSee(route('admin.reservations.show', $booked));
+
+        $list = $this->get(route('admin.reservations.index', ['date' => '2027-01-23']))
+            ->assertSee('Budi Biasa')->assertSee('Garuda Motor, Festival Kopi');
+        $this->assertSame(1, preg_match_all('/>\s*Proposal\s*<\/span>\s*<span class="min-w-0/', $list->getContent()));
+
+        foreach (['garuda', 'festival'] as $search) {
+            $this->get(route('admin.reservations.index', ['date' => 'all', 'search' => $search]))
+                ->assertSee($booked->reservation_code)->assertDontSee($regular->reservation_code);
+        }
+
+        $other = Branch::factory()->create();
+        $this->signIn($other)->get(route('admin.reservations.index', ['date' => 'all', 'search' => 'garuda']))->assertDontSee($booked->reservation_code);
+    }
+
     public function test_sesi_ganda_penuh_atau_milik_tanggal_dan_cabang_lain_ditolak(): void
     {
         $this->signIn()->book([])->assertSessionHasErrors('slots');

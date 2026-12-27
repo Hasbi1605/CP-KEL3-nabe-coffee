@@ -71,7 +71,7 @@
         @endunless
         <div class="min-w-48 flex-1">
             <label for="search" class="mb-1 block text-[13px] font-bold text-ink">Cari kode / nama / HP</label>
-            <input type="search" id="search" name="search" value="{{ $search ?? '' }}" placeholder="NABE-..., nama, atau nomor HP..." class="w-full rounded-[5px] border border-line bg-white px-3 py-2 text-sm text-ink">
+            <input type="search" id="search" name="search" value="{{ $search ?? '' }}" placeholder="NABE-..., nama, acara, atau nomor HP..." class="w-full rounded-[5px] border border-line bg-white px-3 py-2 text-sm text-ink">
         </div>
         <button type="submit" class="inline-flex h-[38px] items-center rounded-[5px] bg-primary px-4 text-[13px] font-bold text-white hover:brightness-95">Tampilkan</button>
         @if ($hasFilter ?? false)
@@ -122,6 +122,12 @@
                             <span class="font-bold">{{ $reservation->contactName() }}</span>
                             <span class="block text-[12px] text-muted">{{ $reservation->customer->phone }}</span>
                             <a href="{{ route('admin.reservations.show', $reservation) }}" class="whitespace-nowrap text-[12px] font-medium hover:underline">{{ $reservation->reservation_code }}</a>
+                            @if ($reservation->inquiry)
+                                <span class="mt-1 flex flex-wrap items-center gap-1.5 text-[12px]">
+                                    <x-badge variant="sky">Proposal</x-badge>
+                                    <span class="min-w-0 [overflow-wrap:anywhere]">{{ $reservation->inquiry->organization }}, {{ $reservation->event_purpose }}</span>
+                                </span>
+                            @endif
                         </td>
                         <td class="px-2.5 py-2.5">
                             <span class="whitespace-nowrap tabular-nums">@if ($date === null){{ $reservation->reservation_date?->translatedFormat('d M Y') ?? '-' }}, @endif{{ $reservation->capacitySlot ? substr($reservation->capacitySlot->start_time, 0, 5) : '-' }}</span>
