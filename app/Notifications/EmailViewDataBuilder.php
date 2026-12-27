@@ -12,6 +12,7 @@ use App\Models\Branch;
 use App\Models\Inquiry;
 use App\Models\JobApplication;
 use App\Models\Reservation;
+use App\Services\WhatsApp\Bot\BotText;
 use App\Services\WhatsApp\WaMeLink;
 use App\Services\WhatsApp\WhatsAppNotificationService;
 use Carbon\Carbon;
@@ -690,6 +691,7 @@ class EmailViewDataBuilder
                     },
                     'is_high_priority' => ReservationPriorityDetector::isHighPriority($r),
                     'event_purpose' => $r->event_purpose,
+                    'proposal' => BotText::proposal($r),
                     'admin_url' => route('admin.reservations.show', $r),
                 ])->all(),
             ];

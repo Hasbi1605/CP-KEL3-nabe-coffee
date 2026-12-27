@@ -145,7 +145,7 @@ function looksLikeCommand(text, quoted) {
 
     return text.split(/\s+/).length <= 4
         && ((quoted !== null && /\bNABE-/i.test(quoted))
-            || /^(nabe-|hari ?ini|besok|pending|detail|konfirm|batal|check ?-?in|cek ?in|dp\b|bantuan|help|lamaran|proposal|partnership|dibahas)/i.test(text));
+            || /^(nabe-|reservasi|hari ?ini|besok|pending|detail|konfirm|batal|check ?-?in|cek ?in|dp\b|bantuan|help|lamaran|proposal|partnership|dibahas)/i.test(text));
 }
 
 /**

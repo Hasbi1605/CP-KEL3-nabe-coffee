@@ -447,7 +447,11 @@ test('listener mencatat log dan memberi balasan singkat saat webhook gagal HTTP 
         type: 'notify',
         messages: [{ key: { remoteJid: ADMIN_GROUP, fromMe: false, id: 'm7d' }, message: { conversation: 'Help' } }],
     });
-    assert.strictEqual(replies.length, 3);
+    await failStatusHandler({
+        type: 'notify',
+        messages: [{ key: { remoteJid: ADMIN_GROUP, fromMe: false, id: 'm7e' }, message: { conversation: 'reservasi 28 des' } }],
+    });
+    assert.strictEqual(replies.length, 4);
     replies.splice(1);
 
     const timeoutHandler = createIncomingCommandHandler({

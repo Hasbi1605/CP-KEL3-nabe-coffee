@@ -123,6 +123,7 @@ Penomoran mengikuti tabel use case description di laporan Bab 3.3.
 ### UC-10 Merespons Notifikasi Admin (Grup WhatsApp / Email / Telegram)
 - Saat ada reservasi baru, sistem mengirim notifikasi ke **satu grup WhatsApp admin** (semua cabang, tanpa nomor HP pelanggan) dan email cabang terkait. Kode Telegram tetap tersedia sebagai cadangan.
 - Perintah bot dari admin di grup. Awalan `/` boleh dihilangkan, salah ketik ringan tetap dikenali, dan `<kode>` bisa diganti dengan membalas pesan reservasinya, nomor di daftar, nama pelanggan, atau 4 angka terakhir kode (pilihan yang belum pasti ditanyakan dulu):
+  - `/reservasi [tanggal] [cabang]` menampilkan reservasi mendatang, atau jadwal satu tanggal;
   - `/hariini [cabang]` menampilkan daftar reservasi hari ini;
   - `/besok [cabang]` menampilkan daftar reservasi besok;
   - `/pending [cabang]` menampilkan daftar reservasi menunggu konfirmasi;

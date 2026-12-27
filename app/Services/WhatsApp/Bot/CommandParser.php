@@ -15,6 +15,7 @@ class CommandParser
         BotCommand::TODAY => ['hariini', 'hari-ini', 'today'],
         BotCommand::TOMORROW => ['besok', 'bsk', 'besuk'],
         BotCommand::PENDING => ['pending', 'antrean', 'antrian'],
+        BotCommand::RESERVATIONS => ['reservasi', 'booking', 'jadwal'],
         BotCommand::DETAIL => ['detail', 'detil', 'rincian'],
         BotCommand::CONFIRM => ['konfirmasi', 'konfirm', 'confirm', 'approve', 'acc', 'terima', 'setujui'],
         BotCommand::CANCEL => ['batal', 'batalkan', 'batalin', 'cancel', 'tolak', 'reject'],
@@ -29,7 +30,7 @@ class CommandParser
 
     /** Kata yang cukup khas untuk ditebak saat salah ketik. */
     private const GUESSABLE = [
-        'hariini', 'besok', 'pending', 'detail', 'rincian', 'konfirmasi', 'konfirm', 'confirm',
+        'reservasi', 'hariini', 'besok', 'pending', 'detail', 'rincian', 'konfirmasi', 'konfirm', 'confirm',
         'batal', 'batalkan', 'cancel', 'checkin', 'bantuan',
         'lamaran', 'career', 'proposal', 'partnership', 'dibahas',
     ];
@@ -38,7 +39,7 @@ class CommandParser
     private const CASUAL = ['acc', 'terima', 'setujui', 'approve', 'cancel', 'tolak', 'reject', 'hadir', 'datang', 'selesai', 'dibahas', 'bahas'];
 
     /** Kata lain yang mirip perintah tetapi bukan. */
-    private const NOT_COMMANDS = ['batas', 'batak', 'batang', 'batalyon', 'besar', 'besi', 'retail', 'bantu', 'bantuin', 'detik', 'dibalas', 'dibatas', 'dibawa'];
+    private const NOT_COMMANDS = ['batas', 'batak', 'batang', 'batalyon', 'besar', 'besi', 'retail', 'bantu', 'bantuin', 'detik', 'dibalas', 'dibatas', 'dibawa', 'observasi', 'preservasi'];
 
     private const OPENERS = ['tolong', 'tlg', 'mohon', 'minta', 'coba', 'bot', 'halo', 'hai', 'pls', 'please'];
 
@@ -91,7 +92,7 @@ class CommandParser
         if (count($words) > 1 && (self::isCode($words[0]) || self::listNumber($words[0]) !== null)) {
             [$name, $exact, $used] = $this->match(array_slice($words, 1));
 
-            if ($name !== null && $name !== BotCommand::HELP) {
+            if ($name !== null && ! in_array($name, [BotCommand::HELP, BotCommand::RESERVATIONS], true)) {
                 return $this->finish(new BotCommand($name, [$words[0], ...array_slice($words, 1 + $used)], $slash, $exact));
             }
         }
@@ -222,7 +223,24 @@ class CommandParser
         $rest = array_slice($words, $skip);
         [$name] = $rest === [] ? [null] : $this->match($rest);
 
-        return $skip > 0 && in_array($name, [...BotCommand::LISTS, ...BotCommand::SUBMISSION_LISTS], true) ? $rest : $words;
+        if ($skip > 0 && in_array($name, [...BotCommand::LISTS, ...BotCommand::SUBMISSION_LISTS], true)) {
+            return $rest;
+        }
+
+        // "semua reservasi demangan": mulai dari kata "reservasi"-nya.
+        for ($start = 0; $start < $skip; $start++) {
+            if (in_array(self::normalize($words[$start]), self::WORDS[BotCommand::RESERVATIONS], true)) {
+                return array_slice($words, $start);
+            }
+        }
+
+        return $words;
+    }
+
+    /** "reservasi radit" dan "cek booking 0003" menunjuk satu reservasi, bukan daftar. */
+    public function asDetail(BotCommand $command): BotCommand
+    {
+        return $this->finish(new BotCommand(BotCommand::DETAIL, $command->words, exact: false));
     }
 
     private function finish(BotCommand $command): BotCommand

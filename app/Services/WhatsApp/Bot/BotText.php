@@ -59,6 +59,14 @@ class BotText
         return '*'.self::clean($reservation->contactName(), 60).'*';
     }
 
+    /** Asal reservasi dari proposal acara, karena nama pemesannya sering bukan nama instansinya. */
+    public static function proposal(Reservation $reservation): ?string
+    {
+        return $reservation->inquiry !== null
+            ? 'Proposal: '.implode(' · ', array_filter([self::clean($reservation->inquiry->organization, 60), self::clean($reservation->event_purpose, 80)]))
+            : null;
+    }
+
     public static function branch(?string $name): string
     {
         $short = trim((string) preg_replace('/^Nabe Coffee\s*/i', '', (string) $name));

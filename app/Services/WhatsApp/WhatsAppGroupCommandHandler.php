@@ -14,6 +14,7 @@ use App\Services\Payment\PaymentService;
 use App\Services\WhatsApp\Bot\BotCommand;
 use App\Services\WhatsApp\Bot\BotText;
 use App\Services\WhatsApp\Bot\CommandParser;
+use App\Services\WhatsApp\Bot\DateReader;
 use App\Services\WhatsApp\Bot\ReservationPicker;
 use App\Services\WhatsApp\Bot\SubmissionDesk;
 use Illuminate\Database\Eloquent\Builder;
@@ -36,6 +37,8 @@ class WhatsAppGroupCommandHandler
     public const UNKNOWN_COMMAND_REPLY = 'Perintah tidak dikenali. Ketik *bantuan* untuk melihat yang bisa dilakukan.';
 
     private const LIST_LIMIT = 40;
+
+    private const UPCOMING_LIMIT = 15;
 
     private const ANSWER_MINUTES = 5;
 
@@ -461,27 +464,51 @@ class WhatsAppGroupCommandHandler
 
     private function list(BotCommand $command): ?string
     {
-        $resolved = $this->resolveBranchFilter($command->text());
+        $today = now('Asia/Jakarta')->startOfDay();
+        $asked = $command->name === BotCommand::RESERVATIONS ? DateReader::read($command->text(), $today) : null;
+        $resolved = $this->resolveBranchFilter($asked['rest'] ?? $command->text());
+
         if ($resolved['error'] !== null) {
-            return $command->slash ? $resolved['error'] : null;
+            $single = $command->name === BotCommand::RESERVATIONS && $asked === null ? $this->singleReservation($command) : null;
+
+            return $single ?? ($command->slash ? $resolved['error'] : null);
+        }
+
+        if ($asked !== null && $asked['date'] === null) {
+            return 'Tanggal "'.BotText::clean($asked['asked'], 40).'" tidak ada. Contoh: *reservasi '.$today->locale('id')->translatedFormat('j M').'*.';
         }
 
         $branch = $resolved['branch'];
         $scope = $branch !== null ? BotText::branch($branch->name) : 'Semua cabang';
-        $today = now('Asia/Jakarta');
+        $date = match ($command->name) {
+            BotCommand::TODAY => $today,
+            BotCommand::TOMORROW => $today->copy()->addDay(),
+            default => $asked['date'] ?? null,
+        };
+        $limit = self::LIST_LIMIT;
 
-        if ($command->name === BotCommand::PENDING) {
-            $query = Reservation::query()->needsAction();
-            [$title, $icon, $subtitle, $empty] = ['PERLU DIKONFIRMASI', '⏳', $scope, 'Semua reservasi sudah ditangani 👍'];
-        } else {
-            $date = $command->name === BotCommand::TODAY ? $today : $today->copy()->addDay();
+        if ($date !== null) {
             $query = Reservation::query()
                 ->whereDate('reservations.reservation_date', $date->toDateString())
                 ->where('reservations.status', '!=', ReservationStatus::Canceled);
-            $title = $command->name === BotCommand::TODAY ? 'RESERVASI HARI INI' : 'RESERVASI BESOK';
-            $icon = '📋';
-            $subtitle = $scope.' · '.$date->locale('id')->translatedFormat('D, j M');
-            $empty = 'Belum ada reservasi.';
+            [$title, $icon, $empty] = [match ((int) $today->diffInDays($date)) {
+                0 => 'RESERVASI HARI INI',
+                1 => 'RESERVASI BESOK',
+                default => 'RESERVASI',
+            }, '📋', 'Belum ada reservasi.'];
+            $scope .= ' · '.$date->copy()->locale('id')->translatedFormat('D, j M');
+            $hint = 'Ketik nomornya untuk rincian dan kontak, atau *checkin 1*, *dp 2 100rb*';
+        } elseif ($command->name === BotCommand::PENDING) {
+            $query = Reservation::query()->needsAction();
+            [$title, $icon, $empty] = ['PERLU DIKONFIRMASI', '⏳', 'Semua reservasi sudah ditangani 👍'];
+            $hint = 'Ketik nomornya untuk rincian, atau *konfirmasi 1*, *batal 2 tempat penuh*';
+        } else {
+            $query = Reservation::query()
+                ->whereDate('reservations.reservation_date', '>=', $today->toDateString())
+                ->whereIn('reservations.status', ReservationStatus::active());
+            [$title, $icon, $empty] = ['RESERVASI MENDATANG', '📋', 'Belum ada reservasi.'];
+            $hint = 'Ketik nomornya untuk rincian dan kontak, atau *reservasi '.$today->copy()->addDays(2)->locale('id')->translatedFormat('j M').'* untuk satu tanggal';
+            $limit = self::UPCOMING_LIMIT;
         }
 
         if ($branch !== null) {
@@ -489,8 +516,8 @@ class WhatsAppGroupCommandHandler
         }
 
         $total = (clone $query)->count();
-        $reservations = $this->ordered($query)->limit(self::LIST_LIMIT)->get();
-        $header = BotText::header($title, $subtitle, $icon);
+        $reservations = $this->ordered($query)->limit($limit)->get();
+        $header = BotText::header($title, $scope, $icon);
 
         if ($reservations->isEmpty()) {
             $this->forgetNumbers();
@@ -498,11 +525,10 @@ class WhatsAppGroupCommandHandler
             return "{$header}\n{$empty}";
         }
 
-        $isPending = $command->name === BotCommand::PENDING;
         $lines = [$header, '', $this->items(
             $reservations,
-            fn (Reservation $r): string => $isPending ? BotText::date($r).' · ' : '',
-            $command->name === BotCommand::TOMORROW,
+            fn (Reservation $r): string => $date === null ? BotText::date($r).' · ' : '',
+            $date?->gt($today) ?? false,
         ), ''];
 
         // "1" saja setelah daftar berarti buka rinciannya.
@@ -512,11 +538,17 @@ class WhatsAppGroupCommandHandler
             $lines[] = '… dan '.($total - $reservations->count()).' lagi di dashboard.';
         }
 
-        $lines[] = BotText::hint($isPending
-            ? 'Ketik nomornya untuk rincian, atau *konfirmasi 1*, *batal 2 tempat penuh*'
-            : 'Ketik nomornya untuk rincian dan kontak, atau *checkin 1*, *dp 2 100rb*');
+        $lines[] = BotText::hint($hint);
 
         return implode("\n", $lines);
+    }
+
+    /** "reservasi radit" atau "reservasi 0003". Angka yang diikuti kata lain ("reservasi 2 orang") itu obrolan. */
+    private function singleReservation(BotCommand $command): ?string
+    {
+        $detail = $this->parser->asDetail($command);
+
+        return count($detail->words) > 1 && preg_match('/^\d/', $detail->words[0]) === 1 ? null : $this->act($detail);
     }
 
     private function submissionList(BotCommand $command): ?string
@@ -559,7 +591,7 @@ class WhatsAppGroupCommandHandler
      */
     private function items(Collection $records, callable $prefix, bool $withPrep = false): string
     {
-        EloquentCollection::make($records->whereInstanceOf(Reservation::class))->loadMissing(['branch', 'customer', 'capacitySlot', 'payment', 'items.menu']);
+        EloquentCollection::make($records->whereInstanceOf(Reservation::class))->loadMissing(['branch', 'customer', 'capacitySlot', 'payment', 'items.menu', 'inquiry']);
 
         $codes = [];
         $blocks = [];
@@ -579,6 +611,7 @@ class WhatsAppGroupCommandHandler
                 $prefix($reservation).BotText::start($reservation).' · '.BotText::name($reservation)." · {$reservation->guest_count} orang".BotText::priority($reservation),
                 [
                     BotText::branch($reservation->branch?->name).' · '.$reservation->statusLabel(),
+                    BotText::proposal($reservation),
                     $reservation->payment !== null ? 'Bayar: '.$reservation->payment->status->label() : null,
                     $withPrep ? $this->prep($reservation) : null,
                 ],
@@ -595,7 +628,7 @@ class WhatsAppGroupCommandHandler
     {
         $orderCount = array_sum(array_column($reservation->orderLines(), 'quantity'));
         $prep = array_filter([
-            BotText::clean($reservation->event_purpose, 80),
+            $reservation->inquiry === null ? BotText::clean($reservation->event_purpose, 80) : '',
             is_array($reservation->facilities) ? implode(', ', $reservation->facilities) : '',
             $orderCount > 0 ? "Pre-order {$orderCount} item" : '',
         ], filled(...));
@@ -649,7 +682,7 @@ class WhatsAppGroupCommandHandler
                 // Kontak hanya ada di rincian yang diminta admin. Format +62 bisa langsung diketuk di WhatsApp.
                 $phone !== '' ? 'WA: +'.$phone : null,
                 filled($reservation->customer?->email) ? 'Email: '.Str::squish($reservation->customer->email) : null,
-                filled($reservation->event_purpose) ? 'Acara: '.BotText::clean($reservation->event_purpose) : null,
+                BotText::proposal($reservation) ?? (filled($reservation->event_purpose) ? 'Acara: '.BotText::clean($reservation->event_purpose) : null),
                 is_array($reservation->facilities) && $reservation->facilities !== [] ? 'Fasilitas: '.implode(', ', $reservation->facilities) : null,
                 filled($reservation->notes) ? 'Catatan: '.BotText::clean($reservation->notes, 500) : null,
                 filled($reservation->cancel_reason) ? 'Alasan batal: '.BotText::clean($reservation->cancel_reason) : null,
@@ -842,9 +875,10 @@ class WhatsAppGroupCommandHandler
             '',
             '*Lihat jadwal*',
             BotText::tree([
-                '*hari ini* atau *besok*',
+                '*reservasi* · semua yang akan datang',
+                '*hari ini*, *besok*, atau *reservasi 28 des*',
                 '*pending* · yang perlu dikonfirmasi',
-                'Tambah nama cabang: *besok demangan*',
+                'Tambah nama cabang: *reservasi demangan*',
             ]),
             '',
             '*Balas pesan reservasinya*',

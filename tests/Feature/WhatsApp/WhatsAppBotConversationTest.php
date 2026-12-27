@@ -7,6 +7,7 @@ use App\Enums\ReservationStatus;
 use App\Models\Branch;
 use App\Models\CapacitySlot;
 use App\Models\Customer;
+use App\Models\Inquiry;
 use App\Models\Reservation;
 use App\Notifications\ReservationNotificationKind;
 use App\Notifications\ReservationNotificationMessage;
@@ -87,6 +88,19 @@ class WhatsAppBotConversationTest extends TestCase
     public static function commands(): array
     {
         return [
+            ['reservasi', 'RESERVASI MENDATANG'],
+            ['Semua reservasi dong', 'RESERVASI MENDATANG'],
+            ['cek resrvasi', 'RESERVASI MENDATANG'],
+            ['jadwal', 'RESERVASI MENDATANG'],
+            ['/reservasi soragan', 'Sari Wulan'],
+            ['reservasi hari ini', 'RESERVASI HARI INI'],
+            ['resrvasi besok', 'RESERVASI BESOK'],
+            ['reservasi lusa demangan', 'Belum ada reservasi.'],
+            ['reservasi 31 feb', 'tidak ada'],
+            ['reservasi radit', 'DETAIL RESERVASI'],
+            ['cek reservasi atas nama radit', 'DETAIL RESERVASI'],
+            ['reservasi NABE-20261227-0003', 'DETAIL RESERVASI'],
+            ['/reservasi bantul', 'Cabang "bantul" tidak ditemukan'],
             ['besok', 'RESERVASI BESOK'],
             ['Besok demangan', 'Demangan'],
             ['bsok dmangan', 'Demangan'],
@@ -111,6 +125,55 @@ class WhatsAppBotConversationTest extends TestCase
         $this->assertStringContainsString($expected, (string) $this->say($text));
     }
 
+    public function test_reservasi_menampilkan_yang_mendatang_per_tanggal_dan_per_cabang(): void
+    {
+        $batikan = Branch::factory()->create(['name' => 'Nabe Coffee Batikan']);
+        $far = $this->reservation($batikan, 'Tono Jauh', 'NABE-20270105-0001', 9, '10:00:00', 2);
+        $this->reservation($batikan, 'Lama Lewat', 'NABE-20261220-0001', -2, '10:00:00', 2);
+        $this->reservation($batikan, 'Batal Jadi', 'NABE-20261230-0001', 3, '10:00:00', 2)->update(['status' => ReservationStatus::Canceled]);
+
+        $all = $this->say('reservasi');
+        $this->assertMatchesRegularExpression('/\*1\.\*.*Radit Pratama.*\*2\.\*.*Sari Wulan.*\*3\.\*.*Tono Jauh/s', $all);
+        $this->assertStringNotContainsString('Lama Lewat', $all);
+        $this->assertStringNotContainsString('Batal Jadi', $all);
+        $this->assertStringContainsString('DETAIL RESERVASI', $this->say('3'));
+
+        $date = $far->reservation_date->copy()->locale('id')->translatedFormat('j F');
+        $day = $this->say("reservasi {$date}");
+        $this->assertStringContainsString('Tono Jauh', $day);
+        $this->assertStringNotContainsString('Radit', $day);
+        $this->assertStringContainsString('Belum ada reservasi.', $this->say("reservasi demangan {$date}"));
+        $this->assertNull($this->say('1'));
+
+        $this->assertStringContainsString('Radit Pratama', $this->say('reservasi demangan'));
+        $this->assertStringNotContainsString('Sari Wulan', $this->say('reservasi demangan'));
+    }
+
+    public function test_daftar_mendatang_dibatasi_dan_menyebut_sisanya(): void
+    {
+        foreach (range(1, 15) as $number) {
+            $this->reservation($this->radit->branch, 'Tamu', sprintf('NABE-20270101-%04d', $number), 5, sprintf('%02d:00:00', $number + 5), 2);
+        }
+
+        $list = $this->say('reservasi');
+        $this->assertStringContainsString('*15.*', $list);
+        $this->assertStringNotContainsString('*16.*', $list);
+        $this->assertStringContainsString('… dan 2 lagi', $list);
+    }
+
+    public function test_reservasi_dari_proposal_menyebut_instansi_dan_acaranya(): void
+    {
+        $proposal = Inquiry::factory()->proposal()->create(['organization' => 'Garuda Motor', 'branch_id' => $this->radit->branch_id]);
+        $this->radit->update(['inquiry_id' => $proposal->id, 'event_purpose' => 'Riding Santuy']);
+
+        foreach (['reservasi', 'besok', 'detail garuda'] as $text) {
+            $reply = (string) $this->say($text);
+            $this->assertStringContainsString('Proposal: Garuda Motor · Riding Santuy', $reply, $text);
+            $this->assertSame(1, substr_count($reply, 'Riding Santuy'), $text);
+        }
+        $this->assertStringNotContainsString('Proposal:', $this->say('reservasi soragan'));
+    }
+
     /** @return list<array{0: string}> */
     public static function chatter(): array
     {
@@ -120,6 +183,8 @@ class WhatsAppBotConversationTest extends TestCase
             'konfirmasi 2 orang', 'konfirmasi dulu ke owner', 'konfirmasi stok susu dong', 'batal minggu depan aja', 'batas waktu jam 5',
             'dp nya berapa ya', 'dp sudah masuk belum', 'detail menunya nanti aku kirim', 'bantu aku dong', 'bantuan dana cair',
             'acc ya bos', 'hadir semua kan', 'datang jam 10 ya', 'pending dulu aja kerjaannya', 'cek stok gula', 'lihat dulu ya',
+            'reservasi tadi udah dibayar?', 'reservasi 2 orang', '2 reservasi belum dibayar', 'reservasi sabtu rame banget', 'observasi',
+            'reservasi besok jam berapa', 'ada reservasi masuk', 'jadwal shift', 'booking 10 orang ya',
         ]);
     }
 
