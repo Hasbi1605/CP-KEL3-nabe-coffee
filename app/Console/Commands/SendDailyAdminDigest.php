@@ -308,6 +308,7 @@ class SendDailyAdminDigest extends Command
                 "*{$totals['reservations']}* reservasi · {$totals['guests']} tamu",
                 "*{$totals['pending']}* menunggu konfirmasi",
                 $totals['high_priority'] > 0 ? "*{$totals['high_priority']}* prioritas tinggi ⚡" : null,
+                ($unfinished = Reservation::query()->unfinished()->count()) > 0 ? "*{$unfinished}* belum beres · ketik *reservasi belum beres*" : null,
                 ($unread = app(SubmissionDesk::class)->unreadSummary()) !== '' ? "Belum dibaca: {$unread}" : null,
             ]),
         ];

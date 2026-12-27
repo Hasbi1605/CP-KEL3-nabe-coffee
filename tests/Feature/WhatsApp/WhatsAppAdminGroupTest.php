@@ -507,7 +507,7 @@ class WhatsAppAdminGroupTest extends TestCase
                 $helpReply = $this->postWebhook(['group_jid' => self::ADMIN_GROUP, 'message' => $helpCmd])
                     ->assertOk()
                     ->json('reply');
-                foreach (['reservasi', 'hari ini', 'besok', 'pending', 'detail', 'konfirmasi', 'batal', 'checkin', 'dp', 'bantuan'] as $name) {
+                foreach (['reservasi', 'hari ini', 'besok', 'pending', 'belum beres', 'kuota', 'lunas', 'tidak datang', 'detail', 'konfirmasi', 'batal', 'checkin', 'dp', 'bantuan'] as $name) {
                     $this->assertStringContainsString($name, $helpReply);
                 }
             }

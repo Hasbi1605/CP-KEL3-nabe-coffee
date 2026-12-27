@@ -13,6 +13,10 @@ final class BotCommand
 
     public const PENDING = 'pending';
 
+    public const UNFINISHED = 'belum beres';
+
+    public const QUOTA = 'kuota';
+
     public const DETAIL = 'detail';
 
     public const CONFIRM = 'konfirmasi';
@@ -24,6 +28,8 @@ final class BotCommand
     public const NO_SHOW = 'tidak datang';
 
     public const DOWN_PAYMENT = 'dp';
+
+    public const PAID = 'lunas';
 
     public const HELP = 'bantuan';
 
@@ -40,7 +46,10 @@ final class BotCommand
 
     public const SUBMISSION_ACTIONS = [self::DISCUSSING];
 
-    public const LISTS = [self::RESERVATIONS, self::TODAY, self::TOMORROW, self::PENDING];
+    public const LISTS = [self::RESERVATIONS, self::TODAY, self::TOMORROW, self::PENDING, self::UNFINISHED, self::QUOTA];
+
+    /** Perintah yang diikuti nominal. */
+    public const MONEY = [self::DOWN_PAYMENT, self::PAID];
 
     /**
      * @param  list<string>  $words  sisa kata seperti yang ditulis admin
@@ -64,6 +73,17 @@ final class BotCommand
     public function isSubmissionList(): bool
     {
         return in_array($this->name, self::SUBMISSION_LISTS, true);
+    }
+
+    public function isMoney(): bool
+    {
+        return in_array($this->name, self::MONEY, true);
+    }
+
+    /** Boleh diikuti alasan atau nominal, jadi namanya cukup satu kata. */
+    public function takesTail(): bool
+    {
+        return $this->name === self::CANCEL || $this->isMoney();
     }
 
     public function isSubmissionAction(): bool

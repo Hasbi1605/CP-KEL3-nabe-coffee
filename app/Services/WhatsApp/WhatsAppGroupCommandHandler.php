@@ -15,6 +15,7 @@ use App\Services\WhatsApp\Bot\BotCommand;
 use App\Services\WhatsApp\Bot\BotText;
 use App\Services\WhatsApp\Bot\CommandParser;
 use App\Services\WhatsApp\Bot\DateReader;
+use App\Services\WhatsApp\Bot\QuotaBoard;
 use App\Services\WhatsApp\Bot\ReservationPicker;
 use App\Services\WhatsApp\Bot\SubmissionDesk;
 use Illuminate\Database\Eloquent\Builder;
@@ -103,12 +104,20 @@ class WhatsAppGroupCommandHandler
             return null;
         }
 
+        if ($command->isList() && $command->casual && $command->words === [] && ! $command->slash) {
+            return null;
+        }
+
         if ($command->isList() || $command->name === BotCommand::HELP) {
             if ($command->name === BotCommand::HELP) {
                 return $command->slash || $command->words === [] ? $this->help() : null;
             }
 
-            return $command->isSubmissionList() ? $this->submissionList($command) : $this->list($command);
+            return match (true) {
+                $command->isSubmissionList() => $this->submissionList($command),
+                $command->name === BotCommand::QUOTA => $this->quota($command),
+                default => $this->list($command),
+            };
         }
 
         return $this->act($command);
@@ -168,8 +177,8 @@ class WhatsAppGroupCommandHandler
                 : null;
         }
 
-        // "dp 100rb" saja: nominalnya sudah jelas, reservasinya belum.
-        if ($command->name === BotCommand::DOWN_PAYMENT && $this->parseNominal($command->text()) !== null) {
+        // "dp 100rb" saja: nominalnya sudah jelas, reservasinya belum. "dp 0003" adalah kode, bukan nominal.
+        if ($command->isMoney() && ! str_starts_with($first, '0') && $this->parseNominal($command->text()) !== null) {
             return $this->askWhich($command);
         }
 
@@ -182,7 +191,7 @@ class WhatsAppGroupCommandHandler
         }
 
         // 5. Nama pelanggan. Alasan batal dan nominal DP ditulis setelah satu kata nama.
-        $takesTail = in_array($command->name, [BotCommand::CANCEL, BotCommand::DOWN_PAYMENT], true);
+        $takesTail = $command->takesTail();
         $name = $takesTail ? $first : implode(' ', $words);
 
         $matches = $command->isSubmissionAction() ? collect() : $this->picker->byName($name, $withPast)->toBase();
@@ -238,6 +247,9 @@ class WhatsAppGroupCommandHandler
                 ->whereDate('reservations.reservation_date', '<=', today())
                 ->reorder()->orderByDesc('reservations.reservation_date'),
             BotCommand::CONFIRM => Reservation::query()->needsAction(),
+            BotCommand::PAID => $upcoming
+                ->whereIn('reservations.status', ReservationStatus::active())
+                ->whereHas('payment', fn (Builder $query) => $query->whereIn('status', [PaymentStatus::AwaitingConfirmation, PaymentStatus::DownPaymentReceived])),
             BotCommand::DOWN_PAYMENT => $upcoming
                 ->whereIn('reservations.status', ReservationStatus::active())
                 ->whereDoesntHave('payment', fn (Builder $query) => $query->whereIn('status', [PaymentStatus::DownPaymentReceived, PaymentStatus::PaidInFull])),
@@ -309,12 +321,11 @@ class WhatsAppGroupCommandHandler
         $text = trim(implode(' ', $tail));
 
         // "konfirmasi 2 orang" atau "terima ya kabarnya" adalah obrolan, bukan perintah.
-        $takesTail = in_array($command->name, [BotCommand::CANCEL, BotCommand::DOWN_PAYMENT], true);
-        if ($text !== '' && ! $takesTail && ! $command->slash) {
+        if ($text !== '' && ! $command->takesTail() && ! $command->slash) {
             return null;
         }
 
-        if ($command->name === BotCommand::DOWN_PAYMENT && $text !== '' && ! $command->slash && preg_match('/\d/', $text) !== 1) {
+        if ($command->isMoney() && $text !== '' && ! $command->slash && preg_match('/\d/', $text) !== 1) {
             return null;
         }
 
@@ -343,7 +354,8 @@ class WhatsAppGroupCommandHandler
             BotCommand::CANCEL => $this->cancel($reservation, $text),
             BotCommand::CHECK_IN => $this->checkIn($reservation),
             BotCommand::NO_SHOW => $this->noShow($reservation),
-            BotCommand::DOWN_PAYMENT => $this->markDownPayment($reservation, $text),
+            BotCommand::DOWN_PAYMENT => $this->markPayment($reservation, $text, PaymentStatus::DownPaymentReceived),
+            BotCommand::PAID => $this->markPayment($reservation, $text, PaymentStatus::PaidInFull),
         };
     }
 
@@ -366,6 +378,8 @@ class WhatsAppGroupCommandHandler
             BotCommand::CHECK_IN => $this->canStill($name, $reservation) && $reservation->reservation_date->lte(today()),
             BotCommand::DOWN_PAYMENT => in_array($reservation->status->value, ReservationStatus::active(), true)
                 && $reservation->payment?->status === PaymentStatus::AwaitingConfirmation,
+            BotCommand::PAID => $reservation->status !== ReservationStatus::Canceled
+                && in_array($reservation->payment?->status, [PaymentStatus::AwaitingConfirmation, PaymentStatus::DownPaymentReceived], true),
             default => $this->canStill($name, $reservation),
         };
     }
@@ -381,13 +395,14 @@ class WhatsAppGroupCommandHandler
             BotCommand::CHECK_IN => 'Catat '.BotText::name($reservation).' sudah hadir?',
             BotCommand::NO_SHOW => 'Catat '.BotText::name($reservation).' tidak datang?',
             BotCommand::DOWN_PAYMENT => 'Tandai DP '.BotText::name($reservation).' sudah diterima?',
+            BotCommand::PAID => 'Tandai '.BotText::name($reservation).' sudah lunas?',
             default => 'Konfirmasi reservasi '.BotText::name($reservation).'?',
         };
 
         return "❓ {$question}\n".BotText::tree([
             ...$this->facts($reservation),
             $name === BotCommand::CANCEL && $text !== '' ? 'Alasan: '.BotText::clean($text) : null,
-            $name === BotCommand::DOWN_PAYMENT && $text !== '' ? 'Nominal: '.BotText::clean($text, 40) : null,
+            in_array($name, BotCommand::MONEY, true) && $text !== '' ? 'Nominal: '.BotText::clean($text, 40) : null,
             $reservation->reservation_code,
         ])."\n".BotText::hint('Balas *ya* atau *tidak*');
     }
@@ -499,7 +514,7 @@ class WhatsAppGroupCommandHandler
         }
 
         if ($asked !== null && $asked['date'] === null) {
-            return 'Tanggal "'.BotText::clean($asked['asked'], 40).'" tidak ada. Contoh: *reservasi '.$today->locale('id')->translatedFormat('j M').'*.';
+            return $this->unknownDate($asked['asked'], BotCommand::RESERVATIONS);
         }
 
         $branch = $resolved['branch'];
@@ -520,7 +535,7 @@ class WhatsAppGroupCommandHandler
                 1 => 'RESERVASI BESOK',
                 default => 'RESERVASI',
             }, '📋', 'Belum ada reservasi.'];
-            $scope .= ' · '.$date->copy()->locale('id')->translatedFormat($date->isSameYear($today) ? 'D, j M' : 'D, j M Y');
+            $scope .= ' · '.BotText::day($date, $today);
             $steps = match (true) {
                 $date->gt($today) => [BotCommand::CONFIRM, BotCommand::DOWN_PAYMENT],
                 $date->lt($today) => [BotCommand::CHECK_IN, BotCommand::NO_SHOW],
@@ -530,6 +545,11 @@ class WhatsAppGroupCommandHandler
             $query = Reservation::query()->needsAction();
             [$title, $icon, $empty] = ['PERLU DIKONFIRMASI', '⏳', 'Semua reservasi sudah ditangani 👍'];
             $steps = [BotCommand::CONFIRM, BotCommand::CANCEL];
+        } elseif ($command->name === BotCommand::UNFINISHED) {
+            $query = Reservation::query()->unfinished();
+            [$title, $icon, $empty] = ['BELUM BERES', '🧾', 'Semua reservasi yang lewat sudah dicatat 👍'];
+            $steps = [BotCommand::CHECK_IN, BotCommand::NO_SHOW, BotCommand::CANCEL];
+            $limit = self::UPCOMING_LIMIT;
         } else {
             $query = Reservation::query()
                 ->whereDate('reservations.reservation_date', '>=', $today->toDateString())
@@ -544,7 +564,9 @@ class WhatsAppGroupCommandHandler
         }
 
         $total = (clone $query)->count();
-        $reservations = $this->ordered($query)->limit($limit)->get();
+        $reservations = $this->ordered($query)
+            ->when($command->name === BotCommand::UNFINISHED, fn (Builder $query) => $query->reorder()->orderByDesc('reservations.reservation_date')->orderBy('capacity_slots.start_time'))
+            ->limit($limit)->get();
         $header = BotText::header($title, $scope, $icon);
 
         if ($reservations->isEmpty()) {
@@ -572,6 +594,24 @@ class WhatsAppGroupCommandHandler
         $lines[] = BotText::hint('Ketik nomornya untuk rincian dan kontak'.($examples !== '' ? ', atau '.$examples : ''));
 
         return implode("\n", $lines);
+    }
+
+    private function quota(BotCommand $command): ?string
+    {
+        $now = now('Asia/Jakarta');
+        $asked = DateReader::read($command->text(), $now);
+        $resolved = $this->resolveBranchFilter($asked['rest'] ?? $command->text());
+
+        return match (true) {
+            $resolved['error'] !== null => $command->slash ? $resolved['error'] : null,
+            $asked !== null && $asked['date'] === null => $this->unknownDate($asked['asked'], BotCommand::QUOTA),
+            default => app(QuotaBoard::class)->show($asked['date'] ?? $now->copy()->startOfDay(), $resolved['branch'], $now),
+        };
+    }
+
+    private function unknownDate(string $asked, string $command): string
+    {
+        return 'Tanggal "'.BotText::clean($asked, 40)."\" tidak ada. Contoh: *{$command} ".now('Asia/Jakarta')->locale('id')->translatedFormat('j M').'*.';
     }
 
     /**
@@ -673,6 +713,7 @@ class WhatsAppGroupCommandHandler
                     BotText::branch($reservation->branch?->name).' · '.$reservation->statusLabel(),
                     BotText::proposal($reservation),
                     $reservation->payment !== null ? 'Bayar: '.$reservation->payment->status->label() : null,
+                    $reservation->hasUnsettledMoney() ? 'Uang masuk '.BotText::rupiah((int) $reservation->payment->paid_amount).' belum diurus' : null,
                     $withPrep ? $this->prep($reservation) : null,
                 ],
                 $reservation->reservation_code,
@@ -756,6 +797,7 @@ class WhatsAppGroupCommandHandler
                 fn (array $item): string => "{$item['quantity']}× {$item['label']}",
                 $orderLines,
             )),
+            $reservation->hasUnsettledMoney() ? "\nCatat uangnya dikembalikan atau hangus lewat web:\n".route('admin.reservations.show', $reservation) : null,
             $this->nextSteps($reservation),
         ], fn (?string $line): bool => $line !== null));
     }
@@ -767,6 +809,7 @@ class WhatsAppGroupCommandHandler
             $this->offers(BotCommand::CHECK_IN, $reservation) ? '*checkin*' : null,
             $this->offers(BotCommand::NO_SHOW, $reservation) ? '*tidak datang*' : null,
             $this->offers(BotCommand::DOWN_PAYMENT, $reservation) ? '*dp 100rb*' : null,
+            $this->offers(BotCommand::PAID, $reservation) ? '*lunas*' : null,
             $this->offers(BotCommand::CANCEL, $reservation) ? '*batal* + alasan' : null,
         ]);
 
@@ -865,24 +908,31 @@ class WhatsAppGroupCommandHandler
         return $this->result('👻', "{$name} dicatat tidak datang.", $reservation, 'Tidak ada email yang dikirim ke pelanggan.');
     }
 
-    private function markDownPayment(Reservation $reservation, string $rawAmount): string
+    private function markPayment(Reservation $reservation, string $rawAmount, PaymentStatus $target): string
     {
         $name = BotText::name($reservation);
+        $label = $target === PaymentStatus::PaidInFull ? 'Pelunasan' : 'DP';
 
         if ($reservation->status === ReservationStatus::Canceled) {
-            return $this->result('⚠️', "Reservasi {$name} sudah dibatalkan sehingga DP tidak dapat ditandai.", $reservation);
+            return $this->result('⚠️', "Reservasi {$name} sudah dibatalkan sehingga {$label} tidak dapat ditandai.", $reservation);
         }
 
         $parsedAmount = null;
         if ($rawAmount !== '') {
             $parsedAmount = $this->parseNominal($rawAmount);
             if ($parsedAmount === null) {
-                return 'Format nominal DP tidak valid. Contoh: *100000*, *100.000*, atau *100rb*.';
+                return "Format nominal {$label} tidak valid. Contoh: *100000*, *100.000*, atau *100rb*.";
             }
 
             if ((int) ($reservation->payment?->total_amount ?? 0) === 0 && $parsedAmount > 100000000) {
-                return 'Nominal DP melebihi batas wajar (maksimal Rp100.000.000). Periksa kembali nominalnya.';
+                return "Nominal {$label} melebihi batas wajar (maksimal Rp100.000.000). Periksa kembali nominalnya.";
             }
+        }
+
+        // Tanpa pre-order, sistem tidak tahu totalnya, jadi "lunas" saja akan tercatat Rp0.
+        if ($target === PaymentStatus::PaidInFull && $parsedAmount === null
+            && (int) ($reservation->payment?->total_amount ?? $reservation->preorderTotal()) === 0) {
+            return $this->result('ℹ️', "Berapa yang dibayar {$name}?", $reservation, 'Balas pesan ini dengan total yang diterima: *lunas 150rb*');
         }
 
         $previousStatus = $reservation->payment?->status;
@@ -894,12 +944,12 @@ class WhatsAppGroupCommandHandler
             $payment = app(PaymentService::class)->mark(
                 $reservation,
                 null,
-                PaymentStatus::DownPaymentReceived,
+                $target,
                 $parsedAmount,
                 $notesToSave,
             );
         } catch (ValidationException $e) {
-            return $this->result('⚠️', (string) (collect($e->errors())->flatten()->first() ?? 'Gagal menandai DP.'), $reservation);
+            return $this->result('⚠️', (string) (collect($e->errors())->flatten()->first() ?? "Gagal menandai {$label}."), $reservation);
         }
 
         $paid = BotText::rupiah((int) ($payment->paid_amount ?? 0));
@@ -910,10 +960,10 @@ class WhatsAppGroupCommandHandler
                 WhatsAppNotificationService::KIND_PAYMENT,
             );
 
-            return $this->result('💰', "DP {$name} ditandai diterima: *{$paid}*.", $reservation, 'Konfirmasi DP dikirim ke email pelanggan.');
+            return $this->result('💰', "{$label} {$name} ditandai diterima: *{$paid}*.", $reservation, "Konfirmasi {$label} dikirim ke email pelanggan.");
         }
 
-        return $this->result('ℹ️', "DP {$name} sudah berstatus DP diterima ({$paid}).", $reservation);
+        return $this->result('ℹ️', "{$label} {$name} sudah berstatus {$payment->status->label()} ({$paid}).", $reservation);
     }
 
     /**
@@ -962,6 +1012,8 @@ class WhatsAppGroupCommandHandler
                 '*reservasi* · semua yang akan datang',
                 '*hari ini*, *besok*, atau *reservasi 28 des*',
                 '*pending* · yang perlu dikonfirmasi',
+                '*reservasi belum beres* · sudah lewat, belum dicatat',
+                '*kuota besok* · sisa kursi tiap sesi',
                 'Tambah nama cabang: *reservasi demangan*',
             ]),
             '',
@@ -969,7 +1021,7 @@ class WhatsAppGroupCommandHandler
             BotText::tree([
                 '*konfirmasi* · kirim e-tiket',
                 '*batal* tempat penuh · dengan alasan',
-                '*dp* 100rb · DP diterima',
+                '*dp* 100rb atau *lunas* · uang sudah diterima',
                 '*checkin* atau *tidak datang* · setelah jamnya',
                 '*detail* · lihat rinciannya',
             ]),

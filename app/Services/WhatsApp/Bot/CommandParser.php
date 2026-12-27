@@ -16,12 +16,15 @@ class CommandParser
         BotCommand::TOMORROW => ['besok', 'bsk', 'besuk'],
         BotCommand::PENDING => ['pending', 'antrean', 'antrian'],
         BotCommand::RESERVATIONS => ['reservasi', 'booking', 'jadwal'],
+        BotCommand::UNFINISHED => ['belumberes'],
+        BotCommand::QUOTA => ['kuota', 'slot'],
         BotCommand::DETAIL => ['detail', 'detil', 'rincian'],
         BotCommand::CONFIRM => ['konfirmasi', 'konfirm', 'confirm', 'approve', 'acc', 'terima', 'setujui'],
         BotCommand::CANCEL => ['batal', 'batalkan', 'batalin', 'cancel', 'tolak', 'reject'],
         BotCommand::CHECK_IN => ['checkin', 'check-in', 'cekin', 'hadir', 'datang', 'selesai'],
         BotCommand::NO_SHOW => ['tidakdatang'],
         BotCommand::DOWN_PAYMENT => ['dp'],
+        BotCommand::PAID => ['lunas'],
         BotCommand::APPLICATIONS => ['lamaran', 'pelamar', 'karier', 'karir', 'career'],
         BotCommand::PROPOSALS => ['proposal'],
         BotCommand::PARTNERSHIPS => ['partnership', 'kemitraan', 'kerjasama'],
@@ -40,7 +43,7 @@ class CommandParser
     ];
 
     /** Perintah yang juga sering muncul di obrolan, jadi tidak dijawab kalau berdiri sendiri. */
-    private const CASUAL = ['acc', 'terima', 'setujui', 'approve', 'cancel', 'tolak', 'reject', 'hadir', 'datang', 'tidakdatang', 'selesai', 'dibahas', 'bahas'];
+    private const CASUAL = ['acc', 'terima', 'setujui', 'approve', 'cancel', 'tolak', 'reject', 'hadir', 'datang', 'tidakdatang', 'lunas', 'selesai', 'dibahas', 'bahas'];
 
     /** Kata lain yang mirip perintah tetapi bukan. */
     private const NOT_COMMANDS = ['batas', 'batak', 'batang', 'batalyon', 'besar', 'besi', 'retail', 'bantu', 'bantuin', 'detik', 'dibalas', 'dibatas', 'dibawa', 'observasi', 'preservasi'];
@@ -49,7 +52,7 @@ class CommandParser
 
     private const LOOK = ['cek', 'lihat', 'liat', 'tampilkan', 'buka'];
 
-    private const LIST_FILLERS = ['jadwal', 'reservasi', 'booking', 'daftar', 'list', 'ada', 'apa', 'yang', 'yg', 'semua', 'cabang', 'di', 'untuk', 'utk', 'dong'];
+    private const LIST_FILLERS = ['sisa', 'jadwal', 'reservasi', 'booking', 'daftar', 'list', 'ada', 'apa', 'yang', 'yg', 'semua', 'cabang', 'di', 'untuk', 'utk', 'dong'];
 
     private const TARGET_FILLERS = ['reservasi', 'booking', 'yang', 'yg', 'no', 'nomor', 'nomer', 'nmr', 'kode', 'atas', 'nama', 'an', 'a/n', 'punya', 'buat', 'untuk', 'utk', 'pak', 'bu', 'kak', 'mas', 'mbak'];
 
@@ -67,11 +70,12 @@ class CommandParser
 
         // Perintah yang biasa ditulis dua kata digabung dulu, lalu dipisah lagi di finish().
         $text = (string) preg_replace(
-            ['/\bhari\s+ini\b/iu', '/\b(?:check|chek|cek)\s+in\b/iu', '/\bkerja\s+sama\b/iu', '/\b(?:(?:tidak|tdk|ga|gak|nggak|enggak|engga)\s+(?:datang|dateng|hadir)|no[\s-]?show)\b/iu'],
-            ['hariini', 'checkin', 'kerjasama', 'tidakdatang'],
+            ['/\bhari\s+ini\b/iu', '/\b(?:check|chek|cek)\s+in\b/iu', '/\bkerja\s+sama\b/iu', '/\b(?:(?:tidak|tdk|ga|gak|nggak|enggak|engga)\s+(?:datang|dateng|hadir)|no[\s-]?show)\b/iu', '/\b(?:belum|blm)\s+beres\b/iu'],
+            ['hariini', 'checkin', 'kerjasama', 'tidakdatang', 'belumberes'],
             $text,
         );
         $words = explode(' ', $text);
+        $written = count($words);
 
         while (count($words) > 1 && in_array(self::normalize($words[0]), self::OPENERS, true)) {
             array_shift($words);
@@ -92,7 +96,9 @@ class CommandParser
         [$name, $exact, $used] = $this->match($words);
 
         if ($name !== null) {
-            $casual = in_array(self::normalize($words[0]), self::CASUAL, true);
+            // "belum beres" saja bisa berarti apa pun, sedangkan "reservasi belum beres" sudah jelas.
+            $casual = in_array(self::normalize($words[0]), self::CASUAL, true)
+                || ($name === BotCommand::UNFINISHED && count($words) === $written);
 
             return $this->finish(new BotCommand($name, array_slice($words, $used), $slash, $exact, $casual));
         }
@@ -255,7 +261,7 @@ class CommandParser
     private function finish(BotCommand $command): BotCommand
     {
         // Yang tadi digabung dipisah lagi: "batal 2 hari ini tutup" dipakai utuh sebagai alasan.
-        $words = array_map(fn (string $word): string => ['hariini' => 'hari ini', 'checkin' => 'check in', 'kerjasama' => 'kerja sama', 'tidakdatang' => 'tidak datang'][$word] ?? $word, $command->words);
+        $words = array_map(fn (string $word): string => ['hariini' => 'hari ini', 'checkin' => 'check in', 'kerjasama' => 'kerja sama', 'tidakdatang' => 'tidak datang', 'belumberes' => 'belum beres'][$word] ?? $word, $command->words);
 
         if ($command->isList()) {
             $fillers = $command->isSubmissionList() ? [...self::LIST_FILLERS, 'baru', 'masuk'] : self::LIST_FILLERS;
