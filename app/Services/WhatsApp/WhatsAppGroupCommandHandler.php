@@ -496,18 +496,22 @@ class WhatsAppGroupCommandHandler
                 1 => 'RESERVASI BESOK',
                 default => 'RESERVASI',
             }, '📋', 'Belum ada reservasi.'];
-            $scope .= ' · '.$date->copy()->locale('id')->translatedFormat('D, j M');
-            $hint = 'Ketik nomornya untuk rincian dan kontak, atau *checkin 1*, *dp 2 100rb*';
+            $scope .= ' · '.$date->copy()->locale('id')->translatedFormat($date->isSameYear($today) ? 'D, j M' : 'D, j M Y');
+            $steps = match (true) {
+                $date->gt($today) => [BotCommand::CONFIRM, BotCommand::DOWN_PAYMENT],
+                $date->lt($today) => [BotCommand::CHECK_IN],
+                default => [BotCommand::CHECK_IN, BotCommand::DOWN_PAYMENT],
+            };
         } elseif ($command->name === BotCommand::PENDING) {
             $query = Reservation::query()->needsAction();
             [$title, $icon, $empty] = ['PERLU DIKONFIRMASI', '⏳', 'Semua reservasi sudah ditangani 👍'];
-            $hint = 'Ketik nomornya untuk rincian, atau *konfirmasi 1*, *batal 2 tempat penuh*';
+            $steps = [BotCommand::CONFIRM, BotCommand::CANCEL];
         } else {
             $query = Reservation::query()
                 ->whereDate('reservations.reservation_date', '>=', $today->toDateString())
                 ->whereIn('reservations.status', ReservationStatus::active());
             [$title, $icon, $empty] = ['RESERVASI MENDATANG', '📋', 'Belum ada reservasi.'];
-            $hint = 'Ketik nomornya untuk rincian dan kontak, atau *reservasi '.$today->copy()->addDays(2)->locale('id')->translatedFormat('j M').'* untuk satu tanggal';
+            $steps = null;
             $limit = self::UPCOMING_LIMIT;
         }
 
@@ -538,9 +542,39 @@ class WhatsAppGroupCommandHandler
             $lines[] = '… dan '.($total - $reservations->count()).' lagi di dashboard.';
         }
 
-        $lines[] = BotText::hint($hint);
+        $examples = $steps === null
+            ? '*reservasi '.$today->copy()->addDays(2)->locale('id')->translatedFormat('j M').'* untuk satu tanggal'
+            : $this->examples($reservations, $steps);
+        $lines[] = BotText::hint('Ketik nomornya untuk rincian dan kontak'.($examples !== '' ? ', atau '.$examples : ''));
 
         return implode("\n", $lines);
+    }
+
+    /**
+     * Contoh perintah dengan nomor yang memang ada di daftar dan masih bisa dijalankan.
+     *
+     * @param  Collection<int, Reservation>  $reservations
+     * @param  list<string>  $steps
+     */
+    private function examples(Collection $reservations, array $steps): string
+    {
+        $examples = [];
+
+        foreach ($steps as $step) {
+            $numbers = $reservations->values()
+                ->filter(fn (Reservation $r): bool => $step === BotCommand::DOWN_PAYMENT
+                    ? $this->canStill(BotCommand::CANCEL, $r) && $r->payment?->status === PaymentStatus::AwaitingConfirmation
+                    : $this->canStill($step, $r))
+                ->keys()->map(fn (int $index): int => $index + 1);
+            $number = $numbers->diff(array_keys($examples))->first() ?? $numbers->first();
+
+            if ($number !== null) {
+                $tail = [BotCommand::DOWN_PAYMENT => ' 100rb', BotCommand::CANCEL => ' tempat penuh'][$step] ?? '';
+                $examples[$number] = [...$examples[$number] ?? [], "*{$step} {$number}{$tail}*"];
+            }
+        }
+
+        return implode(', ', array_merge(...$examples));
     }
 
     /** "reservasi radit" atau "reservasi 0003". Angka yang diikuti kata lain ("reservasi 2 orang") itu obrolan. */
@@ -567,7 +601,10 @@ class WhatsAppGroupCommandHandler
         if ($records->isEmpty()) {
             $this->forgetNumbers();
 
-            return "{$header}\nTidak ada yang menunggu diproses 👍";
+            // Proposal yang disetujui dan sudah dipesankan tempatnya berlanjut sebagai reservasi.
+            return "{$header}\nTidak ada yang menunggu diproses 👍".($command->name === BotCommand::PROPOSALS && $this->submissions->hasBookedProposal($branch)
+                ? "\n".BotText::hint('Acara yang sudah disetujui ada di *reservasi*')
+                : '');
         }
 
         $shown = $records->take(self::LIST_LIMIT);

@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\WhatsApp;
 
+use App\Enums\InquiryStatus;
 use App\Enums\PaymentStatus;
 use App\Enums\ReservationStatus;
 use App\Models\Branch;
@@ -11,6 +12,7 @@ use App\Models\Inquiry;
 use App\Models\Reservation;
 use App\Notifications\ReservationNotificationKind;
 use App\Notifications\ReservationNotificationMessage;
+use App\Services\Payment\PaymentService;
 use App\Services\WhatsApp\WhatsAppGroupCommandHandler;
 use Carbon\Carbon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -97,6 +99,9 @@ class WhatsAppBotConversationTest extends TestCase
             ['resrvasi besok', 'RESERVASI BESOK'],
             ['reservasi lusa demangan', 'Belum ada reservasi.'],
             ['reservasi 31 feb', 'tidak ada'],
+            ['kemarin', 'Belum ada reservasi.'],
+            ['cek lusa', 'Belum ada reservasi.'],
+            ['reservasi kemarin soragan', 'Soragan · '],
             ['reservasi radit', 'DETAIL RESERVASI'],
             ['cek reservasi atas nama radit', 'DETAIL RESERVASI'],
             ['reservasi NABE-20261227-0003', 'DETAIL RESERVASI'],
@@ -149,6 +154,32 @@ class WhatsAppBotConversationTest extends TestCase
         $this->assertStringNotContainsString('Sari Wulan', $this->say('reservasi demangan'));
     }
 
+    public function test_petunjuk_hanya_memakai_nomor_yang_ada_dan_masih_bisa(): void
+    {
+        app(PaymentService::class)->createForReservation($this->radit, 'full', 100000);
+
+        $this->assertStringEndsWith('atau *konfirmasi 1*, *batal 2 tempat penuh*', $this->say('pending'));
+        $this->assertStringEndsWith('atau *konfirmasi 1*, *batal 1 tempat penuh*', $this->say('pending soragan'));
+        $this->assertStringEndsWith('atau *konfirmasi 1*, *dp 1 100rb*', $this->say('besok demangan'));
+        $this->assertStringEndsWith('atau *konfirmasi 1*', $this->say('besok soragan'));
+        $this->sari->update(['status' => ReservationStatus::Confirmed]);
+        $this->assertStringEndsWith('rincian dan kontak', $this->say('besok soragan'));
+
+        $this->travel(2)->days();
+        $this->assertStringEndsWith('atau *checkin 1*', $this->say('kemarin soragan'));
+        $this->sari->update(['status' => ReservationStatus::Completed]);
+        $this->assertStringEndsWith('rincian dan kontak', $this->say('kemarin soragan'));
+    }
+
+    public function test_tahun_ditulis_kalau_bukan_tahun_ini(): void
+    {
+        Carbon::setTestNow('2026-12-27 08:00:00');
+
+        $this->assertStringContainsString('Jum, 1 Jan 2027', $this->say('reservasi 1 jan'));
+        $this->assertStringContainsString('Sel, 2 Mar 2027', $this->say('reservasi 2 mar'));
+        $this->assertStringNotContainsString('2026', $this->say('reservasi 20 des'));
+    }
+
     public function test_daftar_mendatang_dibatasi_dan_menyebut_sisanya(): void
     {
         foreach (range(1, 15) as $number) {
@@ -168,10 +199,15 @@ class WhatsAppBotConversationTest extends TestCase
 
         foreach (['reservasi', 'besok', 'detail garuda'] as $text) {
             $reply = (string) $this->say($text);
-            $this->assertStringContainsString('Proposal: Garuda Motor · Riding Santuy', $reply, $text);
+            $this->assertStringContainsString('Acara: Riding Santuy · Garuda Motor (dari proposal)', $reply, $text);
             $this->assertSame(1, substr_count($reply, 'Riding Santuy'), $text);
         }
-        $this->assertStringNotContainsString('Proposal:', $this->say('reservasi soragan'));
+        $this->assertStringNotContainsString('dari proposal', $this->say('reservasi soragan'));
+
+        $this->assertStringNotContainsString('sudah disetujui', $this->say('proposal'));
+        $proposal->update(['status' => InquiryStatus::Approved]);
+        $this->assertStringContainsString('Acara yang sudah disetujui ada di *reservasi*', $this->say('proposal demangan'));
+        $this->assertStringNotContainsString('sudah disetujui', $this->say('proposal soragan'));
     }
 
     /** @return list<array{0: string}> */
@@ -184,7 +220,7 @@ class WhatsAppBotConversationTest extends TestCase
             'dp nya berapa ya', 'dp sudah masuk belum', 'detail menunya nanti aku kirim', 'bantu aku dong', 'bantuan dana cair',
             'acc ya bos', 'hadir semua kan', 'datang jam 10 ya', 'pending dulu aja kerjaannya', 'cek stok gula', 'lihat dulu ya',
             'reservasi tadi udah dibayar?', 'reservasi 2 orang', '2 reservasi belum dibayar', 'reservasi sabtu rame banget', 'observasi',
-            'reservasi besok jam berapa', 'ada reservasi masuk', 'jadwal shift', 'booking 10 orang ya',
+            'reservasi besok jam berapa', 'ada reservasi masuk', 'jadwal shift', 'booking 10 orang ya', 'kemarin rame banget', 'lusa aku libur',
         ]);
     }
 

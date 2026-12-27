@@ -6,7 +6,7 @@ use Carbon\CarbonInterface;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Str;
 
-/** Membaca tanggal yang ditulis admin: "28 des", "tgl 3", "3/1", "sabtu", atau "lusa". */
+/** Membaca tanggal yang ditulis admin: "28 des", "tgl 3", "3/1", "sabtu", "lusa", atau "kemarin". */
 final class DateReader
 {
     private const MONTHS = [
@@ -17,7 +17,7 @@ final class DateReader
 
     private const DAYS = ['minggu' => 0, 'senin' => 1, 'selasa' => 2, 'rabu' => 3, 'kamis' => 4, 'jumat' => 5, "jum'at" => 5, 'sabtu' => 6];
 
-    private const SOON = ['hari ini' => 0, 'besok' => 1, 'bsk' => 1, 'lusa' => 2];
+    private const NEARBY = ['hari ini' => 0, 'besok' => 1, 'bsk' => 1, 'lusa' => 2, 'kemarin' => -1, 'kemaren' => -1, 'kmrn' => -1];
 
     /**
      * @return array{date: Carbon|null, asked: string, rest: string}|null null kalau tidak menyebut tanggal; date null kalau tanggalnya tidak ada
@@ -31,7 +31,7 @@ final class DateReader
         $on = '(?:(?:tanggal|tgl)\s+)?';
 
         $readers = [
-            $either(self::SOON) => fn (array $m): Carbon => $today->copy()->addDays(self::SOON[$m[1]]),
+            $either(self::NEARBY) => fn (array $m): Carbon => $today->copy()->addDays(self::NEARBY[$m[1]]),
             $on.'(\d{1,2})\s*'.$either($months).'(?:\s+(\d{4}))?' => fn (array $m): ?Carbon => self::on($today, (int) $m[1], $months[$m[2]], $m[3] ?? ''),
             $on.'(\d{1,2})[\/-](\d{1,2})(?:[\/-](\d{4}|\d{2}))?' => fn (array $m): ?Carbon => self::on($today, (int) $m[1], (int) $m[2], $m[3] ?? ''),
             '(?:tanggal|tgl)\s+(\d{1,2})' => fn (array $m): ?Carbon => self::nextDayOfMonth($today, (int) $m[1]),
