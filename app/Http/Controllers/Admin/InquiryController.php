@@ -72,7 +72,8 @@ class InquiryController extends Controller
             ->get();
         $customerNotifier->sendEventBooked($inquiry, $bookedSessions);
 
-        return redirect()->route('admin.inquiries.show', $inquiry)->with('status', $count.' sesi dipesan dan kuotanya sudah terpotong.');
+        return redirect()->route('admin.inquiries.show', $inquiry)->withFragment('tempat-acara')
+            ->with('status', $count.' sesi dipesan dan masuk ke menu Reservasi.');
     }
 
     public function update(

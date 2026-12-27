@@ -70,7 +70,7 @@ class ReservationController extends Controller
         }
 
         $reservations = Reservation::query()
-            ->with(['branch', 'customer', 'capacitySlot', 'payment'])
+            ->with(['branch', 'customer', 'capacitySlot', 'payment', 'inquiry'])
             ->when($todo, fn ($query) => $query->needsAction()->orderBy('reservations.reservation_date'))
             ->when($unfinished, fn ($query) => $query->unfinished())
             ->when($date !== null, fn ($query) => $query->whereDate('reservations.reservation_date', $date))
@@ -81,6 +81,8 @@ class ReservationController extends Controller
                 $query->where(function ($inner) use ($search): void {
                     $inner->where('reservations.reservation_code', 'like', '%'.$search.'%')
                         ->orWhere('reservations.contact_name', 'like', '%'.$search.'%')
+                        ->orWhere('reservations.event_purpose', 'like', '%'.$search.'%')
+                        ->orWhereHas('inquiry', fn ($inquiry) => $inquiry->where('organization', 'like', '%'.$search.'%'))
                         ->orWhereHas('customer', function ($cust) use ($search): void {
                             $cust->where('name', 'like', '%'.$search.'%')
                                 ->orWhere('phone', 'like', '%'.$search.'%');
