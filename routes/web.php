@@ -133,48 +133,51 @@ Route::get('/admin/dashboard', [DashboardController::class, 'index'])
     ->name('admin.dashboard');
 
 Route::get('/menu', [MenuCatalogController::class, 'index'])->name('menu.index');
+// Prefix throttle unik per aksi publik: tanpa prefix, Laravel menghitung
+// per domain + IP sehingga cek kuota ikut menghabiskan jatah kirim
+// reservasi/proposal dan pelanggan bisa ditolak 429 (#198).
 // Career: papan lowongan dan lamaran (8.3, 8.4).
 Route::get('/career', [CareerController::class, 'index'])->name('career.index');
 Route::get('/career/{opening:slug}', [CareerController::class, 'show'])->name('career.show');
-Route::post('/career/{opening:slug}', [CareerController::class, 'store'])->middleware('throttle:10,1')->name('career.store');
+Route::post('/career/{opening:slug}', [CareerController::class, 'store'])->middleware('throttle:10,1,career-store')->name('career.store');
 // Partnership dan Proposal (8.5).
 Route::get('/partnership', [InquiryController::class, 'partnership'])->name('partnership.create');
 Route::get('/proposal', [InquiryController::class, 'proposal'])->name('proposal.create');
-Route::middleware('throttle:10,1')->group(function (): void {
+Route::middleware('throttle:10,1,inquiry-store')->group(function (): void {
     Route::post('/partnership', [InquiryController::class, 'store'])->name('partnership.store');
     Route::post('/proposal', [InquiryController::class, 'store'])->name('proposal.store');
 });
 
 Route::get('/status', [ReservationStatusController::class, 'index'])->name('reservation.status');
 Route::post('/status/cek', [ReservationStatusController::class, 'lookup'])
-    ->middleware('throttle:20,1')
+    ->middleware('throttle:20,1,status-lookup')
     ->name('reservation.status.lookup');
 Route::post('/status/ubah-jadwal', [ReservationStatusController::class, 'reschedule'])
-    ->middleware('throttle:20,1')
+    ->middleware('throttle:20,1,status-reschedule')
     ->name('reservation.status.reschedule');
 Route::post('/status/batalkan', [ReservationStatusController::class, 'cancel'])
-    ->middleware('throttle:20,1')
+    ->middleware('throttle:20,1,status-cancel')
     ->name('reservation.status.cancel');
 Route::post('/status/reset', [ReservationStatusController::class, 'reset'])
     ->name('reservation.status.reset');
 Route::post('/telegram/webhook', TelegramWebhookController::class)
     ->withoutMiddleware([ValidateCsrfToken::class])
-    ->middleware('throttle:60,1')
+    ->middleware('throttle:60,1,telegram-webhook')
     ->name('telegram.webhook');
 Route::post('/whatsapp/webhook', WhatsAppWebhookController::class)
     ->withoutMiddleware([ValidateCsrfToken::class])
-    ->middleware('throttle:120,1')
+    ->middleware('throttle:120,1,whatsapp-webhook')
     ->name('whatsapp.webhook');
 Route::post('/chatbot/message', [ChatbotController::class, 'message'])
-    ->middleware('throttle:30,1')
+    ->middleware('throttle:30,1,chatbot-message')
     ->name('chatbot.message');
 
 Route::get('/reservasi', [CustomerReservationController::class, 'create'])->name('reservation.create');
 Route::get('/reservasi/slots', [CustomerReservationController::class, 'slots'])
-    ->middleware('throttle:60,1')
+    ->middleware('throttle:60,1,reservation-slots')
     ->name('reservation.slots');
 Route::post('/reservasi', [CustomerReservationController::class, 'store'])
-    ->middleware(['throttle:20,1', PreventDuplicateReservation::class])
+    ->middleware(['throttle:20,1,reservation-store', PreventDuplicateReservation::class])
     ->name('reservation.store');
 
 Route::middleware(['auth', 'role:owner', 'two-factor'])->prefix('admin')->name('admin.')->group(function (): void {

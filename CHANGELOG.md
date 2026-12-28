@@ -23,6 +23,7 @@ Di akhir setiap sprint, PM memindahkan isi `[Unreleased]` ke versi baru dengan t
 ---
 
 ## [Unreleased]
+- Batas permintaan rute publik kini dihitung per aksi dengan prefix throttle unik: cek kuota tidak lagi menghabiskan jatah kirim reservasi, proposal, dan aksi publik lain, sehingga pelanggan tidak ditolak 429 padahal datanya benar. Angka batas tiap rute tidak berubah (#198)
 - Perintah baru bot WhatsApp grup admin: `kuota` (sisa kursi tiap sesi), `lunas`, dan `reservasi belum beres` (yang sudah lewat tetapi belum dicatat). Jumlah yang belum beres juga muncul di ringkasan pagi, dan `dp 0003` dibaca sebagai kode, bukan nominal. (7.2, #197)
 - Bot WhatsApp grup admin disamakan dengan web: perintah `tidak datang` untuk tamu terkonfirmasi yang jamnya sudah lewat (menggantikan `batal`), `detail` memakai email yang diisi di reservasinya, proposal yang disetujui tetap muncul sampai tempatnya dipesan, status partnership hanya diubah Owner lewat web, dan tamu yang jadwalnya sudah lewat bisa dicari dengan namanya. (7.2, #196)
 - Bot WhatsApp grup admin: `kemarin` dan `lusa` dikenali, tahun ditulis kalau bukan tahun ini, contoh perintah di bawah daftar hanya memakai nomor yang ada dan masih bisa dijalankan, dan acara dari proposal ditulis "Acara: … (dari proposal)" supaya tidak dikira proposal yang belum diproses. (7.2, #195)
