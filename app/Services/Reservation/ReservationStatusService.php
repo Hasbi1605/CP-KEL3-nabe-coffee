@@ -198,7 +198,7 @@ class ReservationStatusService
             if (($outcome['reason'] ?? null) === 'closed') {
                 return [
                     'ok' => false,
-                    'message' => 'Cabang tutup pada tanggal itu. Silakan pilih tanggal lain.',
+                    'message' => 'Cabang tutup pada jadwal itu. Silakan pilih jadwal lain.',
                     'alternatives' => [],
                 ];
             }

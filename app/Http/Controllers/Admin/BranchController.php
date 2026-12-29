@@ -5,8 +5,10 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\BranchRequest;
 use App\Models\Branch;
+use App\Models\CapacitySlot;
 use App\Services\DeletionGuard;
 use App\Services\Media\PhotoStore;
+use App\Services\Reservation\AffectedReservations;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -63,9 +65,34 @@ class BranchController extends Controller
             return $this->photoFailed();
         }
 
-        return redirect()
+        $redirect = redirect()
             ->route('admin.branches.show', $branch)
             ->with('success', 'Cabang berhasil diperbarui.');
+
+        return $branch->wasChanged(['opens_at', 'closes_at']) ? $this->warnOutsideHours($redirect, $branch) : $redirect;
+    }
+
+    /** Sesi yang tidak lagi muat di jam buka baru berhenti bisa dipesan, jadi Owner harus tahu. */
+    private function warnOutsideHours(RedirectResponse $redirect, Branch $branch): RedirectResponse
+    {
+        $slotIds = $branch->capacitySlots()
+            ->whereDate('date', '>=', today())
+            ->get()
+            ->filter(fn (CapacitySlot $slot): bool => $slot->setRelation('branch', $branch)->isOutsideOpeningHours())
+            ->pluck('id');
+
+        if ($slotIds->isEmpty()) {
+            return $redirect;
+        }
+
+        $reservations = AffectedReservations::forSlots($slotIds);
+
+        return $redirect->with('affected_reservations', AffectedReservations::notice(
+            "{$slotIds->count()} sesi kuota di luar jam buka baru dan tidak bisa dipesan lagi."
+                .($reservations->isEmpty() ? '' : " Ada {$reservations->count()} reservasi di sesi itu. Hubungi pelanggannya, reservasi tidak dibatalkan otomatis."),
+            $reservations,
+            5,
+        ));
     }
 
     public function destroy(Branch $branch): RedirectResponse

@@ -296,7 +296,7 @@ class ReservationController extends Controller
 
                 if ($availability['is_closed']) {
                     throw ValidationException::withMessages([
-                        'reservation_date' => 'Cabang tutup pada tanggal itu. Pilih tanggal lain.',
+                        'reservation_date' => 'Cabang tutup pada jadwal itu. Pilih jadwal lain.',
                     ]);
                 }
 

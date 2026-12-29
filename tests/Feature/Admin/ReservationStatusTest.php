@@ -178,9 +178,29 @@ class ReservationStatusTest extends TestCase
         ]);
     }
 
+    public function test_check_in_sebelum_hari_kunjungan_ditolak(): void
+    {
+        $slot = $this->slotFor(Branch::factory()->create(), today()->addDay()->toDateString(), '09:00:00');
+        $reservation = Reservation::factory()->forStatus(ReservationStatus::Confirmed)->create([
+            'branch_id' => $slot->branch_id,
+            'capacity_slot_id' => $slot->id,
+            'reservation_date' => today()->addDay()->toDateString(),
+        ]);
+        $checkIn = route('admin.reservations.check-in', $reservation);
+
+        $this->actingAs($this->owner())->get(route('admin.reservations.show', $reservation))->assertOk()->assertDontSee($checkIn, false);
+        $this->post($checkIn)->assertSessionHasErrors('status');
+        $this->assertSame(ReservationStatus::Confirmed, $reservation->fresh()->status);
+
+        $this->travelTo(today()->addDay()->setTime(8, 0));
+        $this->get(route('admin.reservations.show', $reservation))->assertOk()->assertSee($checkIn, false);
+        $this->post($checkIn)->assertSessionHasNoErrors();
+        $this->assertSame(ReservationStatus::Completed, $reservation->fresh()->status);
+    }
+
     public function test_owner_dapat_check_in_reservasi_yang_dikonfirmasi(): void
     {
-        $reservation = Reservation::factory()->forStatus(ReservationStatus::Confirmed)->create();
+        $reservation = Reservation::factory()->forStatus(ReservationStatus::Confirmed)->create(['reservation_date' => today()]);
 
         $response = $this->actingAs($this->owner())
             ->post(route('admin.reservations.check-in', $reservation));

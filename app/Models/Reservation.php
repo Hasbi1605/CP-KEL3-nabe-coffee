@@ -121,6 +121,12 @@ class Reservation extends Model
         return Carbon::parse($this->reservation_date->toDateString().' '.$this->capacitySlot->start_time)->isPast();
     }
 
+    /** Kehadiran baru bisa dicatat mulai hari kunjungannya. */
+    public function canCheckIn(): bool
+    {
+        return $this->status->canTransitionTo(ReservationStatus::Completed) && $this->reservation_date->lte(today());
+    }
+
     /** Reservasi batal yang uangnya sudah masuk tetapi belum dicatat dikembalikan atau hangus. */
     public function hasUnsettledMoney(): bool
     {

@@ -54,6 +54,10 @@ class ReservationStatusRequest extends FormRequest
                 return;
             }
 
+            if ($target === ReservationStatus::Completed && ! $reservation->canCheckIn()) {
+                $validator->errors()->add('status', 'Check-in baru bisa dicatat pada hari kunjungan, '.$reservation->reservation_date->translatedFormat('j F Y').'.');
+            }
+
             if ($this->isNoShow() && ($reservation->status !== ReservationStatus::Confirmed || ! $reservation->hasStarted())) {
                 $validator->errors()->add('status', 'Tidak datang hanya bisa dicatat setelah jam reservasi yang sudah dikonfirmasi dimulai.');
             }

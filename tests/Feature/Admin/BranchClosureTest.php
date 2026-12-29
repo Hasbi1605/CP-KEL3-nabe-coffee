@@ -111,7 +111,7 @@ class BranchClosureTest extends TestCase
 
         DB::enableQueryLog();
         $batch = $service->checkAvailabilityBatch($slots);
-        $this->assertCount(2, DB::getQueryLog());
+        $this->assertCount(3, DB::getQueryLog());
         DB::disableQueryLog();
 
         $this->assertSame([false, true, true, false, false], $slots->map(fn ($slot) => $batch[$slot->id]['is_closed'])->all());
@@ -130,7 +130,7 @@ class BranchClosureTest extends TestCase
         $this->close();
 
         $this->post(route('reservation.store'), $this->bookingData($slot))
-            ->assertSessionHasErrors(['reservation_time' => 'Cabang tutup pada tanggal itu. Silakan pilih tanggal atau cabang lain.']);
+            ->assertSessionHasErrors(['reservation_time' => 'Cabang tutup pada jadwal itu. Silakan pilih jadwal atau cabang lain.']);
         $this->assertDatabaseCount('reservations', 0);
     }
 
@@ -139,7 +139,7 @@ class BranchClosureTest extends TestCase
         $slot = $this->slot();
         $this->close();
 
-        $this->expectExceptionMessage('Cabang tutup pada tanggal itu.');
+        $this->expectExceptionMessage('Cabang tutup pada jadwal itu.');
         app(ReservationCreatorInterface::class)->createPending($this->bookingData($slot));
     }
 
@@ -192,7 +192,7 @@ class BranchClosureTest extends TestCase
 
         $outcome = app(ReservationStatusService::class)->reschedule($reservation, $target);
         $this->assertFalse($outcome['ok']);
-        $this->assertSame('Cabang tutup pada tanggal itu. Silakan pilih tanggal lain.', $outcome['message']);
+        $this->assertSame('Cabang tutup pada jadwal itu. Silakan pilih jadwal lain.', $outcome['message']);
         $this->assertSame([], $outcome['alternatives']);
         $this->assertNotSame($target->id, $reservation->refresh()->capacity_slot_id);
 
@@ -231,7 +231,7 @@ class BranchClosureTest extends TestCase
         $this->post(route('admin.reservations.reschedule', $reservation), [
             'reservation_date' => $target->date->toDateString(),
             'reservation_time' => '13:00',
-        ])->assertSessionHasErrors(['reservation_date' => 'Cabang tutup pada tanggal itu. Pilih tanggal lain.']);
+        ])->assertSessionHasErrors(['reservation_date' => 'Cabang tutup pada jadwal itu. Pilih jadwal lain.']);
         $this->assertNotSame($target->id, $reservation->refresh()->capacity_slot_id);
     }
 

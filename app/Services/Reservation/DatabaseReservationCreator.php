@@ -76,7 +76,7 @@ class DatabaseReservationCreator implements ReservationCreatorInterface
 
             if ($availability['is_closed']) {
                 throw ValidationException::withMessages([
-                    'reservation_time' => 'Cabang tutup pada tanggal itu. Silakan pilih tanggal atau cabang lain.',
+                    'reservation_time' => 'Cabang tutup pada jadwal itu. Silakan pilih jadwal atau cabang lain.',
                 ]);
             }
 

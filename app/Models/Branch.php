@@ -97,6 +97,15 @@ class Branch extends Model
         return [$opens, $closes <= $opens ? $closes + 1440 : $closes];
     }
 
+    /** Rentang jam itu seluruhnya di dalam jam operasional. Cabang tanpa jam dianggap selalu buka. */
+    public function isOpenDuring(string $startTime, string $endTime): bool
+    {
+        $hours = $this->operatingMinutes();
+        $minutes = fn (string $time): int => (int) substr($time, 0, 2) * 60 + (int) substr($time, 3, 2);
+
+        return $hours === null || ($minutes($startTime) >= $hours[0] && $minutes($endTime) <= $hours[1]);
+    }
+
     public function menus()
     {
         return $this->hasMany(Menu::class);

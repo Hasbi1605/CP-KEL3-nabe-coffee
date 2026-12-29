@@ -13,7 +13,7 @@
         <button type="submit" data-loading-text="Memproses..." class="act act-main">Terima</button>
     </form>
 @endif
-@if ($reservation->status->canTransitionTo(\App\Enums\ReservationStatus::Completed))
+@if ($reservation->canCheckIn())
     <form method="POST" action="{{ route('admin.reservations.check-in', $reservation) }}" data-submit-guard data-keep-scroll data-confirm="{{ $reservation->contactName() }} sudah datang? Reservasi akan ditandai selesai." data-confirm-label="Ya, sudah datang">
         @csrf
         <button type="submit" data-loading-text="Memproses..." class="act act-main">Check-in</button>

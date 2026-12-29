@@ -515,7 +515,7 @@ document.addEventListener('DOMContentLoaded', function () {
             const p = document.createElement('p');
             p.className = 'text-[12px] text-ink';
             p.textContent = isClosed
-                ? 'Silakan pilih tanggal atau cabang lain.'
+                ? 'Silakan pilih jadwal atau cabang lain.'
                 : 'Slot yang dipilih tidak mencukupi untuk jumlah tamu saat ini. Silakan pilih jam lain yang tersedia atau hubungi admin cabang untuk penyesuaian rombongan.';
             alternativesList.appendChild(p);
             return;
@@ -655,8 +655,8 @@ document.addEventListener('DOMContentLoaded', function () {
                 // atau bila seluruh slot pada tanggal ini penuh (is_full dari
                 // server) agar pembeli tetap punya jalan keluar (PR #99).
                 const effectiveIsFull = activeSlot ? !activeSlot.is_available : Boolean(data.is_full);
-                // Penutupan berlaku untuk seluruh jam pada tanggal itu.
-                renderAlternatives(effectiveIsFull, effectiveIsFull ? (data.alternatives || []) : [], false, data.slots[0].is_closed);
+                renderAlternatives(effectiveIsFull, effectiveIsFull ? (data.alternatives || []) : [], false,
+                    activeSlot ? activeSlot.is_closed : data.slots.every(function (slot) { return slot.is_closed; }));
             })
             .catch(function () {
                 if (requestSeq !== slotsRequestSeq) return;
@@ -868,7 +868,7 @@ document.addEventListener('DOMContentLoaded', function () {
             }
             if (selectedSlotBtn.getAttribute('data-slot-available') === '0') {
                 showError(selectedSlotBtn.getAttribute('data-slot-closed') === '1'
-                    ? 'Cabang tutup pada tanggal itu. Silakan pilih tanggal atau cabang lain.'
+                    ? 'Cabang tutup pada jadwal itu. Silakan pilih jadwal atau cabang lain.'
                     : 'Slot jam yang dipilih sudah penuh atau sisa kuota tidak mencukupi. Silakan pilih jam atau cabang lain yang tersedia.');
                 return false;
             }

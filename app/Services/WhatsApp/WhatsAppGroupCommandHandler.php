@@ -365,7 +365,7 @@ class WhatsAppGroupCommandHandler
             BotCommand::CONFIRM => $reservation->status->canTransitionTo(ReservationStatus::Confirmed),
             // Sama dengan tombol di web: tamu terkonfirmasi yang jamnya sudah lewat dicatat "tidak datang", bukan batal.
             BotCommand::CANCEL => $reservation->status->canTransitionTo(ReservationStatus::Canceled) && ! $this->canStill(BotCommand::NO_SHOW, $reservation),
-            BotCommand::CHECK_IN => $reservation->status->canTransitionTo(ReservationStatus::Completed),
+            BotCommand::CHECK_IN => $reservation->canCheckIn(),
             BotCommand::NO_SHOW => $reservation->status === ReservationStatus::Confirmed && $reservation->hasStarted(),
             default => true,
         };
@@ -375,7 +375,6 @@ class WhatsAppGroupCommandHandler
     private function offers(string $name, Reservation $reservation): bool
     {
         return match ($name) {
-            BotCommand::CHECK_IN => $this->canStill($name, $reservation) && $reservation->reservation_date->lte(today()),
             BotCommand::DOWN_PAYMENT => in_array($reservation->status->value, ReservationStatus::active(), true)
                 && $reservation->payment?->status === PaymentStatus::AwaitingConfirmation,
             BotCommand::PAID => $reservation->status !== ReservationStatus::Canceled
@@ -882,6 +881,10 @@ class WhatsAppGroupCommandHandler
 
         if (! $reservation->status->canTransitionTo(ReservationStatus::Completed)) {
             return $this->result('⚠️', "Check-in {$name} gagal karena statusnya {$reservation->status->label()}.", $reservation);
+        }
+
+        if (! $reservation->canCheckIn()) {
+            return $this->result('⚠️', "Check-in {$name} baru bisa dicatat pada hari kunjungan.", $reservation);
         }
 
         $reservation->update(['status' => ReservationStatus::Completed]);

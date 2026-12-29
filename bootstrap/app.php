@@ -4,6 +4,7 @@ use App\Http\Middleware\EnsureAccountActive;
 use App\Http\Middleware\EnsureOwner;
 use App\Http\Middleware\EnsureTwoFactorVerified;
 use App\Http\Middleware\EnsureUserRole;
+use App\Http\Middleware\PreventPageCaching;
 use App\Http\Middleware\SecurityHeaders;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
@@ -18,7 +19,7 @@ return Application::configure(basePath: dirname(__DIR__))
     )
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->append(SecurityHeaders::class);
-        $middleware->web(append: [EnsureAccountActive::class]);
+        $middleware->web(append: [PreventPageCaching::class, EnsureAccountActive::class]);
 
         // Percayai reverse proxy lokal (Nginx di EC2) agar HTTPS & IP klien terbaca benar.
         $middleware->trustProxies(

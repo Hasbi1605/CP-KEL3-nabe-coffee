@@ -7,6 +7,7 @@ use App\Models\BranchClosure;
 use App\Models\CapacitySlot;
 use App\Models\Reservation;
 use Carbon\Carbon;
+use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
@@ -37,8 +38,8 @@ class QuotaService
     }
 
     /**
-     * Cek ketersediaan banyak slot dengan 2 query (tamu terbooked dan
-     * penutupan cabang), berapa pun jumlah slotnya.
+     * Cek ketersediaan banyak slot dengan 3 query (tamu terbooked,
+     * penutupan cabang, dan jam buka cabang), berapa pun jumlah slotnya.
      *
      * @param  Collection<int, CapacitySlot>  $slots
      * @return array<int, array<string, mixed>>
@@ -64,17 +65,21 @@ class QuotaService
             ->whereDate('date_to', '>=', $dates->min())
             ->get();
 
+        (new EloquentCollection($slots->all()))->loadMissing('branch');
+
         $results = [];
         foreach ($slots as $slot) {
             $date = $dates[$slot->id];
             $closure = $closures->first(fn (BranchClosure $closure): bool => $closure->covers((int) $slot->branch_id, $date));
+            $isOutsideHours = $slot->isOutsideOpeningHours();
+            $isClosed = $closure !== null || $isOutsideHours;
             $bookedGuests = (int) ($bookedMap[$slot->id] ?? 0);
 
             // Sisa kuota tidak boleh negatif
             $remaining = max(0, $slot->max_quota - $bookedGuests - $slot->estimated_walk_in);
             $used = $slot->max_quota - $remaining;
 
-            if ($closure !== null) {
+            if ($isClosed) {
                 $remaining = 0;
             }
 
@@ -89,8 +94,8 @@ class QuotaService
                 'estimated_walk_in' => $slot->estimated_walk_in,
                 'remaining_quota' => $remaining,
                 'is_available' => $remaining > 0,
-                'is_closed' => $closure !== null,
-                'closure_reason' => $closure?->reason,
+                'is_closed' => $isClosed,
+                'closure_reason' => $closure === null && $isOutsideHours ? 'Di luar jam buka' : $closure?->reason,
                 // 0.00–1.00, estimasi kepadatan slot; penutupan tidak dihitung sebagai keramaian.
                 'density' => $slot->max_quota > 0 ? round($used / $slot->max_quota, 2) : 0,
             ];

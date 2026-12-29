@@ -23,6 +23,22 @@ class SecurityHeadersAndOpsTest extends TestCase
             ->assertHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
     }
 
+    public function test_halaman_akun_yang_login_tidak_disimpan_browser(): void
+    {
+        $this->get(route('login'))->assertOk();
+        $this->assertStringNotContainsString('no-store', (string) $this->get('/')->headers->get('Cache-Control'));
+
+        $this->actingAs(User::factory()->owner()->create([
+            'two_factor_secret' => 'JBSWY3DPEHPK3PXP',
+            'two_factor_confirmed_at' => now(),
+        ]))->withSession(['two_factor.passed' => true]);
+
+        foreach (['admin.dashboard', 'admin.reservations.index', 'admin.users.index'] as $route) {
+            $response = $this->get(route($route))->assertOk();
+            $this->assertStringContainsString('no-store', (string) $response->headers->get('Cache-Control'), $route);
+        }
+    }
+
     public function test_validasi_batas_numerik_dan_url_http_pada_crud_master(): void
     {
         $owner = User::factory()->owner()->create([

@@ -1,4 +1,4 @@
-{{-- Reservasi yang pelanggannya perlu dihubungi (menu habis atau cabang tutup). --}}
+{{-- Reservasi yang pelanggannya perlu dihubungi (menu habis, cabang tutup, atau jam buka berubah). --}}
 <div class="mb-4 rounded-[5px] border border-gold bg-white px-4 py-3 text-[14px] text-ink" role="alert">
     <p class="font-bold">{{ $notice['message'] }}</p>
     <ul class="mt-1">
