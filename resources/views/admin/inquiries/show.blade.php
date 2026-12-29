@@ -102,11 +102,12 @@
         @endif
 
         @can('delete', $inquiry)
+            @php $upcoming = $booked->where('status', '!=', \App\Enums\ReservationStatus::Completed)->count(); @endphp
             @include('admin.partials.delete-zone', [
                 'title' => 'Hapus pengajuan',
-                'explanation' => 'Data pengirim dan berkas PDF ikut terhapus permanen.',
+                'explanation' => 'Data pengirim dan berkas PDF ikut terhapus permanen.'.($upcoming > 0 ? ' Reservasinya tidak ikut batal dan tetap memakai kuota. Batalkan dulu bila acaranya tidak jadi.' : ''),
                 'action' => route('admin.inquiries.destroy', $inquiry),
-                'confirm' => 'Hapus pengajuan '.$inquiry->code.'? Tindakan ini tidak dapat dibatalkan.',
+                'confirm' => 'Hapus pengajuan '.$inquiry->code.'?'.($upcoming > 0 ? " {$upcoming} sesi yang sudah dipesan tetap memakai kuota." : '').' Tindakan ini tidak dapat dibatalkan.',
                 'buttonLabel' => 'Hapus Pengajuan',
             ])
         @endcan

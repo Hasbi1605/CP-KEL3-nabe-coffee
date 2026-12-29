@@ -96,8 +96,7 @@ class CapacitySlotController extends Controller
             $existing = CapacitySlot::query()
                 ->where('branch_id', $data['branch_id'])
                 ->whereBetween(DB::raw('DATE(date)'), [$data['date'], $until])
-                ->whereRaw('TIME(start_time) = ?', [$data['start_time']])
-                ->whereRaw('TIME(end_time) = ?', [$data['end_time']])
+                ->overlapping($data['start_time'], $data['end_time'])
                 ->pluck('date')
                 ->map(fn ($date): string => $date->toDateString())
                 ->flip();
@@ -117,7 +116,7 @@ class CapacitySlotController extends Controller
             ->route('admin.capacity-slots.index', ['branch_id' => $data['branch_id'], 'date_from' => $data['date'], 'date_to' => $until])
             ->with($created > 0 ? 'success' : 'error', $created > 0
                 ? "{$created} sesi kuota berhasil dibuat.".($skipped > 0 ? " {$skipped} tanggal dilewati karena sudah ada." : '')
-                : 'Semua tanggal pada rentang ini sudah punya sesi dengan jam yang sama.');
+                : 'Semua tanggal pada rentang ini sudah punya sesi di jam itu.');
     }
 
     public function extend(ExtendQuotaRequest $request, QuotaExtensionService $extension): RedirectResponse

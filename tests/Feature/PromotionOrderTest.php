@@ -14,6 +14,7 @@ use App\Services\Menu\MenuCatalogService;
 use App\Services\Payment\PaymentService;
 use App\Services\Promotion\PromotionService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Testing\TestResponse;
 use Tests\TestCase;
 
@@ -282,5 +283,76 @@ class PromotionOrderTest extends TestCase
         $rows = app(PromotionService::class)->availability($this->bundle());
 
         $this->assertSame([[true, 45000, []], [false, null, ['Croffle']]], array_map(fn (array $row): array => [$row['available'], $row['normal'], $row['missing']], $rows));
+    }
+
+    private function rename(string $from, string $to, Branch $branch): TestResponse
+    {
+        Storage::fake('local');
+        $menu = Menu::query()->findOrFail($this->menuId($from, $branch));
+
+        return $this->put(route('admin.menus.update', $menu), [
+            'branch_id' => $branch->id, 'name' => $to, 'category' => $menu->category, 'price' => $menu->price,
+            'tags' => implode(',', $menu->tags), 'is_available' => '1',
+        ])->assertSessionHasNoErrors();
+    }
+
+    public function test_promos_follow_a_renamed_menu(): void
+    {
+        $discount = $this->discount(['applies_to' => 'menus', 'items' => [['name' => 'Eskopsu Nabe']]]);
+        $bundle = $this->bundle();
+        $elsewhere = $this->bundle(['title' => 'Paket Batikan', 'branch_id' => $this->batikan->id]);
+        $names = fn (Promotion $promotion): array => array_column($promotion->refresh()->items, 'name');
+        $this->actingAsOwner();
+
+        // Batikan masih memakai nama lama: diskon mencakup keduanya, paket menunggu dan Owner diberi tahu.
+        $this->rename('Eskopsu Nabe', 'Eskopsu Baru', $this->soragan)->assertSessionHas('error', fn (string $text): bool => str_contains($text, 'Paket Ngopi') && ! str_contains($text, 'Paket Batikan'));
+        $this->assertSame(['Eskopsu Nabe', 'Eskopsu Baru'], $names($discount));
+        $this->assertSame(['Eskopsu Nabe', 'Croffle'], $names($bundle));
+        $this->assertSame(['Eskopsu Nabe', 'Croffle'], $names($elsewhere));
+
+        $this->rename('Eskopsu Nabe', 'Eskopsu Baru', $this->batikan)->assertSessionMissing('error');
+        $this->assertSame(['Eskopsu Baru'], $names($discount));
+        $this->assertSame(['Eskopsu Baru', 'Croffle'], $names($bundle));
+        $this->assertSame(['Eskopsu Baru', 'Croffle'], $names($elsewhere));
+        $this->order(['promo:'.$bundle->id => 1])->assertSessionHasNoErrors();
+    }
+
+    public function test_upcoming_promo_applies_to_visits_inside_its_period_only(): void
+    {
+        $period = ['starts_at' => today()->addDays(8), 'ends_at' => today()->addDays(12)];
+        $this->discount($period);
+        $bundle = $this->bundle($period);
+        $coffee = $this->menuId('Eskopsu Nabe').':Regular';
+
+        $this->order([$coffee => 1])->assertSessionHasNoErrors();
+        $this->order(['promo:'.$bundle->id => 1])->assertSessionHasErrors('preorder_items');
+        $this->order([$coffee => 1, 'promo:'.$bundle->id => 1], days: 10)->assertSessionHasNoErrors();
+        $this->assertSame([20000, 16000 + 38000], Reservation::query()->orderBy('id')->get()->map(fn (Reservation $reservation): int => (int) $reservation->items->sum('subtotal'))->all());
+
+        // Katalog dan beranda belum menampilkannya.
+        $this->assertSame(20000, app(MenuCatalogService::class)->catalog(['branch_id' => $this->batikan->id])->first()['sale']);
+        $this->get(route('home'))->assertDontSee('Diskon Kopi');
+    }
+
+    public function test_bundle_price_is_compared_with_the_branch_it_is_sold_in(): void
+    {
+        Menu::factory()->create(['branch_id' => $this->batikan->id, 'name' => 'Croffle', 'category' => 'snack', 'price' => 15000, 'tags' => [], 'is_available' => true]);
+        $input = ['title' => 'Paket Croffle', 'kind' => 'bundle', 'price' => 20000, 'items' => [['menu' => 'Croffle', 'quantity' => 1]],
+            'starts_at' => now()->format('Y-m-d\TH:i'), 'ends_at' => now()->addDay()->format('Y-m-d\TH:i')];
+        $this->actingAsOwner();
+
+        $this->post(route('admin.promotions.store'), $input + ['branch_id' => $this->soragan->id])->assertSessionHasNoErrors();
+        $this->post(route('admin.promotions.store'), $input + ['branch_id' => $this->batikan->id])->assertSessionHasErrors('price');
+        $this->post(route('admin.promotions.store'), $input)->assertSessionHasErrors('price');
+    }
+
+    public function test_a_branch_cannot_have_two_menus_with_the_same_name(): void
+    {
+        $input = ['name' => 'croffle', 'category' => 'snack', 'price' => 1000];
+        $this->actingAsOwner();
+
+        $this->post(route('admin.menus.store'), $input + ['branch_id' => $this->soragan->id])->assertSessionHasErrors('name');
+        $this->post(route('admin.menus.store'), $input + ['branch_id' => $this->batikan->id])->assertSessionHasNoErrors();
+        $this->rename('Croffle', 'CROFFLE', $this->soragan);
     }
 }

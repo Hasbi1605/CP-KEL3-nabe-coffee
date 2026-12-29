@@ -47,7 +47,7 @@ class StoreInquiryRequest extends FormRequest
 
         return $rules + [
             'event_name' => ['required', 'string', 'max:150'],
-            'event_date' => ['required', 'date_format:Y-m-d', 'after:today'],
+            'event_date' => ['required', 'date_format:Y-m-d', 'after:today', 'before_or_equal:'.today()->addYear()->toDateString()],
             'guests' => ['required', 'integer', 'min:1', 'max:200'],
             'branch_id' => ['required', 'integer', 'exists:branches,id'],
             'facilities' => ['nullable', 'array'],
@@ -72,6 +72,7 @@ class StoreInquiryRequest extends FormRequest
             'attachment.mimes' => 'Berkas harus berformat PDF.',
             'attachment.max' => 'Ukuran berkas maksimal 2 MB.',
             'event_date.date_format' => 'Tanggal acara tidak valid.',
+            'event_date.before_or_equal' => 'Tanggal acara paling jauh setahun dari sekarang.',
             'event_date.after' => 'Tanggal acara paling cepat besok.',
             'guests.integer' => 'Jumlah orang harus berupa angka.',
             'guests.min' => 'Jumlah orang minimal 1.',

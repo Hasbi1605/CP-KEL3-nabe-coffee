@@ -21,9 +21,10 @@ class MenuCatalogService
      * rentang harga, cabang, dan kata kunci nama/tag.
      *
      * @param  array{category?: string|null, max_price?: int|string|null, branch_id?: int|string|null, search?: string|null}  $filters
+     * @param  bool  $forVisits  sertakan promo yang belum mulai, untuk formulir reservasi
      * @return Collection<int, array> bentuk array untuk komponen menu-card
      */
-    public function catalog(array $filters = [], bool $deduplicateAcrossBranches = false): Collection
+    public function catalog(array $filters = [], bool $deduplicateAcrossBranches = false, bool $forVisits = false): Collection
     {
         // Menandai cabang yang sedang punya promo, untuk catatan di langkah pre-order.
         // Hanya promo berupa pengumuman; paket dan diskon sudah terlihat di harganya.
@@ -36,7 +37,7 @@ class MenuCatalogService
             ->all();
         $hasGlobalPromotion = in_array(0, $promotionBranchIds, true);
 
-        $orderable = $this->promotions->orderableNow();
+        $orderable = $forVisits ? $this->promotions->orderable() : $this->promotions->orderableNow();
 
         $items = $this->query($filters)
             ->orderByDesc('is_best_seller')

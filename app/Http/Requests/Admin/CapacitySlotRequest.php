@@ -31,7 +31,7 @@ class CapacitySlotRequest extends FormRequest
     {
         return [
             'branch_id' => ['required', 'exists:branches,id'],
-            'date' => ['required', 'date'],
+            'date' => ['required', 'date', ...$this->dateMustBeUpcoming()],
             'start_time' => ['required', 'date_format:H:i', 'before:end_time'],
             'end_time' => ['required', 'date_format:H:i', 'after:start_time'],
             'max_quota' => ['required', 'integer', 'min:1', 'max:1000'],
@@ -40,6 +40,18 @@ class CapacitySlotRequest extends FormRequest
                 ? ['prohibited']
                 : ['nullable', 'date_format:Y-m-d', 'after_or_equal:date', 'before_or_equal:'.$this->lastRepeatDate()],
         ];
+    }
+
+    /**
+     * Sesi lama tetap bisa diubah selama tanggalnya tidak diganti.
+     *
+     * @return list<string>
+     */
+    private function dateMustBeUpcoming(): array
+    {
+        $slot = $this->route('slot');
+
+        return $slot instanceof CapacitySlot && $slot->date->toDateString() === $this->input('date') ? [] : ['after_or_equal:today'];
     }
 
     /** Kuota paling banyak dibuat sekaligus untuk tiga bulan. */
@@ -80,6 +92,8 @@ class CapacitySlotRequest extends FormRequest
             // Pada pembuatan berulang, tanggal yang sudah ada cukup dilewati oleh controller.
             if (! $this->repeats() && $query->exists()) {
                 $validator->errors()->add('branch_id', 'Kuota untuk cabang, tanggal, dan jam ini sudah ada.');
+            } elseif (! $this->repeats()) {
+                $this->validateOverlap($validator, $slot instanceof CapacitySlot ? $slot : null);
             }
 
             $this->validateOpeningHours($validator, $slot instanceof CapacitySlot ? $slot : null);
@@ -115,6 +129,33 @@ class CapacitySlotRequest extends FormRequest
                 }
             }
         });
+    }
+
+    /** Sesi yang jamnya beririsan menjual kursi yang sama dua kali. Sesi lama yang jadwalnya tidak diganti dibiarkan. */
+    private function validateOverlap(Validator $validator, ?CapacitySlot $slot): void
+    {
+        $date = (string) $this->input('date');
+        $start = (string) $this->toSeconds($this->input('start_time'));
+        $end = (string) $this->toSeconds($this->input('end_time'));
+
+        if ($validator->errors()->hasAny(['branch_id', 'date', 'start_time', 'end_time']) || ($slot !== null
+            && $slot->branch_id === $this->integer('branch_id')
+            && $slot->date->toDateString() === $date
+            && CapacitySlot::normalizeTime((string) $slot->start_time) === $start
+            && CapacitySlot::normalizeTime((string) $slot->end_time) === $end)) {
+            return;
+        }
+
+        $other = CapacitySlot::query()
+            ->where('branch_id', $this->integer('branch_id'))
+            ->whereDate('date', $date)
+            ->overlapping($start, $end)
+            ->when($slot !== null, fn ($query) => $query->whereKeyNot($slot->id))
+            ->first();
+
+        if ($other !== null) {
+            $validator->errors()->add('start_time', "Jamnya bertabrakan dengan sesi {$other->timeLabel()} di tanggal yang sama.");
+        }
     }
 
     /** Kapasitas sesi lama tetap bisa diubah selama cabang dan jamnya tidak diganti. */
@@ -181,6 +222,7 @@ class CapacitySlotRequest extends FormRequest
             'repeat_until.date_format' => 'Tanggal akhir harus berupa tanggal yang valid.',
             'repeat_until.after_or_equal' => 'Tanggal akhir tidak boleh sebelum tanggal mulai.',
             'repeat_until.before_or_equal' => 'Kuota paling banyak dibuat untuk tiga bulan sekaligus.',
+            'date.after_or_equal' => 'Tanggal kuota tidak boleh sudah lewat.',
             'date.date' => 'Tanggal harus berupa tanggal yang valid.',
             'start_time.required' => 'Jam mulai wajib diisi.',
             'start_time.date_format' => 'Jam mulai harus dalam format jam:menit, contoh 09:00.',

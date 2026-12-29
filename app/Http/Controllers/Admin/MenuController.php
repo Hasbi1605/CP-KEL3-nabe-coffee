@@ -10,6 +10,7 @@ use App\Services\DeletionGuard;
 use App\Services\Media\PhotoStore;
 use App\Services\Menu\FeaturedMenuService;
 use App\Services\Menu\MenuPriceService;
+use App\Services\Promotion\PromotionService;
 use App\Services\Reservation\AffectedReservations;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -117,7 +118,7 @@ class MenuController extends Controller
         return view('admin.menus.edit', compact('menu', 'branches', 'siblings'));
     }
 
-    public function update(MenuRequest $request, Menu $menu, MenuPriceService $prices, FeaturedMenuService $featured): RedirectResponse
+    public function update(MenuRequest $request, Menu $menu, MenuPriceService $prices, FeaturedMenuService $featured, PromotionService $promotions): RedirectResponse
     {
         $data = $request->safe()->except('apply_to');
         $applyTo = $request->validated('apply_to') ?? [];
@@ -127,6 +128,7 @@ class MenuController extends Controller
 
         $oldPhoto = $menu->photo;
         $newPhotoPath = null;
+        $leftBundles = [];
 
         if ($request->hasFile('photo')) {
             // Simpan foto baru dulu. Foto lama baru dihapus setelah
@@ -148,8 +150,12 @@ class MenuController extends Controller
         }
 
         try {
-            $branchCount = DB::transaction(function () use ($menu, $data, $applyTo, $prices): int {
+            $branchCount = DB::transaction(function () use ($menu, $data, $applyTo, $prices, $oldName, $promotions, &$leftBundles): int {
                 $menu->update($data);
+
+                if ($menu->name !== $oldName) {
+                    $leftBundles = $promotions->renameMenu($oldName, $menu);
+                }
 
                 return $applyTo === [] ? 0 : $prices->apply($menu, $applyTo);
             });
@@ -175,6 +181,10 @@ class MenuController extends Controller
             ->route('admin.menus.show', $menu)
             ->with('success', 'Menu berhasil diperbarui.'
                 .($branchCount > 0 ? " Harga juga diterapkan ke {$branchCount} cabang lain." : ''));
+
+        if ($leftBundles !== []) {
+            $redirect->with('error', 'Paket '.implode(', ', $leftBundles)." masih memakai nama {$oldName} karena cabang lain belum diganti. Ganti juga di sana, atau ubah isi paketnya.");
+        }
 
         return $menu->wasChanged('is_available') && ! $menu->is_available
             ? $this->warnSoldOut($redirect, $menu)

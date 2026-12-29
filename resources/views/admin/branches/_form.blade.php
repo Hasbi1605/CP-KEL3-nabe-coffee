@@ -63,7 +63,7 @@
             >
             <p class="mt-1.5 text-[12px] text-muted" data-image-preview-label="branch-photo">{{ $branch?->imageUrl() ? 'Foto saat ini. Unggah file baru untuk menggantinya.' : 'Pratinjau foto yang dipilih.' }}</p>
         </div>
-        <input type="file" id="photo" name="photo" accept="image/*"
+        <input type="file" id="photo" name="photo" accept=".jpg,.jpeg,.png,.webp"
             data-image-preview="branch-photo"
             class="{{ $controlClass }} {{ $stateClass('photo') }} file:mr-3 file:cursor-pointer file:rounded-[5px] file:border-0 file:bg-cream file:px-3 file:py-1.5 file:text-[12px] file:font-bold file:text-primary"
             aria-describedby="photo-hint @error('photo') photo-error @enderror"

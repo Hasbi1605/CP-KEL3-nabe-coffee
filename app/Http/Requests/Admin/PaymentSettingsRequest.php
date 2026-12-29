@@ -26,7 +26,7 @@ class PaymentSettingsRequest extends FormRequest
             'dp_required' => ['nullable', 'boolean'],
             'dp_type' => ['required', 'in:percent,fixed'],
             'dp_percent' => [Rule::requiredIf($dpType === 'percent'), 'nullable', 'integer', $minValue, 'max:100'],
-            'dp_fixed_amount' => [Rule::requiredIf($dpType === 'fixed'), 'nullable', 'integer', $minValue],
+            'dp_fixed_amount' => [Rule::requiredIf($dpType === 'fixed'), 'nullable', 'integer', $minValue, 'max:10000000'],
         ];
     }
 
@@ -45,6 +45,7 @@ class PaymentSettingsRequest extends FormRequest
             'dp_percent.max' => 'Persentase DP tidak boleh lebih dari 100.',
             'dp_fixed_amount.required' => 'Nominal DP wajib diisi.',
             'dp_fixed_amount.integer' => 'Nominal DP harus berupa bilangan bulat.',
+            'dp_fixed_amount.max' => 'Nominal DP maksimal Rp10.000.000.',
             'dp_fixed_amount.min' => 'Nominal DP harus lebih dari Rp0 saat DP diwajibkan.',
         ];
     }

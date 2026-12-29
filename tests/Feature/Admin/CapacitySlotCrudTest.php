@@ -193,4 +193,27 @@ class CapacitySlotCrudTest extends TestCase
         $updateResponse->assertSessionHasErrors('estimated_walk_in');
         $this->assertSame(5, $slot->refresh()->estimated_walk_in);
     }
+
+    public function test_kuota_yang_bertabrakan_atau_sudah_lewat_ditolak(): void
+    {
+        $slot = CapacitySlot::factory()->create($this->validData(Branch::factory()->create()->id));
+        $data = $this->validData($slot->branch_id);
+        $this->actingAs($this->owner());
+        $store = fn (array $changes) => $this->post(route('admin.capacity-slots.store'), $changes + $data);
+
+        $store(['start_time' => '11:00', 'end_time' => '14:00'])->assertSessionHasErrors('start_time');
+        $store(['start_time' => '14:00', 'end_time' => '16:00', 'date' => today()->subDay()->toDateString()])->assertSessionHasErrors('date');
+        $store(['start_time' => '12:00', 'end_time' => '14:00'])->assertSessionHasNoErrors();
+
+        // Tanggal yang bertabrakan dilewati saat kuota dibuat berulang.
+        $store(['start_time' => '10:00', 'end_time' => '11:00', 'repeat_until' => today()->addDays(2)->toDateString()])->assertSessionHasNoErrors();
+        $this->assertSame([2, 1], [
+            CapacitySlot::query()->whereDate('date', today()->addDay())->count(),
+            CapacitySlot::query()->whereDate('date', today()->addDays(2))->count(),
+        ]);
+
+        // Kapasitas sesi lama tetap bisa diubah walau tanggalnya sudah lewat.
+        $slot->update(['date' => today()->subDay()->toDateString()]);
+        $this->put(route('admin.capacity-slots.update', $slot), ['date' => today()->subDay()->toDateString(), 'max_quota' => 40] + $data)->assertSessionHasNoErrors();
+    }
 }

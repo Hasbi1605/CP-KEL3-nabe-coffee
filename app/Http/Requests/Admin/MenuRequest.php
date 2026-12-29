@@ -4,6 +4,7 @@ namespace App\Http\Requests\Admin;
 
 use App\Models\Menu;
 use App\Services\Menu\MenuPriceService;
+use Closure;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -48,7 +49,7 @@ class MenuRequest extends FormRequest
     {
         return [
             'branch_id' => ['required', 'exists:branches,id'],
-            'name' => ['required', 'string', 'max:255'],
+            'name' => ['required', 'string', 'max:255', $this->uniqueInBranch(...)],
             'category' => ['required', Rule::in(Menu::CATEGORIES)],
             'price' => ['required', 'integer', 'min:0', 'max:10000000'],
             'photo' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
@@ -60,6 +61,21 @@ class MenuRequest extends FormRequest
             // Hanya menu bernama sama (sebelum diubah) di cabang lain.
             'apply_to.*' => ['integer', Rule::in($this->siblingIds())],
         ];
+    }
+
+    /** Promo dan reservasi mengenali menu dari namanya, jadi satu cabang tidak boleh punya dua yang sama. */
+    private function uniqueInBranch(string $attribute, mixed $value, Closure $fail): void
+    {
+        $menu = $this->route('menu');
+        $same = fn (string $name): bool => mb_strtolower(trim($name)) === mb_strtolower(trim((string) $value));
+
+        if ($menu instanceof Menu && $menu->branch_id === $this->integer('branch_id') && $same($menu->name)) {
+            return;
+        }
+
+        if (Menu::query()->where('branch_id', $this->integer('branch_id'))->pluck('name')->contains($same)) {
+            $fail('Cabang ini sudah punya menu dengan nama itu.');
+        }
     }
 
     /** @return list<int> */
@@ -88,6 +104,7 @@ class MenuRequest extends FormRequest
             'price.max' => 'Harga menu maksimal Rp 10.000.000.',
             'photo.image' => 'Foto menu harus berupa gambar.',
             'photo.mimes' => 'Foto menu harus berformat JPG, PNG, atau WebP.',
+            'photo.uploaded' => 'Foto menu gagal diunggah. Pastikan ukurannya maksimal 2 MB.',
             'photo.max' => 'Ukuran foto menu maksimal 2 MB.',
             'tags.array' => 'Tag menu harus berupa daftar tag.',
             'tags.*.max' => 'Setiap tag menu maksimal 100 karakter.',

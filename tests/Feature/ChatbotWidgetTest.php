@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\Branch;
+use App\Models\JobOpening;
 use App\Models\Menu;
 use App\Models\Promotion;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -419,5 +420,20 @@ class ChatbotWidgetTest extends TestCase
         // 5. Tanya menu menghitung jumlah menu unik (3, bukan 12).
         $overview = $this->postJson('/chatbot/message', ['message' => 'Ada menu apa saja?'])->assertOk();
         $this->assertStringContainsString('3 menu aktif unik', (string) $overview->json('reply'));
+    }
+
+    public function test_chatbot_answers_careers_proposals_and_cheapest_menus(): void
+    {
+        $batikan = Branch::factory()->create(['name' => 'Nabe Coffee Batikan']);
+        Menu::factory()->create(['branch_id' => $batikan->id, 'name' => 'Teh Tawar', 'price' => 8000, 'is_available' => true]);
+        Menu::factory()->create(['branch_id' => Branch::factory()->create()->id, 'name' => 'Air Putih', 'price' => 5000, 'is_available' => true]);
+        JobOpening::factory()->create(['title' => 'Barista Pagi']);
+        $ask = fn (string $message) => $this->postJson('/chatbot/message', ['message' => $message])->assertOk();
+
+        $ask('lowongan kerja ada?')->assertJsonPath('intent', 'tanya_karier')->assertJsonPath('items.0.title', 'Barista Pagi');
+        $ask('mau ajukan proposal acara kampus')->assertJsonPath('intent', 'tanya_kerja_sama')->assertJsonPath('actions.0.url', route('proposal.create'));
+        $ask('menu termurah')->assertJsonPath('items.0.title', 'Air Putih');
+        $ask('menu termurah di batikan')->assertJsonPath('items.0.title', 'Teh Tawar');
+        $ask('cek status lamaran')->assertJsonPath('intent', 'cek_reservasi');
     }
 }

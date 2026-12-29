@@ -35,7 +35,7 @@ class PreorderService
         }
 
         $promotions = new PromotionService;
-        $active = $promotions->orderableNow($branchId)
+        $active = $promotions->orderable($branchId)
             ->filter(fn (Promotion $promotion): bool => $promotion->coversVisit($visit ?? now()));
 
         $menus = Menu::query()

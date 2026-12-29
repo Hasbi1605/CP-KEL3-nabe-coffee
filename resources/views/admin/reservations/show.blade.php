@@ -6,7 +6,7 @@
 @section('content')
     <a href="{{ route('admin.reservations.index', ['date' => $reservation->reservation_date->format('Y-m-d')]) }}" class="mb-4 inline-block font-bold text-primary hover:underline">&larr; Kembali ke daftar</a>
 
-    <div class="resv-detail">
+    <div class="resv-detail wrap-anywhere">
     <div class="rounded-[5px] border border-line bg-white p-5">
         <div class="mb-5 flex flex-wrap items-start justify-between gap-3 border-b border-line pb-5">
             <div>

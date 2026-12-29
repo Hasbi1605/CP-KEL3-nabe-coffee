@@ -4,6 +4,7 @@ namespace App\Services\Chatbot;
 
 use App\Enums\MenuCategory;
 use App\Models\Branch;
+use App\Models\JobOpening;
 use App\Models\Menu;
 use App\Models\Promotion;
 use App\Services\Ai\MenuForecastService;
@@ -48,7 +49,7 @@ class ChatbotReplyService
     public function reply(string $message, ?int $branchId = null): array
     {
         $selectedBranch = $branchId !== null ? Branch::query()->find($branchId) : null;
-        $resolution = $this->resolveIntent($message);
+        $resolution = $this->explicitIntent($message) ?? $this->resolveIntent($message);
 
         $intent = $resolution['intent'];
         $entities = $resolution['entities'];
@@ -60,11 +61,101 @@ class ChatbotReplyService
             'rekomendasi_menu' => $this->menuRecommendations($branch, $aiReady, $source),
             'tanya_promo' => $this->activePromotions($branch, $aiReady, $source),
             'tanya_jam', 'tanya_lokasi' => $this->branchLocationsAndHours($branch, $aiReady, $source),
+            'tanya_karier' => $this->careerGuide(),
+            'tanya_kerja_sama' => $this->inquiryGuide(),
+            'menu_termurah' => $this->cheapestMenus($branch ?? $this->branchMentionedIn($message)),
             'tanya_menu' => $this->menuCatalogOverview($branch, $aiReady, $source),
             'reservasi_baru' => $this->reservationGuide($branch, $entities, $aiReady, $source),
             'cek_reservasi', 'ubah_reservasi', 'batal_reservasi' => $this->reservationStatusGuide($aiReady, $source),
             default => $this->politeFallback($aiReady, $source),
         };
+    }
+
+    /**
+     * Topik yang belum dikenal model NLP dan bisa dipastikan dari katanya. Pertanyaan soal
+     * status dan reservasi tetap dijawab seperti biasa.
+     *
+     * @return array{intent: string, entities: array<string, mixed>, ai_ready: bool, source: string}|null
+     */
+    private function explicitIntent(string $message): ?array
+    {
+        $query = Str::lower($message);
+
+        $intent = match (true) {
+            Str::contains($query, ['status', 'cek ', 'reservasi', 'booking']) => null,
+            Str::contains($query, ['lowongan', 'loker', 'karier', 'karir', 'career', 'melamar', 'lamaran', 'magang']) => 'tanya_karier',
+            Str::contains($query, ['proposal', 'partnership', 'sponsor', 'kerja sama', 'kerjasama', 'kolaborasi', 'supplier']) => 'tanya_kerja_sama',
+            Str::contains($query, ['termurah', 'paling murah', 'paling terjangkau']) => 'menu_termurah',
+            default => null,
+        };
+
+        return $intent === null ? null : ['intent' => $intent, 'entities' => [], 'ai_ready' => true, 'source' => 'laravel'];
+    }
+
+    private function branchMentionedIn(string $message): ?Branch
+    {
+        return Branch::query()->orderBy('id')->get()
+            ->first(fn (Branch $branch): bool => Str::contains(Str::lower($message), Str::lower(Str::after($branch->name, 'Nabe Coffee '))));
+    }
+
+    private function careerGuide(): array
+    {
+        $openings = JobOpening::query()->accepting()->with('branch')->latest()->latest('id')->limit(3)->get();
+
+        return [
+            'intent' => 'tanya_karier',
+            'source' => 'laravel',
+            'ai_ready' => true,
+            'reply' => $openings->isEmpty() ? 'Belum ada lowongan yang dibuka saat ini.' : 'Lowongan yang sedang dibuka:',
+            'items' => $openings->map(fn (JobOpening $opening): array => [
+                'title' => $opening->title,
+                'meta' => $opening->type.' · '.$opening->placeName(),
+                'badges' => [],
+                'url' => route('career.show', $opening),
+            ])->all(),
+            'actions' => [['label' => 'Buka Halaman Career', 'url' => route('career.index')]],
+            'empty' => $openings->isEmpty(),
+        ];
+    }
+
+    private function inquiryGuide(): array
+    {
+        return [
+            'intent' => 'tanya_kerja_sama',
+            'source' => 'laravel',
+            'ai_ready' => true,
+            'reply' => 'Untuk acara, komunitas, atau sponsorship, kirim lewat Proposal. Untuk kolaborasi brand, supplier, atau lokasi, lewat Partnership.',
+            'items' => [],
+            'actions' => [
+                ['label' => 'Ajukan Proposal', 'url' => route('proposal.create')],
+                ['label' => 'Ajukan Partnership', 'url' => route('partnership.create')],
+            ],
+            'empty' => false,
+        ];
+    }
+
+    private function cheapestMenus(?Branch $branch): array
+    {
+        $menus = Menu::query()->where('is_available', true)->where('price', '>', 0)
+            ->when($branch !== null, fn ($query) => $query->where('branch_id', $branch->id))
+            ->orderBy('price')->orderBy('name')->get()
+            ->unique(fn (Menu $menu): string => mb_strtolower($menu->name))->take(3)->values();
+        $catalogUrl = route('menu.index', $branch !== null ? ['branch_id' => $branch->id] : []);
+
+        return [
+            'intent' => 'menu_termurah',
+            'source' => 'laravel',
+            'ai_ready' => true,
+            'reply' => $menus->isEmpty() ? 'Belum ada data menu yang tersedia di katalog saat ini.' : 'Menu dengan harga paling rendah'.($branch !== null ? " di {$branch->name}" : '').':',
+            'items' => $menus->map(fn (Menu $menu): array => [
+                'title' => $menu->name,
+                'meta' => (MenuCategory::tryFrom((string) $menu->category)?->label() ?? 'Menu').' · mulai '.$this->formatRupiah((int) $menu->price),
+                'badges' => [],
+                'url' => $catalogUrl,
+            ])->all(),
+            'actions' => [['label' => 'Buka Katalog Lengkap', 'url' => $catalogUrl]],
+            'empty' => $menus->isEmpty(),
+        ];
     }
 
     /**

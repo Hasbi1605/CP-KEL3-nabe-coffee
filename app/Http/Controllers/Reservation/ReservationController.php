@@ -96,7 +96,7 @@ class ReservationController extends Controller
         // Urut per kategori supaya kopi, non-kopi, dan makanan tidak tercampur di daftar pre-order.
         $categoryOrder = array_flip(array_values(MenuCategory::options()));
         $menusByBranch = $this->promotions->bundleCatalog()
-            ->concat($this->menuCatalog->catalog())
+            ->concat($this->menuCatalog->catalog(forVisits: true))
             ->sortBy(fn (array $menu): int => $categoryOrder[$menu['category']] ?? -1)
             ->groupBy('branch_id')
             ->map(fn ($items) => $items->values()->all())
