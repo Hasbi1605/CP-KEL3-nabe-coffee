@@ -5,13 +5,13 @@ namespace App\Http\Middleware;
 use App\Services\Security\SecurityAuditLogger;
 use Closure;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Hash;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
  * Step-up authentication untuk aksi sensitif Owner (kelola akun, reset sandi/2FA,
  * ubah grup/reset sesi bot WA). Mewajibkan konfirmasi kata sandi dalam 10 menit
- * terakhir agar sesi yang ditinggal terbuka tidak dapat langsung disalahgunakan.
+ * terakhir melalui rute konfirmasi ber-throttle agar sesi yang ditinggal terbuka
+ * tidak dapat disalahgunakan atau ditebak sandinya.
  */
 class EnsurePasswordRecentlyConfirmed
 {
@@ -45,17 +45,6 @@ class EnsurePasswordRecentlyConfirmed
         }
 
         if (self::isFresh($request)) {
-            return $next($request);
-        }
-
-        // Dukung pula pengiriman `current_password` langsung pada form aksi sensitif.
-        $inlinePassword = $request->input('current_password');
-        if (is_string($inlinePassword) && $inlinePassword !== '' && Hash::check($inlinePassword, (string) $user->password)) {
-            $request->session()->put(self::SESSION_KEY, now()->timestamp);
-            app(SecurityAuditLogger::class)->record('auth.step_up_confirmed_inline', [
-                'route' => $request->route()?->getName(),
-            ], actor: $user, request: $request);
-
             return $next($request);
         }
 

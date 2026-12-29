@@ -266,7 +266,7 @@ class DatabaseReservationCreator implements ReservationCreatorInterface
 
         if ($activePhoneCount >= $maxActive) {
             throw ValidationException::withMessages([
-                'customer_phone' => 'Batas reservasi aktif untuk nomor ini sudah tercapai (maksimal '.$maxActive.' reservasi mendatang). Selesaikan atau batalkan reservasi sebelumnya di halaman Cek Status.',
+                'customer_phone' => 'Permintaan reservasi tidak dapat diproses karena batas reservasi aktif mendatang sudah tercapai (maksimal '.$maxActive.' reservasi). Silakan periksa di halaman Cek Status.',
             ]);
         }
 
@@ -314,7 +314,7 @@ class DatabaseReservationCreator implements ReservationCreatorInterface
 
         if ($activeEmailCount >= $maxActive) {
             throw ValidationException::withMessages([
-                'customer_email' => 'Batas reservasi aktif untuk alamat email ini sudah tercapai (maksimal '.$maxActive.' reservasi mendatang).',
+                'customer_email' => 'Permintaan reservasi tidak dapat diproses karena batas reservasi aktif mendatang sudah tercapai (maksimal '.$maxActive.' reservasi). Silakan periksa di halaman Cek Status.',
             ]);
         }
     }

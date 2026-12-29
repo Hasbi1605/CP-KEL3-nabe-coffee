@@ -75,6 +75,7 @@ class UserController extends Controller
 
     public function update(UserRequest $request, User $user, AccountService $accounts, SecurityAuditLogger $audit): RedirectResponse
     {
+        $previousEmail = $user->email;
         $previousRole = $user->role->value;
         $previousBranchId = $user->branch_id;
 
@@ -82,6 +83,7 @@ class UserController extends Controller
         $updated = $user->fresh();
         $audit->record('admin.user_updated', [
             'target_user_id' => $updated->id,
+            'previous_email' => $previousEmail,
             'target_email' => $updated->email,
             'previous_role' => $previousRole,
             'new_role' => $updated->role->value,

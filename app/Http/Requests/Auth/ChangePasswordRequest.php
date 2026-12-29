@@ -42,6 +42,8 @@ class ChangePasswordRequest extends FormRequest
             'password.max' => 'Kata sandi baru maksimal 72 karakter.',
             'password.confirmed' => 'Ulangan kata sandi baru tidak sama.',
             'password.different' => 'Kata sandi baru harus berbeda dari yang lama.',
+            'password.uncompromised' => 'Kata sandi ini pernah muncul pada kebocoran data. Gunakan kata sandi lain yang lebih unik.',
+            'password.password.uncompromised' => 'Kata sandi ini pernah muncul pada kebocoran data. Gunakan kata sandi lain yang lebih unik.',
         ];
     }
 }

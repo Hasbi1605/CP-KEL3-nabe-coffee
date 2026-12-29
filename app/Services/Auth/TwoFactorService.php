@@ -52,8 +52,12 @@ class TwoFactorService
      */
     public function hashRecoveryCodes(array $plainCodes): array
     {
+        // Kode cadangan acak 40-bit (bukan sandi pilihan manusia): cost 8 menjaga
+        // verifikasi 8 kode tetap ringan di 1-vCPU sambil tetap satu arah.
+        $rounds = app()->runningUnitTests() ? 4 : 8;
+
         return array_values(array_map(
-            fn (string $code): string => Hash::make(Str::upper(trim($code))),
+            fn (string $code): string => Hash::make(Str::upper(trim($code)), ['rounds' => $rounds]),
             $plainCodes,
         ));
     }

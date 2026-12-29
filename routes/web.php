@@ -95,11 +95,11 @@ Route::middleware(['owner', 'two-factor'])->prefix('admin')->name('admin.')->gro
     Route::resource('capacity-slots', CapacitySlotController::class)
         ->parameters(['capacity-slots' => 'slot']);
     Route::resource('users', UserController::class)->only(['index', 'create', 'edit']);
-    Route::patch('users/{user}/activate', [UserController::class, 'activate'])->name('users.activate');
     Route::middleware('password.confirmed')->group(function (): void {
         Route::post('users', [UserController::class, 'store'])->name('users.store');
         Route::put('users/{user}', [UserController::class, 'update'])->name('users.update');
         Route::patch('users/{user}/deactivate', [UserController::class, 'deactivate'])->name('users.deactivate');
+        Route::patch('users/{user}/activate', [UserController::class, 'activate'])->name('users.activate');
         Route::post('users/{user}/reset-password', [UserController::class, 'resetPassword'])->name('users.reset-password');
     });
 });

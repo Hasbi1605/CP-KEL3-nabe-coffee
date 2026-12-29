@@ -231,6 +231,14 @@ class ReservationController extends Controller
             $request->validated('payment_notes'),
         );
 
+        app(SecurityAuditLogger::class)->record('admin.reservation_payment_marked', [
+            'reservation_code' => $reservation->reservation_code,
+            'branch_id' => $reservation->branch_id,
+            'previous_payment_status' => $previousPaymentStatus?->value,
+            'new_payment_status' => $payment->status->value,
+            'paid_amount' => (int) ($payment->paid_amount ?? 0),
+        ], level: 'warning', actor: $request->user(), request: $request);
+
         if (
             $payment->status !== $previousPaymentStatus
             && in_array($payment->status, [PaymentStatus::DownPaymentReceived, PaymentStatus::PaidInFull], true)
@@ -250,7 +258,15 @@ class ReservationController extends Controller
     {
         Gate::authorize('update', $reservation);
 
+        $previousStatus = $reservation->status->value;
         $reservation->update(['status' => ReservationStatus::Confirmed]);
+
+        app(SecurityAuditLogger::class)->record('admin.reservation_accepted', [
+            'reservation_code' => $reservation->reservation_code,
+            'branch_id' => $reservation->branch_id,
+            'previous_status' => $previousStatus,
+            'new_status' => ReservationStatus::Confirmed->value,
+        ], actor: $request->user(), request: $request);
 
         // E-tiket dikirim lewat job (tugas 7.3) setelah status tersimpan.
         // Kegagalan pengiriman tidak boleh membatalkan konfirmasi:
@@ -268,9 +284,19 @@ class ReservationController extends Controller
     {
         Gate::authorize('update', $reservation);
 
+        $previousStatus = $reservation->status->value;
         $wasConfirmed = $reservation->status === ReservationStatus::Confirmed;
         $reservation->update(['status' => ReservationStatus::Canceled, 'cancel_reason' => $request->validated('reason')]);
         $payments->cancelForReservation($reservation, $request->user());
+
+        app(SecurityAuditLogger::class)->record('admin.reservation_rejected', [
+            'reservation_code' => $reservation->reservation_code,
+            'branch_id' => $reservation->branch_id,
+            'previous_status' => $previousStatus,
+            'new_status' => ReservationStatus::Canceled->value,
+            'reason' => $request->validated('reason'),
+        ], level: 'warning', actor: $request->user(), request: $request);
+
         SendReservationNotice::notify($reservation, WhatsAppNotificationService::KIND_REJECTED);
 
         return redirect()->back()->with('success', $wasConfirmed ? 'Reservasi berhasil dibatalkan.' : 'Reservasi berhasil ditolak.');
@@ -363,6 +389,10 @@ class ReservationController extends Controller
     {
         Gate::authorize('update', $reservation);
 
+        $previousStatus = $reservation->status->value;
+        $previousSlotId = $reservation->capacity_slot_id;
+        $previousDate = $reservation->reservation_date?->toDateString();
+
         // Pindah ke slot kuota yang dipilih (sudah divalidasi ada di
         // Form Request): kunci baris slot dalam transaksi agar tidak overbook.
         $slot = $request->targetSlot();
@@ -401,6 +431,18 @@ class ReservationController extends Controller
         });
 
         $reservation->refresh();
+
+        app(SecurityAuditLogger::class)->record('admin.reservation_rescheduled', [
+            'reservation_code' => $reservation->reservation_code,
+            'branch_id' => $reservation->branch_id,
+            'previous_status' => $previousStatus,
+            'new_status' => $reservation->status->value,
+            'previous_date' => $previousDate,
+            'new_date' => $reservation->reservation_date?->toDateString(),
+            'previous_slot_id' => $previousSlotId,
+            'new_slot_id' => $reservation->capacity_slot_id,
+        ], actor: $request->user(), request: $request);
+
         SendReservationNotice::notify($reservation, WhatsAppNotificationService::KIND_MOVED);
 
         return redirect()
@@ -412,7 +454,15 @@ class ReservationController extends Controller
     {
         Gate::authorize('update', $reservation);
 
+        $previousStatus = $reservation->status->value;
         $reservation->update(['status' => ReservationStatus::Completed]);
+
+        app(SecurityAuditLogger::class)->record('admin.reservation_checked_in', [
+            'reservation_code' => $reservation->reservation_code,
+            'branch_id' => $reservation->branch_id,
+            'previous_status' => $previousStatus,
+            'new_status' => ReservationStatus::Completed->value,
+        ], actor: $request->user(), request: $request);
 
         return redirect()->back()->with('success', 'Check-in reservasi berhasil dicatat.');
     }
@@ -422,8 +472,16 @@ class ReservationController extends Controller
     {
         Gate::authorize('update', $reservation);
 
+        $previousStatus = $reservation->status->value;
         $reservation->update(['status' => ReservationStatus::Canceled, 'no_show_at' => now()]);
         $payments->cancelForReservation($reservation, $request->user());
+
+        app(SecurityAuditLogger::class)->record('admin.reservation_no_show', [
+            'reservation_code' => $reservation->reservation_code,
+            'branch_id' => $reservation->branch_id,
+            'previous_status' => $previousStatus,
+            'new_status' => ReservationStatus::Canceled->value,
+        ], level: 'warning', actor: $request->user(), request: $request);
 
         return redirect()->back()->with('success', 'Reservasi ditandai tidak datang.');
     }
@@ -437,6 +495,13 @@ class ReservationController extends Controller
             ['refund_status.*' => 'Pilih uangnya dikembalikan atau hangus.'],
         )['refund_status'];
         $payments->settleRefund($reservation, $request->user(), RefundStatus::from($outcome));
+
+        app(SecurityAuditLogger::class)->record('admin.reservation_refund_settled', [
+            'reservation_code' => $reservation->reservation_code,
+            'branch_id' => $reservation->branch_id,
+            'refund_status' => $outcome,
+            'paid_amount' => (int) ($reservation->payment?->paid_amount ?? 0),
+        ], level: 'warning', actor: $request->user(), request: $request);
 
         app(WhatsAppNotificationService::class)->sendCustomerNotice(
             $reservation->fresh(),
