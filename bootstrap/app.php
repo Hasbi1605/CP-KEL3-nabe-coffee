@@ -5,6 +5,7 @@ use App\Http\Middleware\EnsureOwner;
 use App\Http\Middleware\EnsureTwoFactorVerified;
 use App\Http\Middleware\EnsureUserRole;
 use App\Http\Middleware\PreventPageCaching;
+use App\Http\Middleware\RedirectWwwToCanonical;
 use App\Http\Middleware\SecurityHeaders;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
@@ -19,6 +20,7 @@ return Application::configure(basePath: dirname(__DIR__))
     )
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->append(SecurityHeaders::class);
+        $middleware->append(RedirectWwwToCanonical::class);
         $middleware->web(append: [PreventPageCaching::class, EnsureAccountActive::class]);
 
         // Percayai reverse proxy lokal (Nginx / cloudflared) agar HTTPS & IP klien terbaca benar.
@@ -30,13 +32,18 @@ return Application::configure(basePath: dirname(__DIR__))
                 | Request::HEADER_X_FORWARDED_PROTO
         );
 
-        // Di produksi hanya terima host resmi APP_URL serta loopback internal (webhook WA & healthcheck).
+        // Di produksi hanya terima host resmi APP_URL (+ www.<host> untuk redirect 301)
+        // serta loopback internal (webhook WA & healthcheck).
         $middleware->trustHosts(at: static function (): array {
             $hosts = ['^127\.0\.0\.1$', '^localhost$'];
             $appHost = parse_url((string) config('app.url'), PHP_URL_HOST);
 
             if (is_string($appHost) && $appHost !== '') {
-                $hosts[] = '^'.preg_quote($appHost, '/').'$';
+                $escaped = preg_quote($appHost, '/');
+                $hosts[] = '^'.$escaped.'$';
+                if (! str_starts_with(strtolower($appHost), 'www.')) {
+                    $hosts[] = '^www\.'.$escaped.'$';
+                }
             }
 
             return array_values(array_unique($hosts));

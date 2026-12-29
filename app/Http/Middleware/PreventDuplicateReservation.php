@@ -41,7 +41,7 @@ class PreventDuplicateReservation
             return redirect()
                 ->route('reservation.create')
                 ->withInput($request->except('_token'))
-                ->withErrors(['reservation_time' => 'Permintaan reservasi Anda sedang diproses. Tunggu beberapa detik lalu cek halaman Cek Status bila tiket belum muncul.']);
+                ->withErrors(['reservation_time' => 'Permintaan reservasi Anda sedang diproses. Tunggu beberapa detik, lalu tekan Konfirmasi lagi.']);
         }
 
         try {

@@ -4,9 +4,11 @@ namespace Tests\Feature;
 
 use App\Models\Branch;
 use App\Models\User;
+use App\Providers\AppServiceProvider;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Middleware\TrustHosts;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\URL;
 use Tests\TestCase;
 
 class SecurityHeadersAndOpsTest extends TestCase
@@ -67,7 +69,7 @@ class SecurityHeadersAndOpsTest extends TestCase
         }
     }
 
-    public function test_trust_hosts_hanya_mengizinkan_host_app_url_dan_loopback(): void
+    public function test_trust_hosts_hanya_mengizinkan_host_app_url_www_dan_loopback(): void
     {
         config(['app.url' => 'https://nabecoffe.app']);
         $trustHosts = app(TrustHosts::class);
@@ -78,10 +80,38 @@ class SecurityHeadersAndOpsTest extends TestCase
         );
 
         $this->assertTrue($matches('nabecoffe.app'));
+        $this->assertTrue($matches('www.nabecoffe.app'));
         $this->assertTrue($matches('127.0.0.1'));
         $this->assertTrue($matches('localhost'));
         $this->assertFalse($matches('evil.example.com'));
         $this->assertFalse($matches('sub.nabecoffe.app'));
+    }
+
+    public function test_host_www_diarahkan_permanen_ke_app_url_kanonis(): void
+    {
+        config(['app.url' => 'https://nabecoffe.app']);
+
+        $this->get('https://www.nabecoffe.app/reservasi?branch=2')
+            ->assertStatus(301)
+            ->assertRedirect('https://nabecoffe.app/reservasi?branch=2');
+    }
+
+    public function test_app_service_provider_memaksa_root_url_di_mode_production(): void
+    {
+        $prevEnv = $this->app['env'];
+        $prevUrl = config('app.url');
+        config(['app.url' => 'https://nabecoffe.app']);
+        $this->app['env'] = 'production';
+
+        try {
+            (new AppServiceProvider($this->app))->boot();
+            $this->assertSame('https://nabecoffe.app/status', route('reservation.status'));
+        } finally {
+            $this->app['env'] = $prevEnv;
+            config(['app.url' => $prevUrl]);
+            URL::forceRootUrl(null);
+            URL::forceScheme(null);
+        }
     }
 
     public function test_halaman_akun_yang_login_tidak_disimpan_browser(): void

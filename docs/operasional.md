@@ -58,18 +58,26 @@ php artisan schedule:work
 
 ## 3. Service AI FastAPI
 
+Service AI menolak seluruh endpoint selain `/health` dengan `503` bila
+`AI_SERVICE_SECRET` kosong (fail-closed). Buat secret acak 32-byte
+(`openssl rand -hex 32`) lalu pasang nilai yang sama sebagai `AI_SERVICE_SECRET`
+di service Python dan `PYTHON_AI_SERVICE_SECRET` di `.env` Laravel. Khusus
+pengembangan lokal tanpa secret, set `AI_ALLOW_UNAUTHENTICATED=true`.
+
 ```bash
 cd ai
 python3 -m venv .venv
 source .venv/bin/activate
 pip install --require-hashes -r requirements.lock
-uvicorn app.main:app --host 127.0.0.1 --port 5000 --workers 1
+AI_SERVICE_SECRET="<secret-sama-dengan-laravel>" \
+  uvicorn app.main:app --host 127.0.0.1 --port 5000 --workers 1
 ```
 
 Pastikan `.env` Laravel berisi:
 
 ```env
 PYTHON_AI_SERVICE_URL=http://127.0.0.1:5000
+PYTHON_AI_SERVICE_SECRET=<secret-sama-dengan-ai>
 PYTHON_AI_CONNECT_TIMEOUT=2.0
 PYTHON_AI_TIMEOUT=4.0
 ```
