@@ -23,9 +23,9 @@ Di akhir setiap sprint, PM memindahkan isi `[Unreleased]` ke versi baru dengan t
 ---
 
 ## [Unreleased]
-- Area sentuh tombol tutup menu admin di HP diperbesar sampai ke tepi laci, sehingga ketukan yang sedikit meleset tetap menutup menu. (2.1, #PR)
-- Reservasi yang dibatalkan memakai kata "pembatalan" di detail admin, halaman cek status, dan WhatsApp pelanggan, bukan "ditolak" atau "tidak bisa kami terima". (5.3, 4.4, #PR)
-- Halaman cek status menampilkan acara dan fasilitas seperti di tiket, dan petunjuk pencarian reservasi di admin tidak lagi terpotong di HP. (4.4, 5.3, #PR)
+- Area sentuh tombol tutup menu admin di HP diperbesar sampai ke tepi laci, sehingga ketukan yang sedikit meleset tetap menutup menu. (2.1, #202)
+- Reservasi yang dibatalkan memakai kata "pembatalan" di detail admin, halaman cek status, dan WhatsApp pelanggan, bukan "ditolak" atau "tidak bisa kami terima". (5.3, 4.4, #202)
+- Halaman cek status menampilkan acara dan fasilitas seperti di tiket, dan petunjuk pencarian reservasi di admin tidak lagi terpotong di HP. (4.4, 5.3, #202)
 - Sesi kuota di luar jam buka cabang tidak bisa dipesan lagi dan ditandai "Tutup" di formulir, admin, dan bot. Kuota baru di luar jam buka ditolak, dan Owner diberi tahu sesi serta reservasi yang terdampak saat jam buka cabang diubah. (4.1, 2.2, #201)
 - Check-in baru bisa dicatat mulai hari kunjungan, di web maupun bot WhatsApp. (5.3, 7.2, #201)
 - Tombol Kembali sesudah logout tidak lagi menampilkan halaman admin yang tersimpan di browser. (1.3, #201)
