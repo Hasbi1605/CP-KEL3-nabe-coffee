@@ -153,13 +153,18 @@ class AccountTest extends TestCase
 
         $this->post(route('admin.account.recovery-codes'), ['current_password' => 'sandi-lama-123'])
             ->assertRedirect(route('admin.account.edit'));
-        $new = $user->fresh()->two_factor_recovery_codes;
+        $new = session('recovery_codes');
+        $storedHashes = $user->fresh()->two_factor_recovery_codes;
 
         $this->assertCount(8, $new);
+        $this->assertCount(8, $storedHashes);
         $this->assertEmpty(array_intersect($old, $new));
+        $this->assertStringStartsWith('$2y$', $storedHashes[0]);
+        $this->assertNotContains($new[0], $storedHashes);
         $this->get(route('admin.account.edit'))->assertSee($new[0]);
         $this->get(route('admin.account.edit'))->assertDontSee($new[0]);
         $this->assertFalse(app(TwoFactorService::class)->consumeRecoveryCode($user->fresh(), $old[0]));
+        $this->assertTrue(app(TwoFactorService::class)->consumeRecoveryCode($user->fresh(), $new[0]));
     }
 
     public function test_perintah_reset_owner(): void

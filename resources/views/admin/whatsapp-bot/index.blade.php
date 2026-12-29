@@ -16,6 +16,7 @@
     @endphp
 
     <div class="w-full max-w-3xl space-y-5">
+        @include('admin.partials.step-up-notice')
         <section
             class="rounded-[5px] border border-line bg-white p-5"
             aria-labelledby="wa-connection"

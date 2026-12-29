@@ -223,6 +223,7 @@ function createIncomingCommandHandler({
                         message_id: msg.key.id || null,
                         quoted_text: quotedText,
                         sender: msg.key.participant || null,
+                        sender_name: typeof msg.pushName === 'string' && msg.pushName.trim() !== '' ? msg.pushName.trim() : null,
                         from_me: false,
                     }),
                 };

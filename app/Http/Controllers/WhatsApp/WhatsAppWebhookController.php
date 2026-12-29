@@ -42,12 +42,14 @@ class WhatsAppWebhookController extends Controller
 
         $quoted = $request->input('quoted_text');
         $sender = $request->input('sender');
+        $senderName = $request->input('sender_name');
 
         $result = $handler->handle(
             $groupJid,
             $message,
             is_string($quoted) ? $quoted : null,
             is_string($sender) ? $sender : null,
+            is_string($senderName) ? $senderName : null,
         );
 
         return response()->json([

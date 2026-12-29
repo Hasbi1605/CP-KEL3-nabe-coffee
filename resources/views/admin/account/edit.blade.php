@@ -25,8 +25,8 @@
             @method('PUT')
             <h2 class="text-xl">Ganti kata sandi</h2>
             <x-input name="current_password" type="password" label="Kata sandi saat ini" required autocomplete="current-password" />
-            <x-input name="password" type="password" label="Kata sandi baru" hint="Minimal 10 karakter." required minlength="10" autocomplete="new-password" />
-            <x-input name="password_confirmation" type="password" label="Ulangi kata sandi baru" required minlength="10" autocomplete="new-password" />
+            <x-input name="password" type="password" label="Kata sandi baru" hint="Minimal 12 karakter." required minlength="12" autocomplete="new-password" />
+            <x-input name="password_confirmation" type="password" label="Ulangi kata sandi baru" required minlength="12" autocomplete="new-password" />
             <x-button type="submit" variant="primary" data-loading-text="Menyimpan…" class="min-h-11 w-full sm:w-auto">Ganti kata sandi</x-button>
         </form>
 

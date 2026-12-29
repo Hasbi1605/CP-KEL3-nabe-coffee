@@ -348,7 +348,7 @@ test('listener meneruskan pesan teks grup admin beserta pesan yang dibalas, dan 
             // Obrolan biasa -> diteruskan, tetapi tidak dibalas karena Laravel mendiamkannya
             { key: { remoteJid: ADMIN_GROUP, fromMe: false, id: 'm4' }, message: { conversation: 'siap kak sudah oke' } },
             // Perintah valid di grup admin -> teruskan ke Laravel & balas ke grup
-            { key: { remoteJid: ADMIN_GROUP, fromMe: false, id: 'm5', participant: '111@lid' }, message: { extendedTextMessage: { text: 'besok soragan' } } },
+            { key: { remoteJid: ADMIN_GROUP, fromMe: false, id: 'm5', participant: '111@lid' }, pushName: 'Admin Soragan', message: { extendedTextMessage: { text: 'besok soragan' } } },
             // Balasan ke pesan bot, di grup dengan pesan sementara
             {
                 key: { remoteJid: ADMIN_GROUP, fromMe: false, id: 'm5b', participant: '222@lid' },
@@ -379,6 +379,7 @@ test('listener meneruskan pesan teks grup admin beserta pesan yang dibalas, dan 
         message_id: 'm5',
         quoted_text: null,
         sender: '111@lid',
+        sender_name: 'Admin Soragan',
         from_me: false,
     });
     assert.strictEqual(webhookCalls[2].body.quoted_text, 'Radit\n└ NABE-20261227-0003');

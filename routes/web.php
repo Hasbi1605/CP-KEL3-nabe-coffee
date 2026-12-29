@@ -18,6 +18,7 @@ use App\Http\Controllers\Admin\UserController;
 use App\Http\Controllers\Admin\WhatsAppBotController;
 use App\Http\Controllers\Auth\AccountController;
 use App\Http\Controllers\Auth\AuthenticatedSessionController;
+use App\Http\Controllers\Auth\ConfirmPasswordController;
 use App\Http\Controllers\Auth\TwoFactorChallengeController;
 use App\Http\Controllers\Auth\TwoFactorResetController;
 use App\Http\Controllers\Auth\TwoFactorSetupController;
@@ -74,8 +75,15 @@ Route::middleware('auth')->group(function (): void {
     Route::post('/two-factor-setup', [TwoFactorSetupController::class, 'store'])->name('two-factor.setup.store');
 
     Route::post('/admin/users/{user}/reset-two-factor', TwoFactorResetController::class)
-        ->middleware(['role:owner', 'two-factor'])
+        ->middleware(['role:owner', 'two-factor', 'password.confirmed'])
         ->name('admin.users.reset-two-factor');
+
+    Route::get('/admin/confirm-password', [ConfirmPasswordController::class, 'show'])
+        ->middleware(['role:owner', 'two-factor'])
+        ->name('admin.password.confirm');
+    Route::post('/admin/confirm-password', [ConfirmPasswordController::class, 'store'])
+        ->middleware(['role:owner', 'two-factor'])
+        ->name('admin.password.confirm.store');
 });
 
 Route::middleware(['owner', 'two-factor'])->prefix('admin')->name('admin.')->group(function (): void {
@@ -86,10 +94,14 @@ Route::middleware(['owner', 'two-factor'])->prefix('admin')->name('admin.')->gro
     // agar implicit model binding Laravel berjalan.
     Route::resource('capacity-slots', CapacitySlotController::class)
         ->parameters(['capacity-slots' => 'slot']);
-    Route::resource('users', UserController::class)->except(['show', 'destroy']);
-    Route::patch('users/{user}/deactivate', [UserController::class, 'deactivate'])->name('users.deactivate');
+    Route::resource('users', UserController::class)->only(['index', 'create', 'edit']);
     Route::patch('users/{user}/activate', [UserController::class, 'activate'])->name('users.activate');
-    Route::post('users/{user}/reset-password', [UserController::class, 'resetPassword'])->name('users.reset-password');
+    Route::middleware('password.confirmed')->group(function (): void {
+        Route::post('users', [UserController::class, 'store'])->name('users.store');
+        Route::put('users/{user}', [UserController::class, 'update'])->name('users.update');
+        Route::patch('users/{user}/deactivate', [UserController::class, 'deactivate'])->name('users.deactivate');
+        Route::post('users/{user}/reset-password', [UserController::class, 'resetPassword'])->name('users.reset-password');
+    });
 });
 
 // Akun saya: semua admin yang login.
@@ -193,8 +205,8 @@ Route::middleware(['auth', 'role:owner', 'two-factor'])->prefix('admin')->name('
     // Prefix throttle unik per aksi agar polling QR tidak menghabiskan kuota tombol lain.
     Route::get('whatsapp-bot', [WhatsAppBotController::class, 'index'])->name('whatsapp-bot.index');
     Route::get('whatsapp-bot/poll', [WhatsAppBotController::class, 'poll'])->middleware('throttle:60,1,wa-bot-poll')->name('whatsapp-bot.poll');
-    Route::put('whatsapp-bot/group', [WhatsAppBotController::class, 'updateGroup'])->middleware('throttle:15,1,wa-bot-group')->name('whatsapp-bot.group.update');
+    Route::put('whatsapp-bot/group', [WhatsAppBotController::class, 'updateGroup'])->middleware(['throttle:15,1,wa-bot-group', 'password.confirmed'])->name('whatsapp-bot.group.update');
     Route::post('whatsapp-bot/reconnect', [WhatsAppBotController::class, 'reconnect'])->middleware('throttle:10,1,wa-bot-reconnect')->name('whatsapp-bot.reconnect');
-    Route::post('whatsapp-bot/reset-session', [WhatsAppBotController::class, 'resetSession'])->middleware('throttle:5,1,wa-bot-reset')->name('whatsapp-bot.reset-session');
+    Route::post('whatsapp-bot/reset-session', [WhatsAppBotController::class, 'resetSession'])->middleware(['throttle:5,1,wa-bot-reset', 'password.confirmed'])->name('whatsapp-bot.reset-session');
     Route::post('whatsapp-bot/test-send', [WhatsAppBotController::class, 'testSend'])->middleware('throttle:5,1,wa-bot-test-send')->name('whatsapp-bot.test-send');
 });

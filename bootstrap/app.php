@@ -2,6 +2,7 @@
 
 use App\Http\Middleware\EnsureAccountActive;
 use App\Http\Middleware\EnsureOwner;
+use App\Http\Middleware\EnsurePasswordRecentlyConfirmed;
 use App\Http\Middleware\EnsureTwoFactorVerified;
 use App\Http\Middleware\EnsureUserRole;
 use App\Http\Middleware\PreventPageCaching;
@@ -53,6 +54,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'owner' => EnsureOwner::class,
             'role' => EnsureUserRole::class,
             'two-factor' => EnsureTwoFactorVerified::class,
+            'password.confirmed' => EnsurePasswordRecentlyConfirmed::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {

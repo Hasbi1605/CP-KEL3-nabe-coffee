@@ -19,6 +19,7 @@ use App\Models\Reservation;
 use App\Models\User;
 use App\Services\Payment\PaymentService;
 use App\Services\QuotaService;
+use App\Services\Security\SecurityAuditLogger;
 use App\Services\WhatsApp\WaMeLink;
 use App\Services\WhatsApp\WhatsAppNotificationService;
 use Carbon\Carbon;
@@ -346,6 +347,14 @@ class ReservationController extends Controller
         if ($count === 0) {
             return redirect()->back()->with('warning', 'Tidak ada reservasi yang memenuhi syarat untuk dibatalkan massal.');
         }
+
+        app(SecurityAuditLogger::class)->record('admin.reservation_bulk_canceled', [
+            'mode' => $mode,
+            'count' => $count,
+            'branch_id' => $targetBranchId,
+            'notify_customers' => $notifyCustomers,
+            'reason' => $reason,
+        ], level: 'warning', actor: $user, request: $request);
 
         return redirect()->back()->with('success', "{$count} reservasi berhasil dibatalkan massal dan kuotanya telah dilepaskan.");
     }

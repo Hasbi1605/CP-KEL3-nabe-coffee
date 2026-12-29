@@ -43,7 +43,7 @@ class StoreApplicationRequest extends FormRequest
                 ->contains(fn (string $phone): bool => WaMeLink::normalizePhone($phone) === WaMeLink::normalizePhone($this->input('whatsapp')));
 
             if ($applied) {
-                $validator->errors()->add('whatsapp', 'Nomor ini sudah melamar posisi ini. Lihat perkembangannya di halaman Cek Status.');
+                $validator->errors()->add('whatsapp', 'Lamaran untuk posisi ini tidak dapat dikirim ulang. Bila Anda pernah melamar, pantau statusnya di halaman Cek Status.');
             }
         }];
     }

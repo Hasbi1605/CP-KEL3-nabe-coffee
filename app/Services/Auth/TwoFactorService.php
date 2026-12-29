@@ -10,6 +10,7 @@ use BaconQrCode\Writer;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 use PragmaRX\Google2FALaravel\Facade as Google2FA;
@@ -17,6 +18,8 @@ use PragmaRX\Google2FALaravel\Facade as Google2FA;
 class TwoFactorService
 {
     public const RECOVERY_CODE_COUNT = 8;
+
+    private const RECOVERY_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 
     /**
      * @return array{secret: string, recovery_codes: list<string>}
@@ -34,8 +37,37 @@ class TwoFactorService
      */
     public function generateRecoveryCodes(): array
     {
-        return Collection::times(self::RECOVERY_CODE_COUNT, fn () => Str::upper(Str::random(4)).'-'.Str::upper(Str::random(4)))
-            ->all();
+        return Collection::times(
+            self::RECOVERY_CODE_COUNT,
+            fn (): string => $this->randomSegment(4).'-'.$this->randomSegment(4),
+        )->all();
+    }
+
+    /**
+     * Hash kode cadangan satu arah (bcrypt) sebelum disimpan ke kolom terenkripsi DB
+     * sehingga kebocoran kunci/backup tidak langsung membeberkan kode cadangan mentah.
+     *
+     * @param  list<string>  $plainCodes
+     * @return list<string>
+     */
+    public function hashRecoveryCodes(array $plainCodes): array
+    {
+        return array_values(array_map(
+            fn (string $code): string => Hash::make(Str::upper(trim($code))),
+            $plainCodes,
+        ));
+    }
+
+    private function randomSegment(int $length): string
+    {
+        $max = strlen(self::RECOVERY_ALPHABET) - 1;
+        $out = '';
+
+        for ($i = 0; $i < $length; $i++) {
+            $out .= self::RECOVERY_ALPHABET[random_int(0, $max)];
+        }
+
+        return $out;
     }
 
     public function qrCodeSvg(User $user, string $secret): string
@@ -90,7 +122,14 @@ class TwoFactorService
             $currentUser = $user->newQuery()->lockForUpdate()->findOrFail($user->getKey());
             $codes = collect($currentUser->two_factor_recovery_codes ?? []);
             $normalized = Str::upper(trim($code));
-            $index = $codes->search(fn (string $saved) => hash_equals(Str::upper($saved), $normalized));
+            $index = $codes->search(function (string $saved) use ($normalized): bool {
+                if (str_starts_with($saved, '$2y$') || str_starts_with($saved, '$2a$') || str_starts_with($saved, '$argon2')) {
+                    return Hash::check($normalized, $saved);
+                }
+
+                // Kompatibilitas mundur untuk akun lama sebelum hashing kode cadangan diaktifkan.
+                return hash_equals(Str::upper($saved), $normalized);
+            });
 
             if ($index === false) {
                 return false;

@@ -101,7 +101,7 @@ class DatabaseReservationCreator implements ReservationCreatorInterface
 
             if ($alreadyBooked) {
                 throw ValidationException::withMessages([
-                    'customer_phone' => 'Nomor ini sudah punya reservasi di jam yang sama. Buka Cek Status untuk melihat atau mengubahnya.',
+                    'customer_phone' => 'Permintaan reservasi untuk jadwal ini tidak dapat diproses. Bila Anda sudah memiliki reservasi sebelumnya, silakan periksa atau ubah melalui halaman Cek Status.',
                 ]);
             }
 
