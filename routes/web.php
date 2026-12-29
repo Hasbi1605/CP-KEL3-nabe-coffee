@@ -28,6 +28,7 @@ use App\Http\Controllers\Inquiry\InquiryController;
 use App\Http\Controllers\Menu\MenuCatalogController;
 use App\Http\Controllers\Reservation\ReservationController as CustomerReservationController;
 use App\Http\Controllers\Reservation\ReservationStatusController;
+use App\Http\Controllers\Seo\SeoController;
 use App\Http\Controllers\Telegram\TelegramWebhookController;
 use App\Http\Controllers\WhatsApp\WhatsAppWebhookController;
 use App\Http\Middleware\PreventDuplicateReservation;
@@ -36,11 +37,21 @@ use App\Models\Promotion;
 use App\Services\Menu\FeaturedMenuService;
 use App\Services\Menu\HomepageContentService;
 use App\Services\Promotion\PromotionService;
+use App\Services\Seo\StructuredDataBuilder;
 use Illuminate\Foundation\Http\Middleware\ValidateCsrfToken;
 use Illuminate\Support\Facades\Route;
 
-Route::get('/', function (HomepageContentService $content, FeaturedMenuService $featured, PromotionService $promos) {
+Route::get('/sitemap.xml', [SeoController::class, 'sitemap'])->middleware('throttle:public-browse')->name('seo.sitemap');
+Route::get('/llms.txt', [SeoController::class, 'llms'])->middleware('throttle:public-browse')->name('seo.llms');
+
+Route::get('/', function (
+    HomepageContentService $content,
+    FeaturedMenuService $featured,
+    PromotionService $promos,
+    StructuredDataBuilder $structuredData,
+) {
     $promotions = Promotion::activeNow()->with('branch')->orderByDesc('starts_at')->get();
+    $branches = Branch::query()->orderBy('id')->get();
 
     return view('welcome', [
         'signatureDrinks' => $featured->drinks(),
@@ -49,11 +60,16 @@ Route::get('/', function (HomepageContentService $content, FeaturedMenuService $
         'promotionBranches' => $promos->branchesFor($promotions),
         // Cabang publik selalu dari database agar perubahan admin
         // (nama, alamat, jam, maps, WA) langsung tercermin di storefront.
-        'branches' => Branch::query()->orderBy('id')->get(),
+        'branches' => $branches,
+        'structuredData' => $structuredData->encode($structuredData->homeGraph($branches)),
     ]);
 })->middleware('throttle:public-browse')->name('home');
 
-Route::view('/privasi', 'privacy')->name('privacy');
+Route::get('/privasi', function (StructuredDataBuilder $structuredData) {
+    return view('privacy', [
+        'structuredData' => $structuredData->encode($structuredData->breadcrumbGraph('Kebijakan Privasi', route('privacy'))),
+    ]);
+})->name('privacy');
 
 // Halaman login menangani sendiri pengguna yang sudah masuk agar diarahkan
 // ke dashboard perannya; middleware `guest` bawaan akan mengirim mereka ke

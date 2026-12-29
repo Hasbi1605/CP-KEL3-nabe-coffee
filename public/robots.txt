@@ -1,2 +1,12 @@
 User-agent: *
-Disallow:
+Allow: /
+Disallow: /admin
+Disallow: /two-factor-challenge
+Disallow: /two-factor-setup
+Disallow: /reservasi/slots
+Disallow: /chatbot/message
+Disallow: /telegram/
+Disallow: /whatsapp/
+Disallow: /up
+
+Sitemap: https://nabecoffe.app/sitemap.xml

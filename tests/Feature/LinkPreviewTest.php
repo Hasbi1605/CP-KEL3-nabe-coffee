@@ -16,10 +16,10 @@ class LinkPreviewTest extends TestCase
 
         $this->get('/')
             ->assertSee('<meta property="og:image" content="'.asset('images/brand/pratinjau-nabe.jpg').'">', false)
-            ->assertSee('<meta property="og:title" content="Nabe Coffee — Light Up Your Day">', false)
+            ->assertSee('<meta property="og:title" content="Nabe Coffee Jogja — Light Up Your Day · Kafe &amp; Reservasi 4 Cabang">', false)
             ->assertSee('<meta name="twitter:card" content="summary_large_image">', false);
 
-        $this->get(route('menu.index'))->assertSee('<meta property="og:title" content="Katalog Menu | Nabe Coffee">', false);
+        $this->get(route('menu.index'))->assertSee('<meta property="og:title" content="Menu &amp; Harga Nabe Coffee Jogja — Katalog Lengkap">', false);
     }
 
     public function test_job_opening_title_is_escaped_in_preview(): void

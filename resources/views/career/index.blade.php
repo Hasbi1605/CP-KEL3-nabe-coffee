@@ -1,11 +1,19 @@
 @extends('layouts.app')
 
-@section('title', 'Career — Nabe Coffee')
-@section('description', 'Lihat lowongan yang sedang dibuka di Nabe Coffee dan kirim lamaranmu.')
+@section('title', 'Lowongan Kerja Nabe Coffee Jogja — Career')
+@section('description', 'Lowongan kerja kafe Nabe Coffee Yogyakarta untuk posisi Barista, Kitchen, Kasir, dan operasional di 4 cabang Jogja. Lamar online langsung.')
+@section('canonical', route('career.index'))
+
+@if (! empty($structuredData))
+    @push('structured_data')
+        <script type="application/ld+json">{!! $structuredData !!}</script>
+    @endpush
+@endif
 
 @section('content')
     <section class="career-hero home-section">
         <div>
+            <p class="eyebrow mb-3 text-primary">Lowongan Kerja Kafe Nabe Coffee Yogyakarta</p>
             <h1>GOOD PEOPLE. <span>GOOD WORK.</span></h1>
             <p class="mt-7 max-w-md text-lg max-sm:text-base leading-relaxed text-muted">Kopi enak datang dari tim yang betah. Cari tempatmu di Nabe.</p>
         </div>
@@ -39,7 +47,7 @@
                             <a href="{{ route('career.show', $opening) }}" class="poster" style="--fit: {{ round(min(25, 185 / $longest, 120 / sqrt(mb_strlen($opening->title))), 1) }}">
                                 <span class="poster-top"><span>{{ $opening->type }}</span><span>{{ $opening->placeName() }}</span></span>
                                 <span class="poster-head">
-                                    <strong class="poster-name">{{ $opening->title }}</strong>
+                                    <h3 class="poster-name">{{ $opening->title }}</h3>
                                     <span class="poster-sky" aria-hidden="true"><span class="poster-sun"></span></span>
                                 </span>
                                 <span class="poster-foot">

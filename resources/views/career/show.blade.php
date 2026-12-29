@@ -1,7 +1,14 @@
 @extends('layouts.app')
 
-@section('title', $opening->title.' — Career Nabe Coffee')
+@section('title', $opening->title.' — Lowongan Kerja Nabe Coffee Yogyakarta')
 @section('description', 'Lowongan '.$opening->title.' di Nabe Coffee. Lihat syaratnya dan kirim lamaranmu.')
+@section('canonical', route('career.show', $opening))
+
+@if (! empty($structuredData) && ! $preview)
+    @push('structured_data')
+        <script type="application/ld+json">{!! $structuredData !!}</script>
+    @endpush
+@endif
 
 @section('content')
     @if ($preview)

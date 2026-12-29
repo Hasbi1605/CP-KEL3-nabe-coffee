@@ -1,7 +1,14 @@
 @extends('layouts.app')
 
-@section('title', 'Reservasi Nabe Coffee')
-@section('description', 'Pilih cabang, tanggal, dan jam, lalu pesan menunya sekalian.')
+@section('title', 'Reservasi Nabe Coffee Jogja — Pilih Cabang & Pre-Order')
+@section('description', 'Reservasi meja dan pre-order menu online di 4 cabang Nabe Coffee Yogyakarta (Kusumanegara, Demangan, Soragan, Batikan). Cek sisa kuota kursi real-time.')
+@section('canonical', route('reservation.create'))
+
+@if (! empty($structuredData))
+    @push('structured_data')
+        <script type="application/ld+json">{!! $structuredData !!}</script>
+    @endpush
+@endif
 
 @section('content')
     @php
@@ -58,6 +65,7 @@
     @endphp
 
     <section class="flow-page {{ $ticket ? 'is-issued' : '' }}">
+        <p class="eyebrow mb-2 text-primary">Reservasi Meja &amp; Pre-Order Nabe Coffee Jogja</p>
         <h1 id="reservation-page-title" class="flow-title {{ $ticket ? 'is-small' : '' }}">{{ $ticket ? "YOU'RE ON THE LIST!" : 'A PLACE FOR YOUR PLANS.' }}</h1>
 
         {{-- 6-Step Progress Bar --}}

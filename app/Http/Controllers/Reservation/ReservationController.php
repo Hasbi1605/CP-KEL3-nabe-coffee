@@ -14,6 +14,7 @@ use App\Services\Promotion\PromotionService;
 use App\Services\Reservation\Contracts\ReservationCreatorInterface;
 use App\Services\Reservation\Contracts\SlotAlternativeServiceInterface;
 use App\Services\Reservation\Contracts\SlotAvailabilityServiceInterface;
+use App\Services\Seo\StructuredDataBuilder;
 use Carbon\Carbon;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\JsonResponse;
@@ -31,7 +32,7 @@ class ReservationController extends Controller
         private PromotionService $promotions,
     ) {}
 
-    public function create(Request $request, PaymentSettingsService $settings): View
+    public function create(Request $request, PaymentSettingsService $settings, StructuredDataBuilder $structuredData): View
     {
         $branches = Branch::query()->orderBy('id')->get();
         $promotion = $this->requestedPromotion($request);
@@ -116,6 +117,7 @@ class ReservationController extends Controller
             'promotion' => $promotion,
             'initialStep' => $initialStep,
             'ticket' => $ticket,
+            'structuredData' => $structuredData->encode($structuredData->breadcrumbGraph('Reservasi Meja', route('reservation.create'))),
         ]);
     }
 

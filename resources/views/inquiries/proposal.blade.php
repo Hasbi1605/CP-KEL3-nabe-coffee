@@ -1,12 +1,20 @@
 @extends('layouts.app')
 
-@section('title', 'Proposal Acara — Nabe Coffee')
-@section('description', 'Ajukan acara, kegiatan komunitas, atau sponsorship di Nabe Coffee.')
+@section('title', 'Proposal Acara & Komunitas di Nabe Coffee Jogja')
+@section('description', 'Ajukan ruang acara komunitas, kegiatan kampus, workshop, meeting, atau sponsorship di 4 cabang Nabe Coffee Yogyakarta.')
+@section('canonical', route('proposal.create'))
+
+@if (! empty($structuredData))
+    @push('structured_data')
+        <script type="application/ld+json">{!! $structuredData !!}</script>
+    @endpush
+@endif
 
 @section('content')
     <section id="form" class="proposal home-section scroll-mt-24">
         @unless (session('inquiry'))
         <div class="proposal-intro">
+            <p class="eyebrow mb-2 text-primary">Acara Komunitas &amp; Sponsorship Nabe Coffee Yogyakarta</p>
             <h1>BIG PLANS? <span>START HERE.</span></h1>
             <p class="mt-6 max-w-lg text-lg leading-relaxed text-muted">Komunitas, kampus, kelas, atau sponsorship. Isi rencananya, posternya ikut jadi.</p>
         </div>

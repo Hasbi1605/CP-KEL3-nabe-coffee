@@ -9,25 +9,28 @@ use App\Models\Branch;
 use App\Models\Inquiry;
 use App\Notifications\SubmissionNotificationDispatcher;
 use App\Services\Notifications\SubmissionCustomerNotifier;
+use App\Services\Seo\StructuredDataBuilder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Str;
 use Illuminate\View\View;
 
 class InquiryController extends Controller
 {
-    public function partnership(): View
+    public function partnership(StructuredDataBuilder $structuredData): View
     {
         return view('inquiries.partnership', [
             'categories' => InquiryType::Partnership->categories(),
+            'structuredData' => $structuredData->encode($structuredData->breadcrumbGraph('Partnership', route('partnership.create'))),
         ]);
     }
 
-    public function proposal(): View
+    public function proposal(StructuredDataBuilder $structuredData): View
     {
         return view('inquiries.proposal', [
             'categories' => array_keys(InquiryType::Proposal->categories()),
             'facilities' => Inquiry::FACILITIES,
             'branches' => Branch::query()->orderBy('id')->get(['id', 'name']),
+            'structuredData' => $structuredData->encode($structuredData->breadcrumbGraph('Proposal Acara', route('proposal.create'))),
         ]);
     }
 
