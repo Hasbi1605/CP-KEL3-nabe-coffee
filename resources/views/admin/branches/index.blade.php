@@ -36,39 +36,39 @@
             </div>
         @else
             <div class="relative overflow-x-auto rounded-[5px] border border-line bg-white">
-                <table class="w-full text-left text-[13px]">
+                <table class="admin-records w-full text-left text-[13px]">
                     <caption class="sr-only">Daftar cabang Nabe Coffee</caption>
                     <thead>
                         <tr class="border-b border-line text-[11px] uppercase tracking-wider text-muted">
-                            <th scope="col" class="px-4 py-3">Nama</th>
-                            <th scope="col" class="px-4 py-3">Alamat</th>
-                            <th scope="col" class="whitespace-nowrap px-4 py-3">Jam Operasional</th>
-                            <th scope="col" class="whitespace-nowrap px-4 py-3">WhatsApp Admin</th>
-                            <th scope="col" class="px-4 py-3">Aksi</th>
+                            <th scope="col" class="px-3 py-3 lg:px-4">Nama</th>
+                            <th scope="col" class="px-3 py-3 lg:px-4">Alamat</th>
+                            <th scope="col" class="whitespace-nowrap px-3 py-3 lg:px-4">Jam Operasional</th>
+                            <th scope="col" class="whitespace-nowrap px-3 py-3 lg:px-4">WhatsApp Admin</th>
+                            <th scope="col" class="px-3 py-3 lg:px-4">Aksi</th>
                         </tr>
                     </thead>
                     <tbody>
                         @foreach ($branches as $branch)
                             <tr class="border-b border-line/60 last:border-b-0 hover:bg-cream">
-                                <th scope="row" class="px-4 py-3 font-bold text-ink">{{ $branch->name }}</th>
-                                <td class="min-w-56 px-4 py-3 text-muted">{{ $branch->address ?: '-' }}</td>
+                                <th scope="row" class="px-3 py-3 lg:px-4 font-bold text-ink">{{ $branch->name }}</th>
+                                <td class="px-3 py-3 lg:px-4 text-muted">{{ $branch->address ?: '-' }}</td>
                                 @php
                                     $openTime = substr((string) $branch->opens_at, 0, 5);
                                     $closeTime = substr((string) $branch->closes_at, 0, 5);
                                     $closeTime = $closeTime === '23:59' ? '00:00' : $closeTime;
                                 @endphp
-                                <td class="whitespace-nowrap px-4 py-3">{{ $openTime }}–{{ $closeTime }}</td>
-                                <td class="whitespace-nowrap px-4 py-3">
+                                <td class="whitespace-nowrap px-3 py-3 lg:px-4">{{ $openTime }}–{{ $closeTime }}</td>
+                                <td class="whitespace-nowrap px-3 py-3 lg:px-4">
                                     @if ($branch->admin_whatsapp)
                                         {{ $branch->admin_whatsapp }}
                                     @else
                                         <x-badge variant="grey">Belum diisi</x-badge>
                                     @endif
                                 </td>
-                                <td class="whitespace-nowrap px-4 py-2.5">
+                                <td class="whitespace-nowrap px-3 py-2.5 lg:px-4">
                                     <div class="flex items-center gap-1.5">
-                                        <a href="{{ route('admin.branches.show', $branch) }}" class="inline-flex min-h-10 md:min-h-0 md:h-8 items-center justify-center rounded-[5px] border border-line bg-white px-2.5 text-[12px] font-bold text-ink hover:border-primary hover:text-primary">Lihat<span class="sr-only"> {{ $branch->name }}</span></a>
-                                        <a href="{{ route('admin.branches.edit', $branch) }}" class="inline-flex min-h-10 md:min-h-0 md:h-8 items-center justify-center rounded-[5px] border border-line bg-white px-2.5 text-[12px] font-bold text-primary hover:border-primary hover:bg-sky/30">Ubah<span class="sr-only"> {{ $branch->name }}</span></a>
+                                        <a href="{{ route('admin.branches.show', $branch) }}" class="act">Lihat<span class="sr-only"> {{ $branch->name }}</span></a>
+                                        <a href="{{ route('admin.branches.edit', $branch) }}" class="act">Ubah<span class="sr-only"> {{ $branch->name }}</span></a>
                                     </div>
                                 </td>
                             </tr>

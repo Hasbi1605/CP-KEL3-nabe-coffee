@@ -400,7 +400,7 @@
                                 </h4>
                                 <div id="slot-alternatives-list" class="space-y-2">
                                     <p class="text-[12px] text-ink">
-                                        {{ ($currentSlot['is_closed'] ?? false) ? 'Silakan pilih tanggal atau cabang lain.' : 'Slot yang dipilih tidak mencukupi untuk jumlah tamu saat ini. Silakan pilih jam lain yang tersedia atau hubungi admin cabang untuk penyesuaian rombongan.' }}
+                                        {{ ($currentSlot['is_closed'] ?? false) ? 'Silakan pilih jadwal atau cabang lain.' : 'Slot yang dipilih tidak mencukupi untuk jumlah tamu saat ini. Silakan pilih jam lain yang tersedia atau hubungi admin cabang untuk penyesuaian rombongan.' }}
                                     </p>
                                 </div>
                             </div>

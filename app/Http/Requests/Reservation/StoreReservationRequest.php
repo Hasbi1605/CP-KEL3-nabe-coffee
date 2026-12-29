@@ -115,7 +115,7 @@ class StoreReservationRequest extends FormRequest
                 $validator->errors()->add(
                     'reservation_time',
                     ($availability['is_closed'] ?? false)
-                        ? 'Cabang tutup pada tanggal itu. Silakan pilih tanggal atau cabang lain.'
+                        ? 'Cabang tutup pada jadwal itu. Silakan pilih jadwal atau cabang lain.'
                         : 'Slot jam yang dipilih sudah penuh atau sisa kuota tidak mencukupi untuk jumlah tamu. Silakan pilih jam atau cabang lain.'
                 );
             }

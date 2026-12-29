@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Admin;
 
+use App\Models\Branch;
 use App\Models\CapacitySlot;
 use App\Services\QuotaService;
 use DateTimeImmutable;
@@ -81,6 +82,8 @@ class CapacitySlotRequest extends FormRequest
                 $validator->errors()->add('branch_id', 'Kuota untuk cabang, tanggal, dan jam ini sudah ada.');
             }
 
+            $this->validateOpeningHours($validator, $slot instanceof CapacitySlot ? $slot : null);
+
             if ($slot instanceof CapacitySlot && $slot->reservations()->exists()) {
                 $currentDate = $slot->date instanceof \DateTimeInterface
                     ? $slot->date->format('Y-m-d')
@@ -112,6 +115,30 @@ class CapacitySlotRequest extends FormRequest
                 }
             }
         });
+    }
+
+    /** Kapasitas sesi lama tetap bisa diubah selama cabang dan jamnya tidak diganti. */
+    private function validateOpeningHours(Validator $validator, ?CapacitySlot $slot): void
+    {
+        if ($validator->errors()->hasAny(['branch_id', 'start_time', 'end_time'])) {
+            return;
+        }
+
+        $start = (string) $this->input('start_time');
+        $end = (string) $this->input('end_time');
+
+        if ($slot !== null
+            && (int) $slot->branch_id === $this->integer('branch_id')
+            && substr((string) $slot->start_time, 0, 5) === $start
+            && substr((string) $slot->end_time, 0, 5) === $end) {
+            return;
+        }
+
+        $branch = Branch::query()->find($this->input('branch_id'));
+
+        if ($branch?->isOpenDuring($start, $end) === false) {
+            $validator->errors()->add('start_time', "Sesi harus di dalam jam buka cabang ({$branch->operatingHoursLabel()}).");
+        }
     }
 
     /**

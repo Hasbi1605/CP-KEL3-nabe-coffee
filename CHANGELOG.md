@@ -23,6 +23,10 @@ Di akhir setiap sprint, PM memindahkan isi `[Unreleased]` ke versi baru dengan t
 ---
 
 ## [Unreleased]
+- Sesi kuota di luar jam buka cabang tidak bisa dipesan lagi dan ditandai "Tutup" di formulir, admin, dan bot. Kuota baru di luar jam buka ditolak, dan Owner diberi tahu sesi serta reservasi yang terdampak saat jam buka cabang diubah. (4.1, 2.2, #PR)
+- Check-in baru bisa dicatat mulai hari kunjungan, di web maupun bot WhatsApp. (5.3, 7.2, #PR)
+- Tombol Kembali sesudah logout tidak lagi menampilkan halaman admin yang tersimpan di browser. (1.3, #PR)
+- Detail reservasi tidak lagi terpotong di iPad, dan tombol Lihat/Ubah di Daftar Cabang terjangkau di HP dan tablet. (5.3, 2.2, #PR)
 - Pencarian lowongan di halaman Career dan urutan cabang pada detail menu kini berjalan sama di MySQL dan SQLite, sebagai persiapan server pindah ke MySQL. (8.3, #200)
 - Batas permintaan rute publik kini dihitung per aksi dengan prefix throttle unik: cek kuota tidak lagi menghabiskan jatah kirim reservasi, proposal, dan aksi publik lain, sehingga pelanggan tidak ditolak 429 padahal datanya benar. Angka batas tiap rute tidak berubah. (4.2, #199)
 - Perintah baru bot WhatsApp grup admin: `kuota` (sisa kursi tiap sesi), `lunas`, dan `reservasi belum beres` (yang sudah lewat tetapi belum dicatat). Jumlah yang belum beres juga muncul di ringkasan pagi, dan `dp 0003` dibaca sebagai kode, bukan nominal. (7.2, #197)

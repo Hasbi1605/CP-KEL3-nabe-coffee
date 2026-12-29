@@ -186,6 +186,7 @@ class IntegrationEndToEndTest extends TestCase
         $this->assertStringContainsString($reservation->reservation_code, (string) $reminderLog->message);
 
         // 8) Check-in → completed. Alur utama selesai.
+        $this->travelTo($reservation->fresh()->reservation_date->setTime(9, 0));
         $this->actingAs($this->owner())
             ->post(route('admin.reservations.check-in', $reservation))
             ->assertRedirect();
@@ -576,6 +577,7 @@ class IntegrationEndToEndTest extends TestCase
             ->where('status', NotificationStatus::Sent)
             ->count());
 
+        $this->travelTo($reservation->fresh()->reservation_date->setTime(9, 0));
         $this->actingAs($owner)
             ->post(route('admin.reservations.check-in', $reservation))
             ->assertRedirect();

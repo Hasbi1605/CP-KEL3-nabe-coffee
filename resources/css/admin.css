@@ -52,7 +52,7 @@ a.stat-card:hover { border-color: var(--color-primary); }
 .tabs a[aria-current] { border-color: var(--color-ink); background: var(--color-ink); color: white; }
 .empty-note { padding: 34px 22px; border: 1px dashed var(--color-line); border-radius: 18px; background: white; text-align: center; }
 .empty-note a { display: inline-block; margin-top: 10px; font-weight: 700; color: var(--color-primary); text-decoration: underline; text-underline-offset: 3px; }
-.resv-detail { display: grid; gap: 18px; align-items: start; }
+.resv-detail { display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; align-items: start; }
 .big-actions .act { min-height: 48px; padding-inline: 24px; font-size: 15px; }
 .resv-manage summary { min-height: 40px; display: flex; align-items: center; font-weight: 700; color: var(--color-primary); cursor: pointer; }
 .resv-manage summary::after { content: '+'; margin-left: auto; font-size: 22px; font-weight: 500; }

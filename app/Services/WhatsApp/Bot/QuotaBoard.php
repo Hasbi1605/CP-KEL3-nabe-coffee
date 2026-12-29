@@ -56,12 +56,16 @@ class QuotaBoard
         }
 
         $closed = $availability[$slots->first()->id];
-        if ($closed['is_closed']) {
+        if ($slots->every(fn (CapacitySlot $slot): bool => $availability[$slot->id]['is_closed'])) {
             return 'Tutup'.(filled($closed['closure_reason']) ? ': '.BotText::clean($closed['closure_reason'], 80) : '');
         }
 
         return BotText::tree($slots->map(function (CapacitySlot $slot) use ($availability): string {
             $left = (int) $availability[$slot->id]['remaining_quota'];
+
+            if ($availability[$slot->id]['is_closed']) {
+                return $slot->timeLabel().' · tutup';
+            }
 
             return $slot->timeLabel().' · '.($left > 0 ? "sisa *{$left}* dari {$slot->max_quota} kursi" : '*penuh*');
         })->all());

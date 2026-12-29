@@ -50,6 +50,17 @@ class AffectedReservations
     }
 
     /**
+     * Reservasi pada sesi kuota tertentu.
+     *
+     * @param  Collection<int, int>  $slotIds
+     * @return Collection<int, Reservation>
+     */
+    public static function forSlots(Collection $slotIds): Collection
+    {
+        return self::upcoming()->whereIn('capacity_slot_id', $slotIds->all())->get();
+    }
+
+    /**
      * Bentuk yang disimpan di flash session dan ditampilkan layout admin.
      *
      * @param  Collection<int, Reservation>  $reservations
