@@ -65,7 +65,7 @@ class SubmissionStatusAndNotificationTest extends TestCase
             'name' => 'Bagas Putra',
             'whatsapp' => '0812 3456 7890',
             'email' => 'bagas@example.com',
-            'cv' => UploadedFile::fake()->create('cv.pdf', 10, 'application/pdf'),
+            'cv' => UploadedFile::fake()->createWithContent('cv.pdf', "%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n"),
             'answers' => ['q1' => 'jawaban-rahasia'],
         ]);
     }

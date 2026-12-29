@@ -235,7 +235,7 @@ class WhatsAppAdminGroupTest extends TestCase
             'name' => 'Bagas Putra',
             'whatsapp' => '081277776666',
             'email' => 'bagas-rahasia@example.com',
-            'cv' => UploadedFile::fake()->create('cv.pdf', 10, 'application/pdf'),
+            'cv' => UploadedFile::fake()->createWithContent('cv.pdf', "%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n"),
             'answers' => ['q1' => 'jawaban-rahasia'],
         ])->assertRedirect();
 

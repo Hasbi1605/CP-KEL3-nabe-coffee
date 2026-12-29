@@ -122,4 +122,9 @@ return [
         'stale_pending_before_start_hours' => (int) env('BOOKING_STALE_BEFORE_START_HOURS', 2),
     ],
 
+    'uploads' => [
+        'max_private_bytes' => (int) env('UPLOADS_MAX_PRIVATE_BYTES', 1_073_741_824),
+        'min_free_bytes' => (int) env('UPLOADS_MIN_FREE_BYTES', 1_500_000_000),
+    ],
+
 ];

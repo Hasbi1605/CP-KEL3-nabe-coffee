@@ -8,6 +8,25 @@ const GROUP_JID_PATTERN = /^[A-Za-z0-9_-]+@g\.us$/;
 const PHONE_PATTERN = /^\d{8,15}$/;
 
 /**
+ * Resolusi secret webhook keluar (Node -> Laravel).
+ * Mendukung pemisahan WHATSAPP_WEBHOOK_SECRET dari WHATSAPP_SECRET (gateway masuk),
+ * sambil tetap kompatibel mundur bila WHATSAPP_WEBHOOK_SECRET belum diatur.
+ *
+ * @param {Record<string, string|undefined>} [env]
+ * @returns {string|null}
+ */
+function resolveWebhookSecret(env = process.env) {
+    const dedicated = typeof env.WHATSAPP_WEBHOOK_SECRET === 'string' ? env.WHATSAPP_WEBHOOK_SECRET.trim() : '';
+    if (dedicated !== '') {
+        return dedicated;
+    }
+
+    const fallback = typeof env.WHATSAPP_SECRET === 'string' ? env.WHATSAPP_SECRET.trim() : '';
+
+    return fallback !== '' ? fallback : null;
+}
+
+/**
  * Normalisasi dan validasi JID grup WhatsApp (@g.us).
  *
  * @param {unknown} value
@@ -626,6 +645,7 @@ if (require.main === module) {
     const port = Number(process.env.PORT || 3001);
     const host = process.env.WHATSAPP_HOST || '127.0.0.1';
     const secret = process.env.WHATSAPP_SECRET || null;
+    const webhookSecret = resolveWebhookSecret(process.env);
     const webhookUrl = process.env.WHATSAPP_COMMAND_WEBHOOK_URL || 'http://127.0.0.1:8000/whatsapp/webhook';
     const enabled = process.env.BAILEYS_ENABLED === 'true';
     const printTerminalQr = process.env.WHATSAPP_PRINT_TERMINAL_QR === 'true';
@@ -641,7 +661,7 @@ if (require.main === module) {
     const handleIncoming = createIncomingCommandHandler({
         getAdminGroupJid: () => adminGroupStore.get(),
         webhookUrl,
-        secret,
+        secret: webhookSecret,
         sendReply: (to, message, quoted) => gateway.send(to, message, quoted),
     });
 
@@ -670,5 +690,6 @@ module.exports = {
     extractMessageText,
     normalizeGroupJid,
     maskWhatsAppPhone,
+    resolveWebhookSecret,
     BaileysGateway,
 };

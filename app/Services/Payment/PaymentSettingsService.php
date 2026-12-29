@@ -2,6 +2,7 @@
 
 namespace App\Services\Payment;
 
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
@@ -30,20 +31,22 @@ class PaymentSettingsService
 
     public function update(array $content): array
     {
-        $clean = array_merge($this->all(), array_intersect_key($content, self::DEFAULTS));
-        $this->validator($clean)->validate();
-        $clean['dp_required'] = (bool) $clean['dp_required'];
-        $clean['dp_percent'] = (int) $clean['dp_percent'];
-        $clean['dp_fixed_amount'] = (int) $clean['dp_fixed_amount'];
-        $disk = Storage::disk('local');
-        $temporary = self::FILE.'.'.Str::uuid().'.tmp';
+        return Cache::lock('cms:payment-settings', 5)->block(3, function () use ($content): array {
+            $clean = array_merge($this->all(), array_intersect_key($content, self::DEFAULTS));
+            $this->validator($clean)->validate();
+            $clean['dp_required'] = (bool) $clean['dp_required'];
+            $clean['dp_percent'] = (int) $clean['dp_percent'];
+            $clean['dp_fixed_amount'] = (int) $clean['dp_fixed_amount'];
+            $disk = Storage::disk('local');
+            $temporary = self::FILE.'.'.Str::uuid().'.tmp';
 
-        if (! $disk->put($temporary, json_encode($clean, JSON_PRETTY_PRINT)) || ! $disk->move($temporary, self::FILE)) {
-            $disk->delete($temporary);
-            throw ValidationException::withMessages(['settings' => 'Pengaturan pembayaran gagal disimpan.']);
-        }
+            if (! $disk->put($temporary, json_encode($clean, JSON_PRETTY_PRINT)) || ! $disk->move($temporary, self::FILE)) {
+                $disk->delete($temporary);
+                throw ValidationException::withMessages(['settings' => 'Pengaturan pembayaran gagal disimpan.']);
+            }
 
-        return $clean;
+            return $clean;
+        });
     }
 
     public function dpAmount(int $total): int

@@ -11,6 +11,7 @@ const {
     createApp,
     createIncomingCommandHandler,
     maskWhatsAppPhone,
+    resolveWebhookSecret,
 } = require('../server');
 
 /**
@@ -875,4 +876,37 @@ test('BaileysGateway menangani timeout fetchLatestVersion, gagal hapus auth_info
     } finally {
         fs.rmSync(tmpDir, { recursive: true, force: true });
     }
+});
+
+test('resolveWebhookSecret memisahkan WHATSAPP_WEBHOOK_SECRET dari WHATSAPP_SECRET dengan fallback aman', async () => {
+    assert.strictEqual(
+        resolveWebhookSecret({ WHATSAPP_SECRET: 'gw-secret', WHATSAPP_WEBHOOK_SECRET: 'wh-secret' }),
+        'wh-secret',
+    );
+    assert.strictEqual(
+        resolveWebhookSecret({ WHATSAPP_SECRET: 'gw-secret', WHATSAPP_WEBHOOK_SECRET: '' }),
+        'gw-secret',
+    );
+    assert.strictEqual(resolveWebhookSecret({}), null);
+
+    // Pastikan handler webhook keluar mengirim WHATSAPP_WEBHOOK_SECRET terpisah dari secret gateway masuk.
+    const seenHeaders = [];
+    const handler = createIncomingCommandHandler({
+        adminGroupJid: ADMIN_GROUP,
+        webhookUrl: 'http://127.0.0.1:8000/whatsapp/webhook',
+        secret: resolveWebhookSecret({ WHATSAPP_SECRET: 'gw-secret', WHATSAPP_WEBHOOK_SECRET: 'wh-secret-pisah' }),
+        sendReply: async () => {},
+        fetchImpl: async (_url, options) => {
+            seenHeaders.push(options.headers['x-whatsapp-secret']);
+
+            return { ok: true, status: 200, json: async () => ({ ok: true, handled: false, reply: null }) };
+        },
+    });
+
+    await handler({
+        type: 'notify',
+        messages: [{ key: { remoteJid: ADMIN_GROUP, fromMe: false, id: 'm-split' }, message: { conversation: '/hariini' } }],
+    });
+
+    assert.deepStrictEqual(seenHeaders, ['wh-secret-pisah']);
 });

@@ -25,7 +25,7 @@ class BranchFactory extends Factory
             'admin_whatsapp' => fake()->phoneNumber(),
             'telegram_chat_id' => fake()->numerify('-##########'),
             'pic_email' => fake()->unique()->safeEmail(),
-            'maps_url' => fake()->url(),
+            'maps_url' => 'https://maps.google.com/?q='.urlencode(fake()->streetAddress()),
             'image' => null,
         ];
     }

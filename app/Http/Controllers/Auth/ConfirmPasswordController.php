@@ -36,8 +36,14 @@ class ConfirmPasswordController extends Controller
         $subnetKey = 'confirm-password:'.$user->id.'|'.ClientIp::subnetKey($request->ip());
         $accountKey = 'confirm-password-account:'.$user->id;
 
-        if (RateLimiter::tooManyAttempts($subnetKey, 5) || RateLimiter::tooManyAttempts($accountKey, 10)) {
-            $seconds = max(RateLimiter::availableIn($subnetKey), RateLimiter::availableIn($accountKey));
+        $subnetLimited = RateLimiter::tooManyAttempts($subnetKey, 5);
+        $accountLimited = RateLimiter::tooManyAttempts($accountKey, 10);
+
+        if ($subnetLimited || $accountLimited) {
+            $seconds = max(
+                $subnetLimited ? RateLimiter::availableIn($subnetKey) : 0,
+                $accountLimited ? RateLimiter::availableIn($accountKey) : 0,
+            );
             $audit->record('auth.step_up_throttled', [], level: 'warning', actor: $user, request: $request);
 
             throw ValidationException::withMessages([

@@ -60,7 +60,7 @@ class CareerTest extends TestCase
             'name' => 'Bagas Putra',
             'whatsapp' => '0812 3456 7890',
             'email' => 'bagas@example.com',
-            'cv' => UploadedFile::fake()->create('cv.pdf', 300, 'application/pdf'),
+            'cv' => UploadedFile::fake()->createWithContent('cv.pdf', "%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n"),
             'answers' => ['q1' => 'Pernah', 'q2' => ['Pagi', 'Malam'], 'q4' => '2027-01-04'],
         ];
     }

@@ -64,11 +64,14 @@ class AuthenticatedSessionController extends Controller
         $subnetKey = $this->subnetThrottleKey($email, $request->ip());
         $accountKey = $this->accountThrottleKey($email);
 
-        if (
-            RateLimiter::tooManyAttempts($subnetKey, self::MAX_SUBNET_ATTEMPTS)
-            || RateLimiter::tooManyAttempts($accountKey, self::MAX_ACCOUNT_ATTEMPTS)
-        ) {
-            $seconds = max(RateLimiter::availableIn($subnetKey), RateLimiter::availableIn($accountKey));
+        $subnetLimited = RateLimiter::tooManyAttempts($subnetKey, self::MAX_SUBNET_ATTEMPTS);
+        $accountLimited = RateLimiter::tooManyAttempts($accountKey, self::MAX_ACCOUNT_ATTEMPTS);
+
+        if ($subnetLimited || $accountLimited) {
+            $seconds = max(
+                $subnetLimited ? RateLimiter::availableIn($subnetKey) : 0,
+                $accountLimited ? RateLimiter::availableIn($accountKey) : 0,
+            );
             $audit->record('auth.login_throttled', ['target_email' => $email], level: 'warning', request: $request);
 
             throw ValidationException::withMessages([
