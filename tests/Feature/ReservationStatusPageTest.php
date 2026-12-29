@@ -130,6 +130,34 @@ class ReservationStatusPageTest extends TestCase
         }
     }
 
+    public function test_status_menampilkan_acara_fasilitas_catatan_dan_alasan_pembatalan(): void
+    {
+        $customer = Customer::factory()->create(['phone' => '081234500001']);
+        $slot = CapacitySlot::factory()->create();
+        $reservation = Reservation::factory()->create([
+            'customer_id' => $customer->id,
+            'branch_id' => $slot->branch_id,
+            'capacity_slot_id' => $slot->id,
+            'reservation_date' => $slot->date,
+            'status' => ReservationStatus::Confirmed,
+            'event_purpose' => 'Meeting',
+            'facilities' => ['Meeting room', 'Proyektor'],
+            'notes' => 'Dekat colokan',
+        ]);
+        $lookup = fn () => $this->followingRedirects()->post('/status/cek', [
+            'reservation_code' => $reservation->reservation_code,
+            'phone' => '081234500001',
+        ])->assertOk();
+
+        $lookup()->assertSee('Meeting &middot; Meeting room, Proyektor', false)->assertSee('Dekat colokan');
+
+        // Alasan dari admin berlaku juga untuk reservasi yang sudah pernah dikonfirmasi.
+        $reservation->update(['status' => ReservationStatus::Canceled, 'cancel_reason' => 'Listrik padam', 'event_purpose' => null, 'facilities' => null, 'notes' => null]);
+        $lookup()->assertSee('reservasi ini kami batalkan. Alasannya: Listrik padam')
+            ->assertSee('Kunjungan biasa &middot; Tidak ada permintaan', false)
+            ->assertDontSee('<dt>Catatan</dt>', false);
+    }
+
     public function test_verified_customer_can_reschedule_to_available_slot(): void
     {
         $branch = Branch::factory()->create(['name' => 'Nabe Coffee Soragan']);

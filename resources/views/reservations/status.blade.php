@@ -138,7 +138,7 @@
                             @if ($reservation->no_show_at)
                                 Kami menunggumu, tapi tidak bertemu. Semoga lain kali bisa mampir.
                             @elseif ($reservation->cancel_reason)
-                                Maaf, reservasi ini tidak bisa kami terima. Alasannya: {{ $reservation->cancel_reason }}
+                                Maaf, reservasi ini kami batalkan. Alasannya: {{ $reservation->cancel_reason }}
                             @else
                                 Reservasi ini telah dibatalkan. Kuota tempat pada slot tersebut sudah dilepaskan.
                             @endif
@@ -181,9 +181,15 @@
                             <dd>{{ $paymentSummary }}</dd>
                         </div>
                         <div>
-                            <dt>Catatan / Fasilitas</dt>
-                            <dd>{{ $reservation->notes ?: 'Tidak ada catatan khusus' }}</dd>
+                            <dt>Acara &amp; Fasilitas</dt>
+                            <dd>{{ $reservation->event_purpose ?: 'Kunjungan biasa' }} &middot; {{ implode(', ', $reservation->facilities ?? []) ?: 'Tidak ada permintaan' }}</dd>
                         </div>
+                        @if ($reservation->notes)
+                            <div>
+                                <dt>Catatan</dt>
+                                <dd class="wrap-anywhere">{{ $reservation->notes }}</dd>
+                            </div>
+                        @endif
                     </dl>
 
                     @if ($reservation->items->isNotEmpty())

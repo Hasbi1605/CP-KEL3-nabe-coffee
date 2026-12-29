@@ -266,11 +266,12 @@ class ReservationController extends Controller
     {
         Gate::authorize('update', $reservation);
 
+        $wasConfirmed = $reservation->status === ReservationStatus::Confirmed;
         $reservation->update(['status' => ReservationStatus::Canceled, 'cancel_reason' => $request->validated('reason')]);
         $payments->cancelForReservation($reservation, $request->user());
         SendReservationNotice::notify($reservation, WhatsAppNotificationService::KIND_REJECTED);
 
-        return redirect()->back()->with('success', 'Reservasi berhasil dibatalkan.');
+        return redirect()->back()->with('success', $wasConfirmed ? 'Reservasi berhasil dibatalkan.' : 'Reservasi berhasil ditolak.');
     }
 
     public function reschedule(ReservationRescheduleRequest $request, Reservation $reservation): RedirectResponse
@@ -285,7 +286,7 @@ class ReservationController extends Controller
             $lockedSlot = CapacitySlot::query()->lockForUpdate()->findOrFail($slot->id);
             $lockedReservation = Reservation::query()->lockForUpdate()->findOrFail($reservation->id);
 
-            if (! $lockedReservation->status->canTransitionTo(ReservationStatus::Rescheduled)) {
+            if (! $lockedReservation->status->canBeMovedByAdmin()) {
                 throw ValidationException::withMessages([
                     'reservation_date' => 'Reservasi dengan status '.$lockedReservation->status->label().' tidak dapat dijadwal ulang.',
                 ]);

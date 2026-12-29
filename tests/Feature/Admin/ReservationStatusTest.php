@@ -3,12 +3,15 @@
 namespace Tests\Feature\Admin;
 
 use App\Enums\ReservationStatus;
+use App\Mail\ReservationNotificationMail;
 use App\Models\Branch;
 use App\Models\CapacitySlot;
 use App\Models\Customer;
 use App\Models\Reservation;
 use App\Models\User;
+use App\Services\QuotaService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Mail;
 use Tests\TestCase;
 
 class ReservationStatusTest extends TestCase
@@ -178,6 +181,15 @@ class ReservationStatusTest extends TestCase
         ]);
     }
 
+    public function test_reservasi_terkonfirmasi_yang_dibatalkan_memakai_label_alasan_pembatalan(): void
+    {
+        $reservation = Reservation::factory()->forStatus(ReservationStatus::Confirmed)->create();
+
+        $this->actingAs($this->owner())->post(route('admin.reservations.reject', $reservation), ['reason' => 'Listrik padam'])->assertSessionHasNoErrors();
+        $this->get(route('admin.reservations.show', $reservation))->assertOk()
+            ->assertSee('Alasan pembatalan')->assertSee('Listrik padam')->assertDontSee('Alasan ditolak');
+    }
+
     public function test_check_in_sebelum_hari_kunjungan_ditolak(): void
     {
         $slot = $this->slotFor(Branch::factory()->create(), today()->addDay()->toDateString(), '09:00:00');
@@ -241,6 +253,51 @@ class ReservationStatusTest extends TestCase
         $this->assertSame($newSlot->id, $reservation->capacity_slot_id);
         $this->assertSame(ReservationStatus::Rescheduled, $reservation->status);
         $this->assertSame($code, $reservation->reservation_code);
+    }
+
+    public function test_admin_dapat_mengubah_jadwal_lagi_sebelum_dikonfirmasi_dan_pelanggan_dikabari_tiap_kali(): void
+    {
+        Mail::fake();
+        $branch = Branch::factory()->create();
+        $first = $this->slotFor($branch, today()->addDay()->toDateString());
+        $wrong = $this->slotFor($branch, today()->addDays(2)->toDateString());
+        $right = $this->slotFor($branch, today()->addDays(3)->toDateString());
+        $reservation = Reservation::factory()->forStatus(ReservationStatus::Confirmed)->create([
+            'branch_id' => $branch->id,
+            'capacity_slot_id' => $first->id,
+            'reservation_date' => $first->date->toDateString(),
+        ]);
+        $move = fn (CapacitySlot $slot) => $this->post(route('admin.reservations.reschedule', $reservation), [
+            'reservation_date' => $slot->date->toDateString(),
+            'reservation_time' => '09:00',
+        ]);
+
+        $this->actingAs($this->owner());
+        $move($wrong)->assertSessionHasNoErrors();
+        $this->get(route('admin.reservations.show', $reservation))->assertOk()->assertSee('Ubah jadwal');
+        $move($right)->assertSessionHasNoErrors();
+
+        $reservation->refresh();
+        $this->assertSame($right->id, $reservation->capacity_slot_id);
+        $this->assertSame(ReservationStatus::Rescheduled, $reservation->status);
+        $this->assertSame(0, (new QuotaService)->bookedGuests($wrong));
+        Mail::assertSent(ReservationNotificationMail::class, 2);
+
+        // Reservasi yang sudah selesai atau batal tetap tidak bisa dipindah.
+        foreach ([ReservationStatus::Completed, ReservationStatus::Canceled] as $final) {
+            $reservation->update(['status' => $final]);
+            $move($wrong)->assertSessionHasErrors('status');
+        }
+    }
+
+    public function test_pesan_tolak_dan_batalkan_dibedakan(): void
+    {
+        $this->actingAs($this->owner());
+
+        foreach ([[ReservationStatus::Pending, 'ditolak'], [ReservationStatus::Rescheduled, 'ditolak'], [ReservationStatus::Confirmed, 'dibatalkan']] as [$status, $word]) {
+            $this->post(route('admin.reservations.reject', Reservation::factory()->forStatus($status)->create()), ['reason' => 'Tempat sudah penuh'])
+                ->assertSessionHas('success', "Reservasi berhasil {$word}.");
+        }
     }
 
     public function test_jadwal_ulang_tanpa_slot_kuota_ditolak(): void

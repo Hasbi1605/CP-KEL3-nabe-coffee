@@ -96,7 +96,7 @@
                 <img src="{{ asset('images/brand/logo-nabe-160.png') }}" alt="Nabe Coffee" class="h-14 w-auto">
             </a>
             <button type="button" id="sidebar-close" aria-label="Tutup menu"
-                    class="rounded-[5px] p-2 text-ink hover:bg-soft lg:hidden">
+                    class="-mr-5 grid h-14 w-14 shrink-0 place-items-center rounded-[5px] text-ink hover:bg-soft lg:hidden">
                 <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
             </button>
         </div>

@@ -83,7 +83,7 @@
             @endif
             @if ($reservation->cancel_reason)
                 <div>
-                    <dt class="text-[13px] font-bold text-muted">Alasan ditolak</dt>
+                    <dt class="text-[13px] font-bold text-muted">Alasan pembatalan</dt>
                     <dd class="wrap-anywhere">{{ $reservation->cancel_reason }}</dd>
                 </div>
             @endif
@@ -95,7 +95,7 @@
 
         <div class="big-actions">@include('admin.reservations._actions')</div>
 
-        @if ($reservation->status->canTransitionTo(\App\Enums\ReservationStatus::Rescheduled))
+        @if ($reservation->status->canBeMovedByAdmin())
             <details class="mt-4 border-t border-line pt-4" @if ($errors->hasAny(['reservation_date', 'reservation_time'])) open @endif>
             <summary>Ubah jadwal</summary>
             <form method="POST" action="{{ route('admin.reservations.reschedule', $reservation) }}" class="mt-3 space-y-3" data-submit-guard>
@@ -144,7 +144,7 @@
             </details>
         @endif
 
-        @if (! $reservation->status->canTransitionTo(\App\Enums\ReservationStatus::Confirmed) && ! $reservation->status->canTransitionTo(\App\Enums\ReservationStatus::Completed) && ! $reservation->status->canTransitionTo(\App\Enums\ReservationStatus::Canceled) && ! $reservation->status->canTransitionTo(\App\Enums\ReservationStatus::Rescheduled))
+        @if (! $reservation->status->canTransitionTo(\App\Enums\ReservationStatus::Confirmed) && ! $reservation->status->canTransitionTo(\App\Enums\ReservationStatus::Completed) && ! $reservation->status->canTransitionTo(\App\Enums\ReservationStatus::Canceled) && ! $reservation->status->canBeMovedByAdmin())
             <p class="text-muted">{{ $reservation->no_show_at ? 'Tamu ini tidak datang.' : 'Reservasi ini sudah '.Str::lower($reservation->status->label()).'.' }} Statusnya tidak bisa diubah lagi.</p>
         @endif
     </div>

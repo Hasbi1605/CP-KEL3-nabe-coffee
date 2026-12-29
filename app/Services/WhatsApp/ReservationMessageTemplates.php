@@ -87,7 +87,7 @@ class ReservationMessageTemplates
     public static function rejected(Reservation $reservation): string
     {
         $lines = [
-            'Halo '.$reservation->contactName().', maaf, reservasi Anda di '.self::place($reservation).' tidak bisa kami terima.',
+            'Halo '.$reservation->contactName().', maaf, reservasi Anda di '.self::place($reservation).' kami batalkan.',
             '',
             ...self::schedule($reservation),
         ];
