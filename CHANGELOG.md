@@ -23,6 +23,7 @@ Di akhir setiap sprint, PM memindahkan isi `[Unreleased]` ke versi baru dengan t
 ---
 
 ## [Unreleased]
+- Pencarian lowongan di halaman Career dan urutan cabang pada detail menu kini berjalan sama di MySQL dan SQLite, sebagai persiapan server pindah ke MySQL. (8.3, #200)
 - Batas permintaan rute publik kini dihitung per aksi dengan prefix throttle unik: cek kuota tidak lagi menghabiskan jatah kirim reservasi, proposal, dan aksi publik lain, sehingga pelanggan tidak ditolak 429 padahal datanya benar. Angka batas tiap rute tidak berubah. (4.2, #199)
 - Perintah baru bot WhatsApp grup admin: `kuota` (sisa kursi tiap sesi), `lunas`, dan `reservasi belum beres` (yang sudah lewat tetapi belum dicatat). Jumlah yang belum beres juga muncul di ringkasan pagi, dan `dp 0003` dibaca sebagai kode, bukan nominal. (7.2, #197)
 - Bot WhatsApp grup admin disamakan dengan web: perintah `tidak datang` untuk tamu terkonfirmasi yang jamnya sudah lewat (menggantikan `batal`), `detail` memakai email yang diisi di reservasinya, proposal yang disetujui tetap muncul sampai tempatnya dipesan, status partnership hanya diubah Owner lewat web, dan tamu yang jadwalnya sudah lewat bisa dicari dengan namanya. (7.2, #196)

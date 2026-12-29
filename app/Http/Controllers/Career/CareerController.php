@@ -20,7 +20,8 @@ class CareerController extends Controller
     {
         $search = is_string($request->query('q')) ? trim($request->query('q')) : '';
         $branchId = $request->integer('branch') ?: null;
-        $like = '%'.addcslashes($search, '%_\\').'%';
+        // '!' dipakai sebagai pelolos karena MySQL dan SQLite membaca garis miring terbalik secara berbeda.
+        $like = '%'.str_replace(['!', '%', '_'], ['!!', '!%', '!_'], $search).'%';
 
         return view('career.index', [
             'search' => $search,
@@ -29,8 +30,8 @@ class CareerController extends Controller
             'branches' => Branch::query()->orderBy('id')->get(['id', 'name']),
             'openings' => JobOpening::query()->accepting()->with('branch')
                 ->when($search !== '', fn ($query) => $query->where(fn ($q) => $q
-                    ->whereRaw("title like ? escape '\\'", [$like])
-                    ->orWhereRaw("summary like ? escape '\\'", [$like])))
+                    ->whereRaw("title like ? escape '!'", [$like])
+                    ->orWhereRaw("summary like ? escape '!'", [$like])))
                 // Lowongan untuk semua cabang tetap tampil saat satu cabang dipilih.
                 ->when($branchId, fn ($query) => $query->where(fn ($q) => $q->whereNull('branch_id')->orWhere('branch_id', $branchId)))
                 ->latest()->latest('id')->get(),

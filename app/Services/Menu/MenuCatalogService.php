@@ -41,6 +41,7 @@ class MenuCatalogService
         $items = $this->query($filters)
             ->orderByDesc('is_best_seller')
             ->orderBy('name')
+            ->orderBy('id')
             ->get()
             ->map(fn (Menu $menu) => $this->promotions->withSale($menu->toCatalogArray(
                 $hasGlobalPromotion || in_array((int) $menu->branch_id, $promotionBranchIds, true)
@@ -58,6 +59,7 @@ class MenuCatalogService
         if (isset($filters['max_price']) || filled($filters['search'] ?? null)) {
             $availability = $this->query(['category' => $filters['category'] ?? null])
                 ->select('branch_id', 'category', 'name')
+                ->orderBy('id')
                 ->get()
                 ->map(fn (Menu $menu) => [
                     'name' => $menu->name,

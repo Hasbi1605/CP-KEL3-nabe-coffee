@@ -103,10 +103,10 @@ class AiForecastTest extends TestCase
 
         app(MenuForecastService::class)->rankingForBranch($branch);
 
-        Http::assertSent(function ($request) {
+        Http::assertSent(function ($request) use ($branch) {
             $payload = $request->data();
 
-            return $payload['branch_id'] === 1
+            return $payload['branch_id'] === $branch->id
                 && $payload['history'] === []
                 && ! str_contains(json_encode($payload), '628')
                 && ! isset($payload['name'], $payload['phone'], $payload['email']);
@@ -144,7 +144,7 @@ class AiForecastTest extends TestCase
 
         $decoded = json_decode(Artisan::output(), true);
 
-        $this->assertSame(1, $decoded[0]['branch_id']);
+        $this->assertSame($branch->id, $decoded[0]['branch_id']);
         $this->assertTrue($decoded[0]['cold_start']);
         $this->assertSame('laravel_fallback', $decoded[0]['source']);
         $this->assertSame('Terlaris', $decoded[0]['ranking'][0]['label']);
