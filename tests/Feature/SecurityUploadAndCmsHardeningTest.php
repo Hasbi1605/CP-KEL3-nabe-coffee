@@ -65,6 +65,7 @@ class SecurityUploadAndCmsHardeningTest extends TestCase
             'objstm-launch' => "%PDF-1.7\n1 0 obj <</Type/ObjStm/N 1/First 5/Filter/FlateDecode/Length ".strlen($objStmLaunch).">>\nstream\n{$objStmLaunch}\nendstream\nendobj\n%%EOF\n",
             'after-large-stream' => "%PDF-1.7\n1 0 obj <</Length ".strlen($largeStreamPayload).">>\nstream\n{$largeStreamPayload}\nendstream\nendobj\n2 0 obj <</S /Launch /F (cmd.exe)>> endobj\n%%EOF\n",
             'fake-stream-smuggle' => "%PDF-1.7\n% fake >>\nstream\n1 0 obj <</S /Launch /F (cmd.exe)>> endobj\nendstream\n%%EOF\n",
+            'comment-paren-bypass-objstm' => "%PDF-1.7\n%(\n1 0 obj <</Type/ObjStm/N 1/First 5/Filter/FlateDecode/Length ".strlen($objStmJs).">>\nstream\n{$objStmJs}\nendstream\nendobj\n%%EOF\n",
             'embedded-file' => "%PDF-1.7\n1 0 obj << /Type /EmbeddedFile >> endobj\n%%EOF\n",
             'richmedia' => "%PDF-1.7\n1 0 obj << /Type /Annot /Subtype /RichMedia >> endobj\n%%EOF\n",
         ];
@@ -80,15 +81,27 @@ class SecurityUploadAndCmsHardeningTest extends TestCase
             $idx++;
         }
 
-        // 3) PDF sah dari jsPDF / Word / LibreOffice: memakai /OpenAction [1 0 R /XYZ null null 0],
-        //    tautan LinkedIn /URI (berisi '/js/'), /ObjStm aman, dan stream foto > 600 KB -> DITERIMA!
-        $safeObjStm = gzcompress('10 0 <</Type/Page/Parent 2 0 R>>');
+        // 3) PDF sah dengan /ObjStm yang byte terakhir checksum zlib-nya bernilai 0x0A dan 0x0D -> TIDAK terpotong & DITERIMA!
+        $checksumEndsWith = function (int $byte): string {
+            for ($n = 0; $n < 5000; $n++) {
+                $z = gzcompress('10 0 <</Type/Page/Note('.bin2hex(pack('N', $n)).')>>');
+                if (ord($z[strlen($z) - 1]) === $byte) {
+                    return $z;
+                }
+            }
+            $this->fail('Gagal membuat stream zlib berakhiran byte 0x'.dechex($byte));
+        };
+        $objStm0A = $checksumEndsWith(0x0A);
+        $objStm0D = $checksumEndsWith(0x0D);
+
         $safePhotoStream = str_repeat('IMGDATA/AA/JS/', 50_000); // ~700 KB biner aman
         $validCv = "%PDF-1.7\n"
             ."1 0 obj << /Type /Catalog /Pages 2 0 R /OpenAction [1 0 R /XYZ null null 0] >> endobj\n"
             ."2 0 obj << /Type /Annot /Subtype /Link /A << /S /URI /URI (https://linkedin.com/in/js/rina) >> >> endobj\n"
-            .'3 0 obj <</Type/ObjStm/N 1/First 5/Filter/FlateDecode/Length '.strlen($safeObjStm).">>\nstream\n{$safeObjStm}\nendstream\nendobj\n"
-            .'4 0 obj <</Subtype/Image/Length '.strlen($safePhotoStream).">>\nstream\n{$safePhotoStream}\nendstream\nendobj\n"
+            ."3 0 obj << /Type /Encoding /Differences [97 /aa /js] >> endobj\n"
+            .'4 0 obj <</Type/ObjStm/N 1/First 5/Filter/FlateDecode/Length '.strlen($objStm0A).">>\nstream\n{$objStm0A}\nendstream\nendobj\n"
+            .'5 0 obj <</Type/ObjStm/N 1/First 5/Filter/FlateDecode/Length '.strlen($objStm0D).">>\nstream\n{$objStm0D}\nendstream\nendobj\n"
+            .'6 0 obj <</Subtype/Image/Length '.strlen($safePhotoStream).">>\nstream\n{$safePhotoStream}\nendstream\nendobj\n"
             ."%%EOF\n";
 
         $this->withServerVariables(['REMOTE_ADDR' => '198.51.100.50'])
@@ -98,6 +111,36 @@ class SecurityUploadAndCmsHardeningTest extends TestCase
             ->assertSessionHasNoErrors();
 
         $this->assertDatabaseCount('job_applications', 1);
+    }
+
+    public function test_pdf_rekayasa_dos_openaction_dan_banjir_stream_ditolak_cepat_di_bawah_1_detik(): void
+    {
+        $opening = JobOpening::factory()->create();
+        $base = [
+            'name' => 'Uji DoS',
+            'whatsapp' => '081234567891',
+            'email' => 'dos@example.com',
+        ];
+
+        // 1) Banjir /OpenAction N 0 R (dulu kuadratik > 25 detik).
+        $openActionFlood = "%PDF-1.7\n".str_repeat('/OpenAction 1 0 R ', 4000)."\n1 0 obj << /S /GoTo >> endobj\n%%EOF\n";
+        $t1 = microtime(true);
+        $this->withServerVariables(['REMOTE_ADDR' => '198.51.100.61'])
+            ->post(route('career.store', $opening), $base + [
+                'cv' => UploadedFile::fake()->createWithContent('dos-openaction.pdf', $openActionFlood),
+            ])
+            ->assertSessionHasErrors('cv');
+        $this->assertLessThan(1.0, microtime(true) - $t1);
+
+        // 2) Banjir >>stream berulang hampir 1.8 MB (dulu kuadratik > 25 detik).
+        $streamFlood = "%PDF-1.7\n<<".str_repeat("A>>\nstream\n", 150_000)."\n%%EOF\n";
+        $t2 = microtime(true);
+        $this->withServerVariables(['REMOTE_ADDR' => '198.51.100.62'])
+            ->post(route('career.store', $opening), $base + [
+                'cv' => UploadedFile::fake()->createWithContent('dos-stream.pdf', $streamFlood),
+            ])
+            ->assertSessionHasErrors('cv');
+        $this->assertLessThan(1.0, microtime(true) - $t2);
     }
 
     public function test_pdf_publik_ditolak_saat_kuota_folder_privat_penuh(): void
@@ -129,12 +172,15 @@ class SecurityUploadAndCmsHardeningTest extends TestCase
             'closes_at' => '22:00',
         ];
 
-        // Domain luar, spoofing subdomain, maupun open-redirect google.com/url & goo.gl umum -> ditolak.
+        // Domain luar, spoofing subdomain, traversal, maupun open-redirect google.com/url & goo.gl umum -> ditolak.
         foreach ([
             'https://evil.example/maps',
             'https://maps.google.com.evil.example/?q=nabe',
             'https://phishing-google.com/maps',
             'https://www.google.com/url?q=https://evil.example',
+            'https://www.google.com/maps/../url?q=https://evil.example',
+            'https://www.google.com/mapsx',
+            'https://maps.google.com/url?q=https://evil.example',
             'https://goo.gl/bukan-maps',
         ] as $badUrl) {
             $this->actingAs($owner)->withSession($session)

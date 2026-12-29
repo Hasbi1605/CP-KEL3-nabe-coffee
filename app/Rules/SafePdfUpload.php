@@ -10,15 +10,20 @@ use Illuminate\Support\Facades\Storage;
 /**
  * Validasi keamanan berkas PDF unggahan publik (CV Karier & lampiran Proposal/Partnership):
  * 1) Wajib diawali magic header `%PDF-` dan memuat penanda `%%EOF` (menolak polyglot/file palsu).
- * 2) Memindai struktur PDF secara linear memakai `strpos()` (bebas batas backtrack PCRE
- *    pada berkas/stream besar) sekaligus mendekode escape nama PDF `#xx` dan mendekompresi
- *    `/ObjStm` ber-FlateDecode (dengan batas 4 MiB anti zip-bomb).
- * 3) Menolak konten aktif berbahaya (/JavaScript, /JS, /Launch, /AA, /EmbeddedFile,
- *    /RichMedia, /XFA, /SubmitForm, /ImportData, /GoToR, /GoToE) serta `/OpenAction`
- *    berupa aksi selain lompatan halaman internal (`/OpenAction [ ... ]` tetap diizinkan
- *    agar PDF standar dari jsPDF/Word/LibreOffice/Canva tidak tertolak).
- *    Catatan batas: berkas terenkripsi (`/Encrypt`) tidak dapat didekripsi tanpa kunci.
- * 4) Menjaga kapasitas penyimpanan privat (batas folder unggahan & ruang kosong disk).
+ * 2) Memindai struktur PDF secara strictly linear O(N) memakai `strpos()` (tanpa backtracking
+ *    regex maupun loop kuadratik pada berkas/stream rekayasa), melewati komentar PDF `%…EOL`
+ *    sebelum membuang literal string `(...)`, mendekode escape `#xx`, dan mendekompresi
+ *    `/ObjStm` ber-FlateDecode (batas total 4 MiB anti zip-bomb, tanpa memotong byte checksum
+ *    zlib 0x0A/0x0D).
+ * 3) Menolak nama aksi aktif berbahaya secara case-sensitive (ISO 32000-1 §7.3.5):
+ *    `/JavaScript`, `/JS`, `/Launch`, `/AA`, `/EmbeddedFile`, `/RichMedia`, `/XFA`,
+ *    `/SubmitForm`, `/ImportData`, `/GoToR`, `/GoToE`, serta `/OpenAction` selain tujuan
+ *    halaman array (`[...]`) atau lompatan internal (`/S /GoTo`).
+ * 4) Batasan yang diakui secara eksplisit (defense-in-depth bersama penyimpanan privat +
+ *    `Content-Disposition: attachment`): berkas terenkripsi (`/Encrypt`) tidak dapat didekripsi
+ *    tanpa kunci, dan `/ObjStm` non-standar tanpa `/Type /ObjStm` atau ber-kamus > 8 KB tidak
+ *    didekompresi oleh pemindai statis ringan ini.
+ * 5) Menjaga kapasitas penyimpanan privat (batas folder unggahan & ruang kosong disk).
  */
 class SafePdfUpload implements ValidationRule
 {
@@ -27,6 +32,19 @@ class SafePdfUpload implements ValidationRule
 
     /** Batas total hasil dekompresi seluruh /ObjStm (4 MiB, anti zip-bomb). */
     private const MAX_OBJSTM_TOTAL_BYTES = 4_194_304;
+
+    /** Batas jumlah stream & /OpenAction untuk mencegah DoS CPU dari PDF rekayasa. */
+    private const MAX_STREAMS = 2000;
+
+    private const MAX_OPEN_ACTION_COUNT = 5;
+
+    private const MAX_DICT_SCAN_BYTES = 2_097_152;
+
+    /** Nama aksi PDF berbahaya (case-sensitive sesuai spesifikasi PDF). */
+    private const DANGEROUS_TOKEN_PATTERN = '/\/(?:JavaScript|JS|Launch|AA|EmbeddedFile|RichMedia|XFA|SubmitForm|ImportData|GoToR|GoToE)(?=[\s\/\(\)<>\[\]{}%]|$)/';
+
+    /** Token panjang tak ambigu untuk pemeriksaan lapis kedua sebelum string-stripping. */
+    private const LONG_DANGEROUS_PATTERN = '/\/(?:JavaScript|Launch|EmbeddedFile|RichMedia|XFA|SubmitForm|ImportData)(?=[\s\/\(\)<>\[\]{}%]|$)/';
 
     public function validate(string $attribute, mixed $value, Closure $fail): void
     {
@@ -70,46 +88,50 @@ class SafePdfUpload implements ValidationRule
     {
         $extracted = $this->extractScannableStructure($pdfBytes);
         if ($extracted === null) {
-            // Fail-closed bila dekompresi /ObjStm gagal atau melampaui batas anti zip-bomb.
+            // Fail-closed bila dekompresi /ObjStm gagal atau melampaui batas anti-DoS.
             return true;
         }
 
-        $decodedStructure = $this->decodePdfNameHex($this->stripLiteralStrings($extracted));
+        // Lapis 1: periksa token panjang tak ambigu pada seluruh isi mentah + setiap /ObjStm
+        // SEBELUM string-stripping agar trik komentar/string tidak pernah menyembunyikannya.
+        foreach ($extracted['objStms'] as $objStmRaw) {
+            if (preg_match(self::LONG_DANGEROUS_PATTERN, $this->decodePdfNameHex($objStmRaw)) !== 0) {
+                return true;
+            }
+        }
 
-        // 1) Token aksi berbahaya pada struktur PDF + seluruh /ObjStm terdekompresi
-        //    (mendukung sintaks rapat tanpa spasi seperti <</S/Launch/F(cmd.exe)>>).
-        $dangerousPattern = '/\/(?:JavaScript|JS|Launch|AA|EmbeddedFile|RichMedia|XFA|SubmitForm|ImportData|GoToR|GoToE)(?=[\s\/\(\)<>\[\]{}%]|$)/i';
-        $structureCheck = preg_match($dangerousPattern, $decodedStructure);
-        if ($structureCheck !== 0) {
+        if (preg_match(self::LONG_DANGEROUS_PATTERN, $this->decodePdfNameHex($pdfBytes)) !== 0) {
             return true;
         }
 
-        // 2) Periksa /OpenAction: izinkan tujuan halaman array ([...]) atau /S/GoTo internal,
-        //    tolak aksi lain seperti /OpenAction << /S /URI ... >>.
-        if ($this->hasUnsafeOpenAction($decodedStructure)) {
+        // Lapis 2: pindai struktur objek (setelah melewati komentar %...EOL dan string literal (...))
+        // untuk token pendek/rapat (/JS, /AA, /GoToR, /GoToE, <</S/Launch/F(...)>>) dan /OpenAction.
+        $decodedStructure = $this->decodePdfNameHex(
+            $this->stripCommentsAndLiteralStrings($extracted['structure']),
+        );
+
+        if (preg_match(self::DANGEROUS_TOKEN_PATTERN, $decodedStructure) !== 0) {
             return true;
         }
 
-        // 3) Pertahanan lapis kedua pada isi mentah (menahan penyelundupan di balik penanda
-        //    stream/endstream palsu): periksa token panjang tak ambigu termasuk versi #xx.
-        $rawDecodedNames = $this->decodePdfNameHex($pdfBytes);
-        $rawPattern = '/\/(?:JavaScript|Launch|EmbeddedFile|RichMedia|XFA|SubmitForm|ImportData)(?=[\s\/\(\)<>\[\]{}%]|$)/i';
-        $rawCheck = preg_match($rawPattern, $rawDecodedNames);
-
-        return $rawCheck !== 0;
+        return $this->hasUnsafeOpenAction($decodedStructure);
     }
 
     /**
-     * Memisahkan struktur kamus/objek PDF dari payload biner stream memakai `strpos()`
-     * (tanpa backtracking regex) dan mengekstrak isi `/ObjStm` ber-FlateDecode.
-     * Mengembalikan null bila `/ObjStm` tidak dapat diperiksa dengan aman (fail-closed).
+     * Memisahkan struktur kamus/objek PDF dari payload biner stream secara strictly linear O(N)
+     * memakai `strpos()` dan mengekstrak isi `/ObjStm` ber-FlateDecode.
+     *
+     * @return array{structure: string, objStms: list<string>}|null
      */
-    private function extractScannableStructure(string $pdfBytes): ?string
+    private function extractScannableStructure(string $pdfBytes): ?array
     {
         $length = strlen($pdfBytes);
         $offset = 0;
         $chunks = [];
+        $objStms = [];
         $objStmBudget = self::MAX_OBJSTM_TOTAL_BYTES;
+        $streamCount = 0;
+        $dictScanBudget = self::MAX_DICT_SCAN_BYTES;
 
         while ($offset < $length) {
             $streamPos = strpos($pdfBytes, 'stream', $offset);
@@ -119,8 +141,6 @@ class SafePdfUpload implements ValidationRule
                 break;
             }
 
-            // Pastikan "stream" adalah kata kunci PDF valid (bukan bagian dari "endstream" atau kata lain)
-            // dan diikuti EOL (\r\n atau \n) sesuai spesifikasi PDF §7.3.8.1.
             $charBefore = $streamPos > 0 ? $pdfBytes[$streamPos - 1] : '';
             $afterKeywordPos = $streamPos + 6;
             $dataStart = null;
@@ -140,10 +160,17 @@ class SafePdfUpload implements ValidationRule
                 continue;
             }
 
-            $prefix = substr($pdfBytes, $offset, $streamPos - $offset);
-            $dictHeader = $this->extractPrecedingDictionary($pdfBytes, $streamPos);
+            $streamCount++;
+            if ($streamCount > self::MAX_STREAMS) {
+                return null;
+            }
 
-            // Hanya perlakukan sebagai stream nyata bila didahului kamus `<< ... >>` ber-/Length.
+            // Batasi pencarian mundur hanya sampai $offset (tidak pernah memindai byte yang sama dua kali -> O(N)).
+            $dictHeader = $this->extractPrecedingDictionary($pdfBytes, $streamPos, $offset, $dictScanBudget);
+            if ($dictScanBudget < 0) {
+                return null;
+            }
+
             if ($dictHeader === null) {
                 $chunks[] = substr($pdfBytes, $offset, $afterKeywordPos - $offset);
                 $offset = $afterKeywordPos;
@@ -152,63 +179,73 @@ class SafePdfUpload implements ValidationRule
             }
 
             $decodedDict = $this->decodePdfNameHex($dictHeader);
-            if (preg_match('/\/Length(?=[\s\/0-9<\[])/i', $decodedDict) !== 1) {
+            if (preg_match('/\/Length(?=[\s\/0-9<\[])/', $decodedDict) !== 1) {
                 $chunks[] = substr($pdfBytes, $offset, $afterKeywordPos - $offset);
                 $offset = $afterKeywordPos;
 
                 continue;
             }
 
-            // Cari akhir stream: gunakan /Length langsung bila angka eksplisit, atau pindai endstream.
-            $endStreamPos = $this->findEndStream($pdfBytes, $dataStart, $decodedDict);
+            [$endStreamPos, $declaredLength] = $this->findEndStream($pdfBytes, $dataStart, $decodedDict);
             if ($endStreamPos === null) {
-                // Stream tidak ditutup rapi -> pindai seluruh sisanya secara fail-safe.
                 $chunks[] = substr($pdfBytes, $offset);
 
                 break;
             }
 
-            $chunks[] = $prefix;
-            $rawStream = substr($pdfBytes, $dataStart, $endStreamPos - $dataStart);
+            $chunks[] = substr($pdfBytes, $offset, $streamPos - $offset);
 
-            // Jika ini Object Stream (/Type /ObjStm), dekompresi dan sertakan isinya dalam pemindaian!
-            if (preg_match('/\/Type\s*\/ObjStm(?=[\s\/\(\)<>\[\]{}%]|$)/i', $decodedDict) === 1) {
+            // Jika ini Object Stream (/Type /ObjStm), dekompresi dengan panjang akurat agar byte checksum tidak terpotong.
+            if (preg_match('/\/Type\s*\/ObjStm(?=[\s\/\(\)<>\[\]{}%]|$)/', $decodedDict) === 1) {
+                $sliceLength = $declaredLength !== null
+                    ? min($declaredLength, $endStreamPos - $dataStart)
+                    : ($endStreamPos - $dataStart);
+                $rawStream = substr($pdfBytes, $dataStart, max(0, $sliceLength));
+
                 $decompressed = $this->decompressObjStm($rawStream, $decodedDict, $objStmBudget);
                 if ($decompressed === null) {
                     return null;
                 }
 
                 $objStmBudget -= strlen($decompressed);
+                $objStms[] = $decompressed;
                 $chunks[] = "\n".$decompressed."\n";
             }
 
             $offset = $endStreamPos + 9; // panjang "endstream"
         }
 
-        return implode("\n", $chunks);
+        return [
+            'structure' => implode("\n", $chunks),
+            'objStms' => $objStms,
+        ];
     }
 
-    private function extractPrecedingDictionary(string $pdfBytes, int $streamPos): ?string
+    private function extractPrecedingDictionary(string $pdfBytes, int $streamPos, int $floorOffset, int &$dictScanBudget): ?string
     {
         $cursor = $streamPos - 1;
-        while ($cursor >= 0 && ctype_space($pdfBytes[$cursor])) {
+        while ($cursor >= $floorOffset && ctype_space($pdfBytes[$cursor])) {
             $cursor--;
         }
 
-        if ($cursor < 1 || $pdfBytes[$cursor] !== '>' || $pdfBytes[$cursor - 1] !== '>') {
+        if ($cursor <= $floorOffset || $pdfBytes[$cursor] !== '>' || $pdfBytes[$cursor - 1] !== '>') {
             return null;
         }
 
-        // Ambil jendela kamus sebelum stream (maks 8 KB mundur cukup untuk kamus objek).
-        $windowStart = max(0, $streamPos - 8192);
-        $segment = substr($pdfBytes, $windowStart, $cursor + 1 - $windowStart);
+        $windowStart = max($floorOffset, $streamPos - 8192);
+        $segmentLen = $cursor + 1 - $windowStart;
+        $dictScanBudget -= $segmentLen;
+        if ($dictScanBudget < 0) {
+            return null;
+        }
+
+        $segment = substr($pdfBytes, $windowStart, $segmentLen);
         $dictStart = strrpos($segment, '<<');
 
         if ($dictStart === false) {
             return null;
         }
 
-        // Mundur lebih jauh bila ada kamus bersarang di dalam kamus stream.
         $depth = 0;
         for ($i = strlen($segment) - 2; $i >= 0; $i--) {
             $pair = $segment[$i].$segment[$i + 1];
@@ -227,43 +264,44 @@ class SafePdfUpload implements ValidationRule
         return substr($segment, $dictStart);
     }
 
-    private function findEndStream(string $pdfBytes, int $dataStart, string $decodedDict): ?int
+    /**
+     * @return array{0: int|null, 1: int|null} [posisi endstream, panjang eksplisit /Length bila ada]
+     */
+    private function findEndStream(string $pdfBytes, int $dataStart, string $decodedDict): array
     {
         $totalLen = strlen($pdfBytes);
 
-        // Bila /Length adalah bilangan bulat langsung (bukan indirect ref "N 0 R"), lompat akurat.
-        if (preg_match('/\/Length\s+(\d+)(?!\s+\d+\s+R\b)/i', $decodedDict, $match) === 1) {
+        if (preg_match('/\/Length\s+(\d+)(?!\s+\d+\s+R\b)/', $decodedDict, $match) === 1) {
             $declared = (int) $match[1];
             $expected = $dataStart + $declared;
 
             if ($declared >= 0 && $expected <= $totalLen) {
                 $probe = substr($pdfBytes, $expected, 32);
-                if (preg_match('/^\s*endstream(?=$|[\s\r\n%])/s', $probe, $endMatch) === 1) {
+                if (preg_match('/^\s*endstream(?=$|[\s\r\n%])/s', $probe) === 1) {
                     $rel = strpos($probe, 'endstream');
                     if ($rel !== false) {
-                        return $expected + $rel;
+                        return [$expected + $rel, $declared];
                     }
                 }
             }
         }
 
-        // Fallback: cari endstream yang diikuti whitespace/EOF/endobj.
         $searchFrom = $dataStart;
         while ($searchFrom < $totalLen) {
             $pos = strpos($pdfBytes, 'endstream', $searchFrom);
             if ($pos === false) {
-                return null;
+                return [null, null];
             }
 
             $after = $pos + 9;
             if ($after >= $totalLen || ctype_space($pdfBytes[$after]) || $pdfBytes[$after] === '%') {
-                return $pos;
+                return [$pos, null];
             }
 
             $searchFrom = $after;
         }
 
-        return null;
+        return [null, null];
     }
 
     private function decompressObjStm(string $rawStream, string $decodedDict, int $remainingBudget): ?string
@@ -272,21 +310,29 @@ class SafePdfUpload implements ValidationRule
             return null;
         }
 
-        $trimmed = rtrim($rawStream, "\r\n");
-
         // ObjStm tanpa /Filter berisi teks objek polos.
-        if (preg_match('/\/Filter(?=[\s\/\[])/i', $decodedDict) !== 1) {
-            return strlen($trimmed) <= $remainingBudget ? $trimmed : null;
+        if (preg_match('/\/Filter(?=[\s\/\[])/', $decodedDict) !== 1) {
+            return strlen($rawStream) <= $remainingBudget ? $rawStream : null;
         }
 
         // Tolak filter berantai atau filter selain FlateDecode secara fail-closed.
-        if (preg_match('/\/Filter\s*(?:\[\s*)?\/FlateDecode(?:\s*\])?(?=[\s\/\(\)<>\[\]{}%]|$)/i', $decodedDict) !== 1) {
+        if (preg_match('/\/Filter\s*(?:\[\s*)?\/FlateDecode(?:\s*\])?(?=[\s\/\(\)<>\[\]{}%]|$)/', $decodedDict) !== 1) {
             return null;
         }
 
-        $decompressed = @gzuncompress($trimmed, $remainingBudget + 1);
+        // JANGAN rtrim("\r\n") lebih dulu: byte terakhir checksum Adler-32 bisa bernilai 0x0A atau 0x0D!
+        // gzuncompress() menerima data mentah beserta EOL opsional di belakang stream tanpa memotong checksum.
+        $decompressed = @gzuncompress($rawStream, $remainingBudget + 1);
         if (! is_string($decompressed)) {
-            $decompressed = @gzinflate($trimmed, $remainingBudget + 1);
+            $decompressed = @gzinflate($rawStream, $remainingBudget + 1);
+        }
+
+        if (! is_string($decompressed)) {
+            $trimmed = rtrim($rawStream, "\r\n");
+            $decompressed = @gzuncompress($trimmed, $remainingBudget + 1);
+            if (! is_string($decompressed)) {
+                $decompressed = @gzinflate($trimmed, $remainingBudget + 1);
+            }
         }
 
         if (! is_string($decompressed) || strlen($decompressed) > $remainingBudget) {
@@ -297,10 +343,11 @@ class SafePdfUpload implements ValidationRule
     }
 
     /**
-     * Hapus isi PDF literal strings `(...)` dengan state-machine linear agar tautan
-     * normal seperti `(https://linkedin.com/in/js)` tidak memicu false-positive.
+     * Lewati komentar PDF `%...EOL` (di luar string) dan hapus PDF literal strings `(...)`
+     * dalam satu lintasan linear O(N) agar komentar seperti `%(` tidak pernah menelan isi
+     * berkas dan tautan normal seperti `(https://linkedin.com/in/js)` tidak false-positive.
      */
-    private function stripLiteralStrings(string $structure): string
+    private function stripCommentsAndLiteralStrings(string $structure): string
     {
         $len = strlen($structure);
         $out = '';
@@ -310,6 +357,22 @@ class SafePdfUpload implements ValidationRule
             $ch = $structure[$i];
 
             if ($depth === 0) {
+                if ($ch === '%') {
+                    // Lewati komentar PDF hingga akhir baris (\n atau \r).
+                    $nl = strpos($structure, "\n", $i + 1);
+                    $cr = strpos($structure, "\r", $i + 1);
+                    $eol = match (true) {
+                        $nl === false && $cr === false => $len,
+                        $nl === false => $cr,
+                        $cr === false => $nl,
+                        default => min($nl, $cr),
+                    };
+                    $out .= "\n";
+                    $i = $eol;
+
+                    continue;
+                }
+
                 if ($ch === '(') {
                     $depth = 1;
                     $out .= ' ';
@@ -321,7 +384,7 @@ class SafePdfUpload implements ValidationRule
             }
 
             if ($ch === '\\') {
-                $i++; // lewati karakter ter-escape di dalam string
+                $i++;
 
                 continue;
             }
@@ -358,11 +421,13 @@ class SafePdfUpload implements ValidationRule
     {
         $offset = 0;
         $len = strlen($decodedStructure);
+        $seen = 0;
+        $indirectTargets = [];
 
         while ($offset < $len) {
-            $pos = stripos($decodedStructure, '/OpenAction', $offset);
+            $pos = strpos($decodedStructure, '/OpenAction', $offset);
             if ($pos === false) {
-                return false;
+                break;
             }
 
             $after = $pos + 11;
@@ -370,6 +435,11 @@ class SafePdfUpload implements ValidationRule
                 $offset = $after;
 
                 continue;
+            }
+
+            $seen++;
+            if ($seen > self::MAX_OPEN_ACTION_COUNT) {
+                return true;
             }
 
             $cursor = $after;
@@ -381,9 +451,15 @@ class SafePdfUpload implements ValidationRule
                 return true;
             }
 
-            // Tujuan halaman array seperti `/OpenAction [1 0 R /XYZ null null 0]` aman.
+            // Tujuan halaman array seperti `/OpenAction [1 0 R /XYZ null null 0]` atau `null` aman.
             if ($decodedStructure[$cursor] === '[') {
                 $offset = $cursor + 1;
+
+                continue;
+            }
+
+            if (substr($decodedStructure, $cursor, 4) === 'null') {
+                $offset = $cursor + 4;
 
                 continue;
             }
@@ -396,7 +472,7 @@ class SafePdfUpload implements ValidationRule
                 }
 
                 $actionDict = substr($decodedStructure, $cursor, $dictEnd - $cursor + 2);
-                if (preg_match('/\/S\s*\/GoTo(?=[\s\/\(\)<>\[\]{}%]|$)/i', $actionDict) !== 1) {
+                if (preg_match('/\/S\s*\/GoTo(?=[\s\/\(\)<>\[\]{}%]|$)/', $actionDict) !== 1) {
                     return true;
                 }
 
@@ -405,22 +481,42 @@ class SafePdfUpload implements ValidationRule
                 continue;
             }
 
-            // Referensi tidak langsung `/OpenAction N 0 R`: periksa objek targetnya (jika berupa aksi /URI atau /Named, tolak).
-            if (preg_match('/^(\d+)\s+\d+\s+R\b/', substr($decodedStructure, $cursor, 32), $refMatch) === 1) {
-                $objId = $refMatch[1];
-                if (preg_match('/\b'.preg_quote($objId, '/').'\s+\d+\s+obj\b(.*?)\bendobj\b/s', $decodedStructure, $objMatch) === 1) {
-                    $objBody = ltrim($objMatch[1]);
-                    if (str_starts_with($objBody, '<<') && preg_match('/\/S\s*\/GoTo(?=[\s\/\(\)<>\[\]{}%]|$)/i', $objBody) !== 1) {
-                        return true;
-                    }
-                }
-
+            // Kumpulkan ID objek referensi tidak langsung (maks 5 unik) untuk diperiksa sekali saja.
+            if (preg_match('/^(\d+)\s+(\d+)\s+R(?=[\s\/\(\)<>\[\]{}%]|$)/', substr($decodedStructure, $cursor, 32), $refMatch) === 1) {
+                $indirectTargets[$refMatch[1].' '.$refMatch[2]] = true;
                 $offset = $cursor + strlen($refMatch[0]);
 
                 continue;
             }
 
             return true;
+        }
+
+        if ($indirectTargets === []) {
+            return false;
+        }
+
+        // Periksa setiap target unik sekali memakai strpos() (tidak pernah O(N^2)).
+        foreach (array_keys($indirectTargets) as $objHeader) {
+            $needle = $objHeader.' obj';
+            $searchFrom = 0;
+
+            while (($objPos = strpos($decodedStructure, $needle, $searchFrom)) !== false) {
+                $before = $objPos > 0 ? $decodedStructure[$objPos - 1] : '';
+                $afterIdx = $objPos + strlen($needle);
+                $after = $afterIdx < $len ? $decodedStructure[$afterIdx] : '';
+
+                if (($before === '' || ctype_space($before)) && ($after === '' || str_contains(" \t\r\n/()<>[]{}%", $after))) {
+                    $endObjPos = strpos($decodedStructure, 'endobj', $afterIdx);
+                    $body = ltrim(substr($decodedStructure, $afterIdx, $endObjPos === false ? 2048 : min(2048, $endObjPos - $afterIdx)));
+                    if (str_starts_with($body, '<<') && preg_match('/\/S\s*\/GoTo(?=[\s\/\(\)<>\[\]{}%]|$)/', $body) !== 1) {
+                        return true;
+                    }
+                    break;
+                }
+
+                $searchFrom = $afterIdx;
+            }
         }
 
         return false;

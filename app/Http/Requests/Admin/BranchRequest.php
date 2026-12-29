@@ -140,10 +140,24 @@ class BranchRequest extends FormRequest
             return;
         }
 
+        if (str_contains($path, '..')) {
+            $fail('Tautan Google Maps tidak valid.');
+
+            return;
+        }
+
         // Batasi domain umum google.com dan goo.gl khusus ke path /maps agar tidak dipakai sebagai open redirect.
         if (in_array($host, ['google.com', 'www.google.com', 'google.co.id', 'www.google.co.id'], true)) {
-            if (! str_starts_with($path, '/maps')) {
+            if ($path !== '/maps' && ! str_starts_with($path, '/maps/')) {
                 $fail('Tautan Google Maps pada google.com harus mengarah ke path /maps.');
+            }
+
+            return;
+        }
+
+        if (in_array($host, ['maps.google.com', 'maps.google.co.id'], true)) {
+            if ($path === '/url' || str_starts_with($path, '/url/')) {
+                $fail('Tautan Google Maps tidak boleh memakai jalur redirect /url.');
             }
 
             return;
