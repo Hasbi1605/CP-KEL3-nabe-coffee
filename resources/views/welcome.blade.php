@@ -1,6 +1,14 @@
 @extends('layouts.app')
 
-@section('title', 'Nabe Coffee — Light Up Your Day')
+@section('title', 'Nabe Coffee Jogja — Light Up Your Day · Kafe & Reservasi 4 Cabang')
+@section('description', 'Kafe Nabe Coffee Yogyakarta di 4 cabang: Kusumanegara, Demangan, Soragan, dan Batikan (The Padel). Lihat katalog menu, harga, dan reservasi meja online.')
+@section('canonical', url('/'))
+
+@if (! empty($structuredData))
+    @push('structured_data')
+        <script type="application/ld+json">{!! $structuredData !!}</script>
+    @endpush
+@endif
 
 @section('content')
     @php
@@ -13,7 +21,7 @@
                 @php
                     $heroSizes = '(min-width: 48rem) max(114vw, 170vh), max(100vw, 113vh)';
                 @endphp
-                <x-hero-photo name="kusumanegara" :sizes="$heroSizes" fetchpriority="high" />
+                <x-hero-photo name="kusumanegara" :sizes="$heroSizes" alt="Suasana Nabe Coffee Kusumanegara Yogyakarta" fetchpriority="high" />
                 {{-- Foto siang yang sudah diwarnai senja, supaya browser tidak perlu mencampur warnanya saat digulir.
                      Foto selain siang menyusul setelah halaman selesai dimuat, lihat .hero-later. --}}
                 <x-hero-photo name="kusumanegara-dusk" extension="webp" sizes="(min-width: 48rem) max(114vw, 170vh), 40vh" loading="lazy" class="hero-dusk hero-later" />
@@ -23,6 +31,7 @@
             <div class="hero-sun" aria-hidden="true"><span>{{ sprintf('%02d.%02d', intdiv($heroOpens, 60), $heroOpens % 60) }}</span></div>
 
             <div class="hero-copy">
+                <p class="eyebrow mb-2 text-lime">Nabe Coffee Yogyakarta &middot; 4 Cabang &amp; Reservasi Meja</p>
                 <h1>
                     <span class="hero-line" data-glow="LIGHT UP YOUR DAY">LIGHT UP YOUR DAY</span>
                     <span class="hero-with font-hand normal-case text-lime">with Nabe.</span>
@@ -91,6 +100,48 @@
             @else
                 <x-branch-card :branches="$branches" />
                 <p class="mt-5 text-[13px] text-muted">Kisaran Rp25.000 – Rp50.000 per orang.</p>
+
+                <div id="faq" class="mt-14 border-t border-line pt-10">
+                    <span class="eyebrow text-primary">Tanya Jawab Seputar Nabe Coffee Jogja</span>
+                    <h3 class="mt-2 font-display text-3xl font-bold uppercase leading-none text-ink sm:text-4xl">Informasi Singkat Cabang &amp; Reservasi</h3>
+                    <div class="mt-6 divide-y divide-line border-y border-line">
+                        <details class="group py-4" open>
+                            <summary class="flex cursor-pointer list-none items-center justify-between gap-4 text-[15px] font-bold text-ink">
+                                <span>Di mana saja lokasi dan jam buka 4 cabang Nabe Coffee di Yogyakarta?</span>
+                                <span class="text-primary transition-transform group-open:rotate-45" aria-hidden="true">+</span>
+                            </summary>
+                            <p class="mt-3 max-w-3xl text-sm leading-relaxed text-muted">Nabe Coffee adalah coffee shop di Yogyakarta dengan 4 cabang: Kusumanegara atau Nabe Coffee Kusuma (Jl. Kusumanegara No.11, Semaki, Umbulharjo, 07.00–00.00 WIB), Demangan (Jl. Demangan Baru, Mrican, Caturtunggal, Depok, Sleman, 07.00–00.00 WIB), Soragan (Jl. Soragan No.29, Ngestiharjo, Kasihan, Bantul, 07.00–00.00 WIB), dan Batikan di area The Padel Yogyakarta (Jl. Batikan No.9, Umbulharjo, 09.00–22.00 WIB).</p>
+                        </details>
+                        <details class="group py-4">
+                            <summary class="flex cursor-pointer list-none items-center justify-between gap-4 text-[15px] font-bold text-ink">
+                                <span>Bagaimana cara reservasi meja dan cek kuota di Nabe Coffee?</span>
+                                <span class="text-primary transition-transform group-open:rotate-45" aria-hidden="true">+</span>
+                            </summary>
+                            <p class="mt-3 max-w-3xl text-sm leading-relaxed text-muted">Buka halaman <a href="{{ route('reservation.create') }}" class="font-bold text-primary underline underline-offset-4">Reservasi</a>, pilih cabang, tanggal, jam kunjungan, dan jumlah tamu. Sistem menampilkan sisa kuota kursi secara real-time, lalu kamu bisa memilih pre-order menu atau pesan langsung di outlet. E-Tiket dan kabar status dikirim otomatis ke email.</p>
+                        </details>
+                        <details class="group py-4">
+                            <summary class="flex cursor-pointer list-none items-center justify-between gap-4 text-[15px] font-bold text-ink">
+                                <span>Apakah reservasi Nabe Coffee memerlukan DP atau pembayaran di website?</span>
+                                <span class="text-primary transition-transform group-open:rotate-45" aria-hidden="true">+</span>
+                            </summary>
+                            <p class="mt-3 max-w-3xl text-sm leading-relaxed text-muted">Website Nabe Coffee tidak memproses pembayaran online (tanpa payment gateway). Reservasi reguler untuk ≤9 orang tanpa DP langsung dikonfirmasi otomatis. Untuk reservasi dengan DP, rombongan besar (≥10 orang), atau meeting room, koordinasi pembayaran dilakukan langsung melalui WhatsApp resmi admin cabang terkait.</p>
+                        </details>
+                        <details class="group py-4">
+                            <summary class="flex cursor-pointer list-none items-center justify-between gap-4 text-[15px] font-bold text-ink">
+                                <span>Berapa kisaran harga dan apa menu andalan Nabe Coffee?</span>
+                                <span class="text-primary transition-transform group-open:rotate-45" aria-hidden="true">+</span>
+                            </summary>
+                            <p class="mt-3 max-w-3xl text-sm leading-relaxed text-muted">Kisaran harga menu Nabe Coffee sekitar Rp25.000–Rp50.000 per orang. Menu favorit meliputi seri kopi signature Eskopsu (Eskopsu Nabe, Eskopsu Aren, Eskopsu Honey, Eskopsu Salted Caramel), coffee mocktail, non-kopi, makanan berat, dan camilan. Daftar harga terbaru tiap cabang tersedia di <a href="{{ route('menu.index') }}" class="font-bold text-primary underline underline-offset-4">Katalog Menu</a>.</p>
+                        </details>
+                        <details class="group py-4">
+                            <summary class="flex cursor-pointer list-none items-center justify-between gap-4 text-[15px] font-bold text-ink">
+                                <span>Apakah Nabe Coffee cocok untuk WFC, meeting, atau acara komunitas?</span>
+                                <span class="text-primary transition-transform group-open:rotate-45" aria-hidden="true">+</span>
+                            </summary>
+                            <p class="mt-3 max-w-3xl text-sm leading-relaxed text-muted">Ya, keempat cabang Nabe Coffee nyaman untuk bekerja dari kafe (WFC), diskusi kelompok, hingga acara komunitas. Saat mengisi reservasi, kamu dapat menandai kebutuhan fasilitas (terminal charger, sound, microphone, meeting room), atau mengajukan kolaborasi lewat halaman <a href="{{ route('proposal.create') }}" class="font-bold text-primary underline underline-offset-4">Proposal Acara</a>.</p>
+                        </details>
+                    </div>
+                </div>
             @endif
         </div>
     </section>
@@ -108,7 +159,7 @@
                             <span class="drink-stage">
                                 <span class="drink-dome"></span>
                                 @if ($drink['image'])
-                                    <x-photo :src="$drink['image']" sizes="(min-width: 64rem) 22vw, 60vw" alt="" :width="$drink['size']" :height="$drink['size']" loading="lazy" :class="$drink['framed'] ? 'drink-cup is-framed' : 'drink-cup'" />
+                                    <x-photo :src="$drink['image']" sizes="(min-width: 64rem) 22vw, 60vw" :alt="$drink['name'].' — menu kopi signature Nabe Coffee Yogyakarta'" :width="$drink['size']" :height="$drink['size']" loading="lazy" :class="$drink['framed'] ? 'drink-cup is-framed' : 'drink-cup'" />
                                 @else
                                     <img src="{{ asset('images/brand/logo-nabe-480.png') }}" alt="" loading="lazy" class="drink-cup is-empty">
                                 @endif

@@ -37,6 +37,14 @@ class SecurityHeaders
             $response->headers->set('Strict-Transport-Security', 'max-age=31536000; includeSubDomains', false);
         }
 
+        if ($request->is('login', 'two-factor-*', 'admin', 'admin/*')) {
+            $response->headers->set('X-Robots-Tag', 'noindex, nofollow', false);
+        } elseif ($request->is('status/*')) {
+            $response->headers->set('X-Robots-Tag', 'noindex, noarchive', false);
+        } elseif ($request->is('status')) {
+            $response->headers->set('X-Robots-Tag', 'noindex, follow', false);
+        }
+
         return $response;
     }
 }

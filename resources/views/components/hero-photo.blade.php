@@ -1,4 +1,4 @@
-@props(['name', 'sizes', 'extension' => 'jpg'])
+@props(['name', 'sizes', 'extension' => 'jpg', 'alt' => ''])
 
 {{-- HP tegak hanya menampilkan kurang dari separuh lebar foto, jadi yang diunduh cukup potongannya.
      Potongan 64% lebarnya diambil di titik 22%, sama dengan object-position di home.css, sehingga gambarnya tidak bergeser.
@@ -17,5 +17,5 @@
         @endforeach
     @endif
     <source media="(min-width: 48rem)" type="image/avif" srcset="{{ $wide }}" sizes="{{ $sizes }}">
-    <x-photo src="images/branches/{{ $name }}.{{ $extension }}" :sizes="$sizes" width="1600" height="1067" alt="" {{ $attributes }} />
+    <x-photo src="images/branches/{{ $name }}.{{ $extension }}" :sizes="$sizes" width="1600" height="1067" :alt="$alt" {{ $attributes }} />
 </picture>

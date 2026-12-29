@@ -9,6 +9,7 @@ use App\Models\Branch;
 use App\Models\JobOpening;
 use App\Notifications\SubmissionNotificationDispatcher;
 use App\Services\Notifications\SubmissionCustomerNotifier;
+use App\Services\Seo\StructuredDataBuilder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -16,7 +17,7 @@ use Illuminate\View\View;
 
 class CareerController extends Controller
 {
-    public function index(Request $request): View
+    public function index(Request $request, StructuredDataBuilder $structuredData): View
     {
         $search = is_string($request->query('q')) ? trim($request->query('q')) : '';
         $branchId = $request->integer('branch') ?: null;
@@ -35,13 +36,20 @@ class CareerController extends Controller
                 // Lowongan untuk semua cabang tetap tampil saat satu cabang dipilih.
                 ->when($branchId, fn ($query) => $query->where(fn ($q) => $q->whereNull('branch_id')->orWhere('branch_id', $branchId)))
                 ->latest()->latest('id')->get(),
+            'structuredData' => $structuredData->encode($structuredData->breadcrumbGraph('Lowongan Kerja', route('career.index'))),
         ]);
     }
 
-    public function show(JobOpening $opening): View|Response
+    public function show(JobOpening $opening, StructuredDataBuilder $structuredData): View|Response
     {
         if ($opening->isAccepting()) {
-            return view('career.show', ['opening' => $opening->load('branch'), 'preview' => false]);
+            $opening->load('branch');
+
+            return view('career.show', [
+                'opening' => $opening,
+                'preview' => false,
+                'structuredData' => $structuredData->encode($structuredData->jobPostingGraph($opening)),
+            ]);
         }
 
         abort_if($opening->status === JobStatus::Draft, 404);

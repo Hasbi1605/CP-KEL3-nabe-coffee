@@ -4,16 +4,20 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="csrf-token" content="{{ csrf_token() }}">
-    <title>@yield('title', 'Nabe Coffee — Light Up Your Day')</title>
-    <meta name="description" content="@yield('description', 'Lihat menu, cari cabang terdekat, dan reservasi meja di empat cabang Nabe Coffee di Jogja.')">
+    <title>@yield('title', 'Nabe Coffee Jogja — Light Up Your Day · Kafe & Reservasi 4 Cabang')</title>
+    <meta name="description" content="@yield('description', 'Kafe Nabe Coffee Yogyakarta di 4 cabang (Kusumanegara, Demangan, Soragan, Batikan The Padel). Lihat katalog menu & harga, cek kuota, dan reservasi meja online.')">
+    <link rel="canonical" href="@yield('canonical', url()->current())">
+    @hasSection('robots')
+        <meta name="robots" content="@yield('robots')">
+    @endif
 
     <!-- Pratinjau saat tautan dibagikan (WhatsApp, Instagram, Facebook, X) -->
     <meta property="og:type" content="website">
     <meta property="og:site_name" content="Nabe Coffee">
     <meta property="og:locale" content="id_ID">
-    <meta property="og:url" content="{{ url()->current() }}">
-    <meta property="og:title" content="@yield('title', 'Nabe Coffee — Light Up Your Day')">
-    <meta property="og:description" content="@yield('description', 'Lihat menu, cari cabang terdekat, dan reservasi meja di empat cabang Nabe Coffee di Jogja.')">
+    <meta property="og:url" content="@yield('canonical', url()->current())">
+    <meta property="og:title" content="@yield('title', 'Nabe Coffee Jogja — Light Up Your Day · Kafe & Reservasi 4 Cabang')">
+    <meta property="og:description" content="@yield('description', 'Kafe Nabe Coffee Yogyakarta di 4 cabang (Kusumanegara, Demangan, Soragan, Batikan The Padel). Lihat katalog menu & harga, cek kuota, dan reservasi meja online.')">
     <meta property="og:image" content="{{ asset('images/brand/pratinjau-nabe.jpg') }}">
     <meta property="og:image:width" content="1200">
     <meta property="og:image:height" content="630">
@@ -21,7 +25,12 @@
     <meta name="twitter:card" content="summary_large_image">
 
     <!-- Favicon -->
-    <link rel="icon" type="image/png" href="{{ asset('images/brand/favicon-64.png') }}">
+    <link rel="icon" href="{{ asset('favicon.ico') }}" sizes="any">
+    <link rel="icon" type="image/png" sizes="64x64" href="{{ asset('images/brand/favicon-64.png') }}">
+    <link rel="icon" type="image/png" sizes="192x192" href="{{ asset('images/brand/favicon-192.png') }}">
+    <link rel="apple-touch-icon" sizes="180x180" href="{{ asset('images/brand/apple-touch-icon.png') }}">
+
+    @stack('structured_data')
 
     <script>
         // Pembuka beranda cukup sekali per tab. Dipasang sebelum halaman digambar supaya tidak berkedip.
@@ -154,7 +163,7 @@
                 <a href="{{ route($link['route']) }}" @class(['inline-flex min-h-11 items-center rounded-full border px-5 text-sm font-bold', request()->routeIs($link['match']) ? 'border-primary bg-primary text-white' : 'border-line text-ink'])>{{ $link['label'] }}</a>
             @endforeach
         </p>
-        <a href="{{ route('login') }}" class="mt-2 text-[12px] font-bold tracking-wider uppercase text-primary py-2 flex items-center justify-between">
+        <a href="{{ route('login') }}" rel="nofollow" class="mt-2 text-[12px] font-bold tracking-wider uppercase text-primary py-2 flex items-center justify-between">
             <span>Login Admin</span>
             <span class="text-primary text-[10px]">↗</span>
         </a>

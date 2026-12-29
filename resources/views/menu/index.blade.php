@@ -1,7 +1,14 @@
 @extends('layouts.app')
 
-@section('title', 'Katalog Menu | Nabe Coffee')
-@section('description', 'Kopi, teh, makanan, dan camilan Nabe Coffee lengkap dengan harganya di tiap cabang.')
+@section('title', 'Menu & Harga Nabe Coffee Jogja — Katalog Lengkap')
+@section('description', 'Daftar menu dan harga lengkap Nabe Coffee Yogyakarta: kopi signature Eskopsu, non-kopi, makanan berat, dan camilan di 4 cabang Jogja.')
+@section('canonical', route('menu.index'))
+
+@if (! empty($structuredData))
+    @push('structured_data')
+        <script type="application/ld+json">{!! $structuredData !!}</script>
+    @endpush
+@endif
 
 @section('content')
     @php
@@ -10,7 +17,10 @@
     @endphp
 
     <section class="menu-top">
-        <h1>GOOD MOOD, GREAT MENU.</h1>
+        <div>
+            <p class="eyebrow mb-2 text-primary">Katalog Menu &amp; Harga Nabe Coffee Jogja</p>
+            <h1>GOOD MOOD, GREAT MENU.</h1>
+        </div>
         @if ($lineup->isNotEmpty())
             <div class="menu-lineup" aria-hidden="true">
                 @foreach ($lineup as $menu)
@@ -107,7 +117,7 @@
             <div class="p-5 sm:p-9 bg-cream">
                 <div id="menu-modal-badges" class="flex flex-wrap gap-2"></div>
                 <p id="menu-modal-category" class="mt-3 text-[11px] font-bold tracking-wider text-primary"></p>
-                <h2 id="menu-modal-name" class="mt-2 text-[42px]"></h2>
+                <h2 id="menu-modal-name" class="mt-2 text-[42px]">Detail menu</h2>
                 <p id="menu-modal-description" class="mt-3 text-sm leading-7 text-muted"></p>
                 <div id="menu-modal-price" class="mt-4"></div>
                 <p class="mt-4 border-t border-line pt-4 text-[13px] leading-6">

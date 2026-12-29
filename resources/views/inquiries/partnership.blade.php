@@ -1,10 +1,18 @@
 @extends('layouts.app')
 
-@section('title', 'Partnership — Nabe Coffee')
-@section('description', 'Ajak Nabe Coffee bekerja sama untuk brand, supplier, atau komunitasmu.')
+@section('title', 'Partnership Nabe Coffee Jogja — Kerja Sama Brand & Supplier')
+@section('description', 'Ajukan kerja sama brand, kolaborasi produk, supplier kopi dan bahan, atau kemitraan komunitas bersama Nabe Coffee Yogyakarta.')
+@section('canonical', route('partnership.create'))
+
+@if (! empty($structuredData))
+    @push('structured_data')
+        <script type="application/ld+json">{!! $structuredData !!}</script>
+    @endpush
+@endif
 
 @section('content')
     <section class="merge-hero">
+        <p class="eyebrow mb-2 text-primary">Kerja Sama Brand &amp; Supplier Nabe Coffee Yogyakarta</p>
         <h1><span>BETTER,</span> <span>TOGETHER.</span></h1>
         {{-- Dua foto bertemu jadi satu kubah. --}}
         <div class="merge-dome">

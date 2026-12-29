@@ -19,7 +19,7 @@ class AuthUiTest extends TestCase
         $response = $this->get('/');
 
         $response->assertStatus(200);
-        $response->assertSee('<title>Nabe Coffee — Light Up Your Day</title>', false);
+        $response->assertSee('<title>Nabe Coffee Jogja — Light Up Your Day · Kafe &amp; Reservasi 4 Cabang</title>', false);
         $response->assertDontSee('GOOD COFFEE. GOOD COMPANY.', false);
         $response->assertDontSee('See you at Nabe', false);
         $response->assertSee('Beranda', false);

@@ -1,7 +1,14 @@
 @extends('layouts.app')
 
-@section('title', 'Privasi — Nabe Coffee')
-@section('description', 'Data yang diminta situs Nabe Coffee, gunanya, dan siapa yang bisa melihatnya.')
+@section('title', 'Kebijakan Privasi — Nabe Coffee Yogyakarta')
+@section('description', 'Data yang diminta situs Nabe Coffee Yogyakarta, gunanya, dan siapa yang bisa melihatnya.')
+@section('canonical', route('privacy'))
+
+@if (! empty($structuredData))
+    @push('structured_data')
+        <script type="application/ld+json">{!! $structuredData !!}</script>
+    @endpush
+@endif
 
 @section('content')
     <section class="home-section">
