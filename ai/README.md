@@ -27,10 +27,10 @@ Aktifkan virtual environment:
   .\.venv\Scripts\Activate.ps1
   ```
 
-Install dependensi:
+Install dependensi (gunakan `requirements.lock` di produksi agar versi terkunci deterministik):
 
 ```bash
-pip install -r requirements.txt
+pip install -r requirements.lock
 ```
 
 ---
