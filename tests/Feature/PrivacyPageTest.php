@@ -21,6 +21,9 @@ class PrivacyPageTest extends TestCase
             ->assertSee('Lamaran kerja')
             ->assertSee('Partnership dan proposal')
             ->assertSee('tidak memproses pembayaran')
+            ->assertSee('Konfirmasi, perubahan jadwal, dan pengingat dikirim ke emailmu.')
+            ->assertSee('Grup WhatsApp internal admin semua cabang')
+            ->assertDontSee('Telegram')
             ->assertSee('sampai kamu memintanya dihapus')
             ->assertSee('https://wa.me/6281234567890', false);
         $this->assertSame('/privasi', route('privacy', absolute: false));

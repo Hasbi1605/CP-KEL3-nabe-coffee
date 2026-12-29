@@ -23,6 +23,7 @@ Di akhir setiap sprint, PM memindahkan isi `[Unreleased]` ke versi baru dengan t
 ---
 
 ## [Unreleased]
+- Halaman Privasi menyebut kanal yang benar: kabar pelanggan lewat email, tim cabang lewat email dan grup WhatsApp admin semua cabang, tanpa Telegram. (3.1, #206)
 - Reservasi dan proposal baru tidak lagi mencatat log Telegram "gagal" selama Telegram tidak dinyalakan. (7.1, #205)
 - Dokumen mencatat keputusan PM: Telegram dibatalkan sebagai kanal aktif dan hanya jadi cadangan; notifikasi berjalan lewat grup WhatsApp admin dan email. (7.1, #204)
 - Promo ikut berganti saat nama menunya diubah, jadi diskon dan paket tidak lagi putus diam-diam. Kalau cabang lain masih memakai nama lama, Owner diberi tahu paket mana yang menunggu. (3.4, 2.2, #203)
