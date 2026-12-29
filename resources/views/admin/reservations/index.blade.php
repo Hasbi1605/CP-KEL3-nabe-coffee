@@ -69,9 +69,9 @@
             </select>
         </div>
         @endunless
-        <div class="min-w-48 flex-1">
-            <label for="search" class="mb-1 block text-[13px] font-bold text-ink">Cari kode / nama / HP</label>
-            <input type="search" id="search" name="search" value="{{ $search ?? '' }}" placeholder="NABE-..., nama, acara, atau nomor HP..." class="w-full rounded-[5px] border border-line bg-white px-3 py-2 text-sm text-ink">
+        <div class="min-w-56 flex-1 max-md:basis-full!">
+            <label for="search" class="mb-1 block text-[13px] font-bold text-ink">Cari reservasi</label>
+            <input type="search" id="search" name="search" value="{{ $search ?? '' }}" placeholder="Kode, nama, acara, atau HP" class="w-full rounded-[5px] border border-line bg-white px-3 py-2 text-sm text-ink">
         </div>
         <button type="submit" class="inline-flex h-[38px] items-center rounded-[5px] bg-primary px-4 text-[13px] font-bold text-white hover:brightness-95">Tampilkan</button>
         @if ($hasFilter ?? false)

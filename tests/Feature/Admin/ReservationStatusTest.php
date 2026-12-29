@@ -178,6 +178,15 @@ class ReservationStatusTest extends TestCase
         ]);
     }
 
+    public function test_reservasi_terkonfirmasi_yang_dibatalkan_memakai_label_alasan_pembatalan(): void
+    {
+        $reservation = Reservation::factory()->forStatus(ReservationStatus::Confirmed)->create();
+
+        $this->actingAs($this->owner())->post(route('admin.reservations.reject', $reservation), ['reason' => 'Listrik padam'])->assertSessionHasNoErrors();
+        $this->get(route('admin.reservations.show', $reservation))->assertOk()
+            ->assertSee('Alasan pembatalan')->assertSee('Listrik padam')->assertDontSee('Alasan ditolak');
+    }
+
     public function test_check_in_sebelum_hari_kunjungan_ditolak(): void
     {
         $slot = $this->slotFor(Branch::factory()->create(), today()->addDay()->toDateString(), '09:00:00');

@@ -83,7 +83,7 @@
             @endif
             @if ($reservation->cancel_reason)
                 <div>
-                    <dt class="text-[13px] font-bold text-muted">Alasan ditolak</dt>
+                    <dt class="text-[13px] font-bold text-muted">Alasan pembatalan</dt>
                     <dd class="wrap-anywhere">{{ $reservation->cancel_reason }}</dd>
                 </div>
             @endif
