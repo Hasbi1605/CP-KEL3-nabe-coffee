@@ -50,7 +50,7 @@ Status arti:
 | Pelanggan | Chatbot rekomendasi/promo/status | Otomatis + manual lokal lulus; FastAPI asli siap UAT eksternal |
 | Admin Cabang | Login, 2FA, daftar harian, ubah status | Otomatis lulus; akun asli siap UAT eksternal |
 | Admin Cabang | Isolasi cabang dan penandaan pembayaran | Otomatis lulus |
-| Admin Cabang | Perintah Telegram cabang | Otomatis lulus; bot/grup asli siap UAT eksternal |
+| Admin Cabang | Perintah Telegram cabang | Otomatis lulus; hanya cadangan, tidak masuk UAT eksternal (PRD D9) |
 | Owner | Data master, CMS, kuota, konfigurasi DP | Otomatis lulus |
 | Owner | Dashboard, heatmap, forecasting, no-show | Otomatis lulus; data produksi siap UAT eksternal |
 | Integrasi | E-tiket dan pengingat H-1 | Otomatis lulus dengan gateway palsu; Baileys asli siap UAT eksternal |
@@ -101,13 +101,14 @@ status penutupan. Jangan menutup temuan hanya dengan mengubah test.
       `BranchSeeder` (Soragan `6282375534060`, Demangan `62895378125684`,
       Kusumanegara & Batikan `62895320865084`); verifikasi ulang sebelum
       demo eksternal.
-- [ ] Isi token Telegram, secret webhook, chat grup, dan email PIC hanya
-      di environment server, bukan repository.
+- [ ] Isi kredensial SMTP dan ID grup WhatsApp admin hanya di server, bukan
+      repository, lalu isi email PIC di data cabang. Telegram tidak perlu
+      disiapkan (PRD D9).
 - [ ] Pairing Baileys dilakukan di server melalui QR; folder
       `whatsapp-service/auth_info/` tetap privat dan tidak ter-commit.
 - [ ] Siapkan akun Owner/Admin Cabang asli dan aktifkan 2FA masing-masing.
 - [ ] Nyalakan worker queue dan scheduler; verifikasi H-1 07:00 serta
-      eskalasi Telegram tiap menit tercatat di `notification_logs`.
+      eskalasi reservasi tiap menit tercatat di `notification_logs`.
 - [ ] Konfirmasi jam operasional Soragan ke mitra (PRD D5) sebelum data
       demo dianggap final.
 - [ ] Jalankan skenario bagian 2 bersama perwakilan tim/mitra dan catat

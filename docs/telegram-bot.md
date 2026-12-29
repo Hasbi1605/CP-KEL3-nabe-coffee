@@ -1,5 +1,9 @@
 # Perintah Bot Telegram Cabang (7.2)
 
+> **Cadangan, tidak aktif.** Sejak 29 Des 2026 kanal yang berjalan hanya grup
+> WhatsApp admin (`docs/whatsapp-baileys.md`) dan email (PRD D9). Panduan ini
+> dipakai hanya bila Telegram suatu saat dinyalakan lagi.
+
 Admin Cabang dapat membaca dan mengubah reservasi cabangnya dari grup
 Telegram yang terdaftar tanpa membuka dashboard web. Fondasi pengiriman
 dan pencatatan memakai dispatcher 7.1; perintah bot tidak membuat jalur

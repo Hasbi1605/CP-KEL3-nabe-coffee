@@ -10,6 +10,10 @@ gateway WhatsApp Baileys, pengingat H-1, dan check-in.
 > yang dibuktikan oleh test otomatis yang tercantum di bawah. Pemeriksaan
 > manual/UAT pengguna dicatat terpisah pada tugas 7.5 dan tidak digantikan
 > oleh test otomatis.
+>
+> **Kanal notifikasi (29 Des 2026):** yang aktif hanya grup WhatsApp admin
+> dan email. Telegram hanya cadangan (PRD D9); bagian Telegram di bawah
+> menjelaskan perilaku kode yang diuji, bukan kanal yang berjalan.
 
 ## 1. Alur final yang dibuktikan
 
@@ -75,9 +79,9 @@ asli token, secret, password, session Baileys, atau data pelanggan.
 - Laravel/MySQL, queue, scheduler, mail.
 - `PYTHON_AI_SERVICE_URL` dan timeout AI.
 - `WHATSAPP_ENABLED`, URL/secret/host gateway Baileys, dan timeout.
-- `TELEGRAM_ENABLED`, token bot, secret webhook, timeout, dan chat cabang.
-- `branches.admin_whatsapp`, `branches.telegram_chat_id`, dan
-  `branches.pic_email` diisi melalui data cabang. Nomor dummy hanya untuk
+- `TELEGRAM_ENABLED=false` (cadangan, PRD D9).
+- `branches.admin_whatsapp` dan `branches.pic_email` diisi melalui data
+  cabang; `branches.telegram_chat_id` boleh kosong. Nomor dummy hanya untuk
   pengembangan dan harus diganti sebelum UAT eksternal/demo.
 
 ## 5. Bug integrasi yang telah ditutup

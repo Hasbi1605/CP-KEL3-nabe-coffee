@@ -116,22 +116,21 @@ Bila gateway logout/gagal, status reservasi tetap tersimpan, kegagalan
 tercatat di `notification_logs`, dan fallback manual `wa.me` tersedia.
 Detail pairing/recovery ada di `docs/whatsapp-baileys.md`.
 
-## 5. Telegram, email, queue, dan scheduler
+## 5. Email, queue, scheduler, dan Telegram (cadangan)
+
+Kanal yang aktif hanya grup WhatsApp admin (§4) dan email. Telegram
+dibatalkan sebagai kanal aktif (PRD D9).
 
 Data cabang pada database adalah sumber utama:
 
 - `admin_whatsapp`: nomor admin cabang untuk tautan pelanggan;
-- `telegram_chat_id`: grup/chat Admin Cabang;
-- `pic_email`: email penanggung jawab cabang.
+- `pic_email`: email penanggung jawab cabang;
+- `telegram_chat_id`: cadangan, biarkan kosong.
 
 Environment server:
 
 ```env
-TELEGRAM_ENABLED=true
-TELEGRAM_BOT_TOKEN=<token-dari-botfather>
-TELEGRAM_WEBHOOK_SECRET=<secret-acak>
-TELEGRAM_API_URL=https://api.telegram.org
-TELEGRAM_TIMEOUT=5
+TELEGRAM_ENABLED=false
 MAIL_MAILER=smtp
 MAIL_HOST=<host-smtp>
 MAIL_PORT=587
@@ -140,9 +139,8 @@ MAIL_PASSWORD=<password>
 MAIL_FROM_ADDRESS=<alamat-pengirim>
 ```
 
-Chat environment `TELEGRAM_BRANCH_1_CHAT_ID` sampai cabang 4 hanya
-fallback bila kolom database belum diisi. Daftarkan webhook sesuai
-`docs/telegram-bot.md`, lalu pastikan queue dan scheduler hidup:
+Cara menyalakan Telegram bila suatu saat dibutuhkan ada di
+`docs/telegram-bot.md`. Pastikan queue dan scheduler hidup:
 
 ```bash
 php artisan queue:work --tries=3
@@ -195,7 +193,7 @@ Target PRD adalah Ubuntu EC2 1 GiB. Gunakan template siap pakai pada
 dan panduan swap 2 GiB). Build aset di mesin pengembangan/CI bila memori build
 sempit. Simpan `.env` hanya di server, aktifkan `SESSION_SECURE_COOKIE=true` &
 `LOG_STACK=daily`, batasi gateway Baileys & FastAPI pada loopback dengan shared
-secret, gunakan HTTPS untuk webhook Telegram, dan pantau RAM/log. Backup
+secret, dan pantau RAM/log. Backup
 database dan konfigurasi dilakukan di luar repository.
 
 Foto unggahan admin diubah ke WebP oleh PHP, jadi server butuh ekstensi `gd`

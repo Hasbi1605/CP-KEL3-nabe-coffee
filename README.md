@@ -24,13 +24,13 @@ Capstone Project Kelompok 3, Program Studi Sistem Informasi, Fakultas Teknologi 
 - Kelola status reservasi (Confirmed, Canceled, Rescheduled, Completed) dan penandaan pembayaran manual dari verifikasi WhatsApp
 - Konfigurasi acuan DP Owner (wajib/opsional, persen/nominal) tanpa payment gateway
 - Dashboard analitik, heatmap jam sibuk, ranking menu, dan daftar risiko no-show
-- Notifikasi ke grup Telegram dan email per cabang, dengan perintah bot `/hariini`, `/konfirmasi <kode reservasi>`, `/batal <kode reservasi>`
+- Notifikasi ke satu grup WhatsApp admin dan email per cabang, dengan perintah bot di grup seperti `/hariini`, `/konfirmasi <kode reservasi>`, `/batal <kode reservasi>`
 
 ## Stack
 
-Laravel 12 (PHP 8.2+) · MySQL · Blade + Tailwind CSS 4 + Vite · FastAPI Python · Node.js Baileys · Telegram Bot API
+Laravel 12 (PHP 8.2+) · MySQL · Blade + Tailwind CSS 4 + Vite · FastAPI Python · Node.js Baileys
 
-Panduan menjalankan semua service, queue/scheduler, Telegram, email, dan deployment: [docs/operasional.md](docs/operasional.md). Catatan integrasi final: [docs/integrasi-akhir.md](docs/integrasi-akhir.md). Status UAT dan batasan rilis: [docs/uat-akhir.md](docs/uat-akhir.md).
+Panduan menjalankan semua service, queue/scheduler, bot WhatsApp, email, dan deployment: [docs/operasional.md](docs/operasional.md). Catatan integrasi final: [docs/integrasi-akhir.md](docs/integrasi-akhir.md). Status UAT dan batasan rilis: [docs/uat-akhir.md](docs/uat-akhir.md).
 
 ## Menjalankan secara lokal
 
@@ -71,11 +71,11 @@ cd nabe-coffee
 | `./vendor/bin/pint` | Merapikan format kode PHP |
 | `php artisan migrate:fresh --seed` | Reset database dan isi data utama (cabang, menu resmi, kuota; akun awal hanya dari env `SEED_OWNER_*`/`SEED_BRANCH_ADMIN_PASSWORD`) |
 | `php artisan db:seed --class=LocalDemoSeeder` | (Lokal/testing saja) isi data contoh pelanggan & reservasi |
-| `php artisan schedule:work` | Menjalankan scheduler lokal (H-1 dan eskalasi Telegram) |
+| `php artisan schedule:work` | Menjalankan scheduler lokal (H-1 dan eskalasi reservasi) |
 | `cd ai && pytest -q` | Menjalankan tes service FastAPI |
 | `cd whatsapp-service && npm test` | Menjalankan tes gateway Baileys |
 
-Untuk menjalankan FastAPI, Baileys, webhook Telegram, email, queue produksi, dan scheduler secara bersamaan, ikuti [docs/operasional.md](docs/operasional.md). `composer dev` tidak menggantikan pendaftaran webhook atau pairing Baileys.
+Untuk menjalankan FastAPI, Baileys, email, queue produksi, dan scheduler secara bersamaan, ikuti [docs/operasional.md](docs/operasional.md). `composer dev` tidak menggantikan pairing Baileys. Bot Telegram hanya cadangan dan tidak aktif ([docs/telegram-bot.md](docs/telegram-bot.md)).
 
 ## Struktur folder penting
 
