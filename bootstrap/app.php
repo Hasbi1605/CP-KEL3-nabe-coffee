@@ -21,14 +21,26 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->append(SecurityHeaders::class);
         $middleware->web(append: [PreventPageCaching::class, EnsureAccountActive::class]);
 
-        // Percayai reverse proxy lokal (Nginx di EC2) agar HTTPS & IP klien terbaca benar.
+        // Percayai reverse proxy lokal (Nginx / cloudflared) agar HTTPS & IP klien terbaca benar.
+        // HEADER_X_FORWARDED_HOST sengaja tidak dipercaya agar header luar tidak bisa meracuni URL/email.
         $middleware->trustProxies(
             at: ['127.0.0.1', '::1'],
             headers: Request::HEADER_X_FORWARDED_FOR
-                | Request::HEADER_X_FORWARDED_HOST
                 | Request::HEADER_X_FORWARDED_PORT
                 | Request::HEADER_X_FORWARDED_PROTO
         );
+
+        // Di produksi hanya terima host resmi APP_URL serta loopback internal (webhook WA & healthcheck).
+        $middleware->trustHosts(at: static function (): array {
+            $hosts = ['^127\.0\.0\.1$', '^localhost$'];
+            $appHost = parse_url((string) config('app.url'), PHP_URL_HOST);
+
+            if (is_string($appHost) && $appHost !== '') {
+                $hosts[] = '^'.preg_quote($appHost, '/').'$';
+            }
+
+            return array_values(array_unique($hosts));
+        }, subdomains: false);
 
         $middleware->alias([
             'owner' => EnsureOwner::class,

@@ -14,6 +14,7 @@ use App\Services\WhatsApp\WhatsAppGateway;
 use App\View\Composers\AdminLayoutComposer;
 use App\View\Composers\InstagramComposer;
 use App\View\Composers\PublicLayoutComposer;
+use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Facades\View;
 use Illuminate\Support\ServiceProvider;
 
@@ -45,6 +46,18 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        if ($this->app->isProduction()) {
+            $appUrl = rtrim(trim((string) config('app.url', '')), '/');
+
+            if ($appUrl !== '' && filter_var($appUrl, FILTER_VALIDATE_URL) !== false) {
+                URL::forceRootUrl($appUrl);
+
+                if (parse_url($appUrl, PHP_URL_SCHEME) === 'https') {
+                    URL::forceScheme('https');
+                }
+            }
+        }
+
         View::composer('layouts.admin', AdminLayoutComposer::class);
         // Halaman privasi memakai kontak cabang utama yang sama dengan footer.
         View::composer(['layouts.app', 'privacy'], PublicLayoutComposer::class);
