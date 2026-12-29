@@ -30,7 +30,7 @@ Aktifkan virtual environment:
 Install dependensi (gunakan `requirements.lock` di produksi agar versi terkunci deterministik):
 
 ```bash
-pip install -r requirements.lock
+pip install --require-hashes -r requirements.lock
 ```
 
 ---
