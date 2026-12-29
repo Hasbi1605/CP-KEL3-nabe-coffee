@@ -9,7 +9,7 @@
 | **Pemilik dokumen** | Product Owner (Muhammad Hasbi Ash Shiddiqi) |
 | **Sumber** | Form Usulan Judul Capstone, Laporan Capstone (Bab I–III), Sprint Backlog, Pedoman Wawancara |
 | **Sumber aset resmi mitra** | Folder Google Drive “KEBUTUHAN OSCAR” dari pihak Nabe Coffee (aset menu/foto; ambil hanya file yang dipakai dan catat sumbernya, jangan menyalin seluruh folder): https://drive.google.com/drive/folders/1D8hxfs0uwPzhMlQS1dLtNvQ9krV6OgoA?usp=sharing |
-| **Status** | Draft v1, 7 Nov 2026; keputusan D1/D2/D6/D7 ditutup 26 Nov 2026; pembaruan kanal notifikasi, Hybrid Auto-Confirm, & ringkasan harian oleh PM pada 25 Des 2026 |
+| **Status** | Draft v1, 7 Nov 2026; keputusan D1/D2/D6/D7 ditutup 26 Nov 2026; pembaruan kanal notifikasi, Hybrid Auto-Confirm, & ringkasan harian oleh PM pada 25 Des 2026; penguatan keamanan OWASP Top 10, anti-bot, & keputusan risiko diterima grup WhatsApp (D10) oleh PM pada 29 Des 2026 |
 
 Kalau dokumen ini berbeda dengan laporan, **laporan resmi yang menjadi acuan**. Perbedaan dicatat di §10.
 
@@ -180,17 +180,23 @@ Penomoran mengikuti tabel use case description di laporan Bab 3.3.
 | BR-7 | Notifikasi internal lewat satu grup WhatsApp admin semua cabang (Baileys, notifikasi + 9 perintah admin) dan email cabang (Telegram hanya cadangan, tidak aktif; D9), ditambah ringkasan harian 08.00 WIB. Seluruh notifikasi pelanggan (tanda terima pending, e-tiket, pembayaran/refund, perubahan status, pengingat H-1, serta tanda terima & update status Karier/Kerja Sama/Proposal) dikirim lewat **Email** sebagai kanal utama (keputusan PM 25 Des 2026, D4/D6); bot WhatsApp tidak mengirim pesan ke pelanggan; tautan `wa.me` dipakai manual untuk DP atau cadangan manual bila email gagal |
 | BR-8 | Notifikasi yang gagal dikirim ulang (retry) dan setiap pengiriman dicatat di `notification_logs` |
 | BR-9 | Reservasi prioritas tinggi yang 15 menit belum dikonfirmasi dieskalasi |
+| BR-10 | Pembatasan anti-bot & anti-spam publik: maksimal **2 reservasi aktif mendatang** per nomor WhatsApp ternormalisasi dan per email kanonik, kode reservasi acak kriptografis (`NABE-YYYYMMDD-XXXXXX`), Cloudflare Turnstile Managed, serta pembatasan laju sadar IPv6 `/64` pada formulir publik dan login |
+| BR-11 | **Pelepasan otomatis & circuit breaker adaptif:** reservasi `pending` yang telah melewati jam kunjungan (atau menggantung > 24 jam tanpa prioritas tinggi/menunggu DP) dibatalkan otomatis oleh `app:expire-stale-reservations`. Bila terjadi lonjakan tidak wajar (≥ 6 reservasi online dalam 10 menit lintas cabang, atau > 50% kuota cabang+tanggal terpakai booking tanpa DP), circuit breaker aktif selama 60 menit: auto-confirm dimatikan sementara, notifikasi WA diringkas, dan jatah email global (80/hari; 3/hari per penerima) memprioritaskan kabar perubahan status admin. Admin cabang juga dapat memakai fitur **Batal Massal** pada cabang miliknya |
+| BR-12 | **Audit keamanan & konfirmasi ulang Owner (step-up):** seluruh aktivitas autentikasi, 2FA, kelola pengguna, pengaturan bot WA, batal massal, dan mutasi reservasi/pembayaran (web maupun grup WA beserta `wa_sender` & nama pengirim) dicatat di log audit keamanan (`storage/logs/security-*.log`, izin `0600`). Aksi sensitif Owner (kelola pengguna & sesi bot WA) mewajibkan konfirmasi ulang kata sandi setiap 10 menit |
 
 ## 8. Kebutuhan non-fungsional
 
 - **Responsif:** semua halaman publik nyaman dibuka di HP. Mayoritas pelanggan datang dari Google Maps lewat HP.
 - **Bahasa:** antarmuka bahasa Indonesia.
 - **Keamanan:**
-  - password di-hash;
-  - 2FA Google Authenticator (TOTP) untuk Owner dan Admin Cabang, secret TOTP disimpan terenkripsi;
-  - proteksi CSRF bawaan Laravel;
-  - isolasi data per cabang di level Policy;
-  - rahasia (token bot, SMTP, session WhatsApp/Baileys) hanya di `.env` / storage privat, tidak ter-commit;
+  - password di-hash (kebijakan sandi baru minimal 12 karakter + pemeriksaan kebocoran `uncompromised`);
+  - 2FA Google Authenticator (TOTP) wajib untuk Owner dan Admin Cabang, secret TOTP disimpan terenkripsi, kode cadangan 2FA di-hash bcrypt, dan cookie `remember_me` baru diterbitkan setelah 2FA lolos;
+  - konfirmasi ulang sandi (step-up 10 menit) untuk aksi sensitif Owner (kelola pengguna & konfigurasi/reset sesi bot WhatsApp);
+  - proteksi CSRF bawaan Laravel, trusted hosts tanpa mempercayai `X-Forwarded-Host`, header keamanan (CSP, HSTS, `nosniff`, `SAMEORIGIN`), dan enkripsi sesi aktif secara baku;
+  - isolasi data per cabang di level Policy pada web (untuk grup WhatsApp lihat keputusan risiko diterima D10);
+  - autentikasi internal fail-closed (`AI_SERVICE_SECRET` wajib pada FastAPI, pemisahan `WHATSAPP_GATEWAY_SECRET` & `WHATSAPP_WEBHOOK_SECRET`);
+  - validasi unggahan ketat: foto dibatasi 24 MP + re-encode fail-closed WebP; PDF publik dipindai linear O(N) anti-konten aktif + kuota penyimpanan privat; tautan Google Maps dibatasi allowlist host & path resmi;
+  - rahasia (token bot, SMTP, secret AI/WhatsApp, session Baileys) hanya di `.env` / storage privat (`0600`), tidak ter-commit;
 - **Kinerja:** cek sisa kuota terasa instan, kurang dari 1 detik di jaringan normal.
 - **Keandalan notifikasi:** pengiriman lewat queue dengan retry.
 - **Privasi:** data transaksi dari mitra untuk forecasting dipakai dalam bentuk anonim.
@@ -230,6 +236,7 @@ Diagram layer sistem untuk UTS (dari bawah ke atas, mengikuti format dosen):
 | D6 | Kanal WhatsApp: API resmi, gateway pihak ketiga, atau tautan `wa.me` | **Diperbarui PM (25 Des 2026):** gateway WhatsApp memakai **Baileys** (service Node.js terpisah, satu nomor khusus bot) dan **hanya aktif di satu grup WhatsApp admin semua cabang** untuk: (1) mengirim notifikasi operasional tanpa nomor HP pelanggan + ringkasan pagi 08.00 WIB, dan (2) menerima 9 perintah admin (kontak pelanggan hanya di `/detail`, keputusan PM 27 Des 2026) (`/hariini`, `/besok`, `/pending`, `/detail`, `/konfirmasi`, `/batal`, `/checkin`, `/dp`, `/bantuan`). Bot **tidak** mengirim pesan otomatis ke pelanggan (pelanggan menggunakan **Email** sebagai kanal utama, D4). Tautan manual `wa.me` tetap dipakai untuk penyelesaian DP bersama admin. Session Baileys disimpan di storage privat dan tidak ter-commit. |
 | D7 | Framework service Python (FastAPI/Flask) | **Diputuskan (26 Nov 2026):** **FastAPI** (Uvicorn 1 worker, Pydantic v2, scikit-learn). Dipakai tugas 6.1 (chatbot) dan 6.3 (forecasting & skor no-show). Laravel memanggil lewat HTTP (`PYTHON_AI_SERVICE_URL`) dan tetap menjadi sumber data; service Python tidak mengakses MySQL secara langsung pada tahap awal. Bila service Python tidak tersedia, Laravel memakai fallback: label Terlaris dari admin, fallback chatbot, dan skor no-show kosong. |
 | D9 | Telegram sebagai kanal notifikasi admin | **Diputuskan PM (29 Des 2026):** Telegram **dibatalkan** sebagai kanal aktif. Kanal yang berjalan hanya **grup WhatsApp admin** (D6) dan **email** (D4). Kode bot Telegram tetap disimpan sebagai cadangan, dengan `TELEGRAM_ENABLED=false` dan chat ID cabang kosong. |
+| D10 | Isolasi cabang & 2FA pada satu grup WhatsApp admin lintas cabang (temuan audit keamanan H-01) | **Risiko diterima — Keputusan PM (29 Des 2026):** operasional satu grup WhatsApp admin lintas cabang (BR-7/D6) dipertahankan sesuai kebutuhan lapangan tanpa pemblokiran pengirim `@lid` atau pemetaan paksa ke tabel `users`. Mitigasi wajib yang diterapkan: (1) seluruh perintah mutasi grup WA (`konfirmasi`, `batal`, `dp`, `lunas`, `checkin`, `tidak datang`, `dibahas`) mencatat identitas pengirim (`wa_sender` JID/LID dan `wa_sender_name`) ke `storage/logs/security-*.log`; (2) saat akun staf dinonaktifkan di `/admin/users`, panel menampilkan pengingat wajib kepada Owner agar segera mengeluarkan staf terkait dari grup WhatsApp admin (prosedur offboarding). |
 
 ## 11. Di luar lingkup
 
