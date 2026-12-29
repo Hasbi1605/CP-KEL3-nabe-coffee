@@ -19,7 +19,7 @@ class PhotoStore
     private const SMALL_WIDTH = 640;
 
     /** Foto di atas 24 megapiksel tidak dibuka supaya memori server tidak habis. */
-    private const MAX_PIXELS = 24_000_000;
+    public const MAX_PIXELS = 24_000_000;
 
     /** @return string|false path di disk public, atau false bila gagal diproses/ditulis */
     public static function store(File $file, string $folder): string|false

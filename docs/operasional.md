@@ -99,6 +99,7 @@ Laravel tidak mengirim WhatsApp langsung; ia memanggil gateway Node.
 cd whatsapp-service
 npm ci
 WHATSAPP_SECRET="<samakan-dengan-WHATSAPP_GATEWAY_SECRET>" \
+WHATSAPP_WEBHOOK_SECRET="<samakan-dengan-WHATSAPP_WEBHOOK_SECRET>" \
 BAILEYS_ENABLED=true \
 WHATSAPP_HOST=127.0.0.1 \
 PORT=3001 \
@@ -114,7 +115,8 @@ Konfigurasi Laravel:
 ```env
 WHATSAPP_ENABLED=true
 WHATSAPP_GATEWAY_URL=http://127.0.0.1:3001
-WHATSAPP_GATEWAY_SECRET=<secret-yang-sama>
+WHATSAPP_GATEWAY_SECRET=<secret-gateway-masuk>
+WHATSAPP_WEBHOOK_SECRET=<secret-webhook-keluar-terpisah>
 WHATSAPP_GATEWAY_HOST=127.0.0.1
 WHATSAPP_TIMEOUT=5
 WHATSAPP_FAKE_GATEWAY=false

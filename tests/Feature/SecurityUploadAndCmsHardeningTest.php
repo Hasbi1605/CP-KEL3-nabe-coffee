@@ -6,12 +6,12 @@ use App\Models\JobOpening;
 use App\Models\User;
 use App\Services\Menu\HomepageContentService;
 use App\Services\Payment\PaymentSettingsService;
-use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\ValidationException;
 use Tests\TestCase;
 
 class SecurityUploadAndCmsHardeningTest extends TestCase
@@ -36,7 +36,7 @@ class SecurityUploadAndCmsHardeningTest extends TestCase
         ]);
     }
 
-    public function test_pdf_publik_menolak_berkas_palsu_dan_konten_aktif_berbahaya_namun_menerima_cv_asli_dengan_tautan(): void
+    public function test_pdf_publik_menolak_berkas_palsu_dan_konten_aktif_termasuk_escape_compact_objstm_dan_stream_besar(): void
     {
         $opening = JobOpening::factory()->create();
 
@@ -51,25 +51,45 @@ class SecurityUploadAndCmsHardeningTest extends TestCase
             'cv' => UploadedFile::fake()->createWithContent('cv.pdf', '<html><script>alert(1)</script></html>'),
         ])->assertSessionHasErrors('cv');
 
-        // 2) PDF dengan skrip /JavaScript dan /OpenAction -> ditolak.
+        // 2) Berbagai payload aktif berbahaya (compact, #xx hex escape, FlateDecode /ObjStm, setelah stream 1.2 MB, stream palsu).
+        $objStmJs = gzcompress('10 0 <</Type/Action/S/JavaScript/JS(app.alert(1))>>');
+        $objStmLaunch = gzcompress('10 0 <</Type/Action/S/Launch/F(cmd.exe)>>');
+        $largeStreamPayload = str_repeat('ABCD1234', 150_000); // ~1.2 MB stream biner
+
         $maliciousPdfs = [
-            "%PDF-1.7\n1 0 obj << /Type /Catalog /OpenAction << /S /JavaScript /JS (app.alert(1)) >> >> endobj\n%%EOF\n",
-            "%PDF-1.7\n1 0 obj << /Type /Action /S /Launch /F (cmd.exe) >> endobj\n%%EOF\n",
-            "%PDF-1.7\n1 0 obj << /Type /EmbeddedFile >> endobj\n%%EOF\n",
-            "%PDF-1.7\n1 0 obj << /Type /Annot /Subtype /RichMedia >> endobj\n%%EOF\n",
+            'openaction-js' => "%PDF-1.7\n1 0 obj << /Type /Catalog /OpenAction << /S /JavaScript /JS (app.alert(1)) >> >> endobj\n%%EOF\n",
+            'compact-launch' => "%PDF-1.7\n1 0 obj<</S/Launch/F(cmd.exe)>>endobj\n%%EOF\n",
+            'hex-javascript' => "%PDF-1.7\n1 0 obj << /S /J#61vaScript /J#53 (app.alert(1)) >> endobj\n%%EOF\n",
+            'openaction-uri' => "%PDF-1.7\n1 0 obj << /Type /Catalog /OpenAction << /S /URI /URI (https://evil.example) >> >> endobj\n%%EOF\n",
+            'objstm-js' => "%PDF-1.7\n1 0 obj <</Type/ObjStm/N 1/First 5/Filter/FlateDecode/Length ".strlen($objStmJs).">>\nstream\n{$objStmJs}\nendstream\nendobj\n%%EOF\n",
+            'objstm-launch' => "%PDF-1.7\n1 0 obj <</Type/ObjStm/N 1/First 5/Filter/FlateDecode/Length ".strlen($objStmLaunch).">>\nstream\n{$objStmLaunch}\nendstream\nendobj\n%%EOF\n",
+            'after-large-stream' => "%PDF-1.7\n1 0 obj <</Length ".strlen($largeStreamPayload).">>\nstream\n{$largeStreamPayload}\nendstream\nendobj\n2 0 obj <</S /Launch /F (cmd.exe)>> endobj\n%%EOF\n",
+            'fake-stream-smuggle' => "%PDF-1.7\n% fake >>\nstream\n1 0 obj <</S /Launch /F (cmd.exe)>> endobj\nendstream\n%%EOF\n",
+            'embedded-file' => "%PDF-1.7\n1 0 obj << /Type /EmbeddedFile >> endobj\n%%EOF\n",
+            'richmedia' => "%PDF-1.7\n1 0 obj << /Type /Annot /Subtype /RichMedia >> endobj\n%%EOF\n",
         ];
 
-        foreach ($maliciousPdfs as $idx => $payload) {
-            $this->withServerVariables(['REMOTE_ADDR' => "198.51.100.{$idx}"])
+        $idx = 1;
+        foreach ($maliciousPdfs as $label => $payload) {
+            $response = $this->withServerVariables(['REMOTE_ADDR' => "198.51.100.{$idx}"])
                 ->post(route('career.store', $opening), $base + [
-                    'cv' => UploadedFile::fake()->createWithContent("jahat-{$idx}.pdf", $payload),
-                ])
-                ->assertSessionHasErrors('cv');
+                    'cv' => UploadedFile::fake()->createWithContent("jahat-{$label}.pdf", $payload),
+                ]);
+            $response->assertSessionHasErrors('cv');
+            $this->assertDatabaseCount('job_applications', 0);
+            $idx++;
         }
 
-        // 3) PDF asli standar yang memuat tautan /URI (mis. LinkedIn) + stream biner acak -> DITERIMA.
-        $validCv = "%PDF-1.4\n1 0 obj << /Type /Annot /Subtype /Link /A << /S /URI /URI (https://linkedin.com/in/rina) >> >> endobj\n"
-            ."2 0 obj << /Length 20 >>\nstream\nrandom/AA/JSbinary\nendstream\nendobj\n%%EOF\n";
+        // 3) PDF sah dari jsPDF / Word / LibreOffice: memakai /OpenAction [1 0 R /XYZ null null 0],
+        //    tautan LinkedIn /URI (berisi '/js/'), /ObjStm aman, dan stream foto > 600 KB -> DITERIMA!
+        $safeObjStm = gzcompress('10 0 <</Type/Page/Parent 2 0 R>>');
+        $safePhotoStream = str_repeat('IMGDATA/AA/JS/', 50_000); // ~700 KB biner aman
+        $validCv = "%PDF-1.7\n"
+            ."1 0 obj << /Type /Catalog /Pages 2 0 R /OpenAction [1 0 R /XYZ null null 0] >> endobj\n"
+            ."2 0 obj << /Type /Annot /Subtype /Link /A << /S /URI /URI (https://linkedin.com/in/js/rina) >> >> endobj\n"
+            .'3 0 obj <</Type/ObjStm/N 1/First 5/Filter/FlateDecode/Length '.strlen($safeObjStm).">>\nstream\n{$safeObjStm}\nendstream\nendobj\n"
+            .'4 0 obj <</Subtype/Image/Length '.strlen($safePhotoStream).">>\nstream\n{$safePhotoStream}\nendstream\nendobj\n"
+            ."%%EOF\n";
 
         $this->withServerVariables(['REMOTE_ADDR' => '198.51.100.50'])
             ->post(route('career.store', $opening), $base + [
@@ -97,7 +117,7 @@ class SecurityUploadAndCmsHardeningTest extends TestCase
         $this->assertDatabaseCount('job_applications', 0);
     }
 
-    public function test_maps_url_cabang_hanya_mengizinkan_domain_resmi_google_maps(): void
+    public function test_maps_url_cabang_hanya_mengizinkan_domain_dan_path_resmi_google_maps(): void
     {
         $owner = $this->verifiedOwner();
         $session = ['two_factor.passed' => true, 'auth.password_confirmed_at' => now()->timestamp];
@@ -109,52 +129,88 @@ class SecurityUploadAndCmsHardeningTest extends TestCase
             'closes_at' => '22:00',
         ];
 
-        // Domain luar / spoofing subdomain -> ditolak.
+        // Domain luar, spoofing subdomain, maupun open-redirect google.com/url & goo.gl umum -> ditolak.
         foreach ([
             'https://evil.example/maps',
             'https://maps.google.com.evil.example/?q=nabe',
             'https://phishing-google.com/maps',
+            'https://www.google.com/url?q=https://evil.example',
+            'https://goo.gl/bukan-maps',
         ] as $badUrl) {
             $this->actingAs($owner)->withSession($session)
                 ->post(route('admin.branches.store'), $base + ['maps_url' => $badUrl])
                 ->assertSessionHasErrors('maps_url');
         }
 
-        // Domain resmi Google Maps -> diterima.
+        // Domain & path resmi Google Maps -> diterima.
         $this->actingAs($owner)->withSession($session)
             ->post(route('admin.branches.store'), $base + [
-                'maps_url' => 'https://maps.app.goo.gl/abcd1234',
+                'maps_url' => 'https://www.google.com/maps/place/Nabe+Coffee',
             ])
             ->assertSessionHasNoErrors();
 
         $this->assertDatabaseHas('branches', [
             'name' => 'Nabe Coffee Uji Maps',
-            'maps_url' => 'https://maps.app.goo.gl/abcd1234',
+            'maps_url' => 'https://www.google.com/maps/place/Nabe+Coffee',
         ]);
     }
 
-    public function test_cms_homepage_dan_payment_settings_memakai_cache_lock_saat_menulis(): void
+    public function test_webhook_secret_kosong_di_env_tetap_fallback_ke_gateway_secret(): void
+    {
+        $prevGateway = getenv('WHATSAPP_GATEWAY_SECRET');
+        $prevWebhook = getenv('WHATSAPP_WEBHOOK_SECRET');
+
+        try {
+            putenv('WHATSAPP_GATEWAY_SECRET=gw-rahasia-uji');
+            putenv('WHATSAPP_WEBHOOK_SECRET=');
+            $_ENV['WHATSAPP_GATEWAY_SECRET'] = 'gw-rahasia-uji';
+            $_ENV['WHATSAPP_WEBHOOK_SECRET'] = '';
+            $_SERVER['WHATSAPP_GATEWAY_SECRET'] = 'gw-rahasia-uji';
+            $_SERVER['WHATSAPP_WEBHOOK_SECRET'] = '';
+
+            $services = require base_path('config/services.php');
+            $this->assertSame('gw-rahasia-uji', $services['whatsapp']['webhook_secret']);
+
+            putenv('WHATSAPP_WEBHOOK_SECRET=wh-terpisah-uji');
+            $_ENV['WHATSAPP_WEBHOOK_SECRET'] = 'wh-terpisah-uji';
+            $_SERVER['WHATSAPP_WEBHOOK_SECRET'] = 'wh-terpisah-uji';
+
+            $servicesSplit = require base_path('config/services.php');
+            $this->assertSame('wh-terpisah-uji', $servicesSplit['whatsapp']['webhook_secret']);
+        } finally {
+            foreach (['WHATSAPP_GATEWAY_SECRET' => $prevGateway, 'WHATSAPP_WEBHOOK_SECRET' => $prevWebhook] as $k => $v) {
+                if ($v === false) {
+                    putenv($k);
+                    unset($_ENV[$k], $_SERVER[$k]);
+                } else {
+                    putenv("{$k}={$v}");
+                    $_ENV[$k] = $v;
+                    $_SERVER[$k] = $v;
+                }
+            }
+        }
+    }
+
+    public function test_cms_homepage_dan_payment_settings_mengembalikan_validation_exception_saat_lock_penuh(): void
     {
         $homepageLock = Cache::lock('cms:homepage-content', 10);
         $this->assertTrue($homepageLock->get());
 
         try {
-            $this->expectException(LockTimeoutException::class);
-            // Atur waktu tunggu minimum lewat refleksi/override tidak diperlukan; lock akan timeout setelah 3 dtk.
-            // Uji langsung dengan payment lock terpisah di tes ini menggunakan cache store array.
+            $this->expectException(ValidationException::class);
             app(HomepageContentService::class)->update(['outlet_info_title' => 'Terkunci']);
         } finally {
             $homepageLock->release();
         }
     }
 
-    public function test_payment_settings_service_memakai_cache_lock_saat_menulis(): void
+    public function test_payment_settings_service_mengembalikan_validation_exception_saat_lock_penuh(): void
     {
         $paymentLock = Cache::lock('cms:payment-settings', 10);
         $this->assertTrue($paymentLock->get());
 
         try {
-            $this->expectException(LockTimeoutException::class);
+            $this->expectException(ValidationException::class);
             app(PaymentSettingsService::class)->update([
                 'dp_required' => true,
                 'dp_type' => 'percent',

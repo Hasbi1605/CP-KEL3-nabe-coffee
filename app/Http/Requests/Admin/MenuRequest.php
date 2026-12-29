@@ -3,6 +3,7 @@
 namespace App\Http\Requests\Admin;
 
 use App\Models\Menu;
+use App\Rules\MaxImagePixels;
 use App\Services\Menu\MenuPriceService;
 use Closure;
 use Illuminate\Contracts\Validation\ValidationRule;
@@ -52,7 +53,7 @@ class MenuRequest extends FormRequest
             'name' => ['required', 'string', 'max:255', $this->uniqueInBranch(...)],
             'category' => ['required', Rule::in(Menu::CATEGORIES)],
             'price' => ['required', 'integer', 'min:0', 'max:10000000'],
-            'photo' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'dimensions:max_width=6000,max_height=6000', 'max:2048'],
+            'photo' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'dimensions:max_width=6000,max_height=6000', new MaxImagePixels, 'max:2048'],
             'tags' => ['nullable', 'array'],
             'tags.*' => ['string', 'max:100'],
             'is_best_seller' => ['sometimes', 'boolean'],

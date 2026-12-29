@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Admin;
 
+use App\Rules\MaxImagePixels;
 use Closure;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
@@ -48,7 +49,7 @@ class BranchRequest extends FormRequest
             'telegram_chat_id' => ['nullable', 'string', 'max:255'],
             'pic_email' => ['nullable', 'email', 'max:255'],
             'maps_url' => ['nullable', 'url:https', 'max:1000', $this->allowedMapsHost(...)],
-            'photo' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'dimensions:max_width=6000,max_height=6000', 'max:2048'],
+            'photo' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'dimensions:max_width=6000,max_height=6000', new MaxImagePixels, 'max:2048'],
             'remove_photo' => ['sometimes', 'boolean'],
         ];
     }
@@ -129,10 +130,27 @@ class BranchRequest extends FormRequest
             return;
         }
 
-        $host = strtolower(trim((string) parse_url(trim($value), PHP_URL_HOST)));
+        $url = trim($value);
+        $host = strtolower(trim((string) parse_url($url, PHP_URL_HOST)));
+        $path = (string) parse_url($url, PHP_URL_PATH);
 
         if ($host === '' || ! in_array($host, self::ALLOWED_MAPS_HOSTS, true)) {
-            $fail('Tautan Google Maps harus menggunakan domain resmi Google Maps (google.com, maps.google.com, atau maps.app.goo.gl).');
+            $fail('Tautan Google Maps harus menggunakan domain resmi Google Maps (google.com/maps, maps.google.com, atau maps.app.goo.gl).');
+
+            return;
+        }
+
+        // Batasi domain umum google.com dan goo.gl khusus ke path /maps agar tidak dipakai sebagai open redirect.
+        if (in_array($host, ['google.com', 'www.google.com', 'google.co.id', 'www.google.co.id'], true)) {
+            if (! str_starts_with($path, '/maps')) {
+                $fail('Tautan Google Maps pada google.com harus mengarah ke path /maps.');
+            }
+
+            return;
+        }
+
+        if ($host === 'goo.gl' && ! str_starts_with($path, '/maps/')) {
+            $fail('Tautan singkat goo.gl harus mengarah ke /maps/ atau gunakan tautan maps.app.goo.gl.');
         }
     }
 
