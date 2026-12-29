@@ -15,7 +15,17 @@ class PromotionService
     /** @return Collection<int, Promotion> */
     public function orderableNow(?int $branchId = null): Collection
     {
-        return Promotion::query()->activeNow()
+        return $this->orderable($branchId)->filter(fn (Promotion $promotion): bool => $promotion->starts_at->lte(now()))->values();
+    }
+
+    /**
+     * Termasuk promo yang belum mulai, karena reservasi bisa dibuat untuk tanggal di dalam periodenya nanti.
+     *
+     * @return Collection<int, Promotion>
+     */
+    public function orderable(?int $branchId = null): Collection
+    {
+        return Promotion::query()->where('ends_at', '>=', now())
             ->whereIn('kind', [PromotionKind::Bundle, PromotionKind::Discount])
             ->when($branchId !== null, fn ($query) => $query->forBranch($branchId))
             ->orderBy('id')
@@ -125,7 +135,8 @@ class PromotionService
     public function withSale(array $item, Menu $menu, Collection $promotions): array
     {
         $promotions = $promotions->filter(fn (Promotion $promotion): bool => $promotion->discounts($menu));
-        $sale = fn (int $price): int => $price - (int) $promotions->max(fn (Promotion $promotion): int => $promotion->discountOn($price));
+        $running = $promotions->filter(fn (Promotion $promotion): bool => $promotion->starts_at->lte(now()));
+        $sale = fn (int $price): int => $price - (int) $running->max(fn (Promotion $promotion): int => $promotion->discountOn($price));
 
         return [
             ...$item,
@@ -134,6 +145,7 @@ class PromotionService
             'discounts' => $promotions->map(fn (Promotion $promotion): array => [
                 'type' => $promotion->discount_type,
                 'value' => $promotion->discount_value,
+                'from' => $promotion->starts_at->format('Y-m-d\TH:i'),
                 'until' => $promotion->ends_at->format('Y-m-d\TH:i'),
             ])->values()->all(),
         ];
@@ -147,7 +159,7 @@ class PromotionService
      */
     public function bundleCatalog(): Collection
     {
-        $bundles = $this->orderableNow()->where('kind', PromotionKind::Bundle);
+        $bundles = $this->orderable()->where('kind', PromotionKind::Bundle);
 
         if ($bundles->isEmpty()) {
             return collect();
@@ -186,10 +198,45 @@ class PromotionService
                     'best_seller' => false,
                     'promo' => false,
                     'bundle' => true,
+                    'from' => $promotion->starts_at->format('Y-m-d\TH:i'),
                     'until' => $promotion->ends_at->format('Y-m-d\TH:i'),
-                    'discounts' => [['type' => 'amount', 'value' => $normal - $sale, 'until' => $promotion->ends_at->format('Y-m-d\TH:i')]],
+                    'discounts' => [['type' => 'amount', 'value' => $normal - $sale, 'from' => $promotion->starts_at->format('Y-m-d\TH:i'), 'until' => $promotion->ends_at->format('Y-m-d\TH:i')]],
                 ];
             })->filter())->values();
+    }
+
+    /**
+     * Promo menyimpan nama menu, jadi ikut diganti saat menunya berganti nama. Kalau cabang lain
+     * dalam promo yang sama masih memakai nama lama, diskon mencakup kedua nama.
+     *
+     * @return list<string> judul paket yang masih memakai nama lama karena satu paket hanya punya satu nama per isi
+     */
+    public function renameMenu(string $old, Menu $menu): array
+    {
+        // Dibandingkan di PHP karena MySQL menganggap "Latte" dan "latte" sama.
+        $branches = Menu::query()->where('name', $old)->get(['name', 'branch_id'])->where('name', $old)->pluck('branch_id');
+        $left = [];
+
+        foreach (Promotion::query()->whereNotNull('items')->lockForUpdate()->get() as $promotion) {
+            $names = array_column($promotion->items, 'name');
+
+            if (! in_array($old, $names, true) || ($promotion->branch_id !== null && $promotion->branch_id !== $menu->branch_id)) {
+                continue;
+            }
+
+            $stillUsed = $promotion->branch_id === null ? $branches->isNotEmpty() : $branches->contains($promotion->branch_id);
+
+            if ($promotion->kind === PromotionKind::Discount) {
+                $names = $stillUsed ? [...$names, $menu->name] : array_map(fn (string $name): string => $name === $old ? $menu->name : $name, $names);
+                $promotion->update(['items' => array_map(fn (string $name): array => ['name' => $name], array_values(array_unique($names)))]);
+            } elseif ($stillUsed) {
+                $left[] = $promotion->title;
+            } else {
+                $promotion->update(['items' => array_map(fn (array $item): array => $item['name'] === $old ? [...$item, 'name' => $menu->name] : $item, $promotion->items)]);
+            }
+        }
+
+        return $left;
     }
 
     /** @param  list<array{menu: Menu, variant: string, quantity: int}>  $parts */

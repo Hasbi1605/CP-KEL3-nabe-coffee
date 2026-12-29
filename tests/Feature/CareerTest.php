@@ -298,4 +298,29 @@ class CareerTest extends TestCase
         $this->assertSame(3, JobOpening::where('status', 'draft')->count());
         $this->get(route('career.index'))->assertDontSee('Menyeduh kopi dan menyambut tamu dari balik bar.');
     }
+
+    public function test_nomor_yang_sama_tidak_bisa_melamar_dua_kali(): void
+    {
+        $opening = JobOpening::factory()->create(['questions' => self::QUESTIONS]);
+        $apply = fn (string $phone) => $this->post(route('career.store', $opening), $this->application(['whatsapp' => $phone]));
+
+        $apply('081234567890')->assertSessionHasNoErrors();
+        $apply('+62 812-3456-7890')->assertSessionHasErrors('whatsapp');
+        $this->assertDatabaseCount('job_applications', 1);
+
+        JobApplication::sole()->update(['status' => 'rejected']);
+        $apply('081234567890')->assertSessionHasNoErrors();
+    }
+
+    public function test_pilihan_lowongan_yang_salah_dijelaskan_dalam_bahasa_indonesia(): void
+    {
+        $this->loginOwner();
+
+        $this->post(route('admin.openings.store'), $this->opening(['type' => 'x', 'status' => 'x', 'questions' => [['type' => 'x', 'label' => 'Kota']]]))
+            ->assertSessionHasErrors([
+                'type' => 'Pilih jenis kerja yang tersedia.',
+                'status' => 'Pilih status yang tersedia.',
+                'questions.0.type' => 'Pertanyaan 1: pilih jenis jawaban yang tersedia.',
+            ]);
+    }
 }

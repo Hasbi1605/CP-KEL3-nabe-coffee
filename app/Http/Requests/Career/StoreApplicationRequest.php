@@ -2,10 +2,13 @@
 
 namespace App\Http\Requests\Career;
 
+use App\Enums\ApplicationStatus;
 use App\Enums\QuestionType;
 use App\Models\JobOpening;
+use App\Services\WhatsApp\WaMeLink;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\Validator;
 
 class StoreApplicationRequest extends FormRequest
 {
@@ -24,6 +27,24 @@ class StoreApplicationRequest extends FormRequest
         if (is_string($this->input('whatsapp'))) {
             $this->merge(['whatsapp' => preg_replace('/[\s\-\(\)\.]+/', '', $this->input('whatsapp'))]);
         }
+    }
+
+    /** @return array<int, callable> */
+    public function after(): array
+    {
+        return [function (Validator $validator): void {
+            if ($validator->errors()->isNotEmpty()) {
+                return;
+            }
+
+            // Pelamar yang pernah ditolak boleh melamar lagi.
+            $applied = $this->opening()->applications()->where('status', '!=', ApplicationStatus::Rejected)->pluck('whatsapp')
+                ->contains(fn (string $phone): bool => WaMeLink::normalizePhone($phone) === WaMeLink::normalizePhone($this->input('whatsapp')));
+
+            if ($applied) {
+                $validator->errors()->add('whatsapp', 'Nomor ini sudah melamar posisi ini. Lihat perkembangannya di halaman Cek Status.');
+            }
+        }];
     }
 
     /**

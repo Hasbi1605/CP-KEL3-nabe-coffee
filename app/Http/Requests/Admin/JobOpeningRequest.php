@@ -99,6 +99,10 @@ class JobOpeningRequest extends FormRequest
         return [
             'required' => ':attribute wajib diisi.',
             'max' => ':attribute maksimal :max karakter.',
+            'type.*' => 'Pilih jenis kerja yang tersedia.',
+            'status.*' => 'Pilih status yang tersedia.',
+            'branch_id.*' => 'Cabang tidak ditemukan.',
+            'questions.*.type.*' => 'Pertanyaan :position: pilih jenis jawaban yang tersedia.',
             'questions.max' => 'Pertanyaan tambahan maksimal 20.',
             'questions.*.options.max' => 'Pertanyaan :position: pilihan maksimal 20.',
             'questions.*.label.required' => 'Pertanyaan :position belum diisi.',

@@ -91,7 +91,7 @@ Penomoran mengikuti tabel use case description di laporan Bab 3.3.
 
 ### UC-5 Konsultasi Chatbot (Pelanggan)
 - Widget chatbot 24/7 berbahasa Indonesia.
-- **Intent:** `rekomendasi_menu`, `tanya_promo`, `reservasi_baru`, `cek_reservasi` / `ubah_reservasi` / `batal_reservasi`, `tanya_jam`, `tanya_lokasi`, `tanya_menu`.
+- **Intent:** `rekomendasi_menu`, `tanya_promo`, `reservasi_baru`, `cek_reservasi` / `ubah_reservasi` / `batal_reservasi`, `tanya_jam`, `tanya_lokasi`, `tanya_menu`. Pertanyaan soal lowongan, proposal/partnership, dan menu termurah dikenali dari kata kuncinya di Laravel.
 - **Entity:** cabang, tanggal, jam, jumlah orang.
 - Rekomendasi **3 menu terbaik** per cabang diambil real-time dari hasil forecasting dan promo aktif.
 - Kalau intent tidak dikenali, chatbot memberi pesan fallback dan meminta pelanggan mengulang pertanyaan.

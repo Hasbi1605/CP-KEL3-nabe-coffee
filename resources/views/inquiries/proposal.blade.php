@@ -53,7 +53,7 @@
                         @error('branch_id')<p class="mt-1.5 text-[12px] font-medium text-red" role="alert">{{ $message }}</p>@enderror
                     </fieldset>
                     <div class="grid gap-5 sm:grid-cols-2">
-                        <x-input name="event_date" type="date" label="Tanggal" required min="{{ now()->addDay()->toDateString() }}" data-poster-from="event_date" />
+                        <x-input name="event_date" type="date" label="Tanggal" required min="{{ now()->addDay()->toDateString() }}" max="{{ now()->addYear()->toDateString() }}" data-poster-from="event_date" />
                         <x-input name="guests" type="number" label="Jumlah orang" required min="1" max="200" inputmode="numeric" data-poster-from="guests" />
                     </div>
                     <fieldset>

@@ -42,6 +42,12 @@ class CapacitySlot extends Model
         );
     }
 
+    /** Sesi yang jamnya beririsan dengan rentang ini. Sesi yang bersambung (12.00 lalu 12.00) tidak termasuk. */
+    public function scopeOverlapping($query, string $start, string $end)
+    {
+        return $query->whereRaw('TIME(start_time) < ?', [$end])->whereRaw('TIME(end_time) > ?', [$start]);
+    }
+
     public function timeLabel(): string
     {
         return str_replace(':', '.', substr((string) $this->start_time, 0, 5).'–'.substr((string) $this->end_time, 0, 5));

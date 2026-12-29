@@ -175,4 +175,14 @@ class EventBookingTest extends TestCase
         $this->inquiry->reservations()->update(['status' => 'canceled']);
         $this->get(route('admin.inquiries.show', $this->inquiry))->assertSee('Belum ada kuota di tanggal acara ini');
     }
+
+    public function test_owner_diberi_tahu_tempatnya_masih_dipesan_sebelum_menghapus(): void
+    {
+        $this->signIn();
+        $this->actingAs(User::factory()->owner()->create(['two_factor_secret' => 'JBSWY3DPEHPK3PXP', 'two_factor_confirmed_at' => now()]));
+        $this->get(route('admin.inquiries.show', $this->inquiry))->assertDontSee('tetap memakai kuota');
+
+        $this->book([$this->morning->id]);
+        $this->get(route('admin.inquiries.show', $this->inquiry))->assertSee('1 sesi yang sudah dipesan tetap memakai kuota');
+    }
 }

@@ -37,7 +37,7 @@
                     <select name="items[{{ $i }}][menu]" aria-label="Menu ke-{{ $i + 1 }}" class="{{ $select }}">
                         <option value="">Pilih menu</option>
                         @foreach ($choices as $choice => $detail)
-                            <option value="{{ $choice }}" data-price="{{ $detail['price'] }}" @selected(($rows[$i]['menu'] ?? '') === $choice)>{{ $choice }}{{ $detail['price'] === null ? ' (tidak dijual lagi)' : ', Rp'.number_format($detail['price'], 0, ',', '.') }}</option>
+                            <option value="{{ $choice }}" data-price="{{ $detail['price'] }}" data-prices="{{ json_encode($detail['prices'], JSON_FORCE_OBJECT) }}" @selected(($rows[$i]['menu'] ?? '') === $choice)>{{ $choice }}{{ $detail['price'] === null ? ' (tidak dijual lagi)' : ', Rp'.number_format($detail['price'], 0, ',', '.') }}</option>
                         @endforeach
                     </select>
                     <input type="number" name="items[{{ $i }}][quantity]" value="{{ $rows[$i]['quantity'] ?? 1 }}" min="1" max="20" aria-label="Jumlah menu ke-{{ $i + 1 }}" class="{{ $select }}">

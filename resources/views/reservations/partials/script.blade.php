@@ -77,10 +77,16 @@ document.addEventListener('DOMContentLoaded', function () {
         return dateInput && dateInput.value ? dateInput.value + 'T' + (timeInput && timeInput.value || '00:00') : '';
     }
 
-    // Diskon terbesar yang masih berlaku pada waktu kunjungan. Hitungannya sama dengan PromotionService.
+    // Sebelum tanggal dipilih, promo dinilai dari waktu sekarang.
+    const pageOpenedAt = @json(now()->format('Y-m-d\TH:i'));
+    function coversVisit(promo) {
+        const at = visitMoment() || pageOpenedAt;
+        return promo.from <= at && promo.until >= at;
+    }
+
+    // Diskon terbesar yang berlaku pada waktu kunjungan. Hitungannya sama dengan PromotionService.
     function salePrice(menu, price) {
-        const at = visitMoment();
-        return price - (menu.discounts || []).filter(discount => discount.until >= at).reduce((best, discount) =>
+        return price - (menu.discounts || []).filter(coversVisit).reduce((best, discount) =>
             Math.max(best, Math.min(price, discount.type === 'percent' ? Math.round(price * discount.value / 100) : discount.value)), 0);
     }
 
@@ -99,22 +105,23 @@ document.addEventListener('DOMContentLoaded', function () {
         add('span', formatRupiah(sale));
     }
 
-    // Paket yang sudah berakhir pada tanggal kunjungan disembunyikan dan dikeluarkan dari pesanan.
+    // Paket di luar tanggal kunjungan disembunyikan dan dikeluarkan dari pesanan.
     function applyVisitPromos() {
         const at = visitMoment();
         const branchMenus = menusByBranch[String(currentPreorderBranchId)] || [];
         const expired = branchMenus.filter(menu => menu.bundle && menu.until < at);
+        const hidden = branchMenus.filter(menu => menu.bundle && !coversVisit(menu));
         const note = document.getElementById('preorder-expired-note');
         note.hidden = expired.length === 0;
         note.textContent = expired.map(menu => menu.name + ' hanya berlaku untuk kunjungan sampai ' + formatDate(menu.until.slice(0, 10)) + '.').join(' ');
-        preorderCategoryChips.querySelector('[data-preorder-category="Promo"]').hidden = !branchMenus.some(menu => menu.bundle && menu.until >= at);
+        preorderCategoryChips.querySelector('[data-preorder-category="Promo"]').hidden = !branchMenus.some(menu => menu.bundle && coversVisit(menu));
 
         branchMenus.forEach(function (menu) {
             const row = preorderMenuList.querySelector('[data-preorder-item-row="' + menu.id + '"]');
             if (!row) return;
-            const isExpired = expired.includes(menu);
-            if (isExpired) preorderQuantities[menu.id] = 0;
-            row.toggleAttribute('data-expired', isExpired);
+            const isHidden = hidden.includes(menu);
+            if (isHidden) preorderQuantities[menu.id] = 0;
+            row.toggleAttribute('data-expired', isHidden);
             row.querySelectorAll('[data-price]').forEach(node => paintPrice(node, menu));
         });
         filterPreorderRows();

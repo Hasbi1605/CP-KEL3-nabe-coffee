@@ -13,7 +13,7 @@ use Illuminate\Validation\Validator;
 
 class PromotionRequest extends FormRequest
 {
-    /** @var array<string, array{name: string, variant: string, price: int|null}>|null */
+    /** @var array<string, array{name: string, variant: string, price: int|null, prices: array<int, int>}>|null */
     private ?array $choices = null;
 
     public function authorize(): bool
@@ -34,10 +34,11 @@ class PromotionRequest extends FormRequest
     }
 
     /**
-     * Pilihan isi paket: nama menu beserta ukurannya, dengan harga termurah antar cabang.
+     * Pilihan isi paket: nama menu beserta ukurannya, dengan harga termurah antar cabang
+     * (`price`) dan harga di tiap cabang (`prices`).
      * Isi lama tetap boleh disimpan walau menunya sudah tidak dijual.
      *
-     * @return array<string, array{name: string, variant: string, price: int|null}>
+     * @return array<string, array{name: string, variant: string, price: int|null, prices: array<int, int>}>
      */
     public static function menuChoices(?Promotion $promotion = null): array
     {
@@ -47,18 +48,20 @@ class PromotionRequest extends FormRequest
             $options = $menu->priceOptions();
 
             foreach (count($options) > 1 ? $options : [['label' => '', 'price' => (int) $menu->price]] as $option) {
-                $choices[ReservationItem::labelFor($menu->name, $option['label'])] ??= ['name' => $menu->name, 'variant' => $option['label'], 'price' => $option['price']];
+                $label = ReservationItem::labelFor($menu->name, $option['label']);
+                $choices[$label] ??= ['name' => $menu->name, 'variant' => $option['label'], 'price' => $option['price'], 'prices' => []];
+                $choices[$label]['prices'][$menu->branch_id] ??= $option['price'];
             }
         }
 
         foreach ($promotion?->kind === PromotionKind::Bundle ? $promotion->items : [] as $item) {
-            $choices[ReservationItem::labelFor($item['name'], $item['variant'])] ??= ['name' => $item['name'], 'variant' => $item['variant'], 'price' => null];
+            $choices[ReservationItem::labelFor($item['name'], $item['variant'])] ??= ['name' => $item['name'], 'variant' => $item['variant'], 'price' => null, 'prices' => []];
         }
 
         return $choices;
     }
 
-    /** @return array<string, array{name: string, variant: string, price: int|null}> */
+    /** @return array<string, array{name: string, variant: string, price: int|null, prices: array<int, int>}> */
     private function bundleChoices(): array
     {
         $promotion = $this->route('promotion');
@@ -73,9 +76,12 @@ class PromotionRequest extends FormRequest
                 return;
             }
 
-            $prices = array_map(fn (array $item): ?int => $this->bundleChoices()[$item['menu']]['price'] === null
-                ? null
-                : $this->bundleChoices()[$item['menu']]['price'] * (int) $item['quantity'], $this->input('items'));
+            $prices = array_map(function (array $item): ?int {
+                $choice = $this->bundleChoices()[$item['menu']];
+                $price = $choice['prices'][$this->integer('branch_id')] ?? $choice['price'];
+
+                return $price === null ? null : $price * (int) $item['quantity'];
+            }, $this->input('items'));
 
             if (! in_array(null, $prices, true) && (int) $this->input('price') >= array_sum($prices)) {
                 $validator->errors()->add('price', 'Harga paket harus lebih murah dari harga normalnya, Rp'.number_format(array_sum($prices), 0, ',', '.').'.');
@@ -144,6 +150,7 @@ class PromotionRequest extends FormRequest
             'branch_id.exists' => 'Cabang tidak ditemukan.',
             'banner.image' => 'Banner harus berupa gambar.',
             'banner.mimes' => 'Banner harus JPG, PNG, atau WebP.',
+            'banner.uploaded' => 'Banner gagal diunggah. Pastikan ukurannya maksimal 2 MB.',
             'banner.max' => 'Banner maksimal 2 MB.',
         ];
     }

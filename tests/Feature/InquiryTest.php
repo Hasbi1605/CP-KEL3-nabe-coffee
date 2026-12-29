@@ -214,4 +214,12 @@ class InquiryTest extends TestCase
         $this->assertModelMissing($inquiry);
         Storage::disk('local')->assertMissing($path);
     }
+
+    public function test_tanggal_acara_paling_jauh_setahun(): void
+    {
+        $branch = Branch::factory()->create();
+
+        $this->post(route('proposal.store'), $this->proposal($branch, ['event_date' => today()->addYears(10)->toDateString()]))->assertSessionHasErrors('event_date');
+        $this->post(route('proposal.store'), $this->proposal($branch, ['event_date' => today()->addYear()->toDateString()]))->assertSessionHasNoErrors();
+    }
 }

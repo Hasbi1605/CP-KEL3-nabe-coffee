@@ -86,6 +86,9 @@ function askFirst(form, message) {
     });
 }
 
+// Formulir yang fotonya masih diperkecil.
+const shrinking = new WeakMap();
+
 document.addEventListener('submit', (event) => {
     const form = event.target;
 
@@ -94,6 +97,18 @@ document.addEventListener('submit', (event) => {
     }
 
     if (event.defaultPrevented) {
+        return;
+    }
+
+    // Tombol simpan yang ditekan terlalu cepat menunggu dulu, supaya foto aslinya tidak ikut terkirim.
+    if (shrinking.has(form)) {
+        event.preventDefault();
+        if (form.dataset.submitting === 'true') return;
+        lockForm(form);
+        shrinking.get(form).then(() => {
+            unlockForm(form);
+            form.requestSubmit(event.submitter);
+        });
         return;
     }
 
@@ -272,7 +287,10 @@ function initImagePreviews() {
                 return;
             }
 
-            shrinkPhoto(input, file);
+            const work = shrinkPhoto(input, file).finally(() => {
+                if (shrinking.get(input.form) === work) shrinking.delete(input.form);
+            });
+            shrinking.set(input.form, work);
             img.src = URL.createObjectURL(file);
             wrapper?.classList.remove('hidden');
             if (label) {

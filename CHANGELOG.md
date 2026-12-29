@@ -23,6 +23,13 @@ Di akhir setiap sprint, PM memindahkan isi `[Unreleased]` ke versi baru dengan t
 ---
 
 ## [Unreleased]
+- Promo ikut berganti saat nama menunya diubah, jadi diskon dan paket tidak lagi putus diam-diam. Kalau cabang lain masih memakai nama lama, Owner diberi tahu paket mana yang menunggu. (3.4, 2.2, #203)
+- Promo yang belum mulai sudah bisa dipakai untuk reservasi dengan jadwal kunjungan di dalam periodenya, dan harga normal paket dihitung dari cabang promonya. (3.4, 5.1, #203)
+- Foto promo, menu, dan cabang yang disimpan sebelum selesai diperkecil kini ditunggu dulu, sehingga foto besar dari HP tidak ditolak. (3.4, 2.2, #203)
+- Halaman galat (tidak ditemukan, tanpa akses, kedaluwarsa, berkas terlalu besar, gangguan) berbahasa Indonesia dan punya tombol kembali. (3.1, #203)
+- Chatbot menjawab pertanyaan lowongan, proposal/partnership, dan menu termurah. (6.1, #203)
+- Kuota yang jamnya bertabrakan atau tanggalnya sudah lewat, menu bernama sama di satu cabang, nominal DP di atas Rp10 juta, acara lebih dari setahun lagi, dan lamaran ganda dari nomor yang sama kini ditolak. (4.1, 2.2, 5.2, 8.4, 8.5, #203)
+- Catatan panjang tanpa spasi tidak lagi melebarkan detail reservasi admin, dan Owner diperingatkan sebelum menghapus proposal yang tempatnya masih dipesan. (5.3, 8.5, #203)
 - Admin bisa mengubah jadwal lagi pada reservasi berstatus Dijadwal Ulang tanpa menekan Terima dulu, dan pesan setelah menolak kini "berhasil ditolak". (5.3, #202)
 - Area sentuh tombol tutup menu admin di HP diperbesar sampai ke tepi laci, sehingga ketukan yang sedikit meleset tetap menutup menu. (2.1, #202)
 - Reservasi yang dibatalkan memakai kata "pembatalan" di detail admin, halaman cek status, dan WhatsApp pelanggan, bukan "ditolak" atau "tidak bisa kami terima". (5.3, 4.4, #202)
