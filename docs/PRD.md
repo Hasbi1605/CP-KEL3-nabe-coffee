@@ -34,7 +34,7 @@ Nabe Coffee punya 4 cabang aktif di Yogyakarta, tapi belum punya website resmi d
 | G2 | Reservasi multi-cabang yang tertib kuota | Tidak ada slot yang terisi melebihi kuota. Saat penuh, muncul 3 alternatif |
 | G3 | Layanan mandiri pelanggan | Pelanggan bisa melihat sisa kuota, status reservasi, dan bertanya ke chatbot tanpa menghubungi admin |
 | G4 | Analitik prediktif untuk keputusan stok dan shift | Dashboard menampilkan ranking menu, heatmap jam sibuk, dan daftar risiko no-show per cabang |
-| G5 | Setiap event reservasi tersampaikan ke cabang yang tepat | Notifikasi masuk ke grup Telegram dan email cabang sesuai `branch_id`, tercatat di log |
+| G5 | Setiap event reservasi tersampaikan ke cabang yang tepat | Notifikasi masuk ke grup WhatsApp admin (menyebut cabangnya) dan email cabang sesuai `branch_id`, tercatat di log |
 
 ## 3. Cabang (lingkup)
 
@@ -52,7 +52,7 @@ Nabe Coffee punya 4 cabang aktif di Yogyakarta, tapi belum punya website resmi d
 | Aktor | Login? | Hak akses |
 |---|---|---|
 | **Pelanggan** | Tidak | Melihat company profile dan katalog, membuat reservasi, pre-order dan bayar, cek/ubah/batal reservasi, chatbot |
-| **Admin Cabang** (`branch_admin`) | Ya | Hanya data cabangnya sendiri: kelola status reservasi, merespons notifikasi Telegram/email |
+| **Admin Cabang** (`branch_admin`) | Ya | Hanya data cabangnya sendiri: kelola status reservasi, merespons notifikasi grup WhatsApp/email |
 | **Owner** (`owner`) | Ya | Semua cabang: CMS, data master dan kuota, dashboard analitik dan heatmap |
 | **Sistem** (chatbot, dispatcher) | — | Aktor otomatis: menjawab chatbot, mengirim notifikasi, pengingat H-1, eskalasi |
 
@@ -118,10 +118,10 @@ Penomoran mengikuti tabel use case description di laporan Bab 3.3.
 
 ### UC-9 Mengelola Data Master & Kuota (Owner)
 - CRUD cabang, menu (harga, stok, foto, tags), dan kuota `CapacitySlot` per cabang per tanggal + jam.
-- Kontak per cabang: nomor WhatsApp admin, Telegram chat ID grup, dan email penanggung jawab.
+- Kontak per cabang: nomor WhatsApp admin dan email penanggung jawab. Telegram chat ID boleh kosong (cadangan, D9).
 
-### UC-10 Merespons Notifikasi Admin (Grup WhatsApp / Email / Telegram)
-- Saat ada reservasi baru, sistem mengirim notifikasi ke **satu grup WhatsApp admin** (semua cabang, tanpa nomor HP pelanggan) dan email cabang terkait. Kode Telegram tetap tersedia sebagai cadangan.
+### UC-10 Merespons Notifikasi Admin (Grup WhatsApp / Email)
+- Saat ada reservasi baru, sistem mengirim notifikasi ke **satu grup WhatsApp admin** (semua cabang, tanpa nomor HP pelanggan) dan email cabang terkait. Telegram tidak dipakai; kodenya hanya disimpan sebagai cadangan (D9).
 - Perintah bot dari admin di grup. Awalan `/` boleh dihilangkan, salah ketik ringan tetap dikenali, dan `<kode>` bisa diganti dengan membalas pesan reservasinya, nomor di daftar, nama pelanggan, atau 4 angka terakhir kode (pilihan yang belum pasti ditanyakan dulu):
   - `/reservasi [tanggal] [cabang]` menampilkan reservasi mendatang, atau jadwal satu tanggal;
   - `/hariini [cabang]` menampilkan daftar reservasi hari ini;
@@ -163,7 +163,7 @@ Penomoran mengikuti tabel use case description di laporan Bab 3.3.
 | **Forecasting menu terbaik** | Moving average dan exponential smoothing per menu per cabang. Naik ke model time-series setelah > 100 transaksi. | Histori order per menu per cabang | Skor, ranking 5 teratas, label *Terlaris*, saran stok | 6.3 |
 | **Chatbot rekomendasi** | Intent classification + entity extraction dengan TF-IDF + Logistic Regression, plus fallback | Teks pelanggan | Intent, entity, jawaban | 6.1, 6.2 |
 | **Skor risiko no-show** | Klasifikasi Logistic Regression | Riwayat pelanggan, jumlah tamu, DP/tidak, jarak waktu booking, dll. | Skor 0–1 dan label risiko | 6.3 |
-| **Dispatcher notifikasi** | Rule-based routing + prioritas. Internal: satu grup WhatsApp admin (Baileys, kirim notifikasi + terima perintah `/hariini`, `/konfirmasi`, `/batal`) + email cabang (Telegram tetap sebagai cadangan). Pelanggan: **Email** (Resend SMTP) sebagai kanal utama untuk e-tiket, kabar status, dan pengingat H-1; tautan manual `wa.me` hanya untuk koordinasi DP/cadangan manual | Event reservasi | Pesan grup WhatsApp/email/Telegram, log, retry, eskalasi | 7.1, 7.2, 7.3 |
+| **Dispatcher notifikasi** | Rule-based routing + prioritas. Internal: satu grup WhatsApp admin (Baileys, kirim notifikasi + terima perintah `/hariini`, `/konfirmasi`, `/batal`) + email cabang (Telegram hanya cadangan, tidak aktif; D9). Pelanggan: **Email** (Resend SMTP) sebagai kanal utama untuk e-tiket, kabar status, dan pengingat H-1; tautan manual `wa.me` hanya untuk koordinasi DP/cadangan manual | Event reservasi | Pesan grup WhatsApp/email/Telegram, log, retry, eskalasi | 7.1, 7.2, 7.3 |
 
 **Cold start:** sebelum ada data transaksi, label *Terlaris* diambil dari daftar best-seller yang diinput admin.
 
@@ -177,7 +177,7 @@ Penomoran mengikuti tabel use case description di laporan Bab 3.3.
 | BR-4 | Rombongan ≥ 10 orang, event, atau meeting room ditandai prioritas tinggi |
 | BR-5 | Admin Cabang hanya mengakses data cabangnya (`branch_id`). Owner mengakses semua cabang. |
 | BR-6 | Skema DP (wajib/opsional, nominal/persen) bisa dikonfigurasi Owner sebagai acuan admin. Penyelesaian DP/pelunasan terjadi lewat WhatsApp; website tidak memproses pembayaran (keputusan D1/D2) |
-| BR-7 | Notifikasi internal lewat satu grup WhatsApp admin semua cabang (Baileys, notifikasi + 9 perintah admin) dan email cabang (Telegram tetap sebagai cadangan), ditambah ringkasan harian 08.00 WIB. Seluruh notifikasi pelanggan (tanda terima pending, e-tiket, pembayaran/refund, perubahan status, pengingat H-1, serta tanda terima & update status Karier/Kerja Sama/Proposal) dikirim lewat **Email** sebagai kanal utama (keputusan PM 25 Des 2026, D4/D6); bot WhatsApp tidak mengirim pesan ke pelanggan; tautan `wa.me` dipakai manual untuk DP atau cadangan manual bila email gagal |
+| BR-7 | Notifikasi internal lewat satu grup WhatsApp admin semua cabang (Baileys, notifikasi + 9 perintah admin) dan email cabang (Telegram hanya cadangan, tidak aktif; D9), ditambah ringkasan harian 08.00 WIB. Seluruh notifikasi pelanggan (tanda terima pending, e-tiket, pembayaran/refund, perubahan status, pengingat H-1, serta tanda terima & update status Karier/Kerja Sama/Proposal) dikirim lewat **Email** sebagai kanal utama (keputusan PM 25 Des 2026, D4/D6); bot WhatsApp tidak mengirim pesan ke pelanggan; tautan `wa.me` dipakai manual untuk DP atau cadangan manual bila email gagal |
 | BR-8 | Notifikasi yang gagal dikirim ulang (retry) dan setiap pengiriman dicatat di `notification_logs` |
 | BR-9 | Reservasi prioritas tinggi yang 15 menit belum dikonfirmasi dieskalasi |
 
@@ -202,7 +202,7 @@ Diagram layer sistem untuk UTS (dari bawah ke atas, mengikuti format dosen):
 | Layer | Isi |
 |---|---|
 | Integrated Information System Application | Sistem Informasi Company Profile & Reservasi Multi-Cabang Nabe Coffee |
-| Web | Web responsif (desktop & HP). Tidak ada aplikasi desktop atau mobile native. Bot Telegram sebagai kanal notifikasi admin. |
+| Web | Web responsif (desktop & HP). Tidak ada aplikasi desktop atau mobile native. Notifikasi admin lewat grup WhatsApp dan email. |
 | Two Factor Authentication | Login email + kata sandi, lalu kode Google Authenticator (TOTP) untuk Owner & Admin Cabang |
 | OLTP / OLAP | **OLTP:** reservasi, kuota, pre-order, pembayaran, status, CMS, data master. **OLAP:** dashboard, heatmap, forecasting, skor no-show. |
 | Database & Web Server | Nginx + PHP-FPM (Laravel 12) + MySQL 8, service Python (FastAPI) untuk modul AI, service Node.js (Baileys) untuk gateway WhatsApp |
@@ -213,7 +213,7 @@ Diagram layer sistem untuk UTS (dari bawah ke atas, mengikuti format dosen):
 **Hosting:** AWS EC2 Free Tier (instance kelas `t3.micro`/`t2.micro`, 1 GiB RAM). Karena RAM kecil, aktifkan swap 1–2 GB. Service Python (FastAPI) cukup memuat model yang ringan (TF-IDF + Logistic Regression) dan dijalankan 1 worker; service WhatsApp memakai Node.js + Baileys (tanpa Chromium) dengan satu session. Pilih region terdekat, misalnya Jakarta (`ap-southeast-3`) atau Singapura (`ap-southeast-1`), sesuai yang tersedia di Free Tier akun.
 
 **Pola aplikasi:** MVC 3 lapis (Boundary → Control → Entity).
-- **Boundary:** halaman Blade (LoginPage, KatalogPage, BookingForm, PaymentPage, DaftarReservasiPage, DashboardAnalyticsPage, CMSForm, ChatbotWidget), bot Telegram, dan gateway WhatsApp (Baileys).
+- **Boundary:** halaman Blade (LoginPage, KatalogPage, BookingForm, PaymentPage, DaftarReservasiPage, DashboardAnalyticsPage, CMSForm, ChatbotWidget) dan gateway WhatsApp (Baileys). Bot Telegram hanya cadangan (D9).
 - **Control:** AuthController, BookingController, PaymentController, ForecastingController, ChatbotController, NotificationDispatcher.
 - **Entity:** model pada [AGENTS.md §7](../AGENTS.md#7-konvensi-kode-dan-domain).
 
@@ -229,6 +229,7 @@ Diagram layer sistem untuk UTS (dari bawah ke atas, mengikuti format dosen):
 | D5 | Jam operasional Soragan (laporan 07.00–00.00, form 10.00–24.00) | Konfirmasi ke mitra |
 | D6 | Kanal WhatsApp: API resmi, gateway pihak ketiga, atau tautan `wa.me` | **Diperbarui PM (25 Des 2026):** gateway WhatsApp memakai **Baileys** (service Node.js terpisah, satu nomor khusus bot) dan **hanya aktif di satu grup WhatsApp admin semua cabang** untuk: (1) mengirim notifikasi operasional tanpa nomor HP pelanggan + ringkasan pagi 08.00 WIB, dan (2) menerima 9 perintah admin (kontak pelanggan hanya di `/detail`, keputusan PM 27 Des 2026) (`/hariini`, `/besok`, `/pending`, `/detail`, `/konfirmasi`, `/batal`, `/checkin`, `/dp`, `/bantuan`). Bot **tidak** mengirim pesan otomatis ke pelanggan (pelanggan menggunakan **Email** sebagai kanal utama, D4). Tautan manual `wa.me` tetap dipakai untuk penyelesaian DP bersama admin. Session Baileys disimpan di storage privat dan tidak ter-commit. |
 | D7 | Framework service Python (FastAPI/Flask) | **Diputuskan (26 Nov 2026):** **FastAPI** (Uvicorn 1 worker, Pydantic v2, scikit-learn). Dipakai tugas 6.1 (chatbot) dan 6.3 (forecasting & skor no-show). Laravel memanggil lewat HTTP (`PYTHON_AI_SERVICE_URL`) dan tetap menjadi sumber data; service Python tidak mengakses MySQL secara langsung pada tahap awal. Bila service Python tidak tersedia, Laravel memakai fallback: label Terlaris dari admin, fallback chatbot, dan skor no-show kosong. |
+| D9 | Telegram sebagai kanal notifikasi admin | **Diputuskan PM (29 Des 2026):** Telegram **dibatalkan** sebagai kanal aktif. Kanal yang berjalan hanya **grup WhatsApp admin** (D6) dan **email** (D4). Kode bot Telegram tetap disimpan sebagai cadangan, dengan `TELEGRAM_ENABLED=false` dan chat ID cabang kosong. |
 
 ## 11. Di luar lingkup
 

@@ -24,7 +24,7 @@ Kalau ada instruksi pengguna yang bertentangan dengan file ini, **berhenti dan t
 | Database | MySQL (`nabe_coffee_db`) |
 | Frontend | Blade + Tailwind CSS 4 + Vite 7 |
 | Modul AI | Service Python **FastAPI** terpisah di folder `ai/`, dipanggil dari Laravel lewat HTTP. Keputusan 26 Nov 2026, lihat [docs/PRD.md §10](docs/PRD.md) D7 |
-| Notifikasi | Telegram Bot API + email (Laravel Mail/Notification + Queue); WhatsApp pelanggan lewat service Node.js **Baileys** (keputusan 26 Nov 2026, PRD §10 D6), fallback manual tautan `wa.me` |
+| Notifikasi | Admin: satu grup WhatsApp lewat service Node.js **Baileys** + email cabang. Pelanggan: email (Laravel Mail/Notification + Queue), koordinasi manual lewat tautan `wa.me`. Telegram hanya cadangan, tidak aktif (PRD §10 D4/D6/D9) |
 | Pembayaran | Tidak ada payment gateway dan website tidak memproses pembayaran. DP/pelunasan diselesaikan lewat WhatsApp admin; admin menandai status pembayaran secara manual (PRD §10 D1/D2) |
 | Autentikasi | Login email + kata sandi, ditambah 2FA Google Authenticator (TOTP) untuk Owner & Admin Cabang |
 | Hosting | AWS EC2 Free Tier (Ubuntu, 1 GiB RAM). Jaga pemakaian memori tetap ringan. |
@@ -139,7 +139,7 @@ Sumber: *Sprint Backlog - Nabe Coffee* (disetujui dosen). Kolom **Area** menentu
 | 6.2 | UI widget chatbot | Darrel | UI | S6 · W8–9 |
 | 6.3 | Algoritma forecasting menu & skor no-show | Galih | AI | S6 · W8–9 |
 | 6.4 | Dashboard analitik & heatmap jam sibuk | Rian | UI, Backend | S6 · W8–9 |
-| 7.1 | Setup bot dispatcher (Telegram & email) | Setiawan | Integrasi | S7 · W9–10 |
+| 7.1 | Setup bot dispatcher (WhatsApp & email; Telegram cadangan) | Setiawan | Integrasi | S7 · W9–10 |
 | 7.2 | Logika perintah bot `/hariini`, `/konfirmasi`, `/batal` | Hasbi | Integrasi, Backend | S7 · W9–10 |
 | 7.3 | WhatsApp (Baileys) e-tiket + pengingat H-1 | Ferdi | Integrasi | S7 · W9–10 |
 | 7.4 | Integrasi akhir seluruh modul | Galih | Integrasi (semua area) | S7 · W9–10 |
@@ -214,7 +214,7 @@ Nama final kolom ditentukan di tugas 1.1/1.4 (PIC Database). Area lain mengikuti
 - **Peran pengguna:** `owner` dan `branch_admin`. Pelanggan tidak login.
 - **Rombongan besar:** reservasi dengan ≥ 10 orang, event, atau meeting room ditandai prioritas tinggi.
 - **Skema pembayaran** (wajib DP atau tidak, besar DP) harus bisa dikonfigurasi, bukan di-hardcode. Website tidak memproses pembayaran dan tidak memakai payment gateway; DP/pelunasan diselesaikan lewat WhatsApp dan ditandai manual oleh admin (keputusan 26 Nov 2026, PRD §10 D1/D2).
-- **Kanal WhatsApp pelanggan** memakai gateway Baileys; jangan memakai WhatsApp Business API resmi atau gateway berbayar lain tanpa keputusan baru PM. Fallback manual `wa.me` tetap disediakan bila gateway tidak aktif.
+- **Kanal WhatsApp** memakai gateway Baileys dan hanya untuk grup admin; pelanggan dikabari lewat email (PRD §10 D4/D6). Jangan memakai WhatsApp Business API resmi atau gateway berbayar lain tanpa keputusan baru PM. Fallback manual `wa.me` tetap disediakan bila gateway tidak aktif.
 
 ### Gaya kode
 - PHP mengikuti Laravel Pint (preset bawaan). Jalankan `./vendor/bin/pint` sebelum commit.

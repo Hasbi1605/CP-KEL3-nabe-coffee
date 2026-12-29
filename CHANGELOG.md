@@ -23,6 +23,7 @@ Di akhir setiap sprint, PM memindahkan isi `[Unreleased]` ke versi baru dengan t
 ---
 
 ## [Unreleased]
+- Dokumen mencatat keputusan PM: Telegram dibatalkan sebagai kanal aktif dan hanya jadi cadangan; notifikasi berjalan lewat grup WhatsApp admin dan email. (7.1, #204)
 - Promo ikut berganti saat nama menunya diubah, jadi diskon dan paket tidak lagi putus diam-diam. Kalau cabang lain masih memakai nama lama, Owner diberi tahu paket mana yang menunggu. (3.4, 2.2, #203)
 - Promo yang belum mulai sudah bisa dipakai untuk reservasi dengan jadwal kunjungan di dalam periodenya, dan harga normal paket dihitung dari cabang promonya. (3.4, 5.1, #203)
 - Foto promo, menu, dan cabang yang disimpan sebelum selesai diperkecil kini ditunggu dulu, sehingga foto besar dari HP tidak ditolak. (3.4, 2.2, #203)
