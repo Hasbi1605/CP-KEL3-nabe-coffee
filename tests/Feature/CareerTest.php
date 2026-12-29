@@ -116,6 +116,8 @@ class CareerTest extends TestCase
 
         $this->get(route('career.index', ['q' => 'kasir']))->assertSee('Kasir Batikan')->assertDontSee('Barista Demangan');
         $this->get(route('career.index', ['q' => '%']))->assertDontSee('Kasir Batikan')->assertSee('Belum ada lowongan yang cocok');
+        // Tanda pelolos sendiri tetap dicari apa adanya.
+        $this->get(route('career.index', ['q' => '!']))->assertOk()->assertDontSee('Kasir Batikan');
         $this->get(route('career.index', ['branch' => $demangan->id]))
             ->assertSee('Barista Demangan')->assertSee('Kitchen Umum')->assertDontSee('Kasir Batikan');
     }
