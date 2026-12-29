@@ -474,8 +474,33 @@ class BranchNotificationDispatcherTest extends TestCase
         );
     }
 
+    public function test_telegram_nonaktif_dilewati_tanpa_log_dan_email_tetap_terkirim(): void
+    {
+        config(['services.telegram.enabled' => false]);
+        Mail::fake();
+        Http::fake();
+
+        // Cabang yang chat ID-nya masih terisi pun tidak dikirimi maupun dicatat gagal.
+        foreach (['', '-100333333'] as $chatId) {
+            [$branch, $slot] = $this->createBranchWithSlot('Cabang '.$chatId, $chatId, 'pic@nabe.test');
+            $reservation = Reservation::factory()->forStatus(ReservationStatus::Pending)->create([
+                'branch_id' => $branch->id,
+                'capacity_slot_id' => $slot->id,
+            ]);
+
+            app(BranchNotificationDispatcher::class)->dispatchNewReservation($reservation);
+
+            $log = NotificationLog::query()->where('reservation_id', $reservation->id)->sole();
+            $this->assertSame(BranchNotificationDispatcher::CHANNEL_EMAIL, $log->channel);
+            $this->assertSame(NotificationStatus::Sent, $log->status);
+        }
+
+        Http::assertNothingSent();
+    }
+
     public function test_eskalasi_tidak_membanjiri_notification_logs_saat_cabang_gagal_konfigurasi(): void
     {
+        $this->enableTelegram();
         [$branch, $slot] = $this->createBranchWithSlot('Cabang Tanpa Kanal', '', '');
 
         $overdue = Reservation::factory()->forStatus(ReservationStatus::Pending)->create([

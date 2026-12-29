@@ -252,6 +252,17 @@ class SubmissionStatusAndNotificationTest extends TestCase
         $this->assertSame('baru@nabe.test', $log->recipient);
     }
 
+    public function test_proposal_tidak_mencatat_telegram_saat_telegram_nonaktif(): void
+    {
+        config(['services.telegram.enabled' => false]);
+        $this->propose($this->branch())->assertSessionHasNoErrors();
+
+        $log = NotificationLog::where('kind', 'new_inquiry')->sole();
+        $this->assertSame('email', $log->channel);
+        $this->assertSame(NotificationStatus::Sent, $log->status);
+        Http::assertNothingSent();
+    }
+
     public function test_tanpa_akun_owner_tercatat_gagal(): void
     {
         $this->post(route('partnership.store'), $this->contact('Supplier'));

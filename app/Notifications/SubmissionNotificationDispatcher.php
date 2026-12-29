@@ -16,8 +16,8 @@ use Illuminate\Support\Str;
 use Throwable;
 
 /**
- * Kabar lamaran dan pengajuan baru ke staf. Proposal pergi ke Telegram dan
- * email cabangnya, sedangkan lamaran dan partnership ke email semua Owner.
+ * Kabar lamaran dan pengajuan baru ke staf. Proposal pergi ke email cabangnya
+ * (dan Telegram bila dinyalakan), lamaran dan partnership ke email semua Owner.
  */
 class SubmissionNotificationDispatcher
 {
@@ -93,10 +93,11 @@ class SubmissionNotificationDispatcher
         $destinations = [];
 
         if ($branch !== null) {
-            $destinations = [
-                [BranchNotificationDispatcher::CHANNEL_TELEGRAM, $this->branches->resolveTelegramChatId($branch)],
-                [$email, trim((string) $branch->pic_email)],
-            ];
+            if (BranchNotificationDispatcher::telegramEnabled()) {
+                $destinations[] = [BranchNotificationDispatcher::CHANNEL_TELEGRAM, $this->branches->resolveTelegramChatId($branch)];
+            }
+
+            $destinations[] = [$email, trim((string) $branch->pic_email)];
         } else {
             $configuredAdmin = trim((string) config('services.notifications.admin_email', ''));
             if ($configuredAdmin !== '' && filter_var($configuredAdmin, FILTER_VALIDATE_EMAIL) !== false) {

@@ -68,8 +68,9 @@ class BranchNotificationDispatcher
     }
 
     /**
-     * Routing ketat per branch_id: hanya mengirim ke grup Telegram dan email
-     * penanggung jawab cabang milik reservasi tersebut, tidak pernah broadcast.
+     * Kirim ke email penanggung jawab cabang milik reservasi dan satu grup
+     * WhatsApp admin. Telegram hanya cadangan: dilewati tanpa log selama
+     * TELEGRAM_ENABLED=false (PRD D9).
      *
      * @param  array<string, mixed>  $context
      */
@@ -85,17 +86,18 @@ class BranchNotificationDispatcher
         $subject = ReservationNotificationMessage::subject($reservation, $kind);
         $body = ReservationNotificationMessage::body($reservation, $kind, $context);
 
-        $telegramChatId = $this->resolveTelegramChatId($branch);
-        $this->dispatchForChannel(
-            $reservation,
-            $branch,
-            self::CHANNEL_TELEGRAM,
-            $telegramChatId,
-            $kind,
-            $subject,
-            $body,
-            $context,
-        );
+        if (self::telegramEnabled()) {
+            $this->dispatchForChannel(
+                $reservation,
+                $branch,
+                self::CHANNEL_TELEGRAM,
+                $this->resolveTelegramChatId($branch),
+                $kind,
+                $subject,
+                $body,
+                $context,
+            );
+        }
 
         $picEmail = trim((string) ($branch->pic_email ?? ''));
         $this->dispatchForChannel(
@@ -126,6 +128,11 @@ class BranchNotificationDispatcher
                 $context,
             );
         }
+    }
+
+    public static function telegramEnabled(): bool
+    {
+        return (bool) config('services.telegram.enabled', false);
     }
 
     /**
