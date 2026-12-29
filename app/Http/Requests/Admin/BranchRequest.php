@@ -2,12 +2,26 @@
 
 namespace App\Http\Requests\Admin;
 
+use App\Rules\MaxImagePixels;
+use Closure;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Validator;
 
 class BranchRequest extends FormRequest
 {
+    /** @var list<string> */
+    private const ALLOWED_MAPS_HOSTS = [
+        'google.com',
+        'www.google.com',
+        'maps.google.com',
+        'maps.app.goo.gl',
+        'goo.gl',
+        'google.co.id',
+        'www.google.co.id',
+        'maps.google.co.id',
+    ];
+
     /**
      * Determine if the user is authorized to make this request.
      */
@@ -34,8 +48,8 @@ class BranchRequest extends FormRequest
             'admin_whatsapp' => ['nullable', 'string', 'max:20', 'regex:/^(?:\+62|62|0)[0-9](?:[\s\-\(\)]*[0-9]){6,14}$/'],
             'telegram_chat_id' => ['nullable', 'string', 'max:255'],
             'pic_email' => ['nullable', 'email', 'max:255'],
-            'maps_url' => ['nullable', 'url:https', 'max:1000'],
-            'photo' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
+            'maps_url' => ['nullable', 'url:https', 'max:1000', $this->allowedMapsHost(...)],
+            'photo' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'dimensions:max_width=6000,max_height=6000', new MaxImagePixels, 'max:2048'],
             'remove_photo' => ['sometimes', 'boolean'],
         ];
     }
@@ -104,9 +118,57 @@ class BranchRequest extends FormRequest
             'maps_url.max' => 'Tautan Google Maps maksimal 1000 karakter.',
             'photo.image' => 'Foto cabang harus berupa gambar.',
             'photo.mimes' => 'Foto cabang harus berformat JPG, PNG, atau WebP.',
+            'photo.dimensions' => 'Resolusi foto cabang maksimal 6000 × 6000 piksel.',
             'photo.max' => 'Ukuran foto cabang maksimal 2 MB.',
             'photo.uploaded' => 'Foto cabang gagal diunggah. Pastikan ukurannya maksimal 2 MB.',
         ];
+    }
+
+    private function allowedMapsHost(string $attribute, mixed $value, Closure $fail): void
+    {
+        if (! is_string($value) || trim($value) === '') {
+            return;
+        }
+
+        $url = trim($value);
+        $host = strtolower(trim((string) parse_url($url, PHP_URL_HOST)));
+        $path = (string) parse_url($url, PHP_URL_PATH);
+        $decodedPath = rawurldecode($path);
+        $doubleDecodedPath = rawurldecode($decodedPath);
+        $lowerDecodedPath = strtolower($decodedPath);
+
+        if ($host === '' || ! in_array($host, self::ALLOWED_MAPS_HOSTS, true)) {
+            $fail('Tautan Google Maps harus menggunakan domain resmi Google Maps (google.com/maps, maps.google.com, atau maps.app.goo.gl).');
+
+            return;
+        }
+
+        if (str_contains($path, '..') || str_contains($decodedPath, '..') || str_contains($doubleDecodedPath, '..')) {
+            $fail('Tautan Google Maps tidak valid.');
+
+            return;
+        }
+
+        // Batasi domain umum google.com dan goo.gl khusus ke path /maps agar tidak dipakai sebagai open redirect.
+        if (in_array($host, ['google.com', 'www.google.com', 'google.co.id', 'www.google.co.id'], true)) {
+            if (($path !== '/maps' && ! str_starts_with($path, '/maps/')) || ($decodedPath !== '/maps' && ! str_starts_with($decodedPath, '/maps/'))) {
+                $fail('Tautan Google Maps pada google.com harus mengarah ke path /maps.');
+            }
+
+            return;
+        }
+
+        if (in_array($host, ['maps.google.com', 'maps.google.co.id'], true)) {
+            if ($lowerDecodedPath === '/url' || str_starts_with($lowerDecodedPath, '/url/')) {
+                $fail('Tautan Google Maps tidak boleh memakai jalur redirect /url.');
+            }
+
+            return;
+        }
+
+        if ($host === 'goo.gl' && (! str_starts_with($path, '/maps/') || ! str_starts_with($decodedPath, '/maps/'))) {
+            $fail('Tautan singkat goo.gl harus mengarah ke /maps/ atau gunakan tautan maps.app.goo.gl.');
+        }
     }
 
     /**

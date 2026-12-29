@@ -11,6 +11,7 @@ use App\Models\Inquiry;
 use App\Models\JobApplication;
 use App\Models\Reservation;
 use App\Services\Payment\PaymentService;
+use App\Services\Security\SecurityAuditLogger;
 use App\Services\WhatsApp\Bot\BotCommand;
 use App\Services\WhatsApp\Bot\BotText;
 use App\Services\WhatsApp\Bot\CommandParser;
@@ -53,6 +54,8 @@ class WhatsAppGroupCommandHandler
 
     private string $sender = '';
 
+    private ?string $senderName = null;
+
     /** @var array{single: string|null, list: array<int, string>} */
     private array $quote = ['single' => null, 'list' => []];
 
@@ -65,9 +68,10 @@ class WhatsAppGroupCommandHandler
     /**
      * @param  string|null  $quoted  isi pesan yang dibalas admin, kalau ada
      * @param  string|null  $sender  pengirim, supaya jawaban "ya" admin lain tidak tertukar
+     * @param  string|null  $senderName  nama tampilan (pushName) pengirim untuk jejak audit
      * @return array{handled: bool, reply: string|null}
      */
-    public function handle(string $groupJid, string $text, ?string $quoted = null, ?string $sender = null): array
+    public function handle(string $groupJid, string $text, ?string $quoted = null, ?string $sender = null, ?string $senderName = null): array
     {
         $configuredGroup = app(WhatsAppBotSettingsService::class)->adminGroupJid();
         if ($configuredGroup === '' || trim($groupJid) !== $configuredGroup) {
@@ -76,6 +80,7 @@ class WhatsAppGroupCommandHandler
 
         $this->group = $configuredGroup;
         $this->sender = (string) $sender;
+        $this->senderName = is_string($senderName) && trim($senderName) !== '' ? trim($senderName) : null;
         $this->quote = $this->picker->fromQuote($quoted);
 
         $reply = $this->answer($text, $quoted) ?? $this->run($text, $quoted);
@@ -185,9 +190,20 @@ class WhatsAppGroupCommandHandler
         // Tamu yang jadwalnya sudah lewat masih perlu dilihat atau dicatat kehadirannya.
         $withPast = in_array($command->name, [BotCommand::DETAIL, BotCommand::CHECK_IN, BotCommand::NO_SHOW], true);
 
-        // 4. Empat angka terakhir kodenya.
+        // 4. Akhiran kode reservasi: 3-4 angka lama (mis. 0003) atau 6 karakter acak baru.
         if (preg_match('/^\d{3,4}$/', $first) === 1) {
             return $this->fromMatches($command, $this->picker->byCodeEnding($first, $withPast), array_slice($words, 1), $first);
+        }
+
+        if (preg_match('/^[A-HJ-NP-Z2-9]{6}$/i', $first) === 1) {
+            $codeMatches = $this->picker->byCodeEnding($first, $withPast);
+            if ($codeMatches->isNotEmpty()) {
+                return $this->fromMatches($command, $codeMatches, array_slice($words, 1), $first);
+            }
+
+            if (preg_match('/\d/', $first) === 1) {
+                return $this->fromMatches($command, $codeMatches, array_slice($words, 1), $first);
+            }
         }
 
         // 5. Nama pelanggan. Alasan batal dan nominal DP ditulis setelah satu kata nama.
@@ -308,7 +324,21 @@ class WhatsAppGroupCommandHandler
             return $this->submissions->question($record, $command->name);
         }
 
-        return $this->submissions->move($record, $command->name);
+        $previousStatus = $record->status->value;
+        $reply = $this->submissions->move($record, $command->name);
+        $updatedStatus = $record->fresh()?->status->value;
+
+        if ($updatedStatus !== null && $updatedStatus !== $previousStatus) {
+            $this->recordWaMutation('wa_bot.submission_'.$command->name, [
+                'target_code' => $record->code,
+                'target_type' => $record instanceof Inquiry ? 'inquiry' : 'job_application',
+                'branch_id' => $record instanceof Inquiry ? $record->branch_id : $record->opening?->branch_id,
+                'previous_status' => $previousStatus,
+                'new_status' => $updatedStatus,
+            ]);
+        }
+
+        return $reply;
     }
 
     /**
@@ -829,6 +859,10 @@ class WhatsAppGroupCommandHandler
 
         $started = $reservation->hasStarted();
         $reservation->update(['status' => ReservationStatus::Confirmed]);
+        $this->recordWaMutation('wa_bot.reservation_confirmed', [
+            'target_code' => $reservation->reservation_code,
+            'branch_id' => $reservation->branch_id,
+        ]);
 
         try {
             SendReservationEticket::dispatch($reservation->id);
@@ -862,6 +896,11 @@ class WhatsAppGroupCommandHandler
             'status' => ReservationStatus::Canceled,
             'cancel_reason' => $reason !== '' ? mb_substr($reason, 0, 200) : null,
         ]);
+        $this->recordWaMutation('wa_bot.reservation_canceled', [
+            'target_code' => $reservation->reservation_code,
+            'branch_id' => $reservation->branch_id,
+            'reason' => $reason !== '' ? mb_substr($reason, 0, 200) : null,
+        ], level: 'warning');
 
         app(PaymentService::class)->cancelForReservation($reservation);
         SendReservationNotice::notify($reservation->fresh(), WhatsAppNotificationService::KIND_REJECTED);
@@ -888,6 +927,10 @@ class WhatsAppGroupCommandHandler
         }
 
         $reservation->update(['status' => ReservationStatus::Completed]);
+        $this->recordWaMutation('wa_bot.reservation_checked_in', [
+            'target_code' => $reservation->reservation_code,
+            'branch_id' => $reservation->branch_id,
+        ]);
 
         return $this->result('🙌', "Check-in {$name} berhasil dicatat.", $reservation);
     }
@@ -907,6 +950,10 @@ class WhatsAppGroupCommandHandler
 
         $reservation->update(['status' => ReservationStatus::Canceled, 'no_show_at' => now()]);
         app(PaymentService::class)->cancelForReservation($reservation);
+        $this->recordWaMutation('wa_bot.reservation_no_show', [
+            'target_code' => $reservation->reservation_code,
+            'branch_id' => $reservation->branch_id,
+        ], level: 'warning');
 
         return $this->result('👻', "{$name} dicatat tidak datang.", $reservation, 'Tidak ada email yang dikirim ke pelanggan.');
     }
@@ -958,6 +1005,14 @@ class WhatsAppGroupCommandHandler
         $paid = BotText::rupiah((int) ($payment->paid_amount ?? 0));
 
         if ($payment->status !== $previousStatus || $parsedAmount !== null) {
+            $this->recordWaMutation('wa_bot.payment_marked', [
+                'target_code' => $reservation->reservation_code,
+                'branch_id' => $reservation->branch_id,
+                'previous_payment_status' => $previousStatus?->value,
+                'new_payment_status' => $payment->status->value,
+                'paid_amount' => (int) ($payment->paid_amount ?? 0),
+            ], level: 'warning');
+
             app(WhatsAppNotificationService::class)->sendCustomerNotice(
                 $reservation->fresh(),
                 WhatsAppNotificationService::KIND_PAYMENT,
@@ -1033,7 +1088,7 @@ class WhatsAppGroupCommandHandler
             BotText::tree([
                 'Nomor: *konfirmasi 2*',
                 'Nama: *detail radit*',
-                '4 angka terakhir kode: *batal 0003*',
+                'Akhiran kode: *batal 7K4M9P* (atau 4 angka lama)',
             ]),
             '',
             '*Lamaran dan kerja sama*',
@@ -1084,5 +1139,20 @@ class WhatsAppGroupCommandHandler
                 ? "Cabang \"{$asked}\" tidak ditemukan. Pilihannya: {$names}."
                 : "Cabang \"{$asked}\" cocok dengan beberapa cabang. Pilih salah satu: {$names}.",
         ];
+    }
+
+    /**
+     * Catat pelaku (JID/LID + pushName) setiap perintah mutasi dari grup WA admin
+     * ke log audit keamanan agar jejak operasional tetap terlacak.
+     *
+     * @param  array<string, mixed>  $context
+     */
+    private function recordWaMutation(string $event, array $context, string $level = 'info'): void
+    {
+        app(SecurityAuditLogger::class)->record($event, array_merge([
+            'group_jid' => $this->group,
+            'wa_sender' => $this->sender !== '' ? $this->sender : 'unknown',
+            'wa_sender_name' => $this->senderName,
+        ], $context), level: $level);
     }
 }

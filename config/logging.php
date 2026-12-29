@@ -73,6 +73,20 @@ return [
             'replace_placeholders' => true,
         ],
 
+        'security' => env('SECURITY_LOG_ENABLED', true)
+            ? [
+                'driver' => 'daily',
+                'path' => storage_path('logs/security.log'),
+                'level' => env('SECURITY_LOG_LEVEL', 'info'),
+                'days' => (int) env('SECURITY_LOG_DAYS', 90),
+                'permission' => 0600,
+                'replace_placeholders' => true,
+            ]
+            : [
+                'driver' => 'monolog',
+                'handler' => NullHandler::class,
+            ],
+
         'slack' => [
             'driver' => 'slack',
             'url' => env('LOG_SLACK_WEBHOOK_URL'),

@@ -27,23 +27,23 @@ Aktifkan virtual environment:
   .\.venv\Scripts\Activate.ps1
   ```
 
-Install dependensi:
+Install dependensi (gunakan `requirements.lock` di produksi agar versi terkunci deterministik):
 
 ```bash
-pip install -r requirements.txt
+pip install --require-hashes -r requirements.lock
 ```
 
 ---
 
 ## 2. Menjalankan Service
 
-Sesuai `.env.example` (`PYTHON_AI_SERVICE_URL=http://127.0.0.1:5000`) dan batasan memori EC2 1 GiB (PRD §10 D7), jalankan dengan **1 worker**:
+Sesuai `.env.example` (`PYTHON_AI_SERVICE_URL=http://127.0.0.1:5000`) dan batasan memori EC2 1 GiB (PRD §10 D7), jalankan dengan **1 worker** dan pasang `AI_SERVICE_SECRET` (wajib sama dengan `PYTHON_AI_SERVICE_SECRET` di Laravel; tanpa secret endpoint selain `/health` mengembalikan `503`):
 
 ```bash
-uvicorn app.main:app --host 127.0.0.1 --port 5000 --workers 1
+AI_SERVICE_SECRET="<secret-32-byte>" uvicorn app.main:app --host 127.0.0.1 --port 5000 --workers 1
 ```
 
-Dokumentasi interaktif Swagger UI tersedia di: `http://127.0.0.1:5000/docs`.
+Khusus pengembangan lokal tanpa secret, set `AI_ALLOW_UNAUTHENTICATED=true` secara eksplisit. Dokumentasi Swagger (`/docs`) nonaktif secara default (aktifkan hanya di lokal lewat `AI_DOCS_ENABLED=true`).
 
 ---
 

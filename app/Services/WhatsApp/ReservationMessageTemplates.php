@@ -5,6 +5,7 @@ namespace App\Services\WhatsApp;
 use App\Enums\PaymentStatus;
 use App\Enums\RefundStatus;
 use App\Models\Reservation;
+use App\Notifications\ReservationPriorityDetector;
 
 class ReservationMessageTemplates
 {
@@ -34,6 +35,9 @@ class ReservationMessageTemplates
             $lines[] = 'Untuk mempercepat konfirmasi, silakan selesaikan DP/pembayaran dan kirim bukti transfer melalui WhatsApp admin cabang.';
         }
 
+        $lines[] = '';
+        $lines[] = self::pendingExpiryNotice($reservation);
+
         return implode("\n", [
             ...$lines,
             '',
@@ -41,6 +45,24 @@ class ReservationMessageTemplates
             '',
             'Terima kasih — Nabe Coffee.',
         ]);
+    }
+
+    /**
+     * Teks batas pelepasan otomatis Pending yang selaras dengan config
+     * `ExpireStalePendingReservations`.
+     */
+    public static function pendingExpiryNotice(Reservation $reservation): string
+    {
+        $staleHours = max(1, (int) config('services.booking_protection.stale_pending_hours', 24));
+        $beforeStartHours = max(1, (int) config('services.booking_protection.stale_pending_before_start_hours', 2));
+        $isProtected = ReservationPriorityDetector::isHighPriority($reservation)
+            || $reservation->payment?->status === PaymentStatus::AwaitingConfirmation;
+
+        if ($isProtected) {
+            return "Reservasi yang belum dikonfirmasi hingga {$beforeStartHours} jam sebelum jadwal kunjungan dapat dilepaskan otomatis agar kursi tersedia kembali.";
+        }
+
+        return "Reservasi yang belum dikonfirmasi dalam {$staleHours} jam atau hingga {$beforeStartHours} jam sebelum jadwal kunjungan dapat dilepaskan otomatis agar kursi tersedia kembali.";
     }
 
     /**

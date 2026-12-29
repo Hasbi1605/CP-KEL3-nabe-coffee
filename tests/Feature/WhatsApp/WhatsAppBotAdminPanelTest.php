@@ -56,7 +56,10 @@ class WhatsAppBotAdminPanelTest extends TestCase
 
     private function actAsVerifiedOwner(User $owner): self
     {
-        return $this->actingAs($owner)->withSession(['two_factor.passed' => true]);
+        return $this->actingAs($owner)->withSession([
+            'two_factor.passed' => true,
+            'auth.password_confirmed_at' => now()->timestamp,
+        ]);
     }
 
     public function test_hanya_owner_dengan_2fa_yang_bisa_mengakses_panel_bot_whatsapp(): void

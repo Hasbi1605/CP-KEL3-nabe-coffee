@@ -7,6 +7,7 @@ use App\Http\Requests\Admin\UserRequest;
 use App\Models\Branch;
 use App\Models\User;
 use App\Services\Auth\AccountService;
+use App\Services\Security\SecurityAuditLogger;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -51,9 +52,15 @@ class UserController extends Controller
         return view('admin.users.create', ['branches' => Branch::query()->orderBy('name')->get()]);
     }
 
-    public function store(UserRequest $request, AccountService $accounts): RedirectResponse
+    public function store(UserRequest $request, AccountService $accounts, SecurityAuditLogger $audit): RedirectResponse
     {
         [$user, $password] = $accounts->create($request->validated());
+        $audit->record('admin.user_created', [
+            'target_user_id' => $user->id,
+            'target_email' => $user->email,
+            'target_role' => $user->role->value,
+            'target_branch_id' => $user->branch_id,
+        ], actor: $request->user(), request: $request);
 
         return $this->showPassword($user, $password, "Akun {$user->email} dibuat.");
     }
@@ -66,30 +73,59 @@ class UserController extends Controller
         ]);
     }
 
-    public function update(UserRequest $request, User $user, AccountService $accounts): RedirectResponse
+    public function update(UserRequest $request, User $user, AccountService $accounts, SecurityAuditLogger $audit): RedirectResponse
     {
+        $previousEmail = $user->email;
+        $previousRole = $user->role->value;
+        $previousBranchId = $user->branch_id;
+
         $accounts->update($request->user(), $user, $request->validated());
+        $updated = $user->fresh();
+        $audit->record('admin.user_updated', [
+            'target_user_id' => $updated->id,
+            'previous_email' => $previousEmail,
+            'target_email' => $updated->email,
+            'previous_role' => $previousRole,
+            'new_role' => $updated->role->value,
+            'previous_branch_id' => $previousBranchId,
+            'new_branch_id' => $updated->branch_id,
+        ], actor: $request->user(), request: $request);
 
         return redirect()->route('admin.users.index')->with('success', 'Perubahan akun disimpan.');
     }
 
-    public function deactivate(Request $request, User $user, AccountService $accounts): RedirectResponse
+    public function deactivate(Request $request, User $user, AccountService $accounts, SecurityAuditLogger $audit): RedirectResponse
     {
         $accounts->deactivate($request->user(), $user);
+        $audit->record('admin.user_deactivated', [
+            'target_user_id' => $user->id,
+            'target_email' => $user->email,
+            'target_role' => $user->role->value,
+            'target_branch_id' => $user->branch_id,
+        ], level: 'warning', actor: $request->user(), request: $request);
 
-        return redirect()->route('admin.users.index')->with('success', "Akun {$user->email} dinonaktifkan.");
+        return redirect()->route('admin.users.index')
+            ->with('success', "Akun {$user->email} dinonaktifkan. Pastikan juga mengeluarkan yang bersangkutan dari grup WhatsApp Admin hari ini.");
     }
 
-    public function activate(User $user, AccountService $accounts): RedirectResponse
+    public function activate(Request $request, User $user, AccountService $accounts, SecurityAuditLogger $audit): RedirectResponse
     {
         $accounts->activate($user);
+        $audit->record('admin.user_activated', [
+            'target_user_id' => $user->id,
+            'target_email' => $user->email,
+        ], actor: $request->user(), request: $request);
 
         return redirect()->route('admin.users.index')->with('success', "Akun {$user->email} diaktifkan.");
     }
 
-    public function resetPassword(Request $request, User $user, AccountService $accounts): RedirectResponse
+    public function resetPassword(Request $request, User $user, AccountService $accounts, SecurityAuditLogger $audit): RedirectResponse
     {
         $password = $accounts->resetPassword($request->user(), $user);
+        $audit->record('admin.user_password_reset', [
+            'target_user_id' => $user->id,
+            'target_email' => $user->email,
+        ], level: 'warning', actor: $request->user(), request: $request);
 
         return $this->showPassword($user, $password, "Kata sandi {$user->email} direset.");
     }

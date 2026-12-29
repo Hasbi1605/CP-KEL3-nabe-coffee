@@ -42,5 +42,5 @@ sudo sysctl vm.swappiness=20
    - `APP_ENV=production`, `APP_DEBUG=false`, `APP_TIMEZONE=Asia/Jakarta`
    - `LOG_STACK=daily`
    - `SESSION_SECURE_COOKIE=true` (setelah HTTPS aktif)
-   - `TELEGRAM_WEBHOOK_SECRET`, `WHATSAPP_GATEWAY_SECRET`, dan `PYTHON_AI_SERVICE_SECRET` terisi nilai acak kuat.
+   - `TELEGRAM_WEBHOOK_SECRET`, `WHATSAPP_GATEWAY_SECRET`, `WHATSAPP_WEBHOOK_SECRET`, dan `PYTHON_AI_SERVICE_SECRET` terisi nilai acak kuat.
    - Jalankan `php artisan storage:link && php artisan config:cache && php artisan route:cache && php artisan view:cache`.

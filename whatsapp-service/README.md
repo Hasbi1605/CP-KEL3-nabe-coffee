@@ -19,6 +19,7 @@ logout/recovery, risiko Baileys): [docs/whatsapp-baileys.md](../docs/whatsapp-ba
 cd whatsapp-service
 npm install
 WHATSAPP_SECRET="<secret-yang-sama-dengan-WHATSAPP_GATEWAY_SECRET>" \
+  WHATSAPP_WEBHOOK_SECRET="<secret-terpisah-sama-dengan-WHATSAPP_WEBHOOK_SECRET>" \
   WHATSAPP_ADMIN_GROUP_JID="<id-grup-admin>@g.us" \
   WHATSAPP_COMMAND_WEBHOOK_URL="http://127.0.0.1:8000/whatsapp/webhook" \
   BAILEYS_ENABLED=true PORT=3001 node server.js

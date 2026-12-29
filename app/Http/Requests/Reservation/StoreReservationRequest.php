@@ -3,6 +3,7 @@
 namespace App\Http\Requests\Reservation;
 
 use App\Models\Menu;
+use App\Rules\ValidTurnstile;
 use App\Services\Payment\PaymentSettingsService;
 use App\Services\Reservation\Contracts\SlotAvailabilityServiceInterface;
 use App\Services\Reservation\PreorderService;
@@ -48,6 +49,7 @@ class StoreReservationRequest extends FormRequest
             'customer_phone' => ['required', 'string', 'regex:/^(\+62|62|0)8[0-9]{7,13}$/'],
             'customer_email' => ['required', 'email', 'max:150'],
             'payment_scheme' => ['required', 'string', 'in:dp,full,outlet'],
+            'cf-turnstile-response' => [new ValidTurnstile($this->ip(), 'reservation')],
         ];
     }
 

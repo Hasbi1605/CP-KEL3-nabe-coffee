@@ -8,6 +8,7 @@ use App\Http\Requests\Admin\JobApplicationUpdateRequest;
 use App\Models\JobApplication;
 use App\Models\JobOpening;
 use App\Services\Notifications\SubmissionCustomerNotifier;
+use App\Services\Security\SecurityAuditLogger;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -68,12 +69,19 @@ class JobApplicationController extends Controller
         return Storage::disk('local')->download($application->cv, 'CV '.Str::slug($application->name, ' ').' '.$application->code.'.pdf');
     }
 
-    public function destroy(JobApplication $application): RedirectResponse
+    public function destroy(Request $request, JobApplication $application, SecurityAuditLogger $audit): RedirectResponse
     {
         Gate::authorize('delete', $application);
+        $code = $application->code;
+        $openingId = $application->job_opening_id;
         $application->notificationLogs()->delete();
         $application->delete();
         Storage::disk('local')->delete($application->cv);
+
+        $audit->record('admin.application_deleted', [
+            'application_code' => $code,
+            'job_opening_id' => $openingId,
+        ], level: 'warning', actor: $request->user(), request: $request);
 
         return redirect()->route('admin.applications.index')->with('status', 'Lamaran dihapus.');
     }

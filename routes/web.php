@@ -18,6 +18,7 @@ use App\Http\Controllers\Admin\UserController;
 use App\Http\Controllers\Admin\WhatsAppBotController;
 use App\Http\Controllers\Auth\AccountController;
 use App\Http\Controllers\Auth\AuthenticatedSessionController;
+use App\Http\Controllers\Auth\ConfirmPasswordController;
 use App\Http\Controllers\Auth\TwoFactorChallengeController;
 use App\Http\Controllers\Auth\TwoFactorResetController;
 use App\Http\Controllers\Auth\TwoFactorSetupController;
@@ -50,7 +51,7 @@ Route::get('/', function (HomepageContentService $content, FeaturedMenuService $
         // (nama, alamat, jam, maps, WA) langsung tercermin di storefront.
         'branches' => Branch::query()->orderBy('id')->get(),
     ]);
-})->name('home');
+})->middleware('throttle:public-browse')->name('home');
 
 Route::view('/privasi', 'privacy')->name('privacy');
 
@@ -74,8 +75,15 @@ Route::middleware('auth')->group(function (): void {
     Route::post('/two-factor-setup', [TwoFactorSetupController::class, 'store'])->name('two-factor.setup.store');
 
     Route::post('/admin/users/{user}/reset-two-factor', TwoFactorResetController::class)
-        ->middleware(['role:owner', 'two-factor'])
+        ->middleware(['role:owner', 'two-factor', 'password.confirmed'])
         ->name('admin.users.reset-two-factor');
+
+    Route::get('/admin/confirm-password', [ConfirmPasswordController::class, 'show'])
+        ->middleware(['role:owner', 'two-factor'])
+        ->name('admin.password.confirm');
+    Route::post('/admin/confirm-password', [ConfirmPasswordController::class, 'store'])
+        ->middleware(['role:owner', 'two-factor'])
+        ->name('admin.password.confirm.store');
 });
 
 Route::middleware(['owner', 'two-factor'])->prefix('admin')->name('admin.')->group(function (): void {
@@ -86,10 +94,14 @@ Route::middleware(['owner', 'two-factor'])->prefix('admin')->name('admin.')->gro
     // agar implicit model binding Laravel berjalan.
     Route::resource('capacity-slots', CapacitySlotController::class)
         ->parameters(['capacity-slots' => 'slot']);
-    Route::resource('users', UserController::class)->except(['show', 'destroy']);
-    Route::patch('users/{user}/deactivate', [UserController::class, 'deactivate'])->name('users.deactivate');
-    Route::patch('users/{user}/activate', [UserController::class, 'activate'])->name('users.activate');
-    Route::post('users/{user}/reset-password', [UserController::class, 'resetPassword'])->name('users.reset-password');
+    Route::resource('users', UserController::class)->only(['index', 'create', 'edit']);
+    Route::middleware('password.confirmed')->group(function (): void {
+        Route::post('users', [UserController::class, 'store'])->name('users.store');
+        Route::put('users/{user}', [UserController::class, 'update'])->name('users.update');
+        Route::patch('users/{user}/deactivate', [UserController::class, 'deactivate'])->name('users.deactivate');
+        Route::patch('users/{user}/activate', [UserController::class, 'activate'])->name('users.activate');
+        Route::post('users/{user}/reset-password', [UserController::class, 'resetPassword'])->name('users.reset-password');
+    });
 });
 
 // Akun saya: semua admin yang login.
@@ -104,6 +116,7 @@ Route::middleware(['auth', 'role:owner,branch_admin', 'two-factor'])->prefix('ad
 // Kelola status reservasi (5.3): Owner dan Admin Cabang. Isolasi per
 // cabang ditegakkan di ReservationPolicy + scope query di controller.
 Route::middleware(['auth', 'role:owner,branch_admin', 'two-factor'])->prefix('admin')->name('admin.')->group(function (): void {
+    Route::post('reservations/bulk-cancel', [AdminReservationController::class, 'bulkCancel'])->name('reservations.bulk-cancel');
     Route::resource('reservations', AdminReservationController::class)->only(['index', 'show']);
     // Admin Cabang hanya menandai menu habis dan menutup cabangnya sendiri.
     Route::get('menus', [MenuController::class, 'index'])->name('menus.index');
@@ -132,31 +145,31 @@ Route::get('/admin/dashboard', [DashboardController::class, 'index'])
     ->middleware(['auth', 'role:owner,branch_admin', 'two-factor'])
     ->name('admin.dashboard');
 
-Route::get('/menu', [MenuCatalogController::class, 'index'])->name('menu.index');
-// Prefix throttle unik per aksi publik: tanpa prefix, Laravel menghitung
-// per domain + IP sehingga cek kuota ikut menghabiskan jatah kirim
-// reservasi/proposal dan pelanggan bisa ditolak 429 (#198).
+Route::get('/menu', [MenuCatalogController::class, 'index'])->middleware('throttle:public-browse')->name('menu.index');
+// Limiter bernama unik per aksi publik memakai subnetKey (IPv4 / IPv6 /64):
+// cek kuota tidak menghabiskan jatah kirim reservasi/proposal (#198) dan
+// rotasi alamat dalam satu subnet IPv6 /64 tidak melewati batas.
 // Career: papan lowongan dan lamaran (8.3, 8.4).
-Route::get('/career', [CareerController::class, 'index'])->name('career.index');
-Route::get('/career/{opening:slug}', [CareerController::class, 'show'])->name('career.show');
-Route::post('/career/{opening:slug}', [CareerController::class, 'store'])->middleware('throttle:10,1,career-store')->name('career.store');
+Route::get('/career', [CareerController::class, 'index'])->middleware('throttle:public-browse')->name('career.index');
+Route::get('/career/{opening:slug}', [CareerController::class, 'show'])->middleware('throttle:public-browse')->name('career.show');
+Route::post('/career/{opening:slug}', [CareerController::class, 'store'])->middleware('throttle:career-store')->name('career.store');
 // Partnership dan Proposal (8.5).
-Route::get('/partnership', [InquiryController::class, 'partnership'])->name('partnership.create');
-Route::get('/proposal', [InquiryController::class, 'proposal'])->name('proposal.create');
-Route::middleware('throttle:10,1,inquiry-store')->group(function (): void {
+Route::get('/partnership', [InquiryController::class, 'partnership'])->middleware('throttle:public-browse')->name('partnership.create');
+Route::get('/proposal', [InquiryController::class, 'proposal'])->middleware('throttle:public-browse')->name('proposal.create');
+Route::middleware('throttle:inquiry-store')->group(function (): void {
     Route::post('/partnership', [InquiryController::class, 'store'])->name('partnership.store');
     Route::post('/proposal', [InquiryController::class, 'store'])->name('proposal.store');
 });
 
-Route::get('/status', [ReservationStatusController::class, 'index'])->name('reservation.status');
+Route::get('/status', [ReservationStatusController::class, 'index'])->middleware('throttle:public-browse')->name('reservation.status');
 Route::post('/status/cek', [ReservationStatusController::class, 'lookup'])
-    ->middleware('throttle:20,1,status-lookup')
+    ->middleware('throttle:status-lookup')
     ->name('reservation.status.lookup');
 Route::post('/status/ubah-jadwal', [ReservationStatusController::class, 'reschedule'])
-    ->middleware('throttle:20,1,status-reschedule')
+    ->middleware('throttle:status-reschedule')
     ->name('reservation.status.reschedule');
 Route::post('/status/batalkan', [ReservationStatusController::class, 'cancel'])
-    ->middleware('throttle:20,1,status-cancel')
+    ->middleware('throttle:status-cancel')
     ->name('reservation.status.cancel');
 Route::post('/status/reset', [ReservationStatusController::class, 'reset'])
     ->name('reservation.status.reset');
@@ -169,15 +182,15 @@ Route::post('/whatsapp/webhook', WhatsAppWebhookController::class)
     ->middleware('throttle:120,1,whatsapp-webhook')
     ->name('whatsapp.webhook');
 Route::post('/chatbot/message', [ChatbotController::class, 'message'])
-    ->middleware('throttle:30,1,chatbot-message')
+    ->middleware('throttle:chatbot-message')
     ->name('chatbot.message');
 
-Route::get('/reservasi', [CustomerReservationController::class, 'create'])->name('reservation.create');
+Route::get('/reservasi', [CustomerReservationController::class, 'create'])->middleware('throttle:public-browse')->name('reservation.create');
 Route::get('/reservasi/slots', [CustomerReservationController::class, 'slots'])
-    ->middleware('throttle:60,1,reservation-slots')
+    ->middleware('throttle:reservation-slots')
     ->name('reservation.slots');
 Route::post('/reservasi', [CustomerReservationController::class, 'store'])
-    ->middleware(['throttle:20,1,reservation-store', PreventDuplicateReservation::class])
+    ->middleware(['throttle:reservation-store', PreventDuplicateReservation::class])
     ->name('reservation.store');
 
 Route::middleware(['auth', 'role:owner', 'two-factor'])->prefix('admin')->name('admin.')->group(function (): void {
@@ -192,8 +205,8 @@ Route::middleware(['auth', 'role:owner', 'two-factor'])->prefix('admin')->name('
     // Prefix throttle unik per aksi agar polling QR tidak menghabiskan kuota tombol lain.
     Route::get('whatsapp-bot', [WhatsAppBotController::class, 'index'])->name('whatsapp-bot.index');
     Route::get('whatsapp-bot/poll', [WhatsAppBotController::class, 'poll'])->middleware('throttle:60,1,wa-bot-poll')->name('whatsapp-bot.poll');
-    Route::put('whatsapp-bot/group', [WhatsAppBotController::class, 'updateGroup'])->middleware('throttle:15,1,wa-bot-group')->name('whatsapp-bot.group.update');
+    Route::put('whatsapp-bot/group', [WhatsAppBotController::class, 'updateGroup'])->middleware(['throttle:15,1,wa-bot-group', 'password.confirmed'])->name('whatsapp-bot.group.update');
     Route::post('whatsapp-bot/reconnect', [WhatsAppBotController::class, 'reconnect'])->middleware('throttle:10,1,wa-bot-reconnect')->name('whatsapp-bot.reconnect');
-    Route::post('whatsapp-bot/reset-session', [WhatsAppBotController::class, 'resetSession'])->middleware('throttle:5,1,wa-bot-reset')->name('whatsapp-bot.reset-session');
+    Route::post('whatsapp-bot/reset-session', [WhatsAppBotController::class, 'resetSession'])->middleware(['throttle:5,1,wa-bot-reset', 'password.confirmed'])->name('whatsapp-bot.reset-session');
     Route::post('whatsapp-bot/test-send', [WhatsAppBotController::class, 'testSend'])->middleware('throttle:5,1,wa-bot-test-send')->name('whatsapp-bot.test-send');
 });

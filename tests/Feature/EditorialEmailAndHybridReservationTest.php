@@ -339,7 +339,7 @@ class EditorialEmailAndHybridReservationTest extends TestCase
             'name' => 'Raka Pratama',
             'whatsapp' => '081234567890',
             'email' => 'raka@example.com',
-            'cv' => UploadedFile::fake()->create('cv.pdf', 100, 'application/pdf'),
+            'cv' => UploadedFile::fake()->createWithContent('cv.pdf', "%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n"),
         ])->assertSessionHasNoErrors();
 
         $application = JobApplication::sole();
@@ -579,7 +579,7 @@ class EditorialEmailAndHybridReservationTest extends TestCase
             'name' => 'Pelamar Queue',
             'whatsapp' => '081288880002',
             'email' => 'pelamar-q@example.com',
-            'cv' => UploadedFile::fake()->create('cv.pdf', 100, 'application/pdf'),
+            'cv' => UploadedFile::fake()->createWithContent('cv.pdf', "%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n"),
         ])->assertSessionHasNoErrors();
         Queue::assertPushed(SendCustomerSubmissionEmail::class);
 

@@ -58,18 +58,26 @@ php artisan schedule:work
 
 ## 3. Service AI FastAPI
 
+Service AI menolak seluruh endpoint selain `/health` dengan `503` bila
+`AI_SERVICE_SECRET` kosong (fail-closed). Buat secret acak 32-byte
+(`openssl rand -hex 32`) lalu pasang nilai yang sama sebagai `AI_SERVICE_SECRET`
+di service Python dan `PYTHON_AI_SERVICE_SECRET` di `.env` Laravel. Khusus
+pengembangan lokal tanpa secret, set `AI_ALLOW_UNAUTHENTICATED=true`.
+
 ```bash
 cd ai
 python3 -m venv .venv
 source .venv/bin/activate
-pip install -r requirements.txt
-uvicorn app.main:app --host 127.0.0.1 --port 5000 --workers 1
+pip install --require-hashes -r requirements.lock
+AI_SERVICE_SECRET="<secret-sama-dengan-laravel>" \
+  uvicorn app.main:app --host 127.0.0.1 --port 5000 --workers 1
 ```
 
 Pastikan `.env` Laravel berisi:
 
 ```env
 PYTHON_AI_SERVICE_URL=http://127.0.0.1:5000
+PYTHON_AI_SERVICE_SECRET=<secret-sama-dengan-ai>
 PYTHON_AI_CONNECT_TIMEOUT=2.0
 PYTHON_AI_TIMEOUT=4.0
 ```
@@ -91,6 +99,7 @@ Laravel tidak mengirim WhatsApp langsung; ia memanggil gateway Node.
 cd whatsapp-service
 npm ci
 WHATSAPP_SECRET="<samakan-dengan-WHATSAPP_GATEWAY_SECRET>" \
+WHATSAPP_WEBHOOK_SECRET="<samakan-dengan-WHATSAPP_WEBHOOK_SECRET>" \
 BAILEYS_ENABLED=true \
 WHATSAPP_HOST=127.0.0.1 \
 PORT=3001 \
@@ -106,7 +115,8 @@ Konfigurasi Laravel:
 ```env
 WHATSAPP_ENABLED=true
 WHATSAPP_GATEWAY_URL=http://127.0.0.1:3001
-WHATSAPP_GATEWAY_SECRET=<secret-yang-sama>
+WHATSAPP_GATEWAY_SECRET=<secret-gateway-masuk>
+WHATSAPP_WEBHOOK_SECRET=<secret-webhook-keluar-terpisah>
 WHATSAPP_GATEWAY_HOST=127.0.0.1
 WHATSAPP_TIMEOUT=5
 WHATSAPP_FAKE_GATEWAY=false

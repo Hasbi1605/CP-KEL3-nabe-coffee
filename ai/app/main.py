@@ -39,10 +39,20 @@ _DOCS_ENABLED = os.getenv("AI_DOCS_ENABLED", "false").lower() == "true"
 
 
 def verify_ai_secret(x_ai_secret: str | None = Header(default=None, alias="X-AI-Secret")) -> None:
-    """Verifikasi shared secret bila AI_SERVICE_SECRET diatur di environment."""
+    """Verifikasi shared secret secara fail-closed (503 bila belum dikonfigurasi).
+
+    Mode tanpa autentikasi hanya diizinkan bila AI_ALLOW_UNAUTHENTICATED=true
+    secara eksplisit (khusus pengembangan lokal).
+    """
     configured = os.getenv("AI_SERVICE_SECRET", "").strip()
     if not configured:
-        return
+        if os.getenv("AI_ALLOW_UNAUTHENTICATED", "false").strip().lower() == "true":
+            return
+
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="AI service secret is not configured.",
+        )
 
     provided = (x_ai_secret or "").encode("utf-8")
     expected = configured.encode("utf-8")

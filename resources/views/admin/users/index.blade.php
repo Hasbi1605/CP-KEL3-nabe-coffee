@@ -12,6 +12,8 @@
             <x-button variant="primary" :href="route('admin.users.create')" class="min-h-11 w-full sm:w-auto">Tambah akun</x-button>
         </div>
 
+        @include('admin.partials.step-up-notice')
+
         @if (session('temporary_password'))
             @include('admin.partials.secret-once', [
                 'title' => 'Kata sandi sementara untuk '.session('temporary_password')['email'],

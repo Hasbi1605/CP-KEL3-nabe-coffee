@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\UpdateWhatsAppAdminGroupRequest;
 use App\Models\User;
+use App\Services\Security\SecurityAuditLogger;
 use App\Services\WhatsApp\WhatsAppBotAdminClient;
 use App\Services\WhatsApp\WhatsAppBotSettingsService;
 use App\Services\WhatsApp\WhatsAppGateway;
@@ -77,7 +78,7 @@ class WhatsAppBotController extends Controller
             ->header('Cache-Control', 'no-store, private');
     }
 
-    public function updateGroup(UpdateWhatsAppAdminGroupRequest $request): RedirectResponse
+    public function updateGroup(UpdateWhatsAppAdminGroupRequest $request, SecurityAuditLogger $audit): RedirectResponse
     {
         /** @var User $actor */
         $actor = $request->user();
@@ -86,6 +87,10 @@ class WhatsAppBotController extends Controller
         $this->settings->saveAdminGroup($jid, $jid !== null ? $this->groupName($jid) : null, $actor);
 
         $sync = $this->client->syncAdminGroup($jid);
+        $audit->record('admin.wa_group_updated', [
+            'admin_group_jid' => $jid,
+            'synced' => (bool) ($sync['ok'] ?? false),
+        ], level: 'warning', actor: $actor, request: $request);
         if (! $sync['ok']) {
             return redirect()
                 ->route('admin.whatsapp-bot.index')
@@ -97,7 +102,7 @@ class WhatsAppBotController extends Controller
             ->with('success', $jid === null ? 'Grup admin dilepas.' : 'Grup admin disimpan.');
     }
 
-    public function reconnect(Request $request): RedirectResponse
+    public function reconnect(Request $request, SecurityAuditLogger $audit): RedirectResponse
     {
         /** @var User $actor */
         $actor = $request->user();
@@ -108,6 +113,9 @@ class WhatsAppBotController extends Controller
             $actor,
             $result['ok'] ? 'Menyambungkan ulang bot.' : 'Gagal menyambungkan ulang: '.($result['error'] ?? 'error'),
         );
+        $audit->record('admin.wa_reconnected', [
+            'ok' => (bool) ($result['ok'] ?? false),
+        ], actor: $actor, request: $request);
 
         if (! $result['ok']) {
             return redirect()
@@ -120,7 +128,7 @@ class WhatsAppBotController extends Controller
             ->with('success', 'Menyambungkan ulang.');
     }
 
-    public function resetSession(Request $request): RedirectResponse
+    public function resetSession(Request $request, SecurityAuditLogger $audit): RedirectResponse
     {
         /** @var User $actor */
         $actor = $request->user();
@@ -133,6 +141,9 @@ class WhatsAppBotController extends Controller
                 ? 'Memutuskan nomor bot untuk diganti.'
                 : 'Gagal mengganti nomor: '.($result['error'] ?? 'error'),
         );
+        $audit->record('admin.wa_session_reset', [
+            'ok' => (bool) ($result['ok'] ?? false),
+        ], level: 'warning', actor: $actor, request: $request);
 
         if (! $result['ok']) {
             return redirect()

@@ -8,7 +8,6 @@ use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Support\Str;
 
 class Reservation extends Model
 {
@@ -47,41 +46,43 @@ class Reservation extends Model
     {
         $prefix = 'NABE-'.Carbon::parse($date)->format('Ymd').'-';
 
-        // Cari nomor urut numerik tertinggi untuk tanggal ini agar kode alfanumerik/random
-        // maupun penghapusan baris sebelumnya tidak merusak urutan atau memicu tabrakan.
-        $prefixLength = strlen($prefix);
-        $maxSeq = 0;
-
-        foreach (static::query()->where('reservation_code', 'like', $prefix.'%')->pluck('reservation_code') as $existingCode) {
-            if (! is_string($existingCode)) {
-                continue;
-            }
-
-            $suffix = substr($existingCode, $prefixLength);
-            if (ctype_digit($suffix)) {
-                $maxSeq = max($maxSeq, (int) $suffix);
-            }
-        }
-
-        $nextSeq = $maxSeq + 1;
-
-        for ($attempt = 0; $attempt < 10; $attempt++) {
-            $code = $prefix.str_pad((string) ($nextSeq + $attempt), 4, '0', STR_PAD_LEFT);
+        // Gunakan 6 karakter acak kriptografis tanpa huruf/angka rancu (0/O/1/I)
+        // agar kode reservasi tidak bisa ditebak berurutan (anti-enumerasi).
+        for ($attempt = 0; $attempt < 15; $attempt++) {
+            $code = $prefix.static::randomCodeSuffix(6);
 
             if (! static::where('reservation_code', $code)->exists()) {
                 return $code;
             }
         }
 
-        // Fallback tahan tabrakan: 6 karakter acak alfanumerik.
-        for ($attempt = 0; $attempt < 10; $attempt++) {
-            $code = $prefix.strtoupper(Str::random(6));
-            if (! static::where('reservation_code', $code)->exists()) {
-                return $code;
-            }
+        return $prefix.static::randomCodeSuffix(8);
+    }
+
+    private static function randomCodeSuffix(int $length): string
+    {
+        $letters = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
+        $digits = '23456789';
+        $alphabet = $letters.$digits;
+
+        // Pastikan selalu memuat minimal 1 huruf dan 1 angka agar mudah dibedakan dari
+        // nama pelanggan di bot WhatsApp sekaligus tetap berentropi tinggi.
+        $chars = [
+            $letters[random_int(0, strlen($letters) - 1)],
+            $digits[random_int(0, strlen($digits) - 1)],
+        ];
+
+        $maxIndex = strlen($alphabet) - 1;
+        for ($i = 2; $i < $length; $i++) {
+            $chars[] = $alphabet[random_int(0, $maxIndex)];
         }
 
-        return $prefix.strtoupper(Str::random(8));
+        for ($i = count($chars) - 1; $i > 0; $i--) {
+            $j = random_int(0, $i);
+            [$chars[$i], $chars[$j]] = [$chars[$j], $chars[$i]];
+        }
+
+        return implode('', $chars);
     }
 
     public function customer()

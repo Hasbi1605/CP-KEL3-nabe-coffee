@@ -7,6 +7,7 @@ use App\Enums\PromotionKind;
 use App\Models\Menu;
 use App\Models\Promotion;
 use App\Models\ReservationItem;
+use App\Rules\MaxImagePixels;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Validator;
@@ -111,7 +112,7 @@ class PromotionRequest extends FormRequest
             'ends_at' => ['required', 'date', 'after_or_equal:starts_at'],
             'terms' => ['nullable', 'string', 'max:2000'],
             'branch_id' => ['nullable', 'integer', 'exists:branches,id'],
-            'banner' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
+            'banner' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'dimensions:max_width=6000,max_height=6000', new MaxImagePixels, 'max:2048'],
             'remove_banner' => ['sometimes', 'boolean'],
         ];
     }
@@ -150,6 +151,7 @@ class PromotionRequest extends FormRequest
             'branch_id.exists' => 'Cabang tidak ditemukan.',
             'banner.image' => 'Banner harus berupa gambar.',
             'banner.mimes' => 'Banner harus JPG, PNG, atau WebP.',
+            'banner.dimensions' => 'Resolusi banner maksimal 6000 × 6000 piksel.',
             'banner.uploaded' => 'Banner gagal diunggah. Pastikan ukurannya maksimal 2 MB.',
             'banner.max' => 'Banner maksimal 2 MB.',
         ];

@@ -84,11 +84,12 @@ class PhotoStoreTest extends TestCase
         $this->assertSame(127, imagecolorsforindex($result, imagecolorat($result, 20, 20))['alpha']);
     }
 
-    public function test_berkas_yang_tidak_bisa_dibuka_disimpan_apa_adanya(): void
+    public function test_berkas_yang_tidak_bisa_dibuka_ditolak_dan_tidak_disimpan_mentah(): void
     {
-        $path = PhotoStore::store(UploadedFile::fake()->createWithContent('rusak.jpg', 'bukan foto'), 'menus');
+        $path = PhotoStore::store(UploadedFile::fake()->createWithContent('rusak.jpg', '<?php echo 1; ?>'), 'menus');
 
-        $this->assertSame('bukan foto', Storage::disk('public')->get($path));
+        $this->assertFalse($path);
+        $this->assertSame([], Storage::disk('public')->allFiles('menus'));
     }
 
     public function test_perintah_mengubah_unggahan_lama(): void

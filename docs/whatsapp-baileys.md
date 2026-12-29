@@ -71,6 +71,7 @@ sesuai keputusan PM 25 Des 2026:
 cd whatsapp-service
 npm install
 WHATSAPP_SECRET="<secret-yang-sama-dengan-WHATSAPP_GATEWAY_SECRET>" \
+  WHATSAPP_WEBHOOK_SECRET="<secret-terpisah-sama-dengan-WHATSAPP_WEBHOOK_SECRET>" \
   WHATSAPP_ADMIN_GROUP_JID="<id-grup-admin>@g.us" \
   WHATSAPP_COMMAND_WEBHOOK_URL="http://127.0.0.1:8000/whatsapp/webhook" \
   BAILEYS_ENABLED=true PORT=3001 node server.js
@@ -121,7 +122,8 @@ Variabel environment Laravel (lihat `.env.example`):
 |---|---|---|
 | `WHATSAPP_ENABLED` | `false` | `true` untuk mengaktifkan bot grup admin |
 | `WHATSAPP_GATEWAY_URL` | `http://127.0.0.1:3001` | Alamat service Baileys |
-| `WHATSAPP_GATEWAY_SECRET` | _(kosong)_ | Secret bersama `X-WhatsApp-Secret` untuk `/send`, `/groups`, dan `/whatsapp/webhook` |
+| `WHATSAPP_GATEWAY_SECRET` | _(kosong)_ | Secret arah masuk `X-WhatsApp-Secret` (Laravel → Node untuk `/send`, `/groups`, dll.) |
+| `WHATSAPP_WEBHOOK_SECRET` | _fallback ke `WHATSAPP_GATEWAY_SECRET`_ | Secret arah keluar `X-WhatsApp-Secret` (Node → Laravel `/whatsapp/webhook`); pisahkan di produksi |
 | `WHATSAPP_ADMIN_GROUP_JID` | _(kosong)_ | JID grup WhatsApp admin berakhiran `@g.us` |
 | `WHATSAPP_COMMAND_WEBHOOK_URL` | `http://127.0.0.1:8000/whatsapp/webhook` | Endpoint webhook Laravel penerima perintah grup |
 | `WHATSAPP_GATEWAY_HOST` | `127.0.0.1` | Host bind service Node (default loopback) |

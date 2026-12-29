@@ -3,7 +3,9 @@
 namespace App\Services\Menu;
 
 use App\Models\Branch;
+use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -85,45 +87,57 @@ class HomepageContentService
      */
     public function update(array $content): void
     {
-        $stored = $this->stored();
-        $clean = [];
+        try {
+            Cache::lock('cms:homepage-content', 5)->block(3, function () use ($content): void {
+                $stored = $this->stored();
+                $clean = [];
 
-        foreach (self::DEFAULTS as $key => $default) {
-            $value = $content[$key] ?? null;
-            $clean[$key] = is_string($value) && trim($value) !== '' ? trim($value) : $default;
-        }
+                foreach (self::DEFAULTS as $key => $default) {
+                    $value = $content[$key] ?? null;
+                    $clean[$key] = is_string($value) && trim($value) !== '' ? trim($value) : $default;
+                }
 
-        // Pilihan menu dan cabang utama hanya berubah bila ikut dikirim.
-        $mainBranch = array_key_exists('main_branch_id', $content) ? $content['main_branch_id'] : ($stored['main_branch_id'] ?? null);
+                // Pilihan menu dan cabang utama hanya berubah bila ikut dikirim.
+                $mainBranch = array_key_exists('main_branch_id', $content) ? $content['main_branch_id'] : ($stored['main_branch_id'] ?? null);
 
-        if (filled($mainBranch)) {
-            $clean['main_branch_id'] = (string) $mainBranch;
-        }
+                if (filled($mainBranch)) {
+                    $clean['main_branch_id'] = (string) $mainBranch;
+                }
 
-        $featured = array_key_exists('featured', $content) ? (array) $content['featured'] : ($stored['featured'] ?? null);
+                $featured = array_key_exists('featured', $content) ? (array) $content['featured'] : ($stored['featured'] ?? null);
 
-        if (is_array($featured)) {
-            $clean['featured'] = $this->cleanFeatured($featured);
-        }
+                if (is_array($featured)) {
+                    $clean['featured'] = $this->cleanFeatured($featured);
+                }
 
-        if (! $this->write($clean)) {
-            throw ValidationException::withMessages(['content' => 'Teks halaman utama gagal disimpan. Silakan coba lagi.']);
+                if (! $this->write($clean)) {
+                    throw ValidationException::withMessages(['content' => 'Teks halaman utama gagal disimpan. Silakan coba lagi.']);
+                }
+            });
+        } catch (LockTimeoutException) {
+            throw ValidationException::withMessages(['content' => 'Pengaturan halaman utama sedang diperbarui. Silakan coba lagi sebentar.']);
         }
     }
 
     /** Ikutkan nama baru menu ke daftar beranda. */
     public function renameFeatured(string $old, string $new): void
     {
-        $featured = $this->featured();
-        $matches = fn (array $item): bool => mb_strtolower($item['name']) === mb_strtolower($old);
+        try {
+            Cache::lock('cms:homepage-content', 5)->block(3, function () use ($old, $new): void {
+                $featured = $this->featured();
+                $matches = fn (array $item): bool => mb_strtolower($item['name']) === mb_strtolower($old);
 
-        if (! collect($featured)->contains($matches)) {
-            return;
+                if (! collect($featured)->contains($matches)) {
+                    return;
+                }
+
+                $renamed = array_map(fn (array $item): array => $matches($item) ? [...$item, 'name' => $new] : $item, $featured);
+
+                $this->write([...$this->stored(), 'featured' => $this->cleanFeatured($renamed)]);
+            });
+        } catch (LockTimeoutException) {
+            throw ValidationException::withMessages(['name' => 'Daftar menu beranda sedang diperbarui. Silakan coba lagi sebentar.']);
         }
-
-        $renamed = array_map(fn (array $item): array => $matches($item) ? [...$item, 'name' => $new] : $item, $featured);
-
-        $this->write([...$this->stored(), 'featured' => $this->cleanFeatured($renamed)]);
     }
 
     /** @return array<string, mixed> */

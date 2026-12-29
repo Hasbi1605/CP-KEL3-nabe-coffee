@@ -9,6 +9,7 @@ use App\Mail\ReservationNotificationMail;
 use App\Models\NotificationLog;
 use App\Models\Reservation;
 use App\Notifications\EmailViewDataBuilder;
+use App\Services\Security\EmailBudgetService;
 use Illuminate\Support\Facades\Mail;
 use Throwable;
 
@@ -207,6 +208,21 @@ class WhatsAppNotificationService
             );
         }
 
+        $isAutoCustomerEmail = $kind === self::KIND_RECEIVED
+            || ($context['auto_triggered'] ?? false) === true;
+
+        if ($isAutoCustomerEmail) {
+            $budget = app(EmailBudgetService::class)->checkAutoCustomerEmail($email);
+            if (! $budget['allowed']) {
+                return $this->markFailed(
+                    $log,
+                    $budget['reason'] ?? 'Jatah email otomatis harian sistem tercapai.',
+                    $reservation,
+                    $message,
+                );
+            }
+        }
+
         $viewData = EmailViewDataBuilder::forCustomerReservation($reservation, $kind, $context);
 
         try {
@@ -219,6 +235,8 @@ class WhatsAppNotificationService
         } catch (Throwable $e) {
             return $this->markAttemptFailed($log, $e->getMessage(), $reservation, $message);
         }
+
+        app(EmailBudgetService::class)->recordSent($email, countForRecipient: true);
 
         $log->update([
             'status' => NotificationStatus::Sent,

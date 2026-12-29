@@ -4,8 +4,11 @@ namespace Tests\Feature;
 
 use App\Models\Branch;
 use App\Models\User;
+use App\Providers\AppServiceProvider;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Middleware\TrustHosts;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\URL;
 use Tests\TestCase;
 
 class SecurityHeadersAndOpsTest extends TestCase
@@ -20,7 +23,95 @@ class SecurityHeadersAndOpsTest extends TestCase
             ->assertHeader('X-Frame-Options', 'SAMEORIGIN')
             ->assertHeader('X-Content-Type-Options', 'nosniff')
             ->assertHeader('Referrer-Policy', 'strict-origin-when-cross-origin')
-            ->assertHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+            ->assertHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()')
+            ->assertHeader('Content-Security-Policy', "object-src 'none'; base-uri 'self'; frame-ancestors 'self'");
+
+        $this->assertNotNull($response->headers->get('Content-Security-Policy-Report-Only'));
+        $this->assertNull($response->headers->get('Strict-Transport-Security'));
+    }
+
+    public function test_respons_https_menyertakan_hsts_dan_x_forwarded_host_diabaikan(): void
+    {
+        $response = $this->withServerVariables([
+            'REMOTE_ADDR' => '127.0.0.1',
+            'HTTP_X_FORWARDED_PROTO' => 'https',
+            'HTTP_X_FORWARDED_HOST' => 'evil.example.com',
+            'HTTP_X_FORWARDED_FOR' => '203.0.113.10',
+        ])->get('/');
+
+        $response->assertOk()
+            ->assertHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
+        $this->assertStringNotContainsString('evil.example.com', $response->getContent());
+    }
+
+    public function test_sesi_terenkripsi_secara_default(): void
+    {
+        $prevEnv = $_ENV['SESSION_ENCRYPT'] ?? null;
+        $prevServer = $_SERVER['SESSION_ENCRYPT'] ?? null;
+        $prevGetenv = getenv('SESSION_ENCRYPT');
+
+        unset($_ENV['SESSION_ENCRYPT'], $_SERVER['SESSION_ENCRYPT']);
+        putenv('SESSION_ENCRYPT');
+
+        try {
+            $sessionConfig = require base_path('config/session.php');
+            $this->assertTrue((bool) $sessionConfig['encrypt']);
+        } finally {
+            if ($prevEnv !== null) {
+                $_ENV['SESSION_ENCRYPT'] = $prevEnv;
+            }
+            if ($prevServer !== null) {
+                $_SERVER['SESSION_ENCRYPT'] = $prevServer;
+            }
+            if ($prevGetenv !== false) {
+                putenv('SESSION_ENCRYPT='.$prevGetenv);
+            }
+        }
+    }
+
+    public function test_trust_hosts_hanya_mengizinkan_host_app_url_www_dan_loopback(): void
+    {
+        config(['app.url' => 'https://nabecoffe.app']);
+        $trustHosts = app(TrustHosts::class);
+        $patterns = $trustHosts->hosts();
+
+        $matches = static fn (string $host): bool => collect($patterns)->contains(
+            static fn (string $pattern): bool => preg_match('/'.$pattern.'/i', $host) === 1
+        );
+
+        $this->assertTrue($matches('nabecoffe.app'));
+        $this->assertTrue($matches('www.nabecoffe.app'));
+        $this->assertTrue($matches('127.0.0.1'));
+        $this->assertTrue($matches('localhost'));
+        $this->assertFalse($matches('evil.example.com'));
+        $this->assertFalse($matches('sub.nabecoffe.app'));
+    }
+
+    public function test_host_www_diarahkan_permanen_ke_app_url_kanonis(): void
+    {
+        config(['app.url' => 'https://nabecoffe.app']);
+
+        $this->get('https://www.nabecoffe.app/reservasi?branch=2')
+            ->assertStatus(301)
+            ->assertRedirect('https://nabecoffe.app/reservasi?branch=2');
+    }
+
+    public function test_app_service_provider_memaksa_root_url_di_mode_production(): void
+    {
+        $prevEnv = $this->app['env'];
+        $prevUrl = config('app.url');
+        config(['app.url' => 'https://nabecoffe.app']);
+        $this->app['env'] = 'production';
+
+        try {
+            (new AppServiceProvider($this->app))->boot();
+            $this->assertSame('https://nabecoffe.app/status', route('reservation.status'));
+        } finally {
+            $this->app['env'] = $prevEnv;
+            config(['app.url' => $prevUrl]);
+            URL::forceRootUrl(null);
+            URL::forceScheme(null);
+        }
     }
 
     public function test_halaman_akun_yang_login_tidak_disimpan_browser(): void

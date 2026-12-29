@@ -5,7 +5,6 @@ namespace App\Http\Middleware;
 use App\Enums\ReservationStatus;
 use App\Models\Reservation;
 use Closure;
-use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 use Symfony\Component\HttpFoundation\Response;
@@ -15,8 +14,9 @@ use Symfony\Component\HttpFoundation\Response;
  * Kiriman pertama menyimpan reservasi, lalu kiriman kedua ditolak oleh kuota atau
  * nomor yang baru saja terpakai, sehingga pelanggan mengira pesanannya gagal.
  *
- * Kiriman yang isinya sama dari pengunjung yang sama menunggu kiriman pertama
- * selesai, lalu diarahkan ke tiket yang sudah terbit.
+ * Kiriman identik yang tiba setelah kiriman pertama selesai langsung diarahkan ke
+ * tiket yang sudah terbit. Kiriman paralel yang datang saat kiriman pertama masih
+ * berjalan ditolak cepat tanpa menahan worker HTTP (mencegah worker exhaustion).
  */
 class PreventDuplicateReservation
 {
@@ -24,18 +24,24 @@ class PreventDuplicateReservation
 
     private const LOCK_SECONDS = 30;
 
-    private const WAIT_SECONDS = 15;
-
     public function handle(Request $request, Closure $next): Response
     {
         $key = 'reservation-submit:'.$this->fingerprint($request);
+        $ticket = Cache::get($key);
+
+        if (is_array($ticket) && $this->isStillActive($ticket)) {
+            $request->session()->put('reservation_ticket', $ticket);
+
+            return redirect()->route('reservation.create', ['step' => 6]);
+        }
+
         $lock = Cache::lock($key.':lock', self::LOCK_SECONDS);
 
-        try {
-            $lock->block(self::WAIT_SECONDS);
-        } catch (LockTimeoutException) {
-            // Kuota dan nomor ganda tetap dijaga di dalam transaksi penyimpanan.
-            return $next($request);
+        if (! $lock->get()) {
+            return redirect()
+                ->route('reservation.create')
+                ->withInput($request->except(['_token', 'cf-turnstile-response', 'website']))
+                ->withErrors(['reservation_time' => 'Permintaan reservasi Anda sedang diproses. Tunggu beberapa detik, lalu tekan Konfirmasi lagi.']);
         }
 
         try {
@@ -63,7 +69,9 @@ class PreventDuplicateReservation
 
     private function fingerprint(Request $request): string
     {
-        $input = $request->except('_token');
+        // Keluarkan token sekali pakai (CSRF, Turnstile) & honeypot agar kirim ulang
+        // yang sah tetap cocok ke tiket yang baru terbit.
+        $input = $request->except(['_token', 'cf-turnstile-response', 'website']);
         $this->sortRecursive($input);
 
         return hash('sha256', $request->session()->getId().'|'.json_encode($input));

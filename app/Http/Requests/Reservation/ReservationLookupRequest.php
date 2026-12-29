@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Reservation;
 
+use App\Rules\ValidTurnstile;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 
@@ -20,6 +21,7 @@ class ReservationLookupRequest extends FormRequest
         return [
             'reservation_code' => ['required', 'string', 'max:50'],
             'phone' => ['required', 'string', 'min:8', 'max:25'],
+            'cf-turnstile-response' => [new ValidTurnstile($this->ip(), 'status_lookup')],
         ];
     }
 

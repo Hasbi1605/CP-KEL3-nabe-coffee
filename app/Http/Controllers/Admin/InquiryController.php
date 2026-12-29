@@ -10,6 +10,7 @@ use App\Http\Requests\Admin\InquiryUpdateRequest;
 use App\Models\Inquiry;
 use App\Services\Inquiry\EventBookingService;
 use App\Services\Notifications\SubmissionCustomerNotifier;
+use App\Services\Security\SecurityAuditLogger;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -96,9 +97,12 @@ class InquiryController extends Controller
         return Storage::disk('local')->download($inquiry->attachment, $inquiry->code.'.pdf');
     }
 
-    public function destroy(Inquiry $inquiry): RedirectResponse
+    public function destroy(Request $request, Inquiry $inquiry, SecurityAuditLogger $audit): RedirectResponse
     {
         Gate::authorize('delete', $inquiry);
+        $code = $inquiry->code;
+        $type = $inquiry->type->value;
+        $branchId = $inquiry->branch_id;
         $inquiry->notificationLogs()->delete();
         $inquiry->delete();
 
@@ -106,7 +110,13 @@ class InquiryController extends Controller
             Storage::disk('local')->delete($inquiry->attachment);
         }
 
-        return redirect()->route('admin.inquiries.index', ['type' => $inquiry->type->value])
-            ->with('status', 'Pengajuan '.$inquiry->code.' dihapus.');
+        $audit->record('admin.inquiry_deleted', [
+            'inquiry_code' => $code,
+            'inquiry_type' => $type,
+            'branch_id' => $branchId,
+        ], level: 'warning', actor: $request->user(), request: $request);
+
+        return redirect()->route('admin.inquiries.index', ['type' => $type])
+            ->with('status', 'Pengajuan '.$code.' dihapus.');
     }
 }

@@ -192,6 +192,11 @@ class ReservationController extends Controller
 
     public function store(StoreReservationRequest $request): RedirectResponse
     {
+        // Kolom jebakan untuk bot: pengunjung biasa tidak pernah melihat atau mengisinya.
+        if ($request->filled('website')) {
+            return redirect()->route('reservation.create');
+        }
+
         // Tiket disimpan di session oleh pembuatnya, jadi tetap ada saat halamannya dimuat ulang.
         $this->reservationCreator->createPending($request->validated(), notifyAfterResponse: true);
 
@@ -303,7 +308,7 @@ class ReservationController extends Controller
             if ($errors->hasAny(['event_purpose', 'facilities', 'facilities.*', 'notes'])) {
                 return 4;
             }
-            if ($errors->hasAny(['customer_name', 'customer_phone', 'customer_email', 'payment_scheme'])) {
+            if ($errors->hasAny(['customer_name', 'customer_phone', 'customer_email', 'payment_scheme', 'cf-turnstile-response'])) {
                 return 5;
             }
         }

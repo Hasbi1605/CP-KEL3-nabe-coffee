@@ -161,25 +161,33 @@ class TwoFactorTest extends TestCase
     public function test_challenge_is_locked_for_sixty_seconds_after_five_wrong_codes(): void
     {
         $user = $this->userWithConfirmedTwoFactor();
-        $key = 'two-factor:'.$user->id.'|127.0.0.1';
-        RateLimiter::clear($key);
+        RateLimiter::clear('two-factor:'.$user->id.'|127.0.0.1');
+        RateLimiter::clear('two-factor-account:'.$user->id);
 
         $this->actingAs($user);
 
-        foreach (range(1, 5) as $attempt) {
+        foreach (range(1, 4) as $attempt) {
             $this->post('/two-factor-challenge', ['code' => '00000'.$attempt])
                 ->assertSessionHasErrors('code');
         }
 
-        $response = $this->post('/two-factor-challenge', [
-            'code' => $this->twoFactor->getCurrentTotp($user->two_factor_secret),
-        ]);
+        // Kegagalan ke-5 menghentikan sesi pra-2FA dan mengunci akun sementara.
+        $this->post('/two-factor-challenge', ['code' => '000005'])
+            ->assertRedirect(route('login'))
+            ->assertSessionHas('error');
+        $this->assertGuest();
 
-        $response->assertSessionHasErrors('code');
-        $this->assertStringStartsWith(
-            'Terlalu banyak kode salah. Login dikunci ',
-            session('errors')->getBag('default')->first('code')
-        );
+        // Walau login ulang dengan sandi benar dari IP lain, challenge 2FA tetap terkunci per akun.
+        $this->withServerVariables(['REMOTE_ADDR' => '198.51.100.55'])
+            ->actingAs($user)
+            ->post('/two-factor-challenge', [
+                'code' => $this->twoFactor->getCurrentTotp($user->two_factor_secret),
+            ])
+            ->assertRedirect(route('login'))
+            ->assertSessionHas('error');
+
+        $this->assertStringStartsWith('Terlalu banyak kode 2FA salah.', (string) session('error'));
+        $this->assertGuest();
     }
 
     public function test_two_factor_middleware_redirects_unverified_and_allows_verified(): void
@@ -262,7 +270,7 @@ class TwoFactorTest extends TestCase
             'branch_id' => Branch::factory(),
         ]);
 
-        $this->actingAs($owner)->withSession(['two_factor.passed' => true])
+        $this->actingAs($owner)->withSession(['two_factor.passed' => true, 'auth.password_confirmed_at' => now()->timestamp])
             ->post(route('admin.users.reset-two-factor', $admin))
             ->assertRedirect()
             ->assertSessionHas('status');
@@ -312,7 +320,7 @@ class TwoFactorTest extends TestCase
     {
         $owner = $this->userWithConfirmedTwoFactor();
         $otherOwner = $this->userWithConfirmedTwoFactor(['email' => 'other-owner@nabe.coffee']);
-        $this->actingAs($owner)->withSession(['two_factor.passed' => true]);
+        $this->actingAs($owner)->withSession(['two_factor.passed' => true, 'auth.password_confirmed_at' => now()->timestamp]);
 
         foreach ([$owner, $otherOwner] as $target) {
             $this->post(route('admin.users.reset-two-factor', $target))
@@ -368,18 +376,27 @@ class TwoFactorTest extends TestCase
     public function test_recovery_code_lockout_errors_on_recovery_code_field_and_keeps_panel_open(): void
     {
         $user = $this->userWithConfirmedTwoFactor(['email' => 'lockout-rec@nabe.coffee']);
-        $key = 'two-factor:'.$user->id.'|127.0.0.1';
-        RateLimiter::clear($key);
+        RateLimiter::clear('two-factor:'.$user->id.'|127.0.0.1');
+        RateLimiter::clear('two-factor-account:'.$user->id);
 
         $this->actingAs($user);
 
-        foreach (range(1, 5) as $attempt) {
+        foreach (range(1, 4) as $attempt) {
             $this->post('/two-factor-challenge', ['recovery_code' => 'WRONG-000'.$attempt])
                 ->assertSessionHasErrors('recovery_code');
         }
 
-        $this->post('/two-factor-challenge', ['recovery_code' => $user->two_factor_recovery_codes[0]])
-            ->assertSessionHasErrors('recovery_code');
+        // Kegagalan ke-5 menghentikan sesi pra-2FA demi keamanan.
+        $this->post('/two-factor-challenge', ['recovery_code' => 'WRONG-0005'])
+            ->assertRedirect(route('login'))
+            ->assertSessionHas('error');
+        $this->assertGuest();
+
+        $this->actingAs($user)
+            ->post('/two-factor-challenge', ['recovery_code' => $user->two_factor_recovery_codes[0]])
+            ->assertRedirect(route('login'))
+            ->assertSessionHas('error');
+        $this->assertGuest();
     }
 
     public function test_reset_two_factor_revokes_active_sessions_and_rotates_remember_token(): void
@@ -402,7 +419,7 @@ class TwoFactorTest extends TestCase
         ]);
 
         $this->actingAs($owner)
-            ->withSession(['two_factor.passed' => true])
+            ->withSession(['two_factor.passed' => true, 'auth.password_confirmed_at' => now()->timestamp])
             ->post(route('admin.users.reset-two-factor', $admin))
             ->assertRedirect();
 
@@ -413,24 +430,23 @@ class TwoFactorTest extends TestCase
     public function test_two_factor_setup_is_rate_limited_and_exposes_logout_button(): void
     {
         $user = User::factory()->owner()->create(['email' => 'setup-limit@nabe.coffee']);
-        $key = 'two-factor-setup:'.$user->id.'|127.0.0.1';
-        RateLimiter::clear($key);
+        RateLimiter::clear('two-factor-setup:'.$user->id.'|127.0.0.1');
+        RateLimiter::clear('two-factor-setup-account:'.$user->id);
 
         $this->actingAs($user)->get('/two-factor-setup')
             ->assertOk()
             ->assertSee(route('logout'), false)
             ->assertSee('[&>svg]:size-full', false);
 
-        foreach (range(1, 5) as $attempt) {
+        foreach (range(1, 4) as $attempt) {
             $this->post('/two-factor-setup', ['code' => '00000'.$attempt])
                 ->assertSessionHasErrors('code');
         }
 
-        $this->post('/two-factor-setup', ['code' => '123456'])
-            ->assertSessionHasErrors('code');
-        $this->assertStringContainsString(
-            'Terlalu banyak kode salah',
-            session('errors')->getBag('default')->first('code')
-        );
+        $this->post('/two-factor-setup', ['code' => '000005'])
+            ->assertRedirect(route('login'))
+            ->assertSessionHas('error');
+        $this->assertStringContainsString('Terlalu banyak kode aktivasi 2FA salah', (string) session('error'));
+        $this->assertGuest();
     }
 }

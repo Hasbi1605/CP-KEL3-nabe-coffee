@@ -74,9 +74,16 @@ class ReservationPicker
     }
 
     /** @return Collection<int, Reservation> */
-    public function byCodeEnding(string $digits, bool $withPast = false): Collection
+    public function byCodeEnding(string $suffix, bool $withPast = false): Collection
     {
-        $find = fn (Builder $query): Collection => $query->where('reservation_code', 'like', '%-'.str_pad($digits, 4, '0', STR_PAD_LEFT))->get();
+        $clean = strtoupper(trim($suffix));
+        $pattern = ctype_digit($clean)
+            ? '%-'.str_pad($clean, 4, '0', STR_PAD_LEFT)
+            : '%-'.$clean;
+
+        $find = fn (Builder $query): Collection => $query
+            ->whereRaw('UPPER(reservation_code) like ?', [$pattern])
+            ->get();
 
         return $this->activeOrPast($find, $withPast);
     }

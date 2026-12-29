@@ -10,6 +10,7 @@ use App\Models\CapacitySlot;
 use App\Models\Reservation;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Defer\DeferredCallbackCollection;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Mail;
 use Tests\TestCase;
 
@@ -159,5 +160,30 @@ class ReservationDuplicateSubmitTest extends TestCase
             PreventDuplicateReservation::class,
             app('router')->getRoutes()->getByName('reservation.store')->middleware(),
         );
+    }
+
+    public function test_kiriman_paralel_saat_kunci_aktif_ditolak_cepat_tanpa_menahan_worker(): void
+    {
+        $data = $this->booking();
+        $this->get(route('reservation.create'));
+
+        $input = $data;
+        ksort($input);
+        $key = 'reservation-submit:'.hash('sha256', session()->getId().'|'.json_encode($input));
+        $lock = Cache::lock($key.':lock', 30);
+        $this->assertTrue($lock->get());
+
+        try {
+            $started = microtime(true);
+            $this->post(route('reservation.store'), $data)
+                ->assertRedirect(route('reservation.create'))
+                ->assertSessionHasErrors('reservation_time');
+            $elapsed = microtime(true) - $started;
+
+            $this->assertLessThan(2.0, $elapsed);
+            $this->assertSame(0, Reservation::count());
+        } finally {
+            $lock->release();
+        }
     }
 }

@@ -3,7 +3,9 @@
 namespace Tests\Feature\Auth;
 
 use App\Models\User;
+use App\Services\Auth\TwoFactorService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Route;
 use Tests\TestCase;
@@ -126,6 +128,7 @@ class LoginTest extends TestCase
         $owner = User::factory()->owner()->create([
             'email' => 'remember-owner@nabe.coffee',
             'password' => 'password-benar',
+            'remember_token' => null,
         ]);
 
         $response = $this->post('/login', [
@@ -134,10 +137,25 @@ class LoginTest extends TestCase
             'remember' => 'on',
         ]);
 
+        $recaller = Auth::guard('web')->getRecallerName();
+
         $response->assertRedirect(route('two-factor.setup'))
-            ->assertSessionHasNoErrors();
+            ->assertSessionHasNoErrors()
+            ->assertCookieMissing($recaller);
 
         $this->assertAuthenticatedAs($owner);
+        // Cookie & token "ingat saya" tidak diterbitkan sebelum 2FA selesai.
+        $this->assertNull($owner->fresh()->remember_token);
+        $this->assertTrue(session('two_factor.remember'));
+
+        $this->get('/two-factor-setup')->assertOk();
+        $pending = session('two_factor.pending');
+        $totp = app(TwoFactorService::class)->getCurrentTotp($pending['secret']);
+
+        $this->post('/two-factor-setup', ['code' => $totp])
+            ->assertRedirect(route('admin.dashboard'))
+            ->assertCookie($recaller);
+
         $this->assertNotNull($owner->fresh()->remember_token);
     }
 

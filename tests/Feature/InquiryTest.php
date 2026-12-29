@@ -79,7 +79,7 @@ class InquiryTest extends TestCase
     public function test_partnership_tersimpan_dengan_pdf_di_disk_privat(): void
     {
         $response = $this->post(route('partnership.store'), $this->contact([
-            'attachment' => UploadedFile::fake()->create('profil.pdf', 500, 'application/pdf'),
+            'attachment' => UploadedFile::fake()->createWithContent('profil.pdf', "%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n"),
         ]));
 
         $inquiry = Inquiry::sole();

@@ -5,6 +5,8 @@ namespace App\Http\Requests\Career;
 use App\Enums\ApplicationStatus;
 use App\Enums\QuestionType;
 use App\Models\JobOpening;
+use App\Rules\SafePdfUpload;
+use App\Rules\ValidTurnstile;
 use App\Services\WhatsApp\WaMeLink;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -42,7 +44,7 @@ class StoreApplicationRequest extends FormRequest
                 ->contains(fn (string $phone): bool => WaMeLink::normalizePhone($phone) === WaMeLink::normalizePhone($this->input('whatsapp')));
 
             if ($applied) {
-                $validator->errors()->add('whatsapp', 'Nomor ini sudah melamar posisi ini. Lihat perkembangannya di halaman Cek Status.');
+                $validator->errors()->add('whatsapp', 'Lamaran untuk posisi ini tidak dapat dikirim ulang. Bila Anda pernah melamar, pantau statusnya di halaman Cek Status.');
             }
         }];
     }
@@ -58,8 +60,9 @@ class StoreApplicationRequest extends FormRequest
             'name' => ['required', 'string', 'max:120'],
             'whatsapp' => ['required', 'string', 'regex:/^(\+62|62|0)8[0-9]{7,13}$/'],
             'email' => ['required', 'email', 'max:150'],
-            'cv' => ['required', 'file', 'mimes:pdf', 'max:2048'],
+            'cv' => ['required', 'file', 'mimes:pdf', 'max:2048', new SafePdfUpload],
             'answers' => ['nullable', 'array'],
+            'cf-turnstile-response' => [new ValidTurnstile($this->ip(), 'career')],
         ];
 
         foreach ($this->opening()->questions as $question) {

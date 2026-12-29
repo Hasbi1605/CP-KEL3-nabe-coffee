@@ -83,7 +83,7 @@ class WhatsAppBotBackendGuardTest extends TestCase
             ->assertRedirect(route('admin.whatsapp-bot.index'));
 
         $this->actingAs($owner)
-            ->withSession(['two_factor.passed' => true])
+            ->withSession(['two_factor.passed' => true, 'auth.password_confirmed_at' => now()->timestamp])
             ->post(route('admin.whatsapp-bot.reset-session'))
             ->assertRedirect();
 

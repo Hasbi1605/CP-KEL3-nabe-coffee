@@ -4,6 +4,8 @@ namespace App\Http\Requests\Inquiry;
 
 use App\Enums\InquiryType;
 use App\Models\Inquiry;
+use App\Rules\SafePdfUpload;
+use App\Rules\ValidTurnstile;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -38,7 +40,8 @@ class StoreInquiryRequest extends FormRequest
             'email' => ['required', 'email', 'max:150'],
             'category' => ['required', 'string', Rule::in(array_keys($this->type()->categories()))],
             'message' => ['required', 'string', 'min:20', 'max:3000'],
-            'attachment' => ['nullable', 'file', 'mimes:pdf', 'max:2048'],
+            'attachment' => ['nullable', 'file', 'mimes:pdf', 'max:2048', new SafePdfUpload],
+            'cf-turnstile-response' => [new ValidTurnstile($this->ip(), 'inquiry')],
         ];
 
         if ($this->type() === InquiryType::Partnership) {

@@ -17,7 +17,10 @@ class UserManagementTest extends TestCase
 
     private function verified(User $user): static
     {
-        return $this->actingAs($user)->withSession(['two_factor.passed' => true]);
+        return $this->actingAs($user)->withSession([
+            'two_factor.passed' => true,
+            'auth.password_confirmed_at' => now()->timestamp,
+        ]);
     }
 
     private function owner(array $overrides = []): User
