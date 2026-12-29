@@ -23,6 +23,7 @@ Di akhir setiap sprint, PM memindahkan isi `[Unreleased]` ke versi baru dengan t
 ---
 
 ## [Unreleased]
+- Admin bisa mengubah jadwal lagi pada reservasi berstatus Dijadwal Ulang tanpa menekan Terima dulu, dan pesan setelah menolak kini "berhasil ditolak". (5.3, #202)
 - Area sentuh tombol tutup menu admin di HP diperbesar sampai ke tepi laci, sehingga ketukan yang sedikit meleset tetap menutup menu. (2.1, #202)
 - Reservasi yang dibatalkan memakai kata "pembatalan" di detail admin, halaman cek status, dan WhatsApp pelanggan, bukan "ditolak" atau "tidak bisa kami terima". (5.3, 4.4, #202)
 - Halaman cek status menampilkan acara dan fasilitas seperti di tiket, dan petunjuk pencarian reservasi di admin tidak lagi terpotong di HP. (4.4, 5.3, #202)

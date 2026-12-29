@@ -2,7 +2,6 @@
 
 namespace App\Http\Requests\Admin;
 
-use App\Enums\ReservationStatus;
 use App\Models\CapacitySlot;
 use App\Models\Reservation;
 use App\Services\QuotaService;
@@ -52,7 +51,7 @@ class ReservationRescheduleRequest extends FormRequest
                 return;
             }
 
-            if (! $reservation->status->canTransitionTo(ReservationStatus::Rescheduled)) {
+            if (! $reservation->status->canBeMovedByAdmin()) {
                 $validator->errors()->add(
                     'status',
                     'Status reservasi tidak dapat diubah dari '.$reservation->status->label().' ke Dijadwal Ulang.'

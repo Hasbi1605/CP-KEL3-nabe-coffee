@@ -51,4 +51,10 @@ enum ReservationStatus: string
     {
         return in_array($target, $this->allowedTransitions(), true);
     }
+
+    /** Admin boleh memindahkan lagi reservasi yang belum dikonfirmasi ulang, misalnya karena salah pilih jadwal. */
+    public function canBeMovedByAdmin(): bool
+    {
+        return $this === self::Rescheduled || $this->canTransitionTo(self::Rescheduled);
+    }
 }
