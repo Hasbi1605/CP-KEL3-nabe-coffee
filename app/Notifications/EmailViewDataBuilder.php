@@ -13,6 +13,7 @@ use App\Models\Inquiry;
 use App\Models\JobApplication;
 use App\Models\Reservation;
 use App\Services\WhatsApp\Bot\BotText;
+use App\Services\WhatsApp\ReservationMessageTemplates;
 use App\Services\WhatsApp\WaMeLink;
 use App\Services\WhatsApp\WhatsAppNotificationService;
 use Carbon\Carbon;
@@ -49,14 +50,14 @@ class EmailViewDataBuilder
                 'callout' => $payment !== null && $payment->status === PaymentStatus::AwaitingConfirmation
                     ? [
                         'tone' => 'warn',
-                        'text' => 'Untuk mempercepat konfirmasi, silakan selesaikan DP/pembayaran dan kirim bukti transfer melalui WhatsApp admin cabang dengan menyertakan kode '.$code.'. Reservasi yang belum dikonfirmasi hingga 2 jam sebelum jadwal kunjungan dapat dilepaskan otomatis.',
+                        'text' => 'Untuk mempercepat konfirmasi, silakan selesaikan DP/pembayaran dan kirim bukti transfer melalui WhatsApp admin cabang dengan menyertakan kode '.$code.'. '.ReservationMessageTemplates::pendingExpiryNotice($reservation),
                     ]
                     : [
                         'tone' => 'info',
                         'text' => ($isHighPriority
                             ? 'Reservasi ini ditandai prioritas agar tim cabang segera menyiapkan tempat dan fasilitas yang Anda butuhkan.'
                             : 'Anda dapat memantau status reservasi kapan saja melalui halaman Cek Status.')
-                            .' Reservasi yang belum dikonfirmasi hingga 2 jam sebelum jadwal kunjungan dapat dilepaskan otomatis.',
+                            .' '.ReservationMessageTemplates::pendingExpiryNotice($reservation),
                     ],
             ],
             WhatsAppNotificationService::KIND_REMINDER => [

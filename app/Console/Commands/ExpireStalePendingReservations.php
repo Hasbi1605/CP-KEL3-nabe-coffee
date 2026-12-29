@@ -7,7 +7,6 @@ use App\Enums\ReservationStatus;
 use App\Models\Reservation;
 use App\Notifications\ReservationPriorityDetector;
 use App\Services\Payment\PaymentService;
-use App\Services\Reservation\BookingCircuitBreaker;
 use App\Services\WhatsApp\WhatsAppNotificationService;
 use Carbon\Carbon;
 use Illuminate\Console\Command;
@@ -37,7 +36,7 @@ class ExpireStalePendingReservations extends Command
 
     public const CANCEL_REASON = 'Dibatalkan otomatis karena melewati batas waktu konfirmasi.';
 
-    public function handle(PaymentService $payments, BookingCircuitBreaker $circuitBreaker, WhatsAppNotificationService $notifier): int
+    public function handle(PaymentService $payments, WhatsAppNotificationService $notifier): int
     {
         $dryRun = (bool) $this->option('dry-run');
         $staleHours = max(1, (int) config('services.booking_protection.stale_pending_hours', 24));
@@ -99,15 +98,16 @@ class ExpireStalePendingReservations extends Command
 
             /** @var Reservation $expired */
             $expired = $outcome['reservation'];
-            $date = $expired->reservation_date?->toDateString() ?? $today->toDateString();
 
-            // Jadwal mendatang di luar lonjakan spam tetap mengabari pelanggan agar tidak datang tanpa meja.
-            if (! $circuitBreaker->isActive((int) $expired->branch_id, $date)) {
-                try {
-                    $notifier->sendCustomerNotice($expired, WhatsAppNotificationService::KIND_REJECTED);
-                } catch (Throwable $e) {
-                    report($e);
-                }
+            // Semua pembatalan jadwal mendatang selalu mengabari pelanggan (termasuk saat
+            // pemutus sirkuit aktif) dan melewati batas jatah email otomatis agar spam
+            // tidak menghabiskan kuota penyedia email.
+            try {
+                $notifier->sendCustomerNotice($expired, WhatsAppNotificationService::KIND_REJECTED, [
+                    'auto_triggered' => true,
+                ]);
+            } catch (Throwable $e) {
+                report($e);
             }
         }
 

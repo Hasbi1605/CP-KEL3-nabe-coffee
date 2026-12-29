@@ -209,7 +209,7 @@ class WhatsAppNotificationService
         }
 
         $isAutoCustomerEmail = $kind === self::KIND_RECEIVED
-            || ($kind === self::KIND_ETICKET && ($context['auto_triggered'] ?? false) === true);
+            || ($context['auto_triggered'] ?? false) === true;
 
         if ($isAutoCustomerEmail) {
             $budget = app(EmailBudgetService::class)->checkAutoCustomerEmail($email);

@@ -17,6 +17,7 @@ use App\Services\Reservation\DatabaseReservationCreator;
 use App\Services\Security\EmailBudgetService;
 use App\Services\WhatsApp\Bot\ReservationPicker;
 use App\Services\WhatsApp\FakeWhatsAppGateway;
+use App\Services\WhatsApp\ReservationMessageTemplates;
 use App\Services\WhatsApp\WhatsAppGateway;
 use App\Services\WhatsApp\WhatsAppGroupCommandHandler;
 use App\Services\WhatsApp\WhatsAppNotificationService;
@@ -421,6 +422,80 @@ class SecurityAntiBotAndCircuitBreakerTest extends TestCase
         // Pelanggan jadwal mendatang yang dibatalkan dikabari, sementara jadwal lewat tetap senyap.
         Mail::assertSent(ReservationNotificationMail::class, fn (ReservationNotificationMail $m): bool => $m->hasTo('reguler@example.com'));
         Mail::assertNotSent(ReservationNotificationMail::class, fn (ReservationNotificationMail $m): bool => $m->hasTo('lewat@example.com'));
+
+        // Teks tanda terima Pending selaras dengan aturan config (24 jam untuk reguler, 2 jam untuk prioritas/DP).
+        $this->assertStringContainsString('24 jam', ReservationMessageTemplates::received($staleRegular));
+        $this->assertStringNotContainsString('24 jam', ReservationMessageTemplates::received($highPriorityDp));
+        $this->assertStringContainsString('2 jam', ReservationMessageTemplates::received($highPriorityDp));
+    }
+
+    public function test_expire_stale_pending_tetap_mengabari_pelanggan_jadwal_mendatang_saat_circuit_breaker_aktif_namun_menghormati_jatah_email(): void
+    {
+        $branch = Branch::factory()->create();
+        $today = today()->toDateString();
+        $soonStart = now()->addMinutes(90);
+        $soonSlot = CapacitySlot::factory()->create([
+            'branch_id' => $branch->id,
+            'date' => $soonStart->toDateString(),
+            'start_time' => $soonStart->format('H:i:s'),
+            'end_time' => $soonStart->copy()->addHours(2)->format('H:i:s'),
+        ]);
+
+        // Aktifkan circuit breaker global & cabang.
+        Cache::put('booking-circuit-breaker:global', 'Lonjakan uji', now()->addHour());
+
+        $upcomingGroup = Reservation::factory()->create([
+            'branch_id' => $branch->id,
+            'capacity_slot_id' => $soonSlot->id,
+            'reservation_date' => $soonSlot->date,
+            'guest_count' => 12,
+            'status' => ReservationStatus::Pending,
+            'contact_name' => 'Rombongan Sibuk',
+            'contact_email' => 'rombongan-sibuk@example.com',
+            'created_at' => now()->subDays(3),
+        ]);
+        Payment::create([
+            'reservation_id' => $upcomingGroup->id,
+            'status' => PaymentStatus::AwaitingConfirmation,
+            'total_amount' => 300000,
+            'down_payment_amount' => 100000,
+            'paid_amount' => null,
+        ]);
+
+        // Walau circuit breaker aktif, pembatalan jadwal mendatang tetap mengabari pelanggan.
+        $this->artisan('app:expire-stale-reservations')->assertExitCode(0);
+
+        $this->assertSame(ReservationStatus::Canceled, $upcomingGroup->fresh()->status);
+        Mail::assertSent(
+            ReservationNotificationMail::class,
+            fn (ReservationNotificationMail $m): bool => $m->hasTo('rombongan-sibuk@example.com'),
+        );
+
+        // Namun bila jatah email harian global sudah tercapai, auto-reject tertahan di budget (tidak memboroskan kuota).
+        config()->set('services.email_budget.daily_soft_limit', 1);
+        $secondGroup = Reservation::factory()->create([
+            'branch_id' => $branch->id,
+            'capacity_slot_id' => $soonSlot->id,
+            'reservation_date' => $soonSlot->date,
+            'guest_count' => 12,
+            'status' => ReservationStatus::Pending,
+            'contact_name' => 'Rombongan Kedua',
+            'contact_email' => 'rombongan-kedua@example.com',
+            'created_at' => now()->subDays(3),
+        ]);
+
+        $this->artisan('app:expire-stale-reservations')->assertExitCode(0);
+
+        $this->assertSame(ReservationStatus::Canceled, $secondGroup->fresh()->status);
+        Mail::assertNotSent(
+            ReservationNotificationMail::class,
+            fn (ReservationNotificationMail $m): bool => $m->hasTo('rombongan-kedua@example.com'),
+        );
+        $this->assertDatabaseHas('notification_logs', [
+            'reservation_id' => $secondGroup->id,
+            'kind' => WhatsAppNotificationService::KIND_REJECTED,
+            'status' => NotificationStatus::Failed->value,
+        ]);
     }
 
     public function test_kirim_ulang_duplikat_tetap_mengembalikan_tiket_sama_dengan_dua_token_turnstile_berbeda(): void
