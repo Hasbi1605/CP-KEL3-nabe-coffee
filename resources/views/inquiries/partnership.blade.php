@@ -37,6 +37,7 @@
                     @include('inquiries._contact', ['organizationLabel' => 'Nama usaha atau brand'])
                     <x-textarea name="message" label="Ceritakan rencananya" required minlength="20" maxlength="3000" rows="6" placeholder="Apa yang kamu tawarkan, dan apa yang kamu harapkan dari Nabe?" />
                     <x-pdf-input name="attachment" label="Company profile atau katalog (opsional)" />
+                    <x-turnstile action="inquiry" />
                     <x-button type="submit" class="w-full rounded-full! py-4! text-[14px]!" data-loading-text="Mengirim…">Kirim pengajuan</x-button>
                     <p class="text-[12px] leading-relaxed text-muted">Data ini hanya dipakai tim Nabe untuk menghubungimu. <a href="{{ route('privacy') }}" target="_blank" rel="noopener" class="font-bold text-primary underline underline-offset-4">Lihat cara datamu dipakai.</a></p>
                 </div>

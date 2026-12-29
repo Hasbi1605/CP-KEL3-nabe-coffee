@@ -27,7 +27,7 @@ class RedirectWwwToCanonical
         if (strtolower($request->getHost()) === 'www.'.strtolower($appHost)) {
             $requestUri = $request->getRequestUri();
 
-            return redirect()->away($appUrl.$requestUri, 301);
+            return redirect()->away($appUrl.'/'.ltrim($requestUri, '/'), 301);
         }
 
         return $next($request);

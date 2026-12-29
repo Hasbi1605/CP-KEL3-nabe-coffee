@@ -7,6 +7,7 @@ use App\Mail\ReservationNotificationMail;
 use App\Models\NotificationLog;
 use App\Notifications\BranchNotificationDispatcher;
 use App\Notifications\TelegramBotClient;
+use App\Services\Security\EmailBudgetService;
 use App\Services\WhatsApp\WhatsAppGateway;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
@@ -156,6 +157,8 @@ abstract class SendLoggedNotificationJob implements ShouldQueue
         Mail::to($log->recipient)->send(
             new ReservationNotificationMail($this->subject, (string) $log->message, $htmlView, $viewData)
         );
+
+        app(EmailBudgetService::class)->recordSent((string) $log->recipient, countForRecipient: false);
 
         return ['email' => $log->recipient];
     }

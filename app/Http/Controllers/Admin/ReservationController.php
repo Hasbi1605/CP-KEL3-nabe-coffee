@@ -6,6 +6,7 @@ use App\Enums\PaymentStatus;
 use App\Enums\RefundStatus;
 use App\Enums\ReservationStatus;
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Admin\BulkCancelReservationsRequest;
 use App\Http\Requests\Admin\PaymentMarkRequest;
 use App\Http\Requests\Admin\ReservationRescheduleRequest;
 use App\Http\Requests\Admin\ReservationStatusRequest;
@@ -272,6 +273,81 @@ class ReservationController extends Controller
         SendReservationNotice::notify($reservation, WhatsAppNotificationService::KIND_REJECTED);
 
         return redirect()->back()->with('success', $wasConfirmed ? 'Reservasi berhasil dibatalkan.' : 'Reservasi berhasil ditolak.');
+    }
+
+    /**
+     * Pembatalan massal untuk membersihkan lonjakan spam / reservasi terpilih
+     * tanpa menghabiskan kuota email secara otomatis.
+     */
+    public function bulkCancel(BulkCancelReservationsRequest $request, PaymentService $payments): RedirectResponse
+    {
+        Gate::authorize('viewAny', Reservation::class);
+
+        $user = $request->user();
+        if (! $user->isOwner() && $user->branch_id === null) {
+            abort(403, 'Akun admin cabang belum terhubung ke cabang mana pun.');
+        }
+
+        $validated = $request->validated();
+        $mode = (string) $validated['mode'];
+        $reason = trim((string) $validated['reason']);
+        $notifyCustomers = (bool) ($validated['notify_customers'] ?? false);
+
+        $targetBranchId = $user->isOwner()
+            ? (isset($validated['branch_id']) ? (int) $validated['branch_id'] : null)
+            : (int) $user->branch_id;
+
+        $query = Reservation::query()
+            ->with('payment')
+            ->when($targetBranchId !== null, fn ($q) => $q->where('branch_id', $targetBranchId));
+
+        if ($mode === 'selected') {
+            $ids = array_map('intval', (array) ($validated['ids'] ?? []));
+            $query->whereIn('id', $ids);
+        } else {
+            $sinceMinutes = (int) ($validated['since_minutes'] ?? 60);
+            $query->where('status', ReservationStatus::Pending)
+                ->where('created_at', '>=', now()->subMinutes($sinceMinutes))
+                ->where(function ($q): void {
+                    $q->whereDoesntHave('payment')
+                        ->orWhereHas('payment', fn ($p) => $p->whereNull('paid_amount')->orWhere('paid_amount', '<=', 0));
+                });
+        }
+
+        $canceled = DB::transaction(function () use ($query, $user, $reason, $payments): array {
+            $targets = $query->lockForUpdate()->get();
+            $canceledReservations = [];
+
+            foreach ($targets as $reservation) {
+                Gate::authorize('update', $reservation);
+
+                if (! $reservation->status->canTransitionTo(ReservationStatus::Canceled)) {
+                    continue;
+                }
+
+                $reservation->update([
+                    'status' => ReservationStatus::Canceled,
+                    'cancel_reason' => $reason,
+                ]);
+                $payments->cancelForReservation($reservation, $user);
+                $canceledReservations[] = $reservation;
+            }
+
+            return $canceledReservations;
+        });
+
+        if ($notifyCustomers) {
+            foreach ($canceled as $reservation) {
+                SendReservationNotice::notify($reservation, WhatsAppNotificationService::KIND_REJECTED);
+            }
+        }
+
+        $count = count($canceled);
+        if ($count === 0) {
+            return redirect()->back()->with('warning', 'Tidak ada reservasi yang memenuhi syarat untuk dibatalkan massal.');
+        }
+
+        return redirect()->back()->with('success', "{$count} reservasi berhasil dibatalkan massal dan kuotanya telah dilepaskan.");
     }
 
     public function reschedule(ReservationRescheduleRequest $request, Reservation $reservation): RedirectResponse

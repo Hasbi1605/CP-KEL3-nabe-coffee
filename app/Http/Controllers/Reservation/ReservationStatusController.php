@@ -7,13 +7,19 @@ use App\Http\Requests\Reservation\CustomerReservationRescheduleRequest;
 use App\Http\Requests\Reservation\ReservationLookupRequest;
 use App\Services\Reservation\ReservationStatusService;
 use App\Services\SubmissionStatusService;
+use App\Services\WhatsApp\WaMeLink;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\View\View;
 
 class ReservationStatusController extends Controller
 {
     private const SESSION_KEYS = ['verified_reservation_id', 'verified_reservation_code', 'verified_submission'];
+
+    private const MAX_PHONE_LOOKUP_FAILURES = 5;
+
+    private const PHONE_LOOKUP_DECAY_SECONDS = 900;
 
     public function __construct(
         private readonly ReservationStatusService $statusService,
@@ -50,9 +56,19 @@ class ReservationStatusController extends Controller
     public function lookup(ReservationLookupRequest $request): RedirectResponse
     {
         $validated = $request->validated();
+        $phoneKey = $this->phoneLookupThrottleKey((string) $validated['phone']);
+
+        if ($phoneKey !== null && RateLimiter::tooManyAttempts($phoneKey, self::MAX_PHONE_LOOKUP_FAILURES)) {
+            $request->session()->forget(self::SESSION_KEYS);
+
+            return redirect()
+                ->route('reservation.status')
+                ->withInput($request->only('reservation_code', 'phone'))
+                ->with('lookup_error', 'Terlalu banyak percobaan pencarian untuk nomor ini. Coba lagi dalam beberapa menit.');
+        }
 
         if ($this->submissionService->handles((string) $validated['reservation_code'])) {
-            return $this->lookupSubmission($request);
+            return $this->lookupSubmission($request, $phoneKey);
         }
 
         $request->session()->forget('verified_submission');
@@ -62,12 +78,20 @@ class ReservationStatusController extends Controller
         );
 
         if ($reservation === null) {
+            if ($phoneKey !== null) {
+                RateLimiter::hit($phoneKey, self::PHONE_LOOKUP_DECAY_SECONDS);
+            }
+
             $request->session()->forget(['verified_reservation_id', 'verified_reservation_code']);
 
             return redirect()
                 ->route('reservation.status')
                 ->withInput($request->only('reservation_code', 'phone'))
                 ->with('lookup_error', 'Data reservasi tidak ditemukan. Periksa kembali kode reservasi dan nomor WhatsApp Anda.');
+        }
+
+        if ($phoneKey !== null) {
+            RateLimiter::clear($phoneKey);
         }
 
         $request->session()->put([
@@ -78,7 +102,7 @@ class ReservationStatusController extends Controller
         return redirect()->route('reservation.status');
     }
 
-    private function lookupSubmission(ReservationLookupRequest $request): RedirectResponse
+    private function lookupSubmission(ReservationLookupRequest $request, ?string $phoneKey = null): RedirectResponse
     {
         $record = $this->submissionService->findVerified(
             (string) $request->validated('reservation_code'),
@@ -87,15 +111,34 @@ class ReservationStatusController extends Controller
         $request->session()->forget(self::SESSION_KEYS);
 
         if ($record === null) {
+            if ($phoneKey !== null) {
+                RateLimiter::hit($phoneKey, self::PHONE_LOOKUP_DECAY_SECONDS);
+            }
+
             return redirect()
                 ->route('reservation.status')
                 ->withInput($request->only('reservation_code', 'phone'))
                 ->with('lookup_error', 'Data tidak ditemukan. Periksa kembali kode dan nomor WhatsApp Anda.');
         }
 
+        if ($phoneKey !== null) {
+            RateLimiter::clear($phoneKey);
+        }
+
         $request->session()->put('verified_submission', ['id' => $record->id, 'code' => $record->code]);
 
         return redirect()->route('reservation.status');
+    }
+
+    private function phoneLookupThrottleKey(string $phone): ?string
+    {
+        $normalized = WaMeLink::normalizePhone($phone);
+
+        if ($normalized === '') {
+            return null;
+        }
+
+        return 'status-lookup-phone|'.hash('sha256', $normalized);
     }
 
     public function reschedule(CustomerReservationRescheduleRequest $request): RedirectResponse

@@ -79,6 +79,8 @@
                         autocomplete="tel"
                     />
 
+                    <x-turnstile action="status_lookup" />
+
                     <x-button type="submit" variant="primary" class="w-full">
                         Cek status <span aria-hidden="true">&rarr;</span>
                     </x-button>

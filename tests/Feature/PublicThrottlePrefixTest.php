@@ -36,17 +36,20 @@ class PublicThrottlePrefixTest extends TestCase
     public function test_semua_rute_publik_memakai_prefix_throttle_unik(): void
     {
         $expected = [
-            'career.store' => 'throttle:10,1,career-store',
-            'partnership.store' => 'throttle:10,1,inquiry-store',
-            'proposal.store' => 'throttle:10,1,inquiry-store',
-            'reservation.status.lookup' => 'throttle:20,1,status-lookup',
-            'reservation.status.reschedule' => 'throttle:20,1,status-reschedule',
-            'reservation.status.cancel' => 'throttle:20,1,status-cancel',
+            'home' => 'throttle:public-browse',
+            'menu.index' => 'throttle:public-browse',
+            'reservation.create' => 'throttle:public-browse',
+            'career.store' => 'throttle:career-store',
+            'partnership.store' => 'throttle:inquiry-store',
+            'proposal.store' => 'throttle:inquiry-store',
+            'reservation.status.lookup' => 'throttle:status-lookup',
+            'reservation.status.reschedule' => 'throttle:status-reschedule',
+            'reservation.status.cancel' => 'throttle:status-cancel',
             'telegram.webhook' => 'throttle:60,1,telegram-webhook',
             'whatsapp.webhook' => 'throttle:120,1,whatsapp-webhook',
-            'chatbot.message' => 'throttle:30,1,chatbot-message',
-            'reservation.slots' => 'throttle:60,1,reservation-slots',
-            'reservation.store' => 'throttle:20,1,reservation-store',
+            'chatbot.message' => 'throttle:chatbot-message',
+            'reservation.slots' => 'throttle:reservation-slots',
+            'reservation.store' => 'throttle:reservation-store',
         ];
 
         foreach ($expected as $name => $middleware) {
@@ -101,19 +104,19 @@ class PublicThrottlePrefixTest extends TestCase
         $this->assertStringStartsWith('PRO-', $inquiry->code);
     }
 
-    public function test_batas_kirim_reservasi_tetap_berlaku_pada_kiriman_ke_21(): void
+    public function test_batas_kirim_reservasi_tetap_berlaku_pada_kiriman_ke_6(): void
     {
         [$branch, $date] = $this->branchWithSlot(quota: 100);
         $data = $this->booking($branch, $date, guests: 2);
 
-        // 20 kiriman pertama dalam satu menit tidak ditolak throttle
+        // 5 kiriman pertama dalam satu menit tidak ditolak throttle
         // (kiriman kembar diarahkan ke tiket yang sama).
-        for ($i = 0; $i < 20; $i++) {
+        for ($i = 0; $i < 5; $i++) {
             $this->post(route('reservation.store'), $data)
                 ->assertRedirect(route('reservation.create', ['step' => 6]));
         }
 
-        // Kiriman ke-21 tetap ditolak 429: batas per rute tidak dilonggarkan.
+        // Kiriman ke-6 tetap ditolak 429: batas per rute berjalan ketat (5/menit).
         $this->post(route('reservation.store'), $data)->assertStatus(429);
     }
 

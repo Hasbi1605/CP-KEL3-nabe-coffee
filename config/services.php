@@ -89,4 +89,37 @@ return [
         ], fn (?string $value): bool => $value !== null && trim($value) !== ''),
     ],
 
+    /*
+    |----------------------------------------------------------------------
+    | Cloudflare Turnstile (Anti-Bot Managed Mode)
+    |----------------------------------------------------------------------
+    */
+    'turnstile' => [
+        'enabled' => env('TURNSTILE_ENABLED', false),
+        'site_key' => env('TURNSTILE_SITE_KEY'),
+        'secret_key' => env('TURNSTILE_SECRET_KEY'),
+        'verify_url' => env('TURNSTILE_VERIFY_URL', 'https://challenges.cloudflare.com/turnstile/v0/siteverify'),
+        'timeout' => (float) env('TURNSTILE_TIMEOUT', 4.0),
+    ],
+
+    /*
+    |----------------------------------------------------------------------
+    | Pengaman Kuota Email Harian & Lonjakan Reservasi (Anti-Spam)
+    |----------------------------------------------------------------------
+    */
+    'email_budget' => [
+        'daily_soft_limit' => (int) env('MAIL_DAILY_SOFT_LIMIT', 80),
+        'per_recipient_daily' => (int) env('MAIL_DAILY_RECIPIENT_LIMIT', 3),
+    ],
+
+    'booking_protection' => [
+        'max_active_per_identity' => (int) env('BOOKING_MAX_ACTIVE_PER_IDENTITY', 2),
+        'circuit_breaker_window_minutes' => (int) env('BOOKING_CB_WINDOW_MINUTES', 10),
+        'circuit_breaker_threshold' => (int) env('BOOKING_CB_THRESHOLD', 6),
+        'circuit_breaker_unpaid_ratio' => (float) env('BOOKING_CB_UNPAID_RATIO', 0.5),
+        'circuit_breaker_ttl_minutes' => (int) env('BOOKING_CB_TTL_MINUTES', 60),
+        'stale_pending_hours' => (int) env('BOOKING_STALE_PENDING_HOURS', 24),
+        'stale_pending_before_start_hours' => (int) env('BOOKING_STALE_BEFORE_START_HOURS', 2),
+    ],
+
 ];

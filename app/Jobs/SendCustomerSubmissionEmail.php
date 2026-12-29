@@ -9,6 +9,7 @@ use App\Models\JobApplication;
 use App\Models\NotificationLog;
 use App\Notifications\EmailViewDataBuilder;
 use App\Services\Notifications\SubmissionCustomerNotifier;
+use App\Services\Security\EmailBudgetService;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
 use Illuminate\Support\Facades\Mail;
@@ -79,6 +80,19 @@ class SendCustomerSubmissionEmail implements ShouldQueue
             return;
         }
 
+        if ($this->event === 'received') {
+            $budget = app(EmailBudgetService::class)->checkAutoCustomerEmail($email);
+            if (! $budget['allowed']) {
+                $log->update([
+                    'status' => NotificationStatus::Failed,
+                    'attempts' => max($log->attempts, 1),
+                    'last_error' => $budget['reason'] ?? 'Jatah email otomatis harian sistem tercapai.',
+                ]);
+
+                return;
+            }
+        }
+
         $bookedSessions = $this->event === 'event_booked' && $record instanceof Inquiry
             ? ($this->bookedReservationIds !== []
                 ? $record->activeReservations()
@@ -111,6 +125,8 @@ class SendCustomerSubmissionEmail implements ShouldQueue
                 'emails.customer-submission',
                 $viewData,
             ));
+
+            app(EmailBudgetService::class)->recordSent($email, countForRecipient: true);
 
             $log->update([
                 'recipient' => $email,

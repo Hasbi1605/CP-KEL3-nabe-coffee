@@ -223,7 +223,7 @@ class ReservationClosingTest extends TestCase
         $this->book()->assertSessionHasNoErrors();
         $this->book(['customer_phone' => '+62 812-3456-789'])->assertSessionHasErrors('customer_phone');
         $this->book(['reservation_time' => '13:00'])->assertSessionHasNoErrors();
-        $this->book(['customer_phone' => '08999999999'])->assertSessionHasNoErrors();
+        $this->book(['customer_phone' => '08999999999', 'customer_email' => 'tamu-lain@example.com'])->assertSessionHasNoErrors();
         $this->assertSame(3, Reservation::count());
 
         Reservation::query()->oldest('id')->first()->update(['status' => ReservationStatus::Canceled]);

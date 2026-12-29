@@ -28,7 +28,12 @@ class ReservationAutoConfirmPolicy
         string $paymentScheme,
         int $preorderTotal = 0,
         array $context = [],
+        bool $circuitBreakerActive = false,
     ): bool {
+        if ($circuitBreakerActive) {
+            return false;
+        }
+
         if (ReservationPriorityDetector::isHighPriority($reservation, $context)) {
             return false;
         }

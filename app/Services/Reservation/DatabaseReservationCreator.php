@@ -14,6 +14,7 @@ use App\Services\Payment\PaymentService;
 use App\Services\QuotaService;
 use App\Services\Reservation\Contracts\ReservationCreatorInterface;
 use App\Services\WhatsApp\WhatsAppNotificationService;
+use App\Support\ClientIp;
 use Carbon\Carbon;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
@@ -56,7 +57,10 @@ class DatabaseReservationCreator implements ReservationCreatorInterface
             ? trim((string) $data['notes'])
             : null;
 
-        $reservation = DB::transaction(function () use ($data, $preorder, $eventPurpose, $facilities, $notes): Reservation {
+        $circuitBreaker = app(BookingCircuitBreaker::class);
+        $circuitState = ['active' => false, 'reason' => null];
+
+        $reservation = DB::transaction(function () use ($data, $preorder, $eventPurpose, $facilities, $notes, $circuitBreaker, &$circuitState): Reservation {
             // Kunci baris slot selama pengecekan & penyimpanan untuk mencegah
             // TOCTOU double-booking saat dua pelanggan memesan bersamaan.
             $slot = CapacitySlot::query()
@@ -101,6 +105,15 @@ class DatabaseReservationCreator implements ReservationCreatorInterface
                 ]);
             }
 
+            $this->enforceActiveIdentityCap($customer, (string) ($data['customer_email'] ?? ''));
+
+            $circuitState = $circuitBreaker->evaluateForIncoming(
+                (int) $data['branch_id'],
+                (string) $data['reservation_date'],
+                (int) $data['guests'],
+                (string) $data['payment_scheme'],
+            );
+
             $reservation = Reservation::create([
                 'customer_id' => $customer->id,
                 'branch_id' => (int) $data['branch_id'],
@@ -124,6 +137,7 @@ class DatabaseReservationCreator implements ReservationCreatorInterface
                     'facilities' => $facilities,
                     'notes' => $notes,
                 ],
+                $circuitState['active'],
             )) {
                 $reservation->update(['status' => ReservationStatus::Confirmed]);
             }
@@ -149,9 +163,9 @@ class DatabaseReservationCreator implements ReservationCreatorInterface
 
         // Email, WhatsApp, dan Telegram butuh beberapa detik; pelanggan tidak perlu menunggunya.
         if ($notifyAfterResponse) {
-            defer(fn () => $this->notify($reservation, $data, $autoConfirmed));
+            defer(fn () => $this->notify($reservation, $data, $autoConfirmed, $circuitState));
         } else {
-            $this->notify($reservation, $data, $autoConfirmed);
+            $this->notify($reservation, $data, $autoConfirmed, $circuitState);
         }
 
         $ticket = [
@@ -201,23 +215,40 @@ class DatabaseReservationCreator implements ReservationCreatorInterface
         return $ticket;
     }
 
-    /** @param  array<string, mixed>  $data */
-    private function notify(Reservation $reservation, array $data, bool $autoConfirmed): void
+    /**
+     * @param  array<string, mixed>  $data
+     * @param  array{active: bool, reason: ?string}  $circuitState
+     */
+    private function notify(Reservation $reservation, array $data, bool $autoConfirmed, array $circuitState = ['active' => false, 'reason' => null]): void
     {
+        $circuitActive = (bool) ($circuitState['active'] ?? false);
+
         try {
             app(BranchNotificationDispatcher::class)->dispatchNewReservation($reservation, [
                 'event_purpose' => $data['event_purpose'] ?? null,
                 'facilities' => array_values($data['facilities'] ?? []),
                 'notes' => $data['notes'] ?? null,
+                'skip_whatsapp_group' => $circuitActive,
             ]);
         } catch (Throwable $e) {
             report($e);
         }
 
+        if ($circuitActive) {
+            try {
+                app(BookingCircuitBreaker::class)->sendSummaryAlertIfNeeded(
+                    $reservation,
+                    is_string($circuitState['reason'] ?? null) ? $circuitState['reason'] : null,
+                );
+            } catch (Throwable $e) {
+                report($e);
+            }
+        }
+
         // Pelanggan langsung mendapat E-Tiket (bila Hybrid auto-confirm) atau Tanda Terima Pending.
         try {
             if ($autoConfirmed) {
-                SendReservationEticket::dispatch($reservation->id);
+                SendReservationEticket::dispatch($reservation->id, isAutoConfirmed: true);
             } else {
                 app(WhatsAppNotificationService::class)->sendCustomerNotice(
                     $reservation,
@@ -226,6 +257,74 @@ class DatabaseReservationCreator implements ReservationCreatorInterface
             }
         } catch (Throwable $e) {
             report($e);
+        }
+    }
+
+    private function enforceActiveIdentityCap(Customer $customer, string $email): void
+    {
+        $maxActive = (int) config('services.booking_protection.max_active_per_identity', 2);
+        if ($maxActive <= 0) {
+            return;
+        }
+
+        $activePhoneCount = Reservation::query()
+            ->where('customer_id', $customer->id)
+            ->whereIn('status', ReservationStatus::active())
+            ->whereDate('reservation_date', '>=', today())
+            ->count();
+
+        if ($activePhoneCount >= $maxActive) {
+            throw ValidationException::withMessages([
+                'customer_phone' => 'Batas reservasi aktif untuk nomor ini sudah tercapai (maksimal '.$maxActive.' reservasi mendatang). Selesaikan atau batalkan reservasi sebelumnya di halaman Cek Status.',
+            ]);
+        }
+
+        $canonicalEmail = ClientIp::canonicalEmail($email);
+        if ($canonicalEmail === '') {
+            return;
+        }
+
+        $isGmail = str_ends_with($canonicalEmail, '@gmail.com');
+        $emailQuery = Reservation::query()
+            ->with('customer:id,email')
+            ->whereIn('status', ReservationStatus::active())
+            ->whereDate('reservation_date', '>=', today());
+
+        if ($isGmail) {
+            $emailQuery->where(function ($query): void {
+                $query->whereRaw('LOWER(contact_email) LIKE ?', ['%@gmail.com'])
+                    ->orWhereRaw('LOWER(contact_email) LIKE ?', ['%@googlemail.com'])
+                    ->orWhere(function ($fallback): void {
+                        $fallback->whereNull('contact_email')
+                            ->whereHas('customer', function ($cust): void {
+                                $cust->whereRaw('LOWER(email) LIKE ?', ['%@gmail.com'])
+                                    ->orWhereRaw('LOWER(email) LIKE ?', ['%@googlemail.com']);
+                            });
+                    });
+            });
+        } else {
+            $emailQuery->where(function ($query) use ($canonicalEmail): void {
+                $query->whereRaw('LOWER(contact_email) = ?', [$canonicalEmail])
+                    ->orWhere(function ($fallback) use ($canonicalEmail): void {
+                        $fallback->whereNull('contact_email')
+                            ->whereHas('customer', fn ($cust) => $cust->whereRaw('LOWER(email) = ?', [$canonicalEmail]));
+                    });
+            });
+        }
+
+        $activeEmailCount = $emailQuery
+            ->get(['id', 'customer_id', 'contact_email'])
+            ->filter(function (Reservation $existing) use ($canonicalEmail): bool {
+                $existingEmail = $existing->contact_email ?: $existing->customer?->email;
+
+                return ClientIp::canonicalEmail($existingEmail) === $canonicalEmail;
+            })
+            ->count();
+
+        if ($activeEmailCount >= $maxActive) {
+            throw ValidationException::withMessages([
+                'customer_email' => 'Batas reservasi aktif untuk alamat email ini sudah tercapai (maksimal '.$maxActive.' reservasi mendatang).',
+            ]);
         }
     }
 

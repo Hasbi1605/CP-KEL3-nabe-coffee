@@ -185,8 +185,11 @@ class WhatsAppGroupCommandHandler
         // Tamu yang jadwalnya sudah lewat masih perlu dilihat atau dicatat kehadirannya.
         $withPast = in_array($command->name, [BotCommand::DETAIL, BotCommand::CHECK_IN, BotCommand::NO_SHOW], true);
 
-        // 4. Empat angka terakhir kodenya.
-        if (preg_match('/^\d{3,4}$/', $first) === 1) {
+        // 4. Akhiran kode reservasi: 3-4 angka lama (mis. 0003) atau 6 karakter acak baru (berisi angka).
+        if (
+            preg_match('/^\d{3,4}$/', $first) === 1
+            || preg_match('/^(?=[A-Z0-9]{6}$)(?=.*\d)[A-Z0-9]{6}$/i', $first) === 1
+        ) {
             return $this->fromMatches($command, $this->picker->byCodeEnding($first, $withPast), array_slice($words, 1), $first);
         }
 

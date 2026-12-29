@@ -194,11 +194,14 @@ class ReservationIntegrityTest extends TestCase
             'reservation_code' => null,
         ]);
 
-        $this->assertNotSame($second->reservation_code, $third->reservation_code);
-        $this->assertStringEndsWith('-0003', $third->reservation_code);
-
-        // Kode non-numerik (mis. fallback alfanumerik/custom) pada tanggal yang sama tidak boleh merusak nomor urut.
         $prefix = 'NABE-'.Carbon::parse($date)->format('Ymd').'-';
+        $pattern = '/^'.preg_quote($prefix, '/').'[A-HJ-NP-Z2-9]{6}$/';
+
+        $this->assertMatchesRegularExpression($pattern, $second->reservation_code);
+        $this->assertMatchesRegularExpression($pattern, $third->reservation_code);
+        $this->assertNotSame($second->reservation_code, $third->reservation_code);
+
+        // Kode kustom yang sudah ada pada tanggal yang sama tidak menghalangi pembuatan kode acak baru.
         Reservation::factory()->create([
             'branch_id' => $branch->id,
             'capacity_slot_id' => $slot->id,
@@ -213,7 +216,8 @@ class ReservationIntegrityTest extends TestCase
             'reservation_code' => null,
         ]);
 
-        $this->assertStringEndsWith('-0004', $fourth->reservation_code);
+        $this->assertMatchesRegularExpression($pattern, $fourth->reservation_code);
+        $this->assertNotSame($prefix.'Z9K4PQ', $fourth->reservation_code);
     }
 
     public function test_timezone_default_asia_jakarta_dan_route_reservasi_diproteksi_throttle(): void

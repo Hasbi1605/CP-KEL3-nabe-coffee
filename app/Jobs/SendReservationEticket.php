@@ -25,7 +25,10 @@ class SendReservationEticket implements ShouldQueue
     /** @var list<int> */
     public array $backoff = [60, 120];
 
-    public function __construct(public readonly int $reservationId) {}
+    public function __construct(
+        public readonly int $reservationId,
+        public readonly bool $isAutoConfirmed = false,
+    ) {}
 
     /**
      * Kirim e-tiket setelah reservasi dikonfirmasi.
@@ -43,7 +46,9 @@ class SendReservationEticket implements ShouldQueue
             return;
         }
 
-        $log = $service->sendEticket($reservation);
+        $log = $service->send($reservation, WhatsAppNotificationService::KIND_ETICKET, [
+            'auto_triggered' => $this->isAutoConfirmed,
+        ]);
 
         if ($log->status === NotificationStatus::Queued) {
             throw new RuntimeException(

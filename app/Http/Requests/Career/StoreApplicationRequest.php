@@ -5,6 +5,7 @@ namespace App\Http\Requests\Career;
 use App\Enums\ApplicationStatus;
 use App\Enums\QuestionType;
 use App\Models\JobOpening;
+use App\Rules\ValidTurnstile;
 use App\Services\WhatsApp\WaMeLink;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -60,6 +61,7 @@ class StoreApplicationRequest extends FormRequest
             'email' => ['required', 'email', 'max:150'],
             'cv' => ['required', 'file', 'mimes:pdf', 'max:2048'],
             'answers' => ['nullable', 'array'],
+            'cf-turnstile-response' => [new ValidTurnstile($this->ip(), 'career')],
         ];
 
         foreach ($this->opening()->questions as $question) {

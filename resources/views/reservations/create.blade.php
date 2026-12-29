@@ -687,6 +687,13 @@
                                 <span id="preorder-guidance" {{ $isOutlet ? 'hidden' : '' }}>{{ $dpRequired ? 'Untuk pre-order, pilih DP atau pelunasan penuh.' : 'Kamu juga bisa membayar di outlet.' }} DP atau pelunasan dilakukan melalui WhatsApp admin cabang setelah tiket terbit.</span>
                             </p>
 
+                            <div class="sr-only" aria-hidden="true">
+                                <label for="reservation-website">Kosongkan kolom ini</label>
+                                <input type="text" name="website" id="reservation-website" tabindex="-1" autocomplete="off">
+                            </div>
+
+                            <x-turnstile action="reservation" />
+
                             <p class="text-[12px] leading-relaxed text-muted">Datamu dipakai untuk mengurus reservasi ini. <a href="{{ route('privacy') }}" target="_blank" rel="noopener" class="font-bold text-primary underline underline-offset-4">Lihat cara datamu dipakai.</a></p>
                         </div>
 

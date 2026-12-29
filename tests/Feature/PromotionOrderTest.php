@@ -72,20 +72,25 @@ class PromotionOrderTest extends TestCase
         ]);
     }
 
+    private int $orderRequestIndex = 0;
+
     private function order(array $items, ?Branch $branch = null, int $days = 1): TestResponse
     {
-        return $this->from(route('reservation.create'))->post(route('reservation.store'), [
-            'branch_id' => ($branch ?? $this->soragan)->id,
-            'reservation_date' => today()->addDays($days)->toDateString(),
-            'reservation_time' => '11:00',
-            'guests' => 2,
-            'preorder_pathway' => 'preorder',
-            'preorder_items' => $items,
-            'customer_name' => 'Pelanggan Uji',
-            'customer_phone' => '081234567899',
-            'customer_email' => 'uji@example.com',
-            'payment_scheme' => 'full',
-        ]);
+        $this->orderRequestIndex++;
+
+        return $this->withServerVariables(['REMOTE_ADDR' => '198.51.100.'.(($this->orderRequestIndex % 200) + 1)])
+            ->from(route('reservation.create'))->post(route('reservation.store'), [
+                'branch_id' => ($branch ?? $this->soragan)->id,
+                'reservation_date' => today()->addDays($days)->toDateString(),
+                'reservation_time' => '11:00',
+                'guests' => 2,
+                'preorder_pathway' => 'preorder',
+                'preorder_items' => $items,
+                'customer_name' => 'Pelanggan Uji',
+                'customer_phone' => '081234567899',
+                'customer_email' => 'uji@example.com',
+                'payment_scheme' => 'full',
+            ]);
     }
 
     private function menuId(string $name, ?Branch $branch = null): int
