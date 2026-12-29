@@ -141,6 +141,33 @@ class SecurityUploadAndCmsHardeningTest extends TestCase
             ])
             ->assertSessionHasErrors('cv');
         $this->assertLessThan(1.0, microtime(true) - $t2);
+
+        // 3) Banjir komentar %\n polos (~1.6 MB, tanpa \r -> dulu memicu strpos("\r") ke EOF O(N^2)).
+        $commentFlood = "%PDF-1.7\n".str_repeat("%\n", 800_000)."1 0 obj<<>>endobj\n%%EOF\n";
+        $t3 = microtime(true);
+        $this->withServerVariables(['REMOTE_ADDR' => '198.51.100.63'])
+            ->post(route('career.store', $opening), [
+                'name' => 'Uji Komentar Polos',
+                'whatsapp' => '081234567892',
+                'email' => 'dos-comment-plain@example.com',
+                'cv' => UploadedFile::fake()->createWithContent('dos-comment-plain.pdf', $commentFlood),
+            ])
+            ->assertSessionHasNoErrors();
+        $this->assertLessThan(1.0, microtime(true) - $t3);
+
+        // 4) Banjir komentar %\n terkompresi di dalam /ObjStm (~4 KB di wire -> ~3.6 MB terdekompresi).
+        $compressedCommentFlood = gzcompress(str_repeat("%\n", 1_800_000));
+        $objStmCommentFlood = "%PDF-1.7\n1 0 obj <</Type/ObjStm/N 1/First 0/Filter/FlateDecode/Length ".strlen($compressedCommentFlood).">>\nstream\n{$compressedCommentFlood}\nendstream\nendobj\n%%EOF\n";
+        $t4 = microtime(true);
+        $this->withServerVariables(['REMOTE_ADDR' => '198.51.100.64'])
+            ->post(route('career.store', $opening), [
+                'name' => 'Uji Komentar ObjStm',
+                'whatsapp' => '081234567893',
+                'email' => 'dos-comment-objstm@example.com',
+                'cv' => UploadedFile::fake()->createWithContent('dos-comment-objstm.pdf', $objStmCommentFlood),
+            ])
+            ->assertSessionHasNoErrors();
+        $this->assertLessThan(1.0, microtime(true) - $t4);
     }
 
     public function test_pdf_publik_ditolak_saat_kuota_folder_privat_penuh(): void
@@ -179,8 +206,11 @@ class SecurityUploadAndCmsHardeningTest extends TestCase
             'https://phishing-google.com/maps',
             'https://www.google.com/url?q=https://evil.example',
             'https://www.google.com/maps/../url?q=https://evil.example',
+            'https://www.google.com/maps/%2e%2e/url?q=https://evil.example',
+            'https://www.google.com/maps/%252e%252e/url?q=https://evil.example',
             'https://www.google.com/mapsx',
             'https://maps.google.com/url?q=https://evil.example',
+            'https://maps.google.com/%75rl?q=https://evil.example',
             'https://goo.gl/bukan-maps',
         ] as $badUrl) {
             $this->actingAs($owner)->withSession($session)

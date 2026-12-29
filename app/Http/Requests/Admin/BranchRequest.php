@@ -133,6 +133,9 @@ class BranchRequest extends FormRequest
         $url = trim($value);
         $host = strtolower(trim((string) parse_url($url, PHP_URL_HOST)));
         $path = (string) parse_url($url, PHP_URL_PATH);
+        $decodedPath = rawurldecode($path);
+        $doubleDecodedPath = rawurldecode($decodedPath);
+        $lowerDecodedPath = strtolower($decodedPath);
 
         if ($host === '' || ! in_array($host, self::ALLOWED_MAPS_HOSTS, true)) {
             $fail('Tautan Google Maps harus menggunakan domain resmi Google Maps (google.com/maps, maps.google.com, atau maps.app.goo.gl).');
@@ -140,7 +143,7 @@ class BranchRequest extends FormRequest
             return;
         }
 
-        if (str_contains($path, '..')) {
+        if (str_contains($path, '..') || str_contains($decodedPath, '..') || str_contains($doubleDecodedPath, '..')) {
             $fail('Tautan Google Maps tidak valid.');
 
             return;
@@ -148,7 +151,7 @@ class BranchRequest extends FormRequest
 
         // Batasi domain umum google.com dan goo.gl khusus ke path /maps agar tidak dipakai sebagai open redirect.
         if (in_array($host, ['google.com', 'www.google.com', 'google.co.id', 'www.google.co.id'], true)) {
-            if ($path !== '/maps' && ! str_starts_with($path, '/maps/')) {
+            if (($path !== '/maps' && ! str_starts_with($path, '/maps/')) || ($decodedPath !== '/maps' && ! str_starts_with($decodedPath, '/maps/'))) {
                 $fail('Tautan Google Maps pada google.com harus mengarah ke path /maps.');
             }
 
@@ -156,14 +159,14 @@ class BranchRequest extends FormRequest
         }
 
         if (in_array($host, ['maps.google.com', 'maps.google.co.id'], true)) {
-            if ($path === '/url' || str_starts_with($path, '/url/')) {
+            if ($lowerDecodedPath === '/url' || str_starts_with($lowerDecodedPath, '/url/')) {
                 $fail('Tautan Google Maps tidak boleh memakai jalur redirect /url.');
             }
 
             return;
         }
 
-        if ($host === 'goo.gl' && ! str_starts_with($path, '/maps/')) {
+        if ($host === 'goo.gl' && (! str_starts_with($path, '/maps/') || ! str_starts_with($decodedPath, '/maps/'))) {
             $fail('Tautan singkat goo.gl harus mengarah ke /maps/ atau gunakan tautan maps.app.goo.gl.');
         }
     }

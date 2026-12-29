@@ -358,17 +358,15 @@ class SafePdfUpload implements ValidationRule
 
             if ($depth === 0) {
                 if ($ch === '%') {
-                    // Lewati komentar PDF hingga akhir baris (\n atau \r).
-                    $nl = strpos($structure, "\n", $i + 1);
-                    $cr = strpos($structure, "\r", $i + 1);
-                    $eol = match (true) {
-                        $nl === false && $cr === false => $len,
-                        $nl === false => $cr,
-                        $cr === false => $nl,
-                        default => min($nl, $cr),
-                    };
+                    // Lewati komentar PDF hingga akhir baris (\n atau \r) secara linear O(N) tanpa scan ke EOF.
+                    $eol = ($i + 1 < $len)
+                        ? ($i + 1 + strcspn($structure, "\r\n", $i + 1))
+                        : $len;
                     $out .= "\n";
                     $i = $eol;
+                    if ($i + 1 < $len && $structure[$i] === "\r" && $structure[$i + 1] === "\n") {
+                        $i++;
+                    }
 
                     continue;
                 }
