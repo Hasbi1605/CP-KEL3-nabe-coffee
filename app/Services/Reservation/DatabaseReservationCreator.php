@@ -58,7 +58,7 @@ class DatabaseReservationCreator implements ReservationCreatorInterface
             : null;
 
         $circuitBreaker = app(BookingCircuitBreaker::class);
-        $circuitState = ['active' => false, 'reason' => null];
+        $circuitState = ['active' => false, 'reason' => null, 'scope' => null];
 
         $reservation = DB::transaction(function () use ($data, $preorder, $eventPurpose, $facilities, $notes, $circuitBreaker, &$circuitState): Reservation {
             // Kunci baris slot selama pengecekan & penyimpanan untuk mencegah
@@ -217,9 +217,9 @@ class DatabaseReservationCreator implements ReservationCreatorInterface
 
     /**
      * @param  array<string, mixed>  $data
-     * @param  array{active: bool, reason: ?string}  $circuitState
+     * @param  array{active: bool, reason: ?string, scope?: ?string}  $circuitState
      */
-    private function notify(Reservation $reservation, array $data, bool $autoConfirmed, array $circuitState = ['active' => false, 'reason' => null]): void
+    private function notify(Reservation $reservation, array $data, bool $autoConfirmed, array $circuitState = ['active' => false, 'reason' => null, 'scope' => null]): void
     {
         $circuitActive = (bool) ($circuitState['active'] ?? false);
 
@@ -229,20 +229,11 @@ class DatabaseReservationCreator implements ReservationCreatorInterface
                 'facilities' => array_values($data['facilities'] ?? []),
                 'notes' => $data['notes'] ?? null,
                 'skip_whatsapp_group' => $circuitActive,
+                'circuit_breaker_active' => $circuitActive,
+                'circuit_scope' => $circuitState['scope'] ?? null,
             ]);
         } catch (Throwable $e) {
             report($e);
-        }
-
-        if ($circuitActive) {
-            try {
-                app(BookingCircuitBreaker::class)->sendSummaryAlertIfNeeded(
-                    $reservation,
-                    is_string($circuitState['reason'] ?? null) ? $circuitState['reason'] : null,
-                );
-            } catch (Throwable $e) {
-                report($e);
-            }
         }
 
         // Pelanggan langsung mendapat E-Tiket (bila Hybrid auto-confirm) atau Tanda Terima Pending.

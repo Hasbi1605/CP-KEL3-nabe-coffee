@@ -49,13 +49,14 @@ class EmailViewDataBuilder
                 'callout' => $payment !== null && $payment->status === PaymentStatus::AwaitingConfirmation
                     ? [
                         'tone' => 'warn',
-                        'text' => 'Untuk mempercepat konfirmasi, silakan selesaikan DP/pembayaran dan kirim bukti transfer melalui WhatsApp admin cabang dengan menyertakan kode '.$code.'.',
+                        'text' => 'Untuk mempercepat konfirmasi, silakan selesaikan DP/pembayaran dan kirim bukti transfer melalui WhatsApp admin cabang dengan menyertakan kode '.$code.'. Reservasi yang belum dikonfirmasi hingga 2 jam sebelum jadwal kunjungan dapat dilepaskan otomatis.',
                     ]
                     : [
                         'tone' => 'info',
-                        'text' => $isHighPriority
+                        'text' => ($isHighPriority
                             ? 'Reservasi ini ditandai prioritas agar tim cabang segera menyiapkan tempat dan fasilitas yang Anda butuhkan.'
-                            : 'Anda dapat memantau status reservasi kapan saja melalui halaman Cek Status.',
+                            : 'Anda dapat memantau status reservasi kapan saja melalui halaman Cek Status.')
+                            .' Reservasi yang belum dikonfirmasi hingga 2 jam sebelum jadwal kunjungan dapat dilepaskan otomatis.',
                     ],
             ],
             WhatsAppNotificationService::KIND_REMINDER => [

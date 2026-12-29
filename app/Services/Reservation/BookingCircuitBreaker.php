@@ -23,14 +23,13 @@ use Throwable;
  *
  * Selama aktif:
  * - Auto-confirm dinonaktifkan sementara (reservasi baru masuk sebagai Pending).
- * - Notifikasi grup WhatsApp per reservasi diringkas menjadi tepat 1 peringatan
- *   ringkas selama jendela TTL agar nomor bot Baileys tidak terkena blokir WA.
+ * - Notifikasi grup WhatsApp per reservasi maupun eskalasi diringkas menjadi
+ *   tepat 1 peringatan ringkas per pemicu (global / cabang+tanggal) agar nomor
+ *   bot Baileys tidak terkena blokir WA.
  */
 class BookingCircuitBreaker
 {
     private const GLOBAL_KEY = 'booking-circuit-breaker:global';
-
-    private const WA_ALERT_KEY = 'booking-circuit-breaker:wa-alert';
 
     public function isGlobalActive(): bool
     {
@@ -48,39 +47,43 @@ class BookingCircuitBreaker
     }
 
     /**
+     * Kembalikan cakupan pemicu aktif (cabang+tanggal didahulukan agar setiap cabang
+     * yang terpicu tetap mendapat peringatan sendiri) atau null bila normal.
+     *
+     * @return array{scope: string, reason: string}|null
+     */
+    public function activeAlertScope(int $branchId, string $date): ?array
+    {
+        $branchKey = $this->branchDateKey($branchId, $date);
+        if (Cache::has($branchKey)) {
+            return [
+                'scope' => "branch:{$branchId}:{$date}",
+                'reason' => (string) Cache::get($branchKey, 'kapasitas outlet tinggi'),
+            ];
+        }
+
+        if ($this->isGlobalActive()) {
+            return [
+                'scope' => 'global',
+                'reason' => (string) Cache::get(self::GLOBAL_KEY, 'lonjakan global'),
+            ];
+        }
+
+        return null;
+    }
+
+    /**
      * Evaluasi kondisi lonjakan untuk reservasi online yang sedang masuk.
      *
-     * @return array{active: bool, reason: ?string}
+     * @return array{active: bool, reason: ?string, scope: ?string}
      */
     public function evaluateForIncoming(int $branchId, string $date, int $guests, string $paymentScheme): array
     {
-        if ($this->isGlobalActive()) {
-            return ['active' => true, 'reason' => (string) Cache::get(self::GLOBAL_KEY, 'lonjakan global')];
-        }
-
-        if ($this->isBranchDateActive($branchId, $date)) {
-            return ['active' => true, 'reason' => (string) Cache::get($this->branchDateKey($branchId, $date), 'kapasitas outlet tinggi')];
-        }
-
-        $windowMinutes = max(1, (int) config('services.booking_protection.circuit_breaker_window_minutes', 10));
-        $threshold = max(2, (int) config('services.booking_protection.circuit_breaker_threshold', 6));
         $ttlMinutes = max(5, (int) config('services.booking_protection.circuit_breaker_ttl_minutes', 60));
 
-        // 1) Lonjakan volume reservasi online lintas cabang dalam jendela singkat.
-        $recentCount = Reservation::query()
-            ->whereNull('inquiry_id')
-            ->where('created_at', '>=', now()->subMinutes($windowMinutes))
-            ->count();
-
-        if (($recentCount + 1) >= $threshold) {
-            $reason = "Lonjakan {$threshold}+ reservasi online dalam {$windowMinutes} menit terakhir.";
-            Cache::put(self::GLOBAL_KEY, $reason, now()->addMinutes($ttlMinutes));
-
-            return ['active' => true, 'reason' => $reason];
-        }
-
-        // 2) Dominasi booking online tanpa DP/transfer pada satu cabang & tanggal.
-        if ($paymentScheme === 'outlet') {
+        // Evaluasi kondisi cabang+tanggal lebih dulu agar cabang kedua yang juga
+        // terpicu tetap menandai cakupan cabangnya sendiri walau global sudah aktif.
+        if ($paymentScheme === 'outlet' && ! $this->isBranchDateActive($branchId, $date)) {
             $unpaidRatio = (float) config('services.booking_protection.circuit_breaker_unpaid_ratio', 0.5);
 
             if ($unpaidRatio > 0 && $unpaidRatio < 1) {
@@ -107,20 +110,42 @@ class BookingCircuitBreaker
                         $reason = "Reservasi tanpa DP pada cabang & tanggal {$date} mencapai {$pct}% kapasitas.";
                         Cache::put($this->branchDateKey($branchId, $date), $reason, now()->addMinutes($ttlMinutes));
 
-                        return ['active' => true, 'reason' => $reason];
+                        return ['active' => true, 'reason' => $reason, 'scope' => "branch:{$branchId}:{$date}"];
                     }
                 }
             }
         }
 
-        return ['active' => false, 'reason' => null];
+        $activeScope = $this->activeAlertScope($branchId, $date);
+        if ($activeScope !== null) {
+            return ['active' => true, 'reason' => $activeScope['reason'], 'scope' => $activeScope['scope']];
+        }
+
+        $windowMinutes = max(1, (int) config('services.booking_protection.circuit_breaker_window_minutes', 10));
+        $threshold = max(2, (int) config('services.booking_protection.circuit_breaker_threshold', 6));
+
+        // 1) Lonjakan volume reservasi online lintas cabang dalam jendela singkat.
+        $recentCount = Reservation::query()
+            ->whereNull('inquiry_id')
+            ->where('created_at', '>=', now()->subMinutes($windowMinutes))
+            ->count();
+
+        if (($recentCount + 1) >= $threshold) {
+            $reason = "Lonjakan {$threshold}+ reservasi online dalam {$windowMinutes} menit terakhir.";
+            Cache::put(self::GLOBAL_KEY, $reason, now()->addMinutes($ttlMinutes));
+
+            return ['active' => true, 'reason' => $reason, 'scope' => 'global'];
+        }
+
+        return ['active' => false, 'reason' => null, 'scope' => null];
     }
 
     /**
-     * Kirim tepat satu ringkasan peringatan ke grup WA admin selama masa aktif
-     * pemutus sirkuit agar bot tidak terkena spam/ban WhatsApp.
+     * Kirim tepat satu ringkasan peringatan per pemicu (global / cabang+tanggal)
+     * ke grup WA admin. Bila pengiriman gagal (mis. gateway 503), kunci dilepas
+     * agar percobaan berikutnya tetap bisa mengirim peringatan.
      */
-    public function sendSummaryAlertIfNeeded(Reservation $reservation, ?string $reason = null): bool
+    public function sendSummaryAlertIfNeeded(Reservation $reservation, ?string $reason = null, ?string $scope = null): bool
     {
         if (! (bool) config('services.whatsapp.enabled', false)) {
             return false;
@@ -132,7 +157,15 @@ class BookingCircuitBreaker
         }
 
         $ttlMinutes = max(5, (int) config('services.booking_protection.circuit_breaker_ttl_minutes', 60));
-        if (! Cache::add(self::WA_ALERT_KEY, true, now()->addMinutes($ttlMinutes))) {
+        $resolvedScope = $scope
+            ?? $this->activeAlertScope(
+                (int) $reservation->branch_id,
+                $reservation->reservation_date?->toDateString() ?? today()->toDateString(),
+            )['scope']
+            ?? 'global';
+        $alertKey = 'booking-circuit-breaker:wa-alert:'.$resolvedScope;
+
+        if (! Cache::add($alertKey, true, now()->addMinutes($ttlMinutes))) {
             return false;
         }
 
@@ -149,9 +182,15 @@ class BookingCircuitBreaker
 
         try {
             $result = app(WhatsAppGateway::class)->send($groupJid, $message);
+            if (! $result->ok) {
+                Cache::forget($alertKey);
 
-            return $result->ok;
+                return false;
+            }
+
+            return true;
         } catch (Throwable $e) {
+            Cache::forget($alertKey);
             report($e);
 
             return false;

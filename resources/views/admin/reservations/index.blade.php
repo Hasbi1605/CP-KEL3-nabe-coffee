@@ -127,8 +127,8 @@
                             <input type="text" id="bulk-selected-reason" name="reason" required minlength="5" maxlength="300" placeholder="Mis. terdeteksi spam / dibatalkan bersama" value="{{ old('mode') === 'selected' ? old('reason') : '' }}" class="w-full rounded-[5px] border border-line bg-white px-3 py-2 text-[13px] text-ink">
                         </div>
                         <label class="inline-flex items-center gap-2 text-[12px] text-ink">
-                            <input type="checkbox" name="notify_customers" value="1" class="rounded-[3px] border-line text-primary">
-                            <span>Kirim email pemberitahuan ke pelanggan (kosongkan bila ini spam)</span>
+                            <input type="checkbox" name="notify_customers" value="1" checked class="rounded-[3px] border-line text-primary">
+                            <span>Kirim email pemberitahuan ke pelanggan (hapus centang bila ini spam)</span>
                         </label>
                         <div>
                             <button type="submit" class="inline-flex h-[36px] items-center rounded-[5px] bg-red px-3.5 text-[12px] font-bold text-white hover:brightness-95 cursor-pointer">Batalkan yang dipilih</button>

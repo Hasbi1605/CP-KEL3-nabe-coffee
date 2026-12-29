@@ -18,7 +18,9 @@ use App\Services\Security\EmailBudgetService;
 use App\Services\WhatsApp\Bot\ReservationPicker;
 use App\Services\WhatsApp\FakeWhatsAppGateway;
 use App\Services\WhatsApp\WhatsAppGateway;
+use App\Services\WhatsApp\WhatsAppGroupCommandHandler;
 use App\Services\WhatsApp\WhatsAppNotificationService;
+use App\Services\WhatsApp\WhatsAppSendResult;
 use App\Support\ClientIp;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
@@ -254,7 +256,7 @@ class SecurityAntiBotAndCircuitBreakerTest extends TestCase
         [$branch, $date] = $this->branchWithSlots(1, quota: 40);
         $creator = app(DatabaseReservationCreator::class);
 
-        // Jatah global 2 sudah tercapai -> auto-eticket pelanggan ditahan di log (Failed), tidak dikirim via Mail.
+        // Jatah global 2 sudah tercapai -> auto-eticket pelanggan DAN email internal cabang ditahan di log (Failed).
         $ticket = $creator->createPending(
             $this->bookingPayload($branch, $date, '09:00', '081277770001', 'pembeli@example.com'),
         );
@@ -262,6 +264,10 @@ class SecurityAntiBotAndCircuitBreakerTest extends TestCase
         Mail::assertNotSent(
             ReservationNotificationMail::class,
             fn (ReservationNotificationMail $mail): bool => $mail->hasTo('pembeli@example.com'),
+        );
+        Mail::assertNotSent(
+            ReservationNotificationMail::class,
+            fn (ReservationNotificationMail $mail): bool => $mail->hasTo('pic@example.com'),
         );
 
         $this->assertDatabaseHas('notification_logs', [
@@ -282,7 +288,7 @@ class SecurityAntiBotAndCircuitBreakerTest extends TestCase
         );
     }
 
-    public function test_cek_status_dibatasi_per_nomor_setelah_5_kali_gagal(): void
+    public function test_cek_status_dibatasi_per_nomor_per_subnet_dan_batas_lintas_ip_lebih_longgar(): void
     {
         $customer = Customer::factory()->create(['phone' => '081288887777']);
         $branch = Branch::factory()->create();
@@ -294,9 +300,9 @@ class SecurityAntiBotAndCircuitBreakerTest extends TestCase
             'reservation_date' => $slot->date,
         ]);
 
-        // 5 kegagalan dari IP berbeda tetap terkena batas per nomor yang dinormalisasi.
+        // 5 kegagalan dari subnet IPv6 yang sama mengunci subnet itu untuk nomor tersebut.
         for ($i = 1; $i <= 5; $i++) {
-            $this->withServerVariables(['REMOTE_ADDR' => "198.51.100.{$i}"])
+            $this->withServerVariables(['REMOTE_ADDR' => "2001:db8:abcd:1111::{$i}"])
                 ->post(route('reservation.status.lookup'), [
                     'reservation_code' => 'NABE-20261201-SALAH'.$i,
                     'phone' => '+62 812-8888-7777',
@@ -305,44 +311,95 @@ class SecurityAntiBotAndCircuitBreakerTest extends TestCase
                 ->assertSessionHas('lookup_error');
         }
 
-        // Percobaan ke-6 walau memakai kode yang benar tetap tertahan oleh lockout nomor sementara.
+        // Pemilik sah dari IP lain tetap bisa masuk walau penyerang gagal 5 kali dari subnet berbeda.
         $this->withServerVariables(['REMOTE_ADDR' => '198.51.100.99'])
             ->post(route('reservation.status.lookup'), [
                 'reservation_code' => $reservation->reservation_code,
                 'phone' => '081288887777',
             ])
             ->assertRedirect(route('reservation.status'))
-            ->assertSessionHas('lookup_error', 'Terlalu banyak percobaan pencarian untuk nomor ini. Coba lagi dalam beberapa menit.');
+            ->assertSessionMissing('lookup_error');
 
-        $this->assertNull(session('verified_reservation_id'));
+        $this->assertSame($reservation->id, session('verified_reservation_id'));
+
+        // Setelah total 15 kegagalan terdistribusi lintas IP, batas global nomor tetap mengunci.
+        for ($i = 6; $i <= 15; $i++) {
+            $this->withServerVariables(['REMOTE_ADDR' => "198.51.100.{$i}"])
+                ->post(route('reservation.status.lookup'), [
+                    'reservation_code' => 'NABE-20261201-BRUTE'.$i,
+                    'phone' => '081288887777',
+                ])
+                ->assertRedirect(route('reservation.status'));
+        }
+
+        $this->withServerVariables(['REMOTE_ADDR' => '198.51.100.200'])
+            ->post(route('reservation.status.lookup'), [
+                'reservation_code' => $reservation->reservation_code,
+                'phone' => '081288887777',
+            ])
+            ->assertRedirect(route('reservation.status'))
+            ->assertSessionHas('lookup_error', 'Terlalu banyak percobaan pencarian untuk nomor ini. Coba lagi dalam beberapa menit.');
     }
 
-    public function test_command_expire_stale_pending_hanya_membatalkan_pending_tanpa_pembayaran_yang_kedaluwarsa(): void
+    public function test_command_expire_stale_pending_melindungi_rombongan_dan_menunggu_dp_serta_mengabari_pelanggan(): void
     {
         $branch = Branch::factory()->create();
         $pastSlot = CapacitySlot::factory()->create(['branch_id' => $branch->id, 'date' => today()->subDay()->toDateString()]);
-        $futureSlot = CapacitySlot::factory()->create(['branch_id' => $branch->id, 'date' => today()->addDays(2)->toDateString()]);
+        $futureSlot = CapacitySlot::factory()->create(['branch_id' => $branch->id, 'date' => today()->addDays(14)->toDateString()]);
 
+        // 1) Jadwal lewat -> dibatalkan senyap tanpa email.
         $stalePast = Reservation::factory()->create([
             'branch_id' => $branch->id,
             'capacity_slot_id' => $pastSlot->id,
             'reservation_date' => $pastSlot->date,
+            'guest_count' => 3,
             'status' => ReservationStatus::Pending,
+            'contact_email' => 'lewat@example.com',
         ]);
 
-        $staleOld = Reservation::factory()->create([
+        // 2) Reguler bayar di outlet (non-prioritas, non-DP) > 24 jam di luar mode lonjakan -> dibatalkan + kirim kabar ke pelanggan.
+        $staleRegular = Reservation::factory()->create([
             'branch_id' => $branch->id,
             'capacity_slot_id' => $futureSlot->id,
             'reservation_date' => $futureSlot->date,
+            'guest_count' => 3,
             'status' => ReservationStatus::Pending,
+            'contact_name' => 'Tamu Reguler',
+            'contact_email' => 'reguler@example.com',
             'created_at' => now()->subHours(25),
         ]);
+        Payment::create([
+            'reservation_id' => $staleRegular->id,
+            'status' => PaymentStatus::NotRequired,
+            'total_amount' => 0,
+            'down_payment_amount' => 0,
+            'paid_amount' => null,
+        ]);
 
-        // Pending > 24 jam tetapi sudah bayar DP -> TIDAK boleh dibatalkan otomatis.
+        // 3) Rombongan 12 tamu untuk 14 hari lagi (menunggu DP) > 24 jam -> TIDAK boleh dibatalkan diam-diam!
+        $highPriorityDp = Reservation::factory()->create([
+            'branch_id' => $branch->id,
+            'capacity_slot_id' => $futureSlot->id,
+            'reservation_date' => $futureSlot->date,
+            'guest_count' => 12,
+            'status' => ReservationStatus::Pending,
+            'contact_email' => 'rombongan@example.com',
+            'created_at' => now()->subHours(25),
+        ]);
+        Payment::create([
+            'reservation_id' => $highPriorityDp->id,
+            'status' => PaymentStatus::AwaitingConfirmation,
+            'total_amount' => 400000,
+            'down_payment_amount' => 120000,
+            'paid_amount' => null,
+        ]);
+
+        // 4) Pending yang sudah mencatat DP -> TIDAK boleh dibatalkan otomatis.
         $paidPending = Reservation::factory()->create([
             'branch_id' => $branch->id,
             'capacity_slot_id' => $futureSlot->id,
             'reservation_date' => $futureSlot->date,
+            'guest_count' => 4,
             'status' => ReservationStatus::Pending,
             'created_at' => now()->subHours(30),
         ]);
@@ -354,22 +411,214 @@ class SecurityAntiBotAndCircuitBreakerTest extends TestCase
             'paid_amount' => 50000,
         ]);
 
-        // Pending baru (< 24 jam & masih 2 hari lagi) -> tetap Pending.
-        $freshPending = Reservation::factory()->create([
-            'branch_id' => $branch->id,
-            'capacity_slot_id' => $futureSlot->id,
-            'reservation_date' => $futureSlot->date,
-            'status' => ReservationStatus::Pending,
-            'created_at' => now()->subMinutes(10),
-        ]);
-
         $this->artisan('app:expire-stale-reservations')->assertExitCode(0);
 
         $this->assertSame(ReservationStatus::Canceled, $stalePast->fresh()->status);
-        $this->assertSame(ReservationStatus::Canceled, $staleOld->fresh()->status);
+        $this->assertSame(ReservationStatus::Canceled, $staleRegular->fresh()->status);
+        $this->assertSame(ReservationStatus::Pending, $highPriorityDp->fresh()->status);
         $this->assertSame(ReservationStatus::Pending, $paidPending->fresh()->status);
-        $this->assertSame(ReservationStatus::Pending, $freshPending->fresh()->status);
-        Mail::assertNothingSent();
+
+        // Pelanggan jadwal mendatang yang dibatalkan dikabari, sementara jadwal lewat tetap senyap.
+        Mail::assertSent(ReservationNotificationMail::class, fn (ReservationNotificationMail $m): bool => $m->hasTo('reguler@example.com'));
+        Mail::assertNotSent(ReservationNotificationMail::class, fn (ReservationNotificationMail $m): bool => $m->hasTo('lewat@example.com'));
+    }
+
+    public function test_kirim_ulang_duplikat_tetap_mengembalikan_tiket_sama_dengan_dua_token_turnstile_berbeda(): void
+    {
+        $this->withCookie(config('session.cookie'), str_repeat('a', 40));
+        [$branch, $date] = $this->branchWithSlots(1, quota: 40);
+
+        config()->set('app.url', 'https://nabecoffe.app');
+        config()->set('services.turnstile.enabled', true);
+        config()->set('services.turnstile.site_key', 'site-key-uji');
+        config()->set('services.turnstile.secret_key', 'secret-uji');
+
+        Http::fake([
+            'challenges.cloudflare.com/*' => Http::sequence()
+                ->push(['success' => true, 'hostname' => 'nabecoffe.app', 'action' => 'reservation'], 200)
+                ->push(['success' => true, 'hostname' => 'nabecoffe.app', 'action' => 'reservation'], 200),
+        ]);
+
+        $payload = $this->bookingPayload($branch, $date, '09:00', '081255551234', 'dobel@example.com');
+
+        $this->post(route('reservation.store'), $payload + ['cf-turnstile-response' => 'token-pertama'])
+            ->assertRedirect(route('reservation.create', ['step' => 6]))
+            ->assertSessionHasNoErrors();
+
+        $firstCode = session('reservation_ticket.code');
+
+        // Kiriman kedua dengan token Turnstile BARU harus cocok sidik jarinya dan langsung mengembalikan tiket sama.
+        $this->post(route('reservation.store'), $payload + ['cf-turnstile-response' => 'token-kedua'])
+            ->assertRedirect(route('reservation.create', ['step' => 6]))
+            ->assertSessionHasNoErrors();
+
+        $this->assertSame(1, Reservation::count());
+        $this->assertSame($firstCode, session('reservation_ticket.code'));
+    }
+
+    public function test_eskalasi_dan_email_cabang_diringkas_saat_circuit_breaker_aktif_serta_peringatan_per_cabang_dan_retry_bila_gateway_gagal(): void
+    {
+        config()->set('services.whatsapp.enabled', true);
+        config()->set('services.whatsapp.admin_group_jid', '120363000000@g.us');
+
+        $attempts = 0;
+        $delivered = [];
+        $flakyGateway = new class($attempts, $delivered) implements WhatsAppGateway
+        {
+            public function __construct(public int &$attempts, public array &$delivered) {}
+
+            public function send(string $to, string $message): WhatsAppSendResult
+            {
+                $this->attempts++;
+                if ($this->attempts === 1) {
+                    return WhatsAppSendResult::failure('503 sementara');
+                }
+
+                $this->delivered[] = ['to' => $to, 'message' => $message];
+
+                return WhatsAppSendResult::success('msg-'.$this->attempts);
+            }
+        };
+        $this->app->instance(WhatsAppGateway::class, $flakyGateway);
+
+        $branchA = Branch::factory()->create(['name' => 'Nabe Coffee Demangan', 'pic_email' => 'demangan@example.com']);
+        $branchB = Branch::factory()->create(['name' => 'Nabe Coffee Soragan', 'pic_email' => 'soragan@example.com']);
+        $date = today()->addDay()->toDateString();
+
+        $slotA = CapacitySlot::create([
+            'branch_id' => $branchA->id, 'date' => $date, 'start_time' => '09:00:00', 'end_time' => '11:00:00', 'max_quota' => 20, 'estimated_walk_in' => 0,
+        ]);
+        $slotB = CapacitySlot::create([
+            'branch_id' => $branchB->id, 'date' => $date, 'start_time' => '09:00:00', 'end_time' => '11:00:00', 'max_quota' => 20, 'estimated_walk_in' => 0,
+        ]);
+
+        // Paksa circuit breaker cabang A aktif; percobaan kirim alert pertama gagal 503 -> kunci dilepas -> percobaan kedua berhasil!
+        Cache::put("booking-circuit-breaker:branch:{$branchA->id}:{$date}", 'Lonjakan cabang A', now()->addHour());
+        $resA = Reservation::factory()->create([
+            'branch_id' => $branchA->id,
+            'capacity_slot_id' => $slotA->id,
+            'reservation_date' => $date,
+            'guest_count' => 12,
+            'status' => ReservationStatus::Pending,
+            'created_at' => now()->subMinutes(20),
+        ]);
+
+        $breaker = app(BookingCircuitBreaker::class);
+        $this->assertFalse($breaker->sendSummaryAlertIfNeeded($resA, 'Lonjakan cabang A', "branch:{$branchA->id}:{$date}"));
+        $this->assertTrue($breaker->sendSummaryAlertIfNeeded($resA, 'Lonjakan cabang A', "branch:{$branchA->id}:{$date}"));
+
+        // Cabang B ikut terpicu -> tetap mendapat peringatan sendiri yang menyebut Soragan!
+        Cache::put("booking-circuit-breaker:branch:{$branchB->id}:{$date}", 'Lonjakan cabang B', now()->addHour());
+        $resB = Reservation::factory()->create([
+            'branch_id' => $branchB->id,
+            'capacity_slot_id' => $slotB->id,
+            'reservation_date' => $date,
+            'guest_count' => 12,
+            'status' => ReservationStatus::Pending,
+            'created_at' => now()->subMinutes(20),
+        ]);
+
+        $this->assertTrue($breaker->sendSummaryAlertIfNeeded($resB, 'Lonjakan cabang B', "branch:{$branchB->id}:{$date}"));
+        $this->assertCount(2, $delivered);
+        $this->assertStringContainsString('Demangan', $delivered[0]['message']);
+        $this->assertStringContainsString('Soragan', $delivered[1]['message']);
+
+        // Eskalasi 15 menit selama circuit breaker aktif tidak mengirim spam WA dan menahan email berlebih.
+        $this->artisan('app:escalate-unconfirmed-reservations')->assertExitCode(0);
+        $this->assertCount(2, $delivered);
+        // Maksimal 1 email internal per cabang per pemicu (tidak meledak bila ada banyak reservasi).
+        $resA2 = Reservation::factory()->create([
+            'branch_id' => $branchA->id,
+            'capacity_slot_id' => $slotA->id,
+            'reservation_date' => $date,
+            'guest_count' => 12,
+            'status' => ReservationStatus::Pending,
+            'created_at' => now()->subMinutes(25),
+        ]);
+        $this->artisan('app:escalate-unconfirmed-reservations')->assertExitCode(0);
+        $this->assertCount(2, $delivered);
+        $this->assertCount(
+            1,
+            Mail::sent(ReservationNotificationMail::class, fn (ReservationNotificationMail $m): bool => $m->hasTo('demangan@example.com')),
+        );
+        $this->assertDatabaseHas('notification_logs', [
+            'reservation_id' => $resA2->id,
+            'channel' => 'email',
+            'status' => NotificationStatus::Failed->value,
+        ]);
+    }
+
+    public function test_expire_stale_pending_memeriksa_ulang_di_dalam_transaksi_agar_tidak_menimpa_konfirmasi_admin(): void
+    {
+        $branch = Branch::factory()->create();
+        $slot = CapacitySlot::factory()->create(['branch_id' => $branch->id, 'date' => today()->subDay()->toDateString()]);
+
+        $first = Reservation::factory()->create([
+            'branch_id' => $branch->id,
+            'capacity_slot_id' => $slot->id,
+            'reservation_date' => $slot->date,
+            'status' => ReservationStatus::Pending,
+        ]);
+        $second = Reservation::factory()->create([
+            'branch_id' => $branch->id,
+            'capacity_slot_id' => $slot->id,
+            'reservation_date' => $slot->date,
+            'status' => ReservationStatus::Pending,
+        ]);
+
+        // Simulasikan admin mengonfirmasi $second tepat saat $first sedang diproses dalam loop command.
+        $hookActive = true;
+        Reservation::updating(function (Reservation $model) use (&$hookActive, $first, $second): void {
+            if ($hookActive && $model->id === $first->id) {
+                $hookActive = false;
+                Reservation::query()->whereKey($second->id)->update(['status' => ReservationStatus::Confirmed->value]);
+            }
+        });
+
+        try {
+            $this->artisan('app:expire-stale-reservations')->assertExitCode(0);
+        } finally {
+            $hookActive = false;
+        }
+
+        $this->assertSame(ReservationStatus::Canceled, $first->fresh()->status);
+        $this->assertSame(ReservationStatus::Confirmed, $second->fresh()->status);
+    }
+
+    public function test_semua_kode_acak_baru_memuat_angka_dan_bot_wa_mengenali_kode_6_karakter_termasuk_tanpa_angka(): void
+    {
+        $date = today()->addDay()->toDateString();
+
+        for ($i = 0; $i < 100; $i++) {
+            $code = Reservation::generateCode($date);
+            $this->assertMatchesRegularExpression(
+                '/^NABE-\d{8}-(?=[A-HJ-NP-Z2-9]{6}$)(?=.*[2-9])(?=.*[A-HJ-NP-Z])[A-HJ-NP-Z2-9]{6}$/',
+                $code,
+            );
+        }
+
+        config()->set('services.whatsapp.enabled', true);
+        config()->set('services.whatsapp.admin_group_jid', '120363000000@g.us');
+
+        $branch = Branch::factory()->create();
+        $slot = CapacitySlot::factory()->create(['branch_id' => $branch->id, 'date' => $date]);
+        $lettersOnly = Reservation::factory()->create([
+            'branch_id' => $branch->id,
+            'capacity_slot_id' => $slot->id,
+            'reservation_date' => $date,
+            'reservation_code' => 'NABE-'.today()->addDay()->format('Ymd').'-ABCDEF',
+            'status' => ReservationStatus::Pending,
+        ]);
+
+        $handler = app(WhatsAppGroupCommandHandler::class);
+        $reply = $handler->handle('120363000000@g.us', '/detail ABCDEF');
+
+        $this->assertTrue($reply['handled']);
+        $this->assertStringContainsString('DETAIL RESERVASI', (string) $reply['reply']);
+        $this->assertStringContainsString($lettersOnly->reservation_code, (string) $reply['reply']);
+
+        $help = $handler->handle('120363000000@g.us', '/bantuan');
+        $this->assertStringContainsString('Akhiran kode:', (string) $help['reply']);
     }
 
     public function test_admin_bulk_cancel_menghormati_isolasi_cabang_dan_melindungi_yang_sudah_bayar(): void

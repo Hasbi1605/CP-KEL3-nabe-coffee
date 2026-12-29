@@ -185,12 +185,20 @@ class WhatsAppGroupCommandHandler
         // Tamu yang jadwalnya sudah lewat masih perlu dilihat atau dicatat kehadirannya.
         $withPast = in_array($command->name, [BotCommand::DETAIL, BotCommand::CHECK_IN, BotCommand::NO_SHOW], true);
 
-        // 4. Akhiran kode reservasi: 3-4 angka lama (mis. 0003) atau 6 karakter acak baru (berisi angka).
-        if (
-            preg_match('/^\d{3,4}$/', $first) === 1
-            || preg_match('/^(?=[A-Z0-9]{6}$)(?=.*\d)[A-Z0-9]{6}$/i', $first) === 1
-        ) {
+        // 4. Akhiran kode reservasi: 3-4 angka lama (mis. 0003) atau 6 karakter acak baru.
+        if (preg_match('/^\d{3,4}$/', $first) === 1) {
             return $this->fromMatches($command, $this->picker->byCodeEnding($first, $withPast), array_slice($words, 1), $first);
+        }
+
+        if (preg_match('/^[A-HJ-NP-Z2-9]{6}$/i', $first) === 1) {
+            $codeMatches = $this->picker->byCodeEnding($first, $withPast);
+            if ($codeMatches->isNotEmpty()) {
+                return $this->fromMatches($command, $codeMatches, array_slice($words, 1), $first);
+            }
+
+            if (preg_match('/\d/', $first) === 1) {
+                return $this->fromMatches($command, $codeMatches, array_slice($words, 1), $first);
+            }
         }
 
         // 5. Nama pelanggan. Alasan batal dan nominal DP ditulis setelah satu kata nama.
@@ -1036,7 +1044,7 @@ class WhatsAppGroupCommandHandler
             BotText::tree([
                 'Nomor: *konfirmasi 2*',
                 'Nama: *detail radit*',
-                '4 angka terakhir kode: *batal 0003*',
+                'Akhiran kode: *batal 7K4M9P* (atau 4 angka lama)',
             ]),
             '',
             '*Lamaran dan kerja sama*',

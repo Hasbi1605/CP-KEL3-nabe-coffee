@@ -40,7 +40,7 @@ class PreventDuplicateReservation
         if (! $lock->get()) {
             return redirect()
                 ->route('reservation.create')
-                ->withInput($request->except('_token'))
+                ->withInput($request->except(['_token', 'cf-turnstile-response', 'website']))
                 ->withErrors(['reservation_time' => 'Permintaan reservasi Anda sedang diproses. Tunggu beberapa detik, lalu tekan Konfirmasi lagi.']);
         }
 
@@ -69,7 +69,9 @@ class PreventDuplicateReservation
 
     private function fingerprint(Request $request): string
     {
-        $input = $request->except('_token');
+        // Keluarkan token sekali pakai (CSRF, Turnstile) & honeypot agar kirim ulang
+        // yang sah tetap cocok ke tiket yang baru terbit.
+        $input = $request->except(['_token', 'cf-turnstile-response', 'website']);
         $this->sortRecursive($input);
 
         return hash('sha256', $request->session()->getId().'|'.json_encode($input));

@@ -39,7 +39,7 @@
             {{-- Tiket contoh ikut terisi saat kode diketik --}}
             <div class="lookup-ticket" aria-hidden="true" data-lookup-ticket>
                 <div class="ticket">
-                    <div class="ticket-top"><p data-lookup-code data-sample="NABE-20261201-0001">NABE-20261201-0001</p></div>
+                    <div class="ticket-top"><p data-lookup-code data-sample="NABE-20261201-7K4M9P">NABE-20261201-7K4M9P</p></div>
                     <div class="ticket-tear"></div>
                     <div class="ticket-body"><p data-lookup-date></p></div>
                 </div>
@@ -63,7 +63,7 @@
                     <x-input
                         name="reservation_code"
                         label="Kode reservasi, lamaran, atau pengajuan"
-                        placeholder="NABE-20261201-0001"
+                        placeholder="NABE-20261201-7K4M9P"
                         :value="old('reservation_code', $reservation?->reservation_code ?? '')"
                         required
                         autocomplete="off"

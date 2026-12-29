@@ -34,6 +34,9 @@ class ReservationMessageTemplates
             $lines[] = 'Untuk mempercepat konfirmasi, silakan selesaikan DP/pembayaran dan kirim bukti transfer melalui WhatsApp admin cabang.';
         }
 
+        $lines[] = '';
+        $lines[] = 'Reservasi yang belum dikonfirmasi hingga 2 jam sebelum jadwal kunjungan dapat dilepaskan otomatis agar kursi tersedia kembali.';
+
         return implode("\n", [
             ...$lines,
             '',

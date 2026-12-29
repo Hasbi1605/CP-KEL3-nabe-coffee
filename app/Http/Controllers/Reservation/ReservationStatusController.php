@@ -8,6 +8,7 @@ use App\Http\Requests\Reservation\ReservationLookupRequest;
 use App\Services\Reservation\ReservationStatusService;
 use App\Services\SubmissionStatusService;
 use App\Services\WhatsApp\WaMeLink;
+use App\Support\ClientIp;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\RateLimiter;
@@ -17,7 +18,9 @@ class ReservationStatusController extends Controller
 {
     private const SESSION_KEYS = ['verified_reservation_id', 'verified_reservation_code', 'verified_submission'];
 
-    private const MAX_PHONE_LOOKUP_FAILURES = 5;
+    private const MAX_PHONE_SUBNET_FAILURES = 5;
+
+    private const MAX_PHONE_GLOBAL_FAILURES = 15;
 
     private const PHONE_LOOKUP_DECAY_SECONDS = 900;
 
@@ -56,9 +59,9 @@ class ReservationStatusController extends Controller
     public function lookup(ReservationLookupRequest $request): RedirectResponse
     {
         $validated = $request->validated();
-        $phoneKey = $this->phoneLookupThrottleKey((string) $validated['phone']);
+        $throttleKeys = $this->phoneLookupThrottleKeys((string) $validated['phone'], $request->ip());
 
-        if ($phoneKey !== null && RateLimiter::tooManyAttempts($phoneKey, self::MAX_PHONE_LOOKUP_FAILURES)) {
+        if ($this->isPhoneLookupLocked($throttleKeys)) {
             $request->session()->forget(self::SESSION_KEYS);
 
             return redirect()
@@ -68,7 +71,7 @@ class ReservationStatusController extends Controller
         }
 
         if ($this->submissionService->handles((string) $validated['reservation_code'])) {
-            return $this->lookupSubmission($request, $phoneKey);
+            return $this->lookupSubmission($request, $throttleKeys);
         }
 
         $request->session()->forget('verified_submission');
@@ -78,9 +81,7 @@ class ReservationStatusController extends Controller
         );
 
         if ($reservation === null) {
-            if ($phoneKey !== null) {
-                RateLimiter::hit($phoneKey, self::PHONE_LOOKUP_DECAY_SECONDS);
-            }
+            $this->hitPhoneLookup($throttleKeys);
 
             $request->session()->forget(['verified_reservation_id', 'verified_reservation_code']);
 
@@ -90,9 +91,7 @@ class ReservationStatusController extends Controller
                 ->with('lookup_error', 'Data reservasi tidak ditemukan. Periksa kembali kode reservasi dan nomor WhatsApp Anda.');
         }
 
-        if ($phoneKey !== null) {
-            RateLimiter::clear($phoneKey);
-        }
+        $this->clearPhoneLookup($throttleKeys);
 
         $request->session()->put([
             'verified_reservation_id' => $reservation->id,
@@ -102,7 +101,10 @@ class ReservationStatusController extends Controller
         return redirect()->route('reservation.status');
     }
 
-    private function lookupSubmission(ReservationLookupRequest $request, ?string $phoneKey = null): RedirectResponse
+    /**
+     * @param  array{subnet: ?string, global: ?string}  $throttleKeys
+     */
+    private function lookupSubmission(ReservationLookupRequest $request, array $throttleKeys = ['subnet' => null, 'global' => null]): RedirectResponse
     {
         $record = $this->submissionService->findVerified(
             (string) $request->validated('reservation_code'),
@@ -111,9 +113,7 @@ class ReservationStatusController extends Controller
         $request->session()->forget(self::SESSION_KEYS);
 
         if ($record === null) {
-            if ($phoneKey !== null) {
-                RateLimiter::hit($phoneKey, self::PHONE_LOOKUP_DECAY_SECONDS);
-            }
+            $this->hitPhoneLookup($throttleKeys);
 
             return redirect()
                 ->route('reservation.status')
@@ -121,24 +121,64 @@ class ReservationStatusController extends Controller
                 ->with('lookup_error', 'Data tidak ditemukan. Periksa kembali kode dan nomor WhatsApp Anda.');
         }
 
-        if ($phoneKey !== null) {
-            RateLimiter::clear($phoneKey);
-        }
+        $this->clearPhoneLookup($throttleKeys);
 
         $request->session()->put('verified_submission', ['id' => $record->id, 'code' => $record->code]);
 
         return redirect()->route('reservation.status');
     }
 
-    private function phoneLookupThrottleKey(string $phone): ?string
+    /**
+     * @return array{subnet: ?string, global: ?string}
+     */
+    private function phoneLookupThrottleKeys(string $phone, ?string $ip): array
     {
         $normalized = WaMeLink::normalizePhone($phone);
 
         if ($normalized === '') {
-            return null;
+            return ['subnet' => null, 'global' => null];
         }
 
-        return 'status-lookup-phone|'.hash('sha256', $normalized);
+        $phoneHash = hash('sha256', $normalized);
+        $subnet = ClientIp::subnetKey($ip);
+
+        return [
+            'subnet' => "status-lookup-phone-subnet|{$phoneHash}|{$subnet}",
+            'global' => "status-lookup-phone-global|{$phoneHash}",
+        ];
+    }
+
+    /**
+     * @param  array{subnet: ?string, global: ?string}  $keys
+     */
+    private function isPhoneLookupLocked(array $keys): bool
+    {
+        return ($keys['subnet'] !== null && RateLimiter::tooManyAttempts($keys['subnet'], self::MAX_PHONE_SUBNET_FAILURES))
+            || ($keys['global'] !== null && RateLimiter::tooManyAttempts($keys['global'], self::MAX_PHONE_GLOBAL_FAILURES));
+    }
+
+    /**
+     * @param  array{subnet: ?string, global: ?string}  $keys
+     */
+    private function hitPhoneLookup(array $keys): void
+    {
+        if ($keys['subnet'] !== null) {
+            RateLimiter::hit($keys['subnet'], self::PHONE_LOOKUP_DECAY_SECONDS);
+        }
+
+        if ($keys['global'] !== null) {
+            RateLimiter::hit($keys['global'], self::PHONE_LOOKUP_DECAY_SECONDS);
+        }
+    }
+
+    /**
+     * @param  array{subnet: ?string, global: ?string}  $keys
+     */
+    private function clearPhoneLookup(array $keys): void
+    {
+        if ($keys['subnet'] !== null) {
+            RateLimiter::clear($keys['subnet']);
+        }
     }
 
     public function reschedule(CustomerReservationRescheduleRequest $request): RedirectResponse

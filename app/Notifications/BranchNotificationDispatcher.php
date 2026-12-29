@@ -9,6 +9,7 @@ use App\Jobs\SendBranchWhatsAppNotification;
 use App\Models\Branch;
 use App\Models\NotificationLog;
 use App\Models\Reservation;
+use App\Services\Reservation\BookingCircuitBreaker;
 use App\Services\WhatsApp\WhatsAppBotSettingsService;
 use Throwable;
 
@@ -99,6 +100,23 @@ class BranchNotificationDispatcher
             );
         }
 
+        $isBurstKind = in_array($kind, [
+            ReservationNotificationKind::NEW_RESERVATION,
+            ReservationNotificationKind::HIGH_PRIORITY,
+            ReservationNotificationKind::ESCALATION,
+        ], true);
+        $circuitBreaker = app(BookingCircuitBreaker::class);
+        $reservationDate = $reservation->reservation_date?->toDateString() ?? today()->toDateString();
+        $activeScope = $isBurstKind ? $circuitBreaker->activeAlertScope((int) $branch->id, $reservationDate) : null;
+        $circuitActive = $activeScope !== null;
+
+        if ($circuitActive) {
+            $context = array_merge($context, [
+                'circuit_breaker_active' => true,
+                'circuit_scope' => $activeScope['scope'],
+            ]);
+        }
+
         $picEmail = trim((string) ($branch->pic_email ?? ''));
         $this->dispatchForChannel(
             $reservation,
@@ -113,7 +131,11 @@ class BranchNotificationDispatcher
 
         $adminGroupJid = $this->resolveWhatsAppAdminGroupJid();
         $whatsappActive = (bool) config('services.whatsapp.enabled', false);
-        $skipWhatsApp = ($context['skip_whatsapp_group'] ?? false) === true;
+        $skipWhatsApp = ($context['skip_whatsapp_group'] ?? false) === true || $circuitActive;
+
+        if ($circuitActive && ($adminGroupJid !== '' || $whatsappActive)) {
+            $circuitBreaker->sendSummaryAlertIfNeeded($reservation, $activeScope['reason'], $activeScope['scope']);
+        }
 
         if (! $skipWhatsApp && ($adminGroupJid !== '' || $whatsappActive)) {
             $whatsappBody = ReservationNotificationMessage::whatsappGroupBody($reservation, $kind, $context);

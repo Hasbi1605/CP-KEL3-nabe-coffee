@@ -44,6 +44,57 @@ class EmailBudgetService
         return ['allowed' => true, 'reason' => null];
     }
 
+    /**
+     * Cek jatah untuk email internal cabang (reservasi baru, prioritas tinggi, eskalasi).
+     * Bila batas lunak global tercapai atau lonjakan sedang aktif (di luar 1 email ringkas
+     * pertama per cabang+pemicu), email per reservasi ditunda agar kuota Resend tidak habis.
+     *
+     * @return array{allowed: bool, reason: ?string, circuit_slot_key: ?string}
+     */
+    public function checkInternalBranchEmail(
+        string $kind,
+        int $branchId,
+        bool $circuitBreakerActive = false,
+        ?string $circuitScope = null,
+    ): array {
+        if (! in_array($kind, ['new_reservation', 'high_priority', 'escalation'], true)) {
+            return ['allowed' => true, 'reason' => null, 'circuit_slot_key' => null];
+        }
+
+        $dailySoftLimit = $this->dailySoftLimit();
+        if ($dailySoftLimit > 0 && $this->globalSentToday() >= $dailySoftLimit) {
+            return [
+                'allowed' => false,
+                'reason' => 'Jatah email harian sistem sudah tercapai; notifikasi internal diringkas di dashboard admin.',
+                'circuit_slot_key' => null,
+            ];
+        }
+
+        if ($circuitBreakerActive) {
+            $ttlMinutes = max(5, (int) config('services.booking_protection.circuit_breaker_ttl_minutes', 60));
+            $slotKey = 'email-budget:cb-branch-email:'.$branchId.':'.($circuitScope ?: 'global');
+
+            if (! Cache::add($slotKey, true, now()->addMinutes($ttlMinutes))) {
+                return [
+                    'allowed' => false,
+                    'reason' => 'Mode pengaman lonjakan aktif; email internal per reservasi diringkas agar kuota email tetap aman.',
+                    'circuit_slot_key' => null,
+                ];
+            }
+
+            return ['allowed' => true, 'reason' => null, 'circuit_slot_key' => $slotKey];
+        }
+
+        return ['allowed' => true, 'reason' => null, 'circuit_slot_key' => null];
+    }
+
+    public function releaseSlot(?string $slotKey): void
+    {
+        if (is_string($slotKey) && $slotKey !== '') {
+            Cache::forget($slotKey);
+        }
+    }
+
     public function recordSent(string $email, bool $countForRecipient = true): void
     {
         $globalKey = $this->globalKey();

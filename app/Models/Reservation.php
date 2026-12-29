@@ -61,15 +61,28 @@ class Reservation extends Model
 
     private static function randomCodeSuffix(int $length): string
     {
-        $alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-        $maxIndex = strlen($alphabet) - 1;
-        $suffix = '';
+        $letters = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
+        $digits = '23456789';
+        $alphabet = $letters.$digits;
 
-        for ($i = 0; $i < $length; $i++) {
-            $suffix .= $alphabet[random_int(0, $maxIndex)];
+        // Pastikan selalu memuat minimal 1 huruf dan 1 angka agar mudah dibedakan dari
+        // nama pelanggan di bot WhatsApp sekaligus tetap berentropi tinggi.
+        $chars = [
+            $letters[random_int(0, strlen($letters) - 1)],
+            $digits[random_int(0, strlen($digits) - 1)],
+        ];
+
+        $maxIndex = strlen($alphabet) - 1;
+        for ($i = 2; $i < $length; $i++) {
+            $chars[] = $alphabet[random_int(0, $maxIndex)];
         }
 
-        return $suffix;
+        for ($i = count($chars) - 1; $i > 0; $i--) {
+            $j = random_int(0, $i);
+            [$chars[$i], $chars[$j]] = [$chars[$j], $chars[$i]];
+        }
+
+        return implode('', $chars);
     }
 
     public function customer()
