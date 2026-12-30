@@ -10,41 +10,47 @@ Capstone Project Kelompok 3, Program Studi Sistem Informasi, Fakultas Teknologi 
 
 ## Fitur utama
 
-**Sisi pelanggan (web publik)**
+**Sisi pelanggan (web publik, tanpa login)**
 - Company profile: landing page, galeri, visi-misi, info 4 cabang + Google Maps
 - Katalog menu dengan kategori, filter harga, label *Terlaris*, dan penanda promo
 - Reservasi multi-cabang dengan cek sisa kuota real-time dan 3 alternatif otomatis saat penuh
 - Pre-order menu dengan DP/pelunasan yang diselesaikan melalui WhatsApp admin (website tidak memproses pembayaran), atau order langsung di outlet
 - Cek status reservasi, ubah jadwal, dan pembatalan dengan kode reservasi + nomor WhatsApp
-- Chatbot 24/7 untuk rekomendasi menu, promo, jam, lokasi, dan status reservasi
+- Chatbot 24/7 (*Nabe Buddy*) untuk rekomendasi menu, promo, jam, lokasi, dan status reservasi
+- Halaman Karier (`/career`) serta Partnership & Proposal (`/partnership`) lengkap dengan unggahan CV/lampiran PDF privat dan cek status pengajuan
 
 **Sisi manajemen (admin panel)**
-- Login Owner dan Admin Cabang, dengan data terisolasi per cabang
+- Login Owner dan Admin Cabang wajib **2FA Google Authenticator (TOTP)**, dengan data terisolasi per cabang
 - Data master cabang, menu, dan kuota, serta CMS konten dan promosi
-- Kelola status reservasi (Confirmed, Canceled, Rescheduled, Completed) dan penandaan pembayaran manual dari verifikasi WhatsApp
+- Kelola status reservasi (Confirmed, Canceled, Rescheduled, Completed, Hybrid Auto-Confirm) dan penandaan pembayaran manual dari verifikasi WhatsApp
 - Konfigurasi acuan DP Owner (wajib/opsional, persen/nominal) tanpa payment gateway
-- Dashboard analitik, heatmap jam sibuk, ranking menu, dan daftar risiko no-show
-- Notifikasi ke satu grup WhatsApp admin dan email per cabang, dengan perintah bot di grup seperti `/hariini`, `/konfirmasi <kode reservasi>`, `/batal <kode reservasi>`
+- Dashboard analitik, heatmap jam sibuk, ranking menu (forecasting), dan daftar risiko no-show
+- Manajemen lowongan & pelamar Karier (khusus Owner), kotak masuk Partnership & Proposal, serta panel **Bot WhatsApp** (`/admin/whatsapp-bot`)
+- Notifikasi ke satu grup WhatsApp admin (Baileys, 16 perintah natural) dan email cabang, dengan email (Resend SMTP) sebagai kanal utama ke pelanggan
 
-## Stack
+## Stack & dokumentasi teknis
 
-Laravel 12 (PHP 8.2+) · MySQL · Blade + Tailwind CSS 4 + Vite · FastAPI Python · Node.js Baileys
+Laravel 12 (PHP 8.2/8.3) · MySQL 8 · Blade + Tailwind CSS 4 + Vite 7 · FastAPI + scikit-learn (Python 3.11/3.12) · Node.js Baileys · Nginx + PHP-FPM + Systemd
 
-Panduan menjalankan semua service, queue/scheduler, bot WhatsApp, email, dan deployment: [docs/operasional.md](docs/operasional.md). Catatan integrasi final: [docs/integrasi-akhir.md](docs/integrasi-akhir.md). Status UAT dan batasan rilis: [docs/uat-akhir.md](docs/uat-akhir.md).
+- Panduan setup lokal, semua service, queue/scheduler, & deployment VPS: [docs/operasional.md](docs/operasional.md) & [deploy/ec2-1gb/README.md](deploy/ec2-1gb/README.md)
+- Modul AI (chatbot NLP, forecasting menu, skor no-show): [ai/README.md](ai/README.md) & [docs/forecasting-no-show.md](docs/forecasting-no-show.md)
+- Bot grup WhatsApp admin (Baileys): [docs/whatsapp-baileys.md](docs/whatsapp-baileys.md) & [whatsapp-service/README.md](whatsapp-service/README.md)
+- Catatan integrasi & UAT akhir: [docs/integrasi-akhir.md](docs/integrasi-akhir.md) & [docs/uat-akhir.md](docs/uat-akhir.md)
 
 ## Menjalankan secara lokal
 
 ### Prasyarat
-- PHP 8.2+ dan Composer
-- Node.js 20+ dan npm
+- PHP 8.2+ (disarankan 8.3 beserta ekstensi `gd` WebP & `exif`) dan Composer
+- Node.js 20+ (atau 22 LTS) dan npm
+- Python 3.11+ (opsional untuk service AI FastAPI penuh; Laravel punya fallback lokal)
 - MySQL 8 (atau MariaDB 10.6+)
 - Git
 
 ### Langkah
 
 ```bash
-git clone https://github.com/Hasbi1605/nabe-coffee.git
-cd nabe-coffee
+git clone https://github.com/Hasbi1605/CP-KEL3-nabe-coffee.git
+cd CP-KEL3-nabe-coffee
 ```
 
 1. Buat database kosong bernama `nabe_coffee_db` di MySQL.
@@ -80,13 +86,15 @@ Untuk menjalankan FastAPI, Baileys, email, queue produksi, dan scheduler secara 
 ## Struktur folder penting
 
 ```
-app/            Kode Laravel (Models, Http, Services, Notifications, ...)
-ai/             Service Python untuk modul AI (chatbot, forecasting, no-show)
-database/       Migration, seeder, factory
-docs/           Dokumen proyek (PRD)
-resources/      View Blade, CSS, JS
-routes/         Definisi route
-tests/          Feature & Unit test
+app/               Kode Laravel (Models, Http, Services, Policies, Notifications, ...)
+ai/                Service Python FastAPI (chatbot NLP, forecasting menu, skor no-show)
+whatsapp-service/  Gateway Node.js Baileys untuk bot 1 grup WhatsApp admin
+database/          Migration (29 berkas), seeder, factory
+deploy/            Template konfigurasi deployment VPS Ubuntu (Nginx, PHP-FPM, MySQL, Supervisor)
+docs/              Dokumentasi proyek (PRD, operasional, Baileys, forecasting, integrasi, UAT)
+resources/         View Blade, Tailwind CSS 4, JS
+routes/            Definisi route web dan jadwal scheduler (console.php)
+tests/             Feature & Unit test
 ```
 
 ## Tim

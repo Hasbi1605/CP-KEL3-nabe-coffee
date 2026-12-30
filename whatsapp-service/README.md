@@ -10,7 +10,7 @@ lintas semua cabang** Nabe Coffee (tugas 7.1/7.2/7.3). Keputusan PM 25 Des 2026:
   dan ringkasan harian 08.00 WIB) serta meneruskan pesan teks admin ke
   webhook Laravel (`POST /whatsapp/webhook`).
 
-Dokumentasi lengkap (pairing QR, ambil JID grup `@g.us`, 9 perintah admin,
+Dokumentasi lengkap (pairing QR, ambil JID grup `@g.us`, 16 perintah natural admin,
 logout/recovery, risiko Baileys): [docs/whatsapp-baileys.md](../docs/whatsapp-baileys.md).
 
 ## Menjalankan
