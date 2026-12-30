@@ -1,6 +1,6 @@
-# Panduan Deployment AWS EC2 Free Tier (1 GiB RAM) — Nabe Coffee
+# Panduan Deployment VPS Ubuntu Hemat Memori (1 GiB RAM) — Nabe Coffee
 
-Folder ini berisi template konfigurasi siap pakai untuk menjalankan seluruh stack Nabe Coffee (**Nginx + PHP-FPM + MySQL 8 + Queue Worker + FastAPI AI + Baileys WhatsApp**) secara stabil pada **Ubuntu EC2 t2.micro / t3.micro (1 GiB RAM)**.
+Folder ini berisi template konfigurasi siap pakai untuk menjalankan seluruh stack Nabe Coffee (**Nginx + PHP-FPM + MySQL 8 + Queue Worker + FastAPI AI + Baileys WhatsApp**) langsung di peladen tanpa Docker pada **VPS Ubuntu 22.04/24.04 (termasuk AWS EC2 `t2.micro` / `t3.micro` 1 GiB RAM)**. Untuk server dengan RAM lebih lega, layanan latar belakang dapat pula dijalankan memakai unit **Systemd**.
 
 ## 1. Anggaran Memori (1 GiB RAM + 2 GiB Swap)
 
@@ -39,8 +39,8 @@ sudo sysctl vm.swappiness=20
    * * * * * cd /var/www/nabe-coffee && php artisan schedule:run >> /dev/null 2>&1
    ```
 6. Di `.env` produksi, pastikan:
-   - `APP_ENV=production`, `APP_DEBUG=false`, `APP_TIMEZONE=Asia/Jakarta`
-   - `LOG_STACK=daily`
-   - `SESSION_SECURE_COOKIE=true` (setelah HTTPS aktif)
-   - `TELEGRAM_WEBHOOK_SECRET`, `WHATSAPP_GATEWAY_SECRET`, `WHATSAPP_WEBHOOK_SECRET`, dan `PYTHON_AI_SERVICE_SECRET` terisi nilai acak kuat.
+   - `APP_ENV=production`, `APP_DEBUG=false`, `APP_TIMEZONE=Asia/Jakarta`, dan `APP_URL=https://<domain-vps>` (harus cocok persis dengan host Nginx karena middleware `trustHosts`).
+   - `LOG_STACK=daily` dan `SESSION_SECURE_COOKIE=true` (setelah HTTPS aktif).
+   - `SEED_OWNER_EMAIL`, `SEED_OWNER_PASSWORD`, dan `SEED_BRANCH_ADMIN_PASSWORD` diisi sebelum menjalankan `php artisan db:seed --force` agar akun Owner & 4 Admin Cabang dibuat (login pertama otomatis membuka aktivasi 2FA Google Authenticator).
+   - `WHATSAPP_GATEWAY_SECRET`, `WHATSAPP_WEBHOOK_SECRET`, dan `PYTHON_AI_SERVICE_SECRET` terisi nilai acak kuat (`openssl rand -hex 32`). Set `TELEGRAM_ENABLED=false` (cadangan) dan `TURNSTILE_ENABLED=false` bila belum mendaftarkan domain baru di Cloudflare Turnstile.
    - Jalankan `php artisan storage:link && php artisan config:cache && php artisan route:cache && php artisan view:cache`.

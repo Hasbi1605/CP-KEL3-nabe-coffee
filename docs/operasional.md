@@ -1,20 +1,21 @@
 # Panduan Operasional Nabe Coffee
 
 Panduan ini dipakai pengembang/operator untuk menjalankan seluruh sistem
-secara lokal dan menyiapkan deployment EC2. Nilai rahasia selalu berada
-di file `.env` server atau environment process manager; jangan pernah
-menulis token/password asli ke repository.
+secara lokal dan menyiapkan deployment VPS Ubuntu (termasuk profil hemat
+memori 1 GiB RAM). Nilai rahasia selalu berada di file `.env` server atau
+environment process manager; jangan pernah menulis token/password asli ke
+repository.
 
 ## 1. Arsitektur proses
 
 | Proses | Teknologi | Port default | Wajib |
 |---|---|---:|---|
-| Website + API internal | Laravel 12, Blade, Vite | 8000 lokal | Ya |
-| Database | MySQL | 3306 | Ya |
-| Service AI | FastAPI + Uvicorn 1 worker | 5000 | Untuk AI penuh; Laravel punya fallback |
-| Gateway WhatsApp | Node.js + Baileys | 3001 loopback | Untuk e-tiket otomatis; fallback `wa.me` tersedia |
-| Queue | Laravel queue worker | - | Ya untuk notifikasi/e-tiket |
-| Scheduler | Laravel scheduler tiap menit | - | Ya untuk H-1 dan eskalasi |
+| Website + API internal | Laravel 12, Blade, Vite | 8000 lokal / Nginx 80 & 443 | Ya |
+| Database | MySQL 8 | 3306 | Ya |
+| Service AI | FastAPI + Uvicorn 1 worker | 5000 loopback | Untuk AI penuh; Laravel punya fallback |
+| Gateway WhatsApp | Node.js + Baileys | 3001 loopback | Opsional (khusus 1 grup admin); e-tiket pelanggan lewat Email |
+| Queue | Laravel queue worker | - | Ya untuk email & notifikasi |
+| Scheduler | Laravel scheduler tiap menit | - | Ya untuk forecasting, H-1, digest, eskalasi, & expire pending |
 
 ## 2. Setup lokal lengkap
 
@@ -97,18 +98,23 @@ Laravel tidak mengirim WhatsApp langsung; ia memanggil gateway Node.
 
 ```bash
 cd whatsapp-service
-npm ci
+npm ci --omit=dev
 WHATSAPP_SECRET="<samakan-dengan-WHATSAPP_GATEWAY_SECRET>" \
 WHATSAPP_WEBHOOK_SECRET="<samakan-dengan-WHATSAPP_WEBHOOK_SECRET>" \
+WHATSAPP_ADMIN_GROUP_JID="<id-grup-admin>@g.us" \
+WHATSAPP_COMMAND_WEBHOOK_URL="http://127.0.0.1:8000/whatsapp/webhook" \
 BAILEYS_ENABLED=true \
 WHATSAPP_HOST=127.0.0.1 \
 PORT=3001 \
 npm start
 ```
 
-Pairing pertama menampilkan QR di terminal. Session tersimpan di
-`whatsapp-service/auth_info/` dan sudah diabaikan Git. Jangan salin
-folder session ke repo, issue, chat publik, atau storage bersama.
+Pairing QR dilakukan langsung dari dashboard Owner **`/admin/whatsapp-bot`**
+(cetak QR di terminal nonaktif secara default agar QR tidak masuk log; aktifkan
+hanya di lokal dengan `WHATSAPP_PRINT_TERMINAL_QR=true`). Session tersimpan di
+`whatsapp-service/auth_info/` (atau `AUTH_DIR`) dan state grup di
+`WHATSAPP_STATE_FILE` — keduanya diabaikan Git. Jangan salin folder session ke
+repo, issue, chat publik, atau storage bersama.
 
 Konfigurasi Laravel:
 
@@ -117,6 +123,8 @@ WHATSAPP_ENABLED=true
 WHATSAPP_GATEWAY_URL=http://127.0.0.1:3001
 WHATSAPP_GATEWAY_SECRET=<secret-gateway-masuk>
 WHATSAPP_WEBHOOK_SECRET=<secret-webhook-keluar-terpisah>
+WHATSAPP_ADMIN_GROUP_JID=<id-grup-admin>@g.us
+WHATSAPP_COMMAND_WEBHOOK_URL=http://127.0.0.1:8000/whatsapp/webhook
 WHATSAPP_GATEWAY_HOST=127.0.0.1
 WHATSAPP_TIMEOUT=5
 WHATSAPP_FAKE_GATEWAY=false
@@ -157,11 +165,15 @@ php artisan queue:work --tries=3
 php artisan schedule:work # lokal; produksi gunakan cron schedule:run tiap menit
 ```
 
-Jadwal penting:
+Jadwal penting (`routes/console.php`):
 
-- `app:send-h1-reminders` setiap 07:00.
+- `ai:forecast --horizon=7` setiap 06:30 WIB (sinkronisasi ranking forecasting menu harian).
+- `app:send-h1-reminders` setiap 07:00 WIB (pengingat H-1 ke email pelanggan).
+- `app:send-daily-digest` setiap 08:00 WIB (ringkasan jadwal harian ke admin).
 - `app:escalate-unconfirmed-reservations` setiap menit untuk prioritas
   tinggi yang belum dikonfirmasi setelah 15 menit.
+- `app:expire-stale-reservations` setiap 15 menit untuk melepaskan kuota
+  reservasi `pending` tanpa pembayaran yang kedaluwarsa.
 
 ## 6. Data dan konfigurasi bisnis
 
@@ -195,22 +207,26 @@ Periksa juga:
 - `/up`, `/`, `/menu`, `/reservasi`, `/status`, dan `/login` menjawab.
 - FastAPI `/health` menjawab bila AI diaktifkan.
 
-## 8. Catatan deployment EC2 Free Tier
+## 8. Catatan deployment VPS Ubuntu (termasuk profil 1 GiB RAM)
 
-Target PRD adalah Ubuntu EC2 1 GiB. Gunakan template siap pakai pada
-`deploy/ec2-1gb/` (Nginx, Supervisor, tuning MySQL 128 MiB, PHP-FPM
-`ondemand max_children=3`, Uvicorn 1 worker, Baileys `--max-old-space-size=160`,
-dan panduan swap 2 GiB). Build aset di mesin pengembangan/CI bila memori build
-sempit. Simpan `.env` hanya di server, aktifkan `SESSION_SECURE_COOKIE=true` &
-`LOG_STACK=daily`, batasi gateway Baileys & FastAPI pada loopback dengan shared
-secret, dan pantau RAM/log. Backup
-database dan konfigurasi dilakukan di luar repository.
+Deployment produksi berjalan langsung pada VPS Ubuntu menggunakan
+**Nginx + PHP 8.3-FPM + MySQL 8 + Systemd (atau Supervisor) + FastAPI +
+Baileys** tanpa Docker (instalasi produksi aktif berjalan di
+`https://nabecoffe.app`). Untuk VPS hemat memori 1 GiB RAM (seperti target
+awal EC2 Free Tier), gunakan template pada `deploy/ec2-1gb/` (Nginx dengan
+blokir `/storage/app/private` & `^/storage/.*\.php$`, batas unggahan `16m`/PHP
+`12M`, Supervisor, tuning MySQL 128 MiB, PHP-FPM `ondemand max_children=3`,
+Uvicorn 1 worker, Baileys `--max-old-space-size=160`, dan panduan swap 2 GiB).
+Build aset di mesin pengembangan/CI bila memori build sempit. Simpan `.env`
+hanya di server, pastikan `APP_URL` persis sama dengan domain VPS (middleware
+`trustHosts`), aktifkan `SESSION_SECURE_COOKIE=true` & `LOG_STACK=daily`,
+batasi gateway Baileys & FastAPI pada loopback dengan shared secret, dan
+pantau RAM/log. Backup database dan konfigurasi dilakukan di luar repository.
 
-Foto unggahan admin diubah ke WebP oleh PHP, jadi server butuh ekstensi `gd`
-(dengan dukungan WebP) dan `exif`. Tanpa `gd`, foto tetap tersimpan dalam format
-aslinya. Untuk mengubah unggahan lama, cadangkan database lalu jalankan sekali
-`php artisan photos:webp` (aman diulang).
+Foto unggahan admin diubah ke WebP oleh PHP, jadi server butuh ekstensi
+`php8.3-gd` (dukungan WebP) dan `exif` (tersedia bawaan di `php8.3-common`).
+Tanpa `gd`, foto tetap tersimpan dalam format aslinya. Untuk mengubah unggahan
+lama, cadangkan database lalu jalankan sekali `php artisan photos:webp` (aman
+diulang).
 
-Panduan ini menyiapkan deployment, tetapi tidak mengklaim server
-produksi sudah dipasang. Status UAT dan pemeriksaan manual ada di
-`docs/uat-akhir.md`.
+Status pengujian dan catatan pemeriksaan manual ada di `docs/uat-akhir.md`.
