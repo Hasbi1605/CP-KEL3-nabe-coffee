@@ -2,6 +2,8 @@
 
 namespace App\Providers;
 
+use App\Services\Branch\BranchCatalog;
+use App\Services\Menu\HomepageContentService;
 use App\Services\Reservation\Contracts\ReservationCreatorInterface;
 use App\Services\Reservation\Contracts\SlotAlternativeServiceInterface;
 use App\Services\Reservation\Contracts\SlotAvailabilityServiceInterface;
@@ -29,6 +31,8 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
+        $this->app->scoped(BranchCatalog::class);
+        $this->app->scoped(HomepageContentService::class);
         $this->app->bind(SlotAvailabilityServiceInterface::class, SlotAvailabilityService::class);
         $this->app->bind(SlotAlternativeServiceInterface::class, SlotAlternativeServiceAdapter::class);
         $this->app->bind(ReservationCreatorInterface::class, DatabaseReservationCreator::class);

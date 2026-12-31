@@ -100,8 +100,22 @@ refreshPicks();
 /* ---------- Pre-order: tombol kategori menempel di bawah header ---------- */
 const tabs = $('preorder-category-filter');
 const bar = tabs.parentElement;
-const isStuck = () => bar.offsetParent && bar.getBoundingClientRect().top <= parseFloat(getComputedStyle(bar).top) + 1;
-addEventListener('scroll', () => bar.classList.toggle('is-stuck', isStuck()), { passive: true });
+let barEdge;
+let barObserver;
+function watchPreorderBar() {
+    if (!bar.offsetHeight) return;
+    const top = parseFloat(getComputedStyle(bar).top) + 1;
+    if (top === barEdge && barObserver) return;
+    barEdge = top;
+    barObserver?.disconnect();
+    barObserver = new IntersectionObserver(([entry]) => {
+        bar.classList.toggle('is-stuck', entry.boundingClientRect.top <= barEdge && entry.boundingClientRect.height > 0);
+    }, { rootMargin: `${-barEdge}px 0px 0px`, threshold: 1 });
+    barObserver.observe(bar);
+}
+new ResizeObserver(watchPreorderBar).observe(bar);
+addEventListener('resize', watchPreorderBar, { passive: true });
+watchPreorderBar();
 tabs.addEventListener('click', event => {
     const chip = event.target.closest('button');
     if (!chip) return;

@@ -249,7 +249,7 @@
                         <div class="gallery-column">
                             @foreach ($column as $file => $caption)
                                 <a href="{{ App\Services\Media\ImageVariants::url(asset("images/gallery/$file.jpg"), 1280) }}" data-photo="{{ $caption }}" @class([count($column) === 3 ? 'aspect-5/4' : 'aspect-4/5'])>
-                                    <img loading="lazy" width="800" height="{{ count($column) === 3 ? 640 : 1000 }}" src="{{ asset("images/gallery/previews/$file.webp") }}" alt="{{ $caption }}">
+                                    <x-photo :src="'images/gallery/previews/'.$file.'.webp'" sizes="(min-width: 48rem) 24vw, 46vw" width="800" :height="count($column) === 3 ? 640 : 1000" :alt="$caption" loading="lazy" />
                                 </a>
                             @endforeach
                         </div>

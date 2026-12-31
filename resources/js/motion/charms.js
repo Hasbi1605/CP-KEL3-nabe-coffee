@@ -391,6 +391,24 @@ if (row) {
         return off;
     }
 
+    function disposeBitmaps(spriteMap, shadow) {
+        const seen = new Set();
+        if (shadow && typeof shadow.close === 'function') {
+            seen.add(shadow);
+            shadow.close();
+        }
+        if (spriteMap) {
+            for (const set of spriteMap.values()) {
+                for (const bmp of [set.edge, set.front, set.back]) {
+                    if (bmp && typeof bmp.close === 'function' && !seen.has(bmp)) {
+                        seen.add(bmp);
+                        bmp.close();
+                    }
+                }
+            }
+        }
+    }
+
     function bakeSprites(force = false) {
         if (!size) return;
         const ratio = dpr;
@@ -423,8 +441,11 @@ if (row) {
                 back: backSprite,
             });
         }
+        const prevSprites = sprites;
+        const prevShadow = shadowSprite;
         sprites = next;
         shadowSprite = bakeShadow(tokens, size, ratio);
+        disposeBitmaps(prevSprites, prevShadow);
 
         // Promosikan sprite ke ImageBitmap (tekstur GPU permanen) agar drawImage tiap bingkai sangat ringan.
         if (typeof createImageBitmap === 'function') {
@@ -440,7 +461,11 @@ if (row) {
                     ];
                 }),
             ]).then(([shadowBmp, ...bmps]) => {
-                if (version !== bakeVersion) return;
+                if (version !== bakeVersion) {
+                    const stale = new Set([shadowBmp, ...bmps]);
+                    for (const bmp of stale) bmp?.close?.();
+                    return;
+                }
                 shadowSprite = shadowBmp;
                 entries.forEach(([shape], index) => {
                     const edge = bmps[index * 3];
@@ -774,8 +799,9 @@ if (row) {
         if (holding) {
             const point = localPoint(event);
             const charm = activeCharm;
-            if (event.pointerType === 'touch' && charm.grab && !charm.hold
-                && Math.abs(event.clientX - charm.grab.fromX) > 6) {
+            const dx = Math.abs(event.clientX - charm.grab.fromX);
+            const dy = Math.abs(event.clientY - charm.grab.fromY);
+            if (event.pointerType === 'touch' && charm.grab && !charm.hold && dx > 6 && dx > dy) {
                 startHold(charm, event);
             }
             if (charm.hold) {
@@ -840,13 +866,10 @@ if (row) {
     row.classList.add('is-live');
     measure();
 
-    // Pastikan font kustom selesai dimuat lalu gambar ulang sprite sekali dengan font resmi.
-    if (document.fonts?.load) {
-        Promise.allSettled([
-            document.fonts.load('700 44px "Barlow Condensed"'),
-            document.fonts.load('700 15px "DM Sans"'),
-            document.fonts.load('400 54px "Caveat Brush"'),
-        ]).then(() => {
+    // Muat ulang sprite hanya bila ada font kustom yang belum siap saat measure() pertama.
+    const fontSpecs = ['700 44px "Barlow Condensed"', '700 15px "DM Sans"', '400 54px "Caveat Brush"'];
+    if (document.fonts?.load && (!document.fonts.check || fontSpecs.some(spec => !document.fonts.check(spec)))) {
+        Promise.allSettled(fontSpecs.map(spec => document.fonts.load(spec))).then(() => {
             bakeSprites(true);
             if (fallen) draw();
         });

@@ -112,7 +112,7 @@
                 <img id="menu-modal-image" alt="" class="menu-photo hidden">
             </div>
             <div id="menu-modal-image-fallback" class="grid h-[min(32dvh,250px)] w-full place-items-center bg-soft sm:aspect-auto sm:h-full" aria-hidden="true">
-                <img src="{{ asset('images/brand/logo-nabe-480.png') }}" alt="" class="h-16 w-auto opacity-70">
+                <img src="{{ asset('images/brand/logo-nabe-480.png') }}" alt="" loading="lazy" class="h-16 w-auto opacity-70">
             </div>
             <div class="p-5 sm:p-9 bg-cream">
                 <div id="menu-modal-badges" class="flex flex-wrap gap-2"></div>

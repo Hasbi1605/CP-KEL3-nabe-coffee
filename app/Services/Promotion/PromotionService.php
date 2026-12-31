@@ -82,10 +82,56 @@ class PromotionService
      */
     public function availability(Promotion $promotion): array
     {
-        return Branch::query()
+        $branches = Branch::query()
             ->when($promotion->branch_id !== null, fn ($query) => $query->whereKey($promotion->branch_id))
             ->with(['menus' => fn ($query) => $query->where('is_available', true)])
-            ->orderBy('id')->get()
+            ->orderBy('id')->get();
+
+        return $this->availabilityFor($promotion, $branches);
+    }
+
+    /**
+     * Cabang yang bisa menjual tiap promo saat ini.
+     *
+     * @param  Collection<int, Promotion>  $promotions
+     * @return array<int, list<Branch>>
+     */
+    public function branchesFor(Collection $promotions): array
+    {
+        $orderable = $promotions->filter(fn (Promotion $promotion): bool => $promotion->isOrderable());
+
+        if ($orderable->isEmpty()) {
+            return [];
+        }
+
+        // Muat cabang beserta menu aktifnya sekali saja untuk semua promo orderable.
+        $branches = Branch::query()
+            ->with(['menus' => fn ($query) => $query->where('is_available', true)])
+            ->orderBy('id')
+            ->get();
+
+        return $orderable
+            ->mapWithKeys(function (Promotion $promotion) use ($branches): array {
+                $scoped = $promotion->branch_id === null
+                    ? $branches
+                    : $branches->where('id', $promotion->branch_id)->values();
+
+                return [
+                    $promotion->id => array_column(
+                        array_filter($this->availabilityFor($promotion, $scoped), fn (array $row): bool => $row['available']),
+                        'branch'
+                    ),
+                ];
+            })->all();
+    }
+
+    /**
+     * @param  Collection<int, Branch>  $branches
+     * @return list<array{branch: Branch, available: bool, normal: int|null, missing: list<string>}>
+     */
+    private function availabilityFor(Promotion $promotion, Collection $branches): array
+    {
+        return $branches
             ->map(function (Branch $branch) use ($promotion): array {
                 if ($promotion->kind === PromotionKind::Discount) {
                     return [
@@ -108,21 +154,6 @@ class PromotionService
                         ->values()->all(),
                 ];
             })->all();
-    }
-
-    /**
-     * Cabang yang bisa menjual tiap promo saat ini.
-     *
-     * @param  Collection<int, Promotion>  $promotions
-     * @return array<int, list<Branch>>
-     */
-    public function branchesFor(Collection $promotions): array
-    {
-        return $promotions
-            ->filter(fn (Promotion $promotion): bool => $promotion->isOrderable())
-            ->mapWithKeys(fn (Promotion $promotion): array => [
-                $promotion->id => array_column(array_filter($this->availability($promotion), fn (array $row): bool => $row['available']), 'branch'),
-            ])->all();
     }
 
     /**

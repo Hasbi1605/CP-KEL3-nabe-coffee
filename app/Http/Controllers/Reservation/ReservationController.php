@@ -8,6 +8,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Reservation\StoreReservationRequest;
 use App\Models\Branch;
 use App\Models\CapacitySlot;
+use App\Services\Branch\BranchCatalog;
 use App\Services\Menu\MenuCatalogService;
 use App\Services\Payment\PaymentSettingsService;
 use App\Services\Promotion\PromotionService;
@@ -30,11 +31,12 @@ class ReservationController extends Controller
         private ReservationCreatorInterface $reservationCreator,
         private MenuCatalogService $menuCatalog,
         private PromotionService $promotions,
+        private BranchCatalog $branchCatalog,
     ) {}
 
     public function create(Request $request, PaymentSettingsService $settings, StructuredDataBuilder $structuredData): View
     {
-        $branches = Branch::query()->orderBy('id')->get();
+        $branches = $this->branchCatalog->all();
         $promotion = $this->requestedPromotion($request);
         // Promo yang hanya ada di satu cabang langsung memilih cabang itu.
         $requestedBranch = $request->query('branch')
@@ -103,10 +105,32 @@ class ReservationController extends Controller
             ->map(fn ($items) => $items->values()->all())
             ->all();
 
+        // Hanya kirim field yang benar-benar dibaca script.blade.php agar payload JSON inline tetap ringkas.
+        $scriptMenusByBranch = array_map(
+            fn (array $items): array => array_map(fn (array $menu): array => array_filter([
+                'id' => $menu['id'],
+                'name' => $menu['name'],
+                'category' => $menu['category'],
+                'price' => $menu['price'],
+                'sale' => $menu['sale'],
+                'price_options' => $menu['price_options'] ?: null,
+                'variant' => $menu['variant'] ?? null,
+                'thumb_url' => $menu['thumb_url'] ?? $menu['image_url'] ?? null,
+                'best_seller' => ! empty($menu['best_seller']) ? true : null,
+                'promo' => ! empty($menu['promo']) ? true : null,
+                'bundle' => ! empty($menu['bundle']) ? true : null,
+                'from' => $menu['from'] ?? null,
+                'until' => $menu['until'] ?? null,
+                'discounts' => ! empty($menu['discounts']) ? $menu['discounts'] : null,
+            ], fn (mixed $value): bool => $value !== null), $items),
+            $menusByBranch
+        );
+
         return view('reservations.create', [
             'branches' => $branches,
             'branchPayload' => $branchPayload,
             'menusByBranch' => $menusByBranch,
+            'scriptMenusByBranch' => $scriptMenusByBranch,
             'selectedBranchId' => $selectedBranchId,
             'initialDate' => $initialDate,
             'initialGuests' => $initialGuests,

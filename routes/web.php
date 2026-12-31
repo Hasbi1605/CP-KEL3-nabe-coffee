@@ -32,8 +32,8 @@ use App\Http\Controllers\Seo\SeoController;
 use App\Http\Controllers\Telegram\TelegramWebhookController;
 use App\Http\Controllers\WhatsApp\WhatsAppWebhookController;
 use App\Http\Middleware\PreventDuplicateReservation;
-use App\Models\Branch;
 use App\Models\Promotion;
+use App\Services\Branch\BranchCatalog;
 use App\Services\Menu\FeaturedMenuService;
 use App\Services\Menu\HomepageContentService;
 use App\Services\Promotion\PromotionService;
@@ -45,13 +45,14 @@ Route::get('/sitemap.xml', [SeoController::class, 'sitemap'])->middleware('throt
 Route::get('/llms.txt', [SeoController::class, 'llms'])->middleware('throttle:public-browse')->name('seo.llms');
 
 Route::get('/', function (
+    BranchCatalog $branchCatalog,
     HomepageContentService $content,
     FeaturedMenuService $featured,
     PromotionService $promos,
     StructuredDataBuilder $structuredData,
 ) {
     $promotions = Promotion::activeNow()->with('branch')->orderByDesc('starts_at')->get();
-    $branches = Branch::query()->orderBy('id')->get();
+    $branches = $branchCatalog->all();
 
     return view('welcome', [
         'signatureDrinks' => $featured->drinks(),

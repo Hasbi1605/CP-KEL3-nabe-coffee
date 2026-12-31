@@ -4,6 +4,7 @@ namespace App\View\Composers;
 
 use App\Models\Branch;
 use App\Models\BranchClosure;
+use App\Services\Branch\BranchCatalog;
 use App\Services\Menu\HomepageContentService;
 use App\Services\WhatsApp\WaMeLink;
 use Illuminate\Database\Eloquent\Collection;
@@ -12,18 +13,21 @@ use Illuminate\View\View;
 
 class PublicLayoutComposer
 {
-    public function __construct(private readonly HomepageContentService $content) {}
+    public function __construct(
+        private readonly HomepageContentService $content,
+        private readonly BranchCatalog $branchCatalog,
+    ) {}
 
     public function compose(View $view): void
     {
+        $branches = $this->branchCatalog->all();
+
         try {
-            $branches = Branch::query()->orderBy('id')->get();
             $closedToday = BranchClosure::query()
                 ->whereDate('date_from', '<=', today())
                 ->whereDate('date_to', '>=', today())
                 ->pluck('branch_id')->all();
         } catch (QueryException) {
-            $branches = new Collection;
             $closedToday = [];
         }
 
