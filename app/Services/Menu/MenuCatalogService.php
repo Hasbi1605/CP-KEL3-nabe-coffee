@@ -7,6 +7,7 @@ use App\Enums\PromotionKind;
 use App\Models\Branch;
 use App\Models\Menu;
 use App\Models\Promotion;
+use App\Services\Branch\BranchCatalog;
 use App\Services\Promotion\PromotionService;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Arr;
@@ -14,7 +15,10 @@ use Illuminate\Support\Collection;
 
 class MenuCatalogService
 {
-    public function __construct(private readonly PromotionService $promotions) {}
+    public function __construct(
+        private readonly PromotionService $promotions,
+        private readonly BranchCatalog $branchCatalog,
+    ) {}
 
     /**
      * Ambil katalog publik: hanya menu tersedia, bisa difilter kategori,
@@ -138,7 +142,7 @@ class MenuCatalogService
      */
     public function branches(): Collection
     {
-        return Branch::query()->orderBy('name')->get();
+        return $this->branchCatalog->orderedByName();
     }
 
     public function branchOptions(): Collection

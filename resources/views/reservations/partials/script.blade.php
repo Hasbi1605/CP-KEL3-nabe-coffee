@@ -499,7 +499,16 @@ document.addEventListener('DOMContentLoaded', function () {
                 });
 
                 updateSummary();
-                refreshSlots();
+                if (btn.getAttribute('data-slot-available') === '0') {
+                    refreshSlots();
+                } else {
+                    // Batalkan permintaan alternatif lama bila sebelumnya sempat memilih slot penuh.
+                    ++slotsRequestSeq;
+                    if (slotsLoading) slotsLoading.classList.add('hidden');
+                    slotGrid.removeAttribute('aria-busy');
+                    showError('');
+                    renderAlternatives(false, []);
+                }
             });
         });
     }

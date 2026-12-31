@@ -68,6 +68,9 @@ class Menu extends Model
         return asset('storage/'.$trimmed);
     }
 
+    /** @var array<string, bool> */
+    private static array $cutoutExistsCache = [];
+
     /**
      * Foto resmi punya versi tanpa latar berukuran seragam. Unggahan admin tidak, jadi hasilnya null.
      */
@@ -78,8 +81,9 @@ class Menu extends Model
         }
 
         $path = "images/menu-cutout/{$match[1]}.webp";
+        $exists = self::$cutoutExistsCache[$path] ??= is_file(public_path($path));
 
-        return is_file(public_path($path)) ? asset($path) : null;
+        return $exists ? asset($path) : null;
     }
 
     public function photoUrl(): ?string

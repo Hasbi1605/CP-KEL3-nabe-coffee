@@ -1,9 +1,15 @@
 import './chatbot';
-import './admin-form-guard';
 import './public-nav-active';
 import './public-motion';
-import './home-gallery';
 import './motion/shell';
+
+if (document.querySelector('#gallery-viewer')) {
+    import('./home-gallery');
+}
+
+if (document.body.classList.contains('admin-app') || document.querySelector('form[data-submit-guard], [data-payment-settings-form], [data-char-counter], input[type="file"][data-image-preview], select[data-clears]')) {
+    import('./admin-form-guard');
+}
 
 // Gerak beranda hanya diunduh di beranda dan hanya bila pengunjung tidak meminta gerakan dikurangi.
 if (document.querySelector('[data-hero]') && !matchMedia('(prefers-reduced-motion: reduce)').matches) {

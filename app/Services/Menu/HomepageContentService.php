@@ -4,11 +4,13 @@ namespace App\Services\Menu;
 
 use App\Models\Branch;
 use Illuminate\Contracts\Cache\LockTimeoutException;
+use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
+use WeakMap;
 
 /** Isi halaman publik yang diatur Owner, disimpan sebagai satu berkas JSON. */
 class HomepageContentService
@@ -35,6 +37,14 @@ class HomepageContentService
     ];
 
     public const FEATURED_LIMIT = 4;
+
+    /** @var WeakMap<Request, array<string, mixed>> */
+    private WeakMap $byRequest;
+
+    public function __construct()
+    {
+        $this->byRequest = new WeakMap;
+    }
 
     /**
      * @return array<string, string>
@@ -89,6 +99,7 @@ class HomepageContentService
     {
         try {
             Cache::lock('cms:homepage-content', 5)->block(3, function () use ($content): void {
+                $this->clearRequestCache();
                 $stored = $this->stored();
                 $clean = [];
 
@@ -124,6 +135,7 @@ class HomepageContentService
     {
         try {
             Cache::lock('cms:homepage-content', 5)->block(3, function () use ($old, $new): void {
+                $this->clearRequestCache();
                 $featured = $this->featured();
                 $matches = fn (array $item): bool => mb_strtolower($item['name']) === mb_strtolower($old);
 
@@ -143,13 +155,33 @@ class HomepageContentService
     /** @return array<string, mixed> */
     private function stored(): array
     {
-        if (! Storage::disk('local')->exists(self::FILE)) {
-            return [];
+        $request = app()->bound('request') ? app('request') : null;
+
+        if ($request instanceof Request && isset($this->byRequest[$request])) {
+            return $this->byRequest[$request];
         }
 
-        $decoded = json_decode((string) Storage::disk('local')->get(self::FILE), true);
+        if (! Storage::disk('local')->exists(self::FILE)) {
+            $data = [];
+        } else {
+            $decoded = json_decode((string) Storage::disk('local')->get(self::FILE), true);
+            $data = is_array($decoded) ? $decoded : [];
+        }
 
-        return is_array($decoded) ? $decoded : [];
+        if ($request instanceof Request) {
+            $this->byRequest[$request] = $data;
+        }
+
+        return $data;
+    }
+
+    private function clearRequestCache(): void
+    {
+        $request = app()->bound('request') ? app('request') : null;
+
+        if ($request instanceof Request) {
+            unset($this->byRequest[$request]);
+        }
     }
 
     /**
@@ -182,6 +214,8 @@ class HomepageContentService
 
             return false;
         }
+
+        $this->clearRequestCache();
 
         return true;
     }

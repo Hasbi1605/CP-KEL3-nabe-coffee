@@ -10,21 +10,48 @@ const cards = () => [...results.querySelectorAll('[data-menu-card]')];
 const photoOf = card => card.querySelector('.menu-photo');
 const onScreen = box => box.bottom > -200 && box.top < innerHeight + 200;
 
-/** Foto terbit dari bawah panggungnya. */
+/** Foto terbit dari bawah panggungnya (menganimasikan pembungkus .menu-float agar drop-shadow tidak dihitung ulang). */
 function riseIn(card, delay = 0) {
     if (calm.matches) return;
-    photoOf(card)?.animate(
+    (card.querySelector('.menu-float') ?? photoOf(card))?.animate(
         [{ transform: 'translateY(40%)', opacity: 0 }, { opacity: 1, offset: .35 }, { transform: 'none' }],
         { duration: 560, delay, easing: 'cubic-bezier(.2, .8, .2, 1)', fill: 'backwards' },
     );
 }
 
-// Foto disiapkan jauh sebelum kartunya masuk layar supaya tidak muncul mendadak saat digulir.
-const ahead = new IntersectionObserver(entries => entries.filter(entry => entry.isIntersecting).forEach(({ target }) => {
-    ahead.unobserve(target);
-    target.loading = 'eager';
-    target.decode().catch(() => {});
-}), { rootMargin: '1600px 0px' });
+// Foto disiapkan bertahap (2 per bingkai) jauh sebelum kartunya masuk layar supaya tidak memicu burst decode.
+const decodeQueue = [];
+let decoding = false;
+function drainDecode() {
+    if (decoding) return;
+    decoding = true;
+    const step = () => {
+        const batch = [];
+        while (batch.length < 2 && decodeQueue.length) {
+            const photo = decodeQueue.shift();
+            if (photo.isConnected) batch.push(photo);
+        }
+        if (!batch.length) {
+            decoding = false;
+            return;
+        }
+        Promise.allSettled(batch.map(photo => {
+            photo.loading = 'eager';
+            return photo.decode();
+        })).then(() => requestAnimationFrame(step));
+    };
+    requestAnimationFrame(step);
+}
+const ahead = new IntersectionObserver(entries => {
+    let added = false;
+    entries.forEach(({ isIntersecting, target }) => {
+        if (!isIntersecting) return;
+        ahead.unobserve(target);
+        decodeQueue.push(target);
+        added = true;
+    });
+    if (added) drainDecode();
+}, { rootMargin: '1600px 0px' });
 const prepare = () => results.querySelectorAll('.menu-photo').forEach(photo => ahead.observe(photo));
 
 /** Baris yang masuk layar muncul berurutan dari kiri. Yang sudah pernah tampil tidak diulang. */

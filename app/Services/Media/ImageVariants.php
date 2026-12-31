@@ -13,6 +13,9 @@ class ImageVariants
 {
     private const WIDTHS = [200, 320, 540, 640, 1000, 1280, 1600];
 
+    /** @var array<string, bool> Cache lookup is_file khusus aset statis repo (images/...). */
+    private static array $staticFileCache = [];
+
     /** @return array<int, string> URL per lebar; kosong bila foto tidak punya ukuran kecil. */
     public static function for(?string $image): array
     {
@@ -69,9 +72,11 @@ class ImageVariants
 
     private static function exists(string $path): bool
     {
-        return str_starts_with($path, 'storage/')
-            ? Storage::disk('public')->exists(substr($path, strlen('storage/')))
-            : is_file(public_path($path));
+        if (str_starts_with($path, 'storage/')) {
+            return Storage::disk('public')->exists(substr($path, strlen('storage/')));
+        }
+
+        return self::$staticFileCache[$path] ??= is_file(public_path($path));
     }
 
     private static function path(?string $image): string

@@ -10,7 +10,7 @@ class ImageVariantsTest extends TestCase
     public function test_foto_resmi_menawarkan_ukuran_kecil(): void
     {
         $this->assertSame(
-            asset('images/menu-cutout/w200/affogato.webp').' 200w, '.asset('images/menu-cutout/w540/affogato.webp').' 540w, '.asset('images/menu-cutout/affogato.webp').' 800w',
+            asset('images/menu-cutout/w200/affogato.webp').' 200w, '.asset('images/menu-cutout/w320/affogato.webp').' 320w, '.asset('images/menu-cutout/w540/affogato.webp').' 540w, '.asset('images/menu-cutout/affogato.webp').' 800w',
             ImageVariants::srcset(asset('images/menu-cutout/affogato.webp'), 800),
         );
         $this->assertSame(asset('images/branches/w1000/batikan.webp'), ImageVariants::url('images/branches/batikan.jpg', 700));

@@ -787,7 +787,7 @@
             'initialStep' => $initialStep,
             'slotsEndpoint' => route('reservation.slots'),
             'stepHeadings' => $stepHeadings,
-            'menusByBranch' => $menusByBranch,
+            'menusByBranch' => $scriptMenusByBranch ?? $menusByBranch,
             'initialBranchId' => $selectedBranchId,
             'initialPreorderItems' => $oldPreorderItems,
             'initialAlternatives' => $initialAlternatives ?? [],

@@ -3,8 +3,8 @@
 namespace App\View\Components;
 
 use App\Models\Branch;
+use App\Services\Branch\BranchCatalog;
 use Illuminate\Contracts\View\View;
-use Illuminate\Database\QueryException;
 use Illuminate\Support\Collection;
 use Illuminate\View\Component;
 
@@ -15,14 +15,9 @@ class ChatbotWidget extends Component
      */
     public Collection $branches;
 
-    public function __construct()
+    public function __construct(BranchCatalog $branchCatalog)
     {
-        // Hindari Schema::hasTable() di setiap request; fallback aman hanya bila tabel belum dimigrasi.
-        try {
-            $this->branches = Branch::query()->orderBy('name')->get(['id', 'name']);
-        } catch (QueryException) {
-            $this->branches = collect();
-        }
+        $this->branches = $branchCatalog->orderedByName();
     }
 
     public function render(): View
