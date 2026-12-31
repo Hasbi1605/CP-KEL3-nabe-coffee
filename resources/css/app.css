@@ -157,6 +157,7 @@
     /* Panggung foto menu: satu warna dan satu kubah untuk semua menu, supaya fotonya seragam. */
     .menu-stage {
         position: relative;
+        isolation: isolate;
         display: grid;
         place-items: center;
         overflow: hidden;

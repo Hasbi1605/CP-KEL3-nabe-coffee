@@ -32,22 +32,20 @@ const arrivals = new IntersectionObserver(entries => {
     const rows = new Map();
     const fresh = entries.filter(entry => entry.isIntersecting);
     if (!fresh.length) return;
-    // Kartu yang terlewati karena halaman melompat jauh langsung ditampilkan. Letaknya diukur
-    // sebelum ada yang diubah, supaya browser tidak menata ulang halaman di tengah guliran.
-    const passed = [...results.querySelectorAll('.is-waiting')].filter(card => card.getBoundingClientRect().bottom < 0);
-    passed.forEach(card => {
-        arrivals.unobserve(card);
-        card.classList.remove('is-waiting');
-    });
     fresh.forEach(({ target, boundingClientRect: box }) => {
+        arrivals.unobserve(target);
+        // Kartu yang terlewati karena halaman melompat jauh langsung ditampilkan tanpa memaksa layout ulang.
+        if (box.bottom < 0) {
+            target.classList.remove('is-waiting');
+            return;
+        }
         const row = Math.round(box.top);
         const order = rows.get(row) ?? 0;
         rows.set(row, order + 1);
-        arrivals.unobserve(target);
         target.style.setProperty('--wait', order * 70 + 'ms');
         target.classList.replace('is-waiting', 'is-arriving');
     });
-}, { rootMargin: '0px 0px -90px 0px' });
+}, { rootMargin: '99999px 0px -90px 0px' });
 
 function hideBelow() {
     if (calm.matches) return;

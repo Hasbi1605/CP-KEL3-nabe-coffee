@@ -34,9 +34,6 @@ const ACTIVATION_RATIO = 0.35;
 // Jeda tanpa scroll sebelum gulir otomatis (klik anchor) dianggap selesai.
 const SETTLE_DELAY_MS = 200;
 
-// Jarak antar pemeriksaan letak bagian selama halaman digulir.
-const SPY_INTERVAL_MS = 150;
-
 function splitClasses(value) {
     return (value ?? '').split(/\s+/).filter(Boolean);
 }
@@ -73,12 +70,17 @@ function initPublicNavActive() {
         .filter(({ element }) => element !== null);
 
     const sectionKeys = new Set(sections.map(({ key }) => key));
+    const activeInZone = new Set();
 
     let currentKey = null;
     let pinnedKey = null;
     let settling = false;
     let settleTimer = null;
-    let updateQueued = false;
+    let atBottom = false;
+    let sectionObserver = null;
+    let contactObserver = null;
+    let bottomObserver = null;
+    let bottomSentinel = null;
 
     function setActive(key) {
         if (key === currentKey) return;
@@ -105,50 +107,85 @@ function initPublicNavActive() {
         return key !== null && sectionKeys.has(key) ? key : null;
     }
 
-    function computeScrollKey() {
+    function isDrawerOpen() {
+        return drawerToggle?.getAttribute('aria-expanded') === 'true';
+    }
+
+    function computeActiveKey() {
         const baseKey = routeKey || null;
 
         if (window.scrollY <= 2) return baseKey;
 
-        const headerBottom = Math.max(header.getBoundingClientRect().bottom, 0);
-        const activationLine = headerBottom + (window.innerHeight - headerBottom) * ACTIVATION_RATIO;
         let key = baseKey;
-
         sections.forEach((section) => {
-            const { top, bottom } = section.element.getBoundingClientRect();
-            // Bagian yang sudah terlewati melepas penandanya; Kontak menandai dasar halaman.
-            if (top <= activationLine && (bottom > activationLine || section.key === 'contact')) {
-                key = section.key;
-            }
+            if (activeInZone.has(section.key)) key = section.key;
         });
 
-        // Footer pendek bisa tidak pernah mencapai garis aktivasi: dasar halaman = Kontak.
-        const reachedBottom = window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 2;
-
-        if (reachedBottom && sectionKeys.has('contact')) {
+        if (atBottom && sectionKeys.has('contact')) {
             key = 'contact';
         }
 
         return key;
     }
 
-    function isDrawerOpen() {
-        return drawerToggle?.getAttribute('aria-expanded') === 'true';
-    }
-
-    function updateFromScroll() {
-        updateQueued = false;
-
+    function syncFromObservers() {
         if (pinnedKey !== null || isDrawerOpen()) return;
-
-        setActive(computeScrollKey());
+        setActive(computeActiveKey());
     }
 
-    function scheduleScrollUpdate() {
-        if (updateQueued) return;
-        updateQueued = true;
-        // Mengukur letak bagian memaksa browser menata halaman, jadi cukup beberapa kali per detik.
-        window.setTimeout(updateFromScroll, SPY_INTERVAL_MS);
+    function setupObservers() {
+        sectionObserver?.disconnect();
+        contactObserver?.disconnect();
+        bottomObserver?.disconnect();
+        activeInZone.clear();
+
+        const headerBottom = Math.max(header.getBoundingClientRect().bottom, 0);
+        const activationLine = headerBottom + (window.innerHeight - headerBottom) * ACTIVATION_RATIO;
+        const aboveLine = Math.max(0, Math.min(window.innerHeight - 1, Math.round(activationLine)));
+        const belowLine = Math.max(0, window.innerHeight - aboveLine - 1);
+
+        const bodySections = sections.filter(({ key }) => key !== 'contact');
+        const contactSection = sections.find(({ key }) => key === 'contact');
+
+        if (bodySections.length > 0) {
+            const byElement = new Map(bodySections.map(({ element, key }) => [element, key]));
+            sectionObserver = new IntersectionObserver((entries) => {
+                entries.forEach((entry) => {
+                    const key = byElement.get(entry.target);
+                    if (!key) return;
+                    if (entry.isIntersecting) activeInZone.add(key);
+                    else activeInZone.delete(key);
+                });
+                syncFromObservers();
+            }, { rootMargin: `-${aboveLine}px 0px -${belowLine}px 0px`, threshold: 0 });
+            bodySections.forEach(({ element }) => sectionObserver.observe(element));
+        }
+
+        if (contactSection) {
+            // Kontak aktif begitu melewati garis aktivasi sampai dasar halaman.
+            contactObserver = new IntersectionObserver((entries) => {
+                const seen = entries.at(-1).isIntersecting;
+                if (seen) activeInZone.add('contact');
+                else activeInZone.delete('contact');
+                syncFromObservers();
+            }, { rootMargin: `99999px 0px -${belowLine}px 0px`, threshold: 0 });
+            contactObserver.observe(contactSection.element);
+
+            const footer = document.querySelector('[data-site-footer]');
+            if (footer) {
+                if (!bottomSentinel) {
+                    bottomSentinel = document.createElement('span');
+                    bottomSentinel.setAttribute('aria-hidden', 'true');
+                    bottomSentinel.style.cssText = 'position:absolute;bottom:0;left:0;width:1px;height:1px;pointer-events:none';
+                    footer.append(bottomSentinel);
+                }
+                bottomObserver = new IntersectionObserver((entries) => {
+                    atBottom = entries.at(-1).isIntersecting;
+                    syncFromObservers();
+                }, { rootMargin: '0px 0px 2px 0px', threshold: 0 });
+                bottomObserver.observe(bottomSentinel);
+            }
+        }
     }
 
     function restartSettleTimer() {
@@ -177,8 +214,12 @@ function initPublicNavActive() {
         if (isDrawerOpen()) return;
 
         // Gulir pertama setelah gulir otomatis selesai = gulir oleh pengguna.
-        pinnedKey = null;
-        scheduleScrollUpdate();
+        if (pinnedKey !== null) {
+            pinnedKey = null;
+            syncFromObservers();
+        } else if (window.scrollY <= 2) {
+            syncFromObservers();
+        }
     }
 
     function isPlainLeftClick(event) {
@@ -233,11 +274,17 @@ function initPublicNavActive() {
         }
 
         pinnedKey = null;
-        scheduleScrollUpdate();
+        syncFromObservers();
     });
 
+    let resizeTimer = null;
     window.addEventListener('scroll', onScroll, { passive: true });
-    window.addEventListener('resize', scheduleScrollUpdate, { passive: true });
+    window.addEventListener('resize', () => {
+        window.clearTimeout(resizeTimer);
+        resizeTimer = window.setTimeout(setupObservers, 150);
+    }, { passive: true });
+
+    setupObservers();
 
     // Status awal: datang dengan hash (mis. dari /menu klik Cabang -> /#outlet)
     // langsung menandai bagian tujuan; tanpa hash, ikuti posisi gulir saat ini.
@@ -252,7 +299,7 @@ function initPublicNavActive() {
         }, { once: true });
     } else {
         currentKey = routeKey || null;
-        scheduleScrollUpdate();
+        syncFromObservers();
     }
 }
 

@@ -8,19 +8,34 @@ if (nav) {
     // Tombol "Bareng Nabe" ikut jadi tujuan penanda, isi panelnya tidak.
     const links = [...nav.querySelectorAll(':scope > a, .nav-more > button')];
     const pill = document.createElement('span');
+    const PILL_PAD = 12;
+    const boxes = new Map();
     let hovered = null;
 
     pill.className = 'nav-pill';
     pill.setAttribute('aria-hidden', 'true');
     nav.prepend(pill);
 
+    function measurePill() {
+        const navBox = nav.getBoundingClientRect();
+        if (!navBox.width) return;
+        links.forEach(link => {
+            const box = link.getBoundingClientRect();
+            boxes.set(link, {
+                left: box.left - navBox.left + PILL_PAD,
+                right: navBox.right - box.right + PILL_PAD,
+            });
+        });
+        movePill();
+    }
+
     function movePill() {
         const target = hovered ?? links.findLast(link => link.hasAttribute('aria-current'));
         links.forEach(link => link.toggleAttribute('data-on', link === target));
-        pill.style.opacity = target ? 1 : 0;
-        if (!target) return;
-        pill.style.width = target.offsetWidth + 'px';
-        pill.style.transform = 'translateX(' + (target.getBoundingClientRect().left - nav.getBoundingClientRect().left) + 'px)';
+        const rect = target ? boxes.get(target) : null;
+        pill.style.opacity = rect ? 1 : 0;
+        if (!rect) return;
+        pill.style.clipPath = `inset(0 ${rect.right.toFixed(1)}px 0 ${rect.left.toFixed(1)}px round 999px)`;
     }
 
     links.forEach(link => link.addEventListener('pointerenter', () => {
@@ -33,8 +48,8 @@ if (nav) {
     });
     // public-nav-active.js memindahkan aria-current saat klik dan gulir.
     new MutationObserver(movePill).observe(nav, { attributeFilter: ['aria-current'], subtree: true });
-    new ResizeObserver(movePill).observe(nav);
-    document.fonts?.ready.then(movePill);
+    new ResizeObserver(measurePill).observe(nav);
+    document.fonts?.ready.then(measurePill);
     // Letak pertamanya diukur ResizeObserver, saat browser memang sudah selesai menata halaman.
     requestAnimationFrame(() => requestAnimationFrame(() => nav.classList.add('has-pill')));
 

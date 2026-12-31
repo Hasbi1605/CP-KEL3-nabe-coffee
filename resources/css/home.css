@@ -17,11 +17,12 @@
 
 .nav-pill {
     position: absolute;
-    inset: 0 auto 0 0;
-    border-radius: 999px;
+    inset: 0 -12px;
+    pointer-events: none;
     background: var(--color-primary);
+    clip-path: inset(0 100% 0 0 round 999px);
 }
-.has-pill .nav-pill { transition: transform 420ms cubic-bezier(.3, 1.3, .5, 1), width 420ms cubic-bezier(.3, 1.3, .5, 1), opacity 200ms; }
+.has-pill .nav-pill { transition: clip-path 420ms cubic-bezier(.3, 1.3, .5, 1), opacity 200ms; }
 .nav-pill ~ a, .nav-pill ~ .nav-more > button { background: transparent; color: var(--color-ink); }
 .nav-pill ~ a[data-on], .nav-pill ~ .nav-more > button[data-on] { color: white; }
 
@@ -76,10 +77,12 @@
 .footer-dawn { position: relative; width: min(100%, 118svh); max-width: 1600px; margin: clamp(2.5rem, 4vw, 4rem) auto 0; aspect-ratio: 1600 / 441; clip-path: inset(-30% 0 0); touch-action: pan-y; }
 .footer-letter {
     position: absolute;
-    inset: 0;
+    top: 0;
+    bottom: 0;
+    left: var(--from);
+    width: var(--span);
     background: var(--letter);
-    clip-path: inset(-30% calc(100% - var(--to)) 0 var(--from));
-    mask: url('/images/brand/wordmark-nabe.webp') center / 100% 100% no-repeat;
+    mask: url('/images/brand/wordmark-nabe.webp') var(--mx) 0 / var(--mw) 100% no-repeat;
     transition: transform 520ms cubic-bezier(.3, 1.9, .5, 1), background-color 500ms;
 }
 .footer-letter:hover { transform: translateY(-7%); }
@@ -87,13 +90,13 @@
 .footer-sun {
     --size: 24%;
     position: absolute;
-    left: calc(var(--day, .5) * (100% - var(--size)));
+    left: 0;
     bottom: 0;
     width: var(--size);
     aspect-ratio: 1;
     border-radius: 50%;
     background: linear-gradient(var(--body-a), var(--body-b));
-    translate: 0 calc(62% - var(--lift, .6) * 62%);
+    translate: calc(var(--day, .5) * 316.6667%) calc(62% - var(--lift, .6) * 62%);
 }
 .footer-dawn::after { content: ''; position: absolute; inset: auto 0 0; height: 2px; background: color-mix(in srgb, currentColor 30%, transparent); }
 .footer-base { max-width: 1600px; margin: 18px auto 0; font-size: 12px; }
@@ -160,11 +163,16 @@ html:not(.is-loaded) .hero-later { display: none; }
     position: absolute;
     left: 0;
     top: 44px;
+    width: 5em;
     translate: -50% 0;
+    text-align: center;
+    white-space: nowrap;
     font-family: var(--font-hand);
     font-size: 26px;
     line-height: 1;
+    font-variant-numeric: tabular-nums;
     text-shadow: 0 1px 10px color-mix(in srgb, var(--color-ink) 60%, transparent);
+    contain: layout style;
 }
 .hero-copy {
     width: 100%;
@@ -349,31 +357,19 @@ html:not(.is-loaded) .hero-later { display: none; }
 .gallery-column a:is(:hover, :focus-visible) img { scale: 1.07; }
 
 /* ---------- Ajakan dan gantungan akrilik 3D ---------- */
-.charm-board { --size: clamp(88px, 12.5vw, 190px); position: relative; padding: clamp(70px, 9vw, 130px) 22px calc(var(--size) * 1.5 + clamp(50px, 6vw, 80px)); }
+.charm-board { --size: clamp(88px, 12.5vw, 190px); position: relative; padding: clamp(70px, 9vw, 130px) 22px calc(var(--size) * 1.5 + clamp(50px, 6vw, 80px)); touch-action: pan-y pinch-zoom; }
+.charm-board.is-over-charm { cursor: grab; }
+.charm-board.is-holding { cursor: grabbing; user-select: none; -webkit-user-select: none; }
 #visit-title { font-size: clamp(66px, 14vw, 220px); line-height: .86; letter-spacing: -.02em; }
 /* Tanpa gerak, benda-bendanya berjajar rapi di dasar. */
 .charm-row { position: absolute; inset: auto 0 clamp(50px, 6vw, 80px); display: flex; flex-wrap: wrap; align-items: end; justify-content: center; gap: 1.5vw; padding-inline: 12px; }
-.charm { width: var(--size); height: var(--size); cursor: grab; touch-action: pan-y; user-select: none; -webkit-user-select: none; }
-.charm.is-held { cursor: grabbing; }
-.charm-body { --deep: 15px; position: relative; width: 100%; height: 100%; }
+.charm { width: var(--size); height: var(--size); }
+.charm-body { position: relative; width: 100%; height: 100%; }
 .charm svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
-/* Sebelum digerakkan, bendanya cukup gambar datar tampak depan. */
-.charm-row:not(.is-live) :is(.charm-edge, .charm-back) { display: none; }
-.is-live .charm-body { transform-style: preserve-3d; }
-.charm-edge, .charm-front, .charm-back { backface-visibility: hidden; }
-.charm-edge { color: var(--edge); transform: translateZ(calc(var(--deep) * -1)); }
-.charm-edge.is-back { transform: rotateY(180deg) translateZ(calc(var(--deep) * -1)); }
-.charm-edge.is-middle { backface-visibility: visible; transform: none; }
-.charm-front { transform: translateZ(var(--deep)); }
-.charm-back { transform: rotateY(180deg) translateZ(var(--deep)); }
 .charm-shine { mix-blend-mode: soft-light; }
-.charm-shadow { display: none; }
 .charm-row.is-live { inset: 0; display: block; overflow: clip; padding: 0; pointer-events: none; }
-.is-live .charm { position: absolute; top: 0; left: 0; pointer-events: auto; will-change: transform; }
-.is-flat .charm { will-change: auto; }
-.is-live.is-flat .charm-body { transform: none !important; transform-style: flat; }
-.is-flat .charm svg { backface-visibility: visible; }
-.is-live .charm-shadow { display: block; position: absolute; top: 0; left: 0; width: var(--size); height: calc(var(--size) * .13); border-radius: 50%; background: radial-gradient(closest-side, color-mix(in srgb, var(--color-ink) 75%, transparent), transparent); }
+.charm-row.is-live .charm { display: none; }
+.charm-canvas { display: block; width: 100%; height: 100%; pointer-events: none; }
 
 @media (min-width: 48rem) {
     /* Foto dibesarkan dari bawah supaya jendela yang menyala tetap di atas judul. */
@@ -471,8 +467,6 @@ html:not(.is-loaded) .hero-later { display: none; }
     .hero-intro { --fit: .74; }
     /* Di HP bendanya bertumpuk dua lapis; sisakan ruang supaya tidak menutupi tombol. */
     .charm-board { padding-bottom: calc(var(--size) * 2.5 + 50px); }
-    /* Bendanya lebih kecil di HP, jadi tebalnya ikut ditipiskan. */
-    .charm-body { --deep: 11px; }
 }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -496,8 +490,8 @@ html:not(.is-loaded) .hero-later { display: none; }
     .hero-actions > a { animation: nudge 1.8s ease-in-out infinite; }
     /* Panah berhenti begitu halaman digulir supaya browser bisa diam. */
     .is-scrolled ~ * .hero-actions > a { animation-play-state: paused; }
-    /* Kunjungan berikutnya di tab yang sama langsung ke isi. */
-    .intro-seen .hero-intro { display: none; }
+    /* Kunjungan berikutnya di tab yang sama langsung ke isi, dan lapisan pembuka dilepas setelah selesai. */
+    .intro-seen .hero-intro, .intro-done .hero-intro { display: none; }
     .intro-seen :is(.hero-line, .hero-with, .hero-actions) { animation-delay: 80ms; }
 
     .promo-panel { transition: flex-grow 650ms cubic-bezier(.3, 1, .3, 1), background-color 300ms; }
