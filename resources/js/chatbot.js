@@ -24,6 +24,7 @@ if (widget instanceof HTMLElement) {
     function positionLauncher() {
         if (mobile.matches && toggle) toggle.before(launcher);
         else widget.append(launcher);
+        requestAnimationFrame(() => measureBuddies?.());
     }
     positionLauncher();
     mobile.addEventListener('change', positionLauncher);
@@ -58,23 +59,80 @@ if (widget instanceof HTMLElement) {
         }
     } catch {}
 
-    // Matanya melirik kursor.
-    const eyes = document.querySelectorAll('.buddy');
-    if (matchMedia('(hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference)').matches) {
-        addEventListener('pointermove', event => eyes.forEach(buddy => {
+    // Matanya melirik kursor tanpa mengukur layout di setiap gerakan mouse/gulir.
+    const launcherBuddy = launcher?.querySelector('.buddy');
+    const panelBuddy = panel?.querySelector('.buddy');
+    const activeBuddy = () => (isOpen ? panelBuddy : launcherBuddy);
+    const buddyCenters = new Map();
+    let lastScroll = 0;
+
+    function measureBuddies() {
+        [launcherBuddy, panelBuddy].forEach(buddy => {
+            if (!buddy) return;
             const box = buddy.getBoundingClientRect();
-            const [x, y] = [event.clientX - box.left - box.width / 2, event.clientY - box.top - box.height / 2];
-            const reach = Math.max(1, Math.hypot(x, y) / 3);
-            buddy.style.setProperty('--look-x', (x / reach).toFixed(2) + 'px');
-            buddy.style.setProperty('--look-y', (y / reach * 0.7).toFixed(2) + 'px');
-        }), { passive: true });
+            if (box.width > 0 && box.height > 0) {
+                buddyCenters.set(buddy, { x: box.left + box.width / 2, y: box.top + box.height / 2 });
+            }
+        });
     }
 
-    // Kedipan dipicu sesekali. Animasi tanpa henti membuat browser menggambar terus walau halaman diam.
+    if (matchMedia('(hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference)').matches) {
+        let lookFrame = 0;
+        let pointerX = 0;
+        let pointerY = 0;
+        let lastPointer = '';
+        let resizeFrame = 0;
+
+        requestAnimationFrame(measureBuddies);
+        addEventListener('resize', () => {
+            resizeFrame ||= requestAnimationFrame(() => {
+                resizeFrame = 0;
+                measureBuddies();
+            });
+        }, { passive: true });
+        ['scroll', 'wheel'].forEach(type => addEventListener(type, () => {
+            lastScroll = performance.now();
+        }, { passive: true }));
+
+        function updateLook() {
+            lookFrame = 0;
+            const buddy = activeBuddy();
+            if (!buddy) return;
+            const center = buddyCenters.get(buddy);
+            if (!center) return;
+            const dx = pointerX - center.x;
+            const dy = pointerY - center.y;
+            const reach = Math.max(1, Math.hypot(dx, dy) / 3);
+            const lookX = (dx / reach).toFixed(2) + 'px';
+            const lookY = (dy / reach * 0.7).toFixed(2) + 'px';
+            if (buddy.dataset.lookX !== lookX) {
+                buddy.dataset.lookX = lookX;
+                buddy.style.setProperty('--look-x', lookX);
+            }
+            if (buddy.dataset.lookY !== lookY) {
+                buddy.dataset.lookY = lookY;
+                buddy.style.setProperty('--look-y', lookY);
+            }
+        }
+
+        addEventListener('pointermove', event => {
+            if (performance.now() - lastScroll < 150) return;
+            const at = `${event.clientX},${event.clientY}`;
+            if (at === lastPointer) return;
+            lastPointer = at;
+            pointerX = event.clientX;
+            pointerY = event.clientY;
+            lookFrame ||= requestAnimationFrame(updateLook);
+        }, { passive: true });
+    }
+
+    // Kedipan dipicu sesekali hanya pada maskot yang sedang terlihat.
     setInterval(() => {
         if (document.hidden) return;
-        eyes.forEach(buddy => buddy.classList.add('is-blinking'));
-        setTimeout(() => eyes.forEach(buddy => buddy.classList.remove('is-blinking')), 300);
+        const buddy = activeBuddy();
+        if (!buddy) return;
+        buddy.classList.add('is-blinking');
+        setTimeout(() => buddy.classList.remove('is-blinking'), 300);
     }, 4600);
 
     const badgeClasses = {
@@ -140,9 +198,14 @@ if (widget instanceof HTMLElement) {
         branchNow.textContent = branchSelect.selectedOptions[0]?.text ?? '';
         widget.classList.add('is-moving');
         moving = setTimeout(() => {
-            if (open) return widget.classList.remove('is-moving');
+            if (open) {
+                widget.classList.remove('is-moving');
+                measureBuddies();
+                return;
+            }
             widget.style.removeProperty('--keyboard');
             widget.classList.remove('is-typing');
+            measureBuddies();
         }, open ? 420 : 300);
         panel.setAttribute('aria-hidden', String(!open));
         launcher.setAttribute('aria-expanded', String(open));

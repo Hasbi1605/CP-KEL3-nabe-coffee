@@ -43,17 +43,37 @@ function hero() {
     const clock = stage.querySelector('.hero-sun span');
     const [opens, closes] = [stage.dataset.opens, stage.dataset.closes].map(Number);
 
+    let sectionTop = 0;
+    let room = 1;
+    let waiting = false;
+
+    function measureHero() {
+        sectionTop = section.offsetTop;
+        room = Math.max(1, section.offsetHeight - innerHeight);
+    }
+
     function setTime() {
-        const room = section.offsetHeight - innerHeight;
-        const progress = Math.max(0, Math.min(1, (scrollY - section.offsetTop) / room));
+        waiting = false;
+        const progress = Math.max(0, Math.min(1, (scrollY - sectionTop) / room));
         const minutes = Math.round((opens + progress * (closes - opens)) / 10) * 10;
         const time = [Math.floor(minutes / 60) % 24, minutes % 60].map(part => String(part).padStart(2, '0')).join('.');
         if (clock.textContent !== time) clock.textContent = time;
     }
+
+    const onScroll = () => {
+        if (waiting) return;
+        waiting = true;
+        requestAnimationFrame(setTime);
+    };
+
+    measureHero();
+    new ResizeObserver(measureHero).observe(section);
+    addEventListener('resize', measureHero, { passive: true });
+
     // Jamnya hanya berjalan selama hero terlihat.
     new IntersectionObserver(entries => {
         const seen = entries.at(-1).isIntersecting;
-        (seen ? addEventListener : removeEventListener)('scroll', setTime, { passive: true });
+        (seen ? addEventListener : removeEventListener)('scroll', onScroll, { passive: true });
         if (seen) setTime();
     }).observe(section);
 }
@@ -153,21 +173,43 @@ function drinks() {
     });
 }
 
-/** Foto diunduh dan dibuka sebelum bagiannya terlihat, supaya tidak menyela gulirannya. */
+/** Foto diunduh dan dibuka bertahap sebelum bagiannya terlihat, supaya tidak menyela gulirannya. */
 function preparePhotos() {
+    const narrow = matchMedia('(max-width: 47.99rem)');
+    const queue = [];
+    let draining = false;
+
+    function drain() {
+        if (draining) return;
+        draining = true;
+        const next = () => {
+            const batch = queue.splice(0, 2);
+            if (!batch.length) {
+                draining = false;
+                return;
+            }
+            Promise.allSettled(batch.map(photo => {
+                photo.loading = 'eager';
+                return photo.decode();
+            })).then(() => requestAnimationFrame(next));
+        };
+        requestAnimationFrame(next);
+    }
+
     const ahead = new IntersectionObserver(entries => entries.filter(entry => entry.isIntersecting).forEach(({ target }) => {
+        if (target.closest('[hidden]')) return;
+        if (narrow.matches && target.closest('.gallery-pair:nth-child(2)')) return;
         ahead.unobserve(target);
-        all('img[loading="lazy"]', target).forEach(photo => {
-            if (!photo.checkVisibility()) return;
-            photo.loading = 'eager';
-            photo.decode().catch(() => {});
-        });
+        all('img[loading="lazy"]', target).forEach(photo => queue.push(photo));
+        drain();
     }), { rootMargin: '900px 0px' });
     all('.arch, .drink-row, .gallery-column, .branch-photo').forEach(node => ahead.observe(node));
 }
 
 /** Browser tanpa animation-timeline: posisi animasinya dihitung dari letak bagiannya di layar. */
+let teardownFallback = null;
 function followByHand() {
+    teardownFallback?.();
     // [bagian yang dipantau, elemen yang bergerak, mulai saat tepi atasnya di …, selesai saat tepi bawahnya di …]
     const tracks = [
         ['.home-hero', '.hero-stage, .hero-stage *', 0, 1],
@@ -176,22 +218,50 @@ function followByHand() {
         ['.dome-edge', '', 1, 0.15],
         ['#gallery', '.gallery-column', 1, 0],
     ].flatMap(([subject, moving, start, end]) => all(subject).map(node => ({
-        node, start, end,
-        moves: node.getAnimations({ subtree: Boolean(moving) }).filter(move => /^(day|follow)-/.test(move.animationName)),
+        node,
+        start,
+        end,
+        height: node.offsetHeight,
+        active: true,
+        moves: node.getAnimations({ subtree: Boolean(moving) })
+            .filter(move => /^(day|follow)-/.test(move.animationName))
+            .map(move => {
+                const style = move.effect.target.style;
+                return {
+                    move,
+                    from: Number(style.getPropertyValue('--from') || 0),
+                    to: Number(style.getPropertyValue('--to') || 1),
+                };
+            }),
     })));
+
+    const resizeWatcher = new ResizeObserver(entries => {
+        entries.forEach(({ target }) => {
+            const track = tracks.find(item => item.node === target);
+            if (track) track.height = target.offsetHeight;
+        });
+    });
+    const viewWatcher = new IntersectionObserver(entries => {
+        entries.forEach(entry => {
+            const track = tracks.find(item => item.node === entry.target);
+            if (track) track.active = entry.isIntersecting;
+        });
+    }, { rootMargin: '250px 0px' });
+    tracks.forEach(track => {
+        resizeWatcher.observe(track.node);
+        viewWatcher.observe(track.node);
+    });
+
     let waiting = false;
     const update = () => {
         waiting = false;
-        const boxes = tracks.map(({ node }) => node.getBoundingClientRect());
-        tracks.forEach(({ node, start, end, moves }, index) => {
-            // Tinggi asli, karena kubah tepi bagian ikut memipih selama digulir.
-            const height = node.offsetHeight;
+        const activeTracks = tracks.filter(track => track.active);
+        // Fase BACA penuh dulu sebelum FASE TULIS agar tidak terjadi forced reflow di tengah loop.
+        const boxes = activeTracks.map(({ node }) => node.getBoundingClientRect());
+        activeTracks.forEach(({ height, start, end, moves }, index) => {
             const top = boxes[index].bottom - height;
             const progress = (start * innerHeight - top) / ((start - end) * innerHeight + height);
-            moves.forEach(move => {
-                const style = move.effect.target.style;
-                const from = Number(style.getPropertyValue('--from') || 0);
-                const to = Number(style.getPropertyValue('--to') || 1);
+            moves.forEach(({ move, from, to }) => {
                 move.currentTime = Math.max(0, Math.min(1, (progress - from) / (to - from))) * 1000;
             });
         });
@@ -201,8 +271,15 @@ function followByHand() {
         waiting = true;
     };
     addEventListener('scroll', request, { passive: true });
-    addEventListener('resize', request);
+    addEventListener('resize', request, { passive: true });
     update();
+
+    teardownFallback = () => {
+        resizeWatcher.disconnect();
+        viewWatcher.disconnect();
+        removeEventListener('scroll', request);
+        removeEventListener('resize', request);
+    };
 }
 
 /** Kerjakan satu per satu di sela waktu luang, supaya tidak menumpuk di gulir pertama. */
@@ -214,19 +291,44 @@ function whenIdle([task, ...rest]) {
     }, { timeout: 400 });
 }
 
-/** Foto malam di hero baru diminta browser begitu kelas ini terpasang. */
+const supportsTimeline = CSS.supports('animation-timeline', '--day');
+
+/** Foto malam di hero diminta dan dibuka satu per satu di latar belakang begitu halaman selesai dimuat. */
 function showNight() {
     removeEventListener('scroll', showNight);
     if (document.documentElement.classList.contains('is-loaded')) return;
     document.documentElement.classList.add('is-loaded');
-    if (!CSS.supports('animation-timeline', '--day')) followByHand();
+    if (!supportsTimeline) followByHand();
+
+    const later = all('.hero-later');
+    (async () => {
+        for (const photo of later) {
+            photo.loading = 'eager';
+            await photo.decode().catch(() => {});
+            await new Promise(resolve => requestAnimationFrame(resolve));
+        }
+    })();
 }
 
 hero();
 const loaded = new Promise(done => document.readyState === 'complete' ? done() : addEventListener('load', done));
-loaded.then(() => whenIdle([story, branches, drinks, preparePhotos, () => import('./charms')]));
+loaded.then(() => {
+    showNight();
+    whenIdle([
+        () => {
+            story();
+            if (!supportsTimeline) followByHand();
+        },
+        branches,
+        drinks,
+        preparePhotos,
+        () => import('./charms'),
+    ]);
+});
 
-// Menunggu pembuka selesai supaya tidak berebut tenaga; yang langsung menggulir tidak perlu menunggu.
-const opening = all('.hero-intro, .hero-line, .hero-with, .hero-actions').flatMap(node => node.getAnimations().map(move => move.finished));
-Promise.allSettled([loaded, ...opening]).then(showNight);
+// Setelah pembuka selesai, lepas lapisan .hero-intro agar tidak memegang memori GPU.
+const introMoves = all('.hero-intro, .intro-cover, .intro-dome').flatMap(node => node.getAnimations().map(move => move.finished));
+Promise.allSettled([loaded, ...introMoves]).then(() => {
+    document.documentElement.classList.add('intro-done');
+});
 addEventListener('scroll', showNight, { passive: true });

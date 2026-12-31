@@ -241,7 +241,8 @@
         <div class="footer-dawn" data-footer-dawn aria-hidden="true">
             <span class="footer-sun"></span>
             @foreach ([[0, 21.7], [21.7, 49], [49, 77], [77, 100]] as [$from, $to])
-                <span class="footer-letter" style="--from: {{ $from }}%; --to: {{ $to }}%; --i: {{ $loop->index }}"></span>
+                @php($span = $to - $from)
+                <span class="footer-letter" style="--from: {{ $from }}%; --span: {{ $span }}%; --mw: {{ round(10000 / $span, 4) }}%; --mx: {{ round($from / (100 - $span) * 100, 4) }}%; --i: {{ $loop->index }}"></span>
             @endforeach
         </div>
         <p class="footer-base">&copy; {{ date('Y') }} Nabe Coffee</p>
